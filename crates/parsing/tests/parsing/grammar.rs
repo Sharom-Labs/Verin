@@ -175,7 +175,20 @@ fn lexical_calls_keep_outer_values_and_guards() {
 fn a_nonterminating_lexical_call_returns_an_error() {
     with_ctx(|ctx| {
         let error = parse_error(ctx, "(f ↦ f(f))((f ↦ f(f)))");
-        assert!(error.message.contains("too many nested lexical calls"));
+        assert!(error.message.contains("levels deep"), "{}", error.message);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_recursive_function_is_computed() {
+    // Frames are several times larger without optimization, so the limit on
+    // what one application sets off is lower there.
+    let depth = if cfg!(debug_assertions) { 70 } else { 500 };
+    with_ctx(|ctx| {
+        let count = "((r, n) ↦ Piecewise((0, n ≤ 0), otherwise=r(r, n - 1) + 1))";
+        let text = format!("{count}({count}, {depth})");
+        assert_eq!(parse(ctx, &text), integer(ctx, depth));
         Ok(())
     });
 }

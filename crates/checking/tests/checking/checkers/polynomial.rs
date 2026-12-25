@@ -473,3 +473,45 @@ fn shared_variables_do_not_require_the_cofactors_to_generate_one() {
         Ok(())
     });
 }
+
+#[test]
+fn algebraic_coefficient_gcds_are_not_refuted_by_the_cartesian_checker() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let two = int(ctx, 2);
+        let radical = ctx.power(two, fraction(ctx, 1, 2))?;
+        let left = ctx.add(ctx.power(x, two)?, int(ctx, -2))?;
+        let right = ctx.add(x, ctx.multiply(int(ctx, -1), radical)?)?;
+        assert_eq!(
+            checked(
+                ctx,
+                "gcd",
+                &[Value::Expr(left), Value::Expr(right)],
+                &Value::Expr(right)
+            )?,
+            EvidenceLevel::Inconclusive
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_gcd_with_an_independent_symbolic_root_can_be_proved() {
+    with_ctx(|ctx| {
+        let a = symbol(ctx, "a");
+        let x = symbol(ctx, "x");
+        let radical = ctx.power(a, fraction(ctx, 1, 2))?;
+        let g = ctx.multiply(radical, x)?;
+        let multiple = ctx.multiply(radical, ctx.power(x, int(ctx, 2))?)?;
+        assert_eq!(
+            checked(
+                ctx,
+                "gcd",
+                &[Value::Expr(g), Value::Expr(multiple)],
+                &Value::Expr(g)
+            )?,
+            EvidenceLevel::VerinProved
+        );
+        Ok(())
+    });
+}

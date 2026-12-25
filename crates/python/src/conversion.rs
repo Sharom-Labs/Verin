@@ -12,6 +12,7 @@ use pyo3::types::{
 };
 use verin::{Ctx, Error, Expr, Integer, Rational, Truth, Value};
 
+use crate::callbacks;
 use crate::classes::Described;
 use crate::expression::Expression;
 use crate::workspaces;
@@ -199,6 +200,16 @@ fn large_python_integer(object: &Bound<'_, PyAny>) -> PyResult<Integer> {
     Ok(Integer::from_sign_and_limbs(negative, limbs))
 }
 
+/// A callback returned something its parameter cannot use.
+fn invalid_result(parameter: &str, message: &str) -> Error {
+    Error::new(
+        verin::ErrorKind::InvalidArgument {
+            parameter: parameter.to_owned(),
+        },
+        message,
+    )
+}
+
 /// What a declared parameter makes of a Python `int`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IntegerAs {
@@ -260,70 +271,39 @@ impl Argument {
                 Value::Expr(ctx.function_value(function)?)
             }
             Argument::CostFunction(callable) => {
-                let workspace = home.clone();
-                verin::Cost::measure(move |ctx, e| {
-                    let described = Described::of(ctx, e)?;
-                    verin::on_host_stack(|| Python::attach(|py| {
-                        let invalid = |message: String| {
-                            Error::new(
-                                verin::ErrorKind::InvalidArgument {
-                                    parameter: "cost".to_owned(),
-                                },
-                                message,
-                            )
-                        };
-                        let e = described
-                            .wrap(py, workspace.clone())
-                            .map_err(|err| invalid(err.to_string()))?;
-                        let value = callable
-                            .bind(py)
-                            .call1((e,))
-                            .map_err(|err| invalid(format!("cost function raised: {err}")))?;
-                        python_integer(&value)
-                            .map_err(|err| invalid(err.to_string()))?
-                            .and_then(|n| n.to_i128())
-                            .and_then(|n| u64::try_from(n).ok())
-                            .ok_or_else(|| {
-                                invalid(
-                                    "cost must return a nonnegative integer fitting in 64 bits"
-                                        .to_owned(),
-                                )
-                            })
+                verin::Cost::measure(callbacks::function(callable, home, |_, output| {
+                    let cost = python_integer(output)?
+                        .and_then(|n| n.to_i128())
+                        .and_then(|n| u64::try_from(n).ok());
+                    Ok(cost.ok_or_else(|| {
+                        invalid_result(
+                            "cost",
+                            "cost must return a nonnegative integer fitting in 64 bits",
+                        )
                     }))
-                })
+                }))
                 .into_value()
             }
             Argument::RewriteFunction(callable) => {
                 let workspace = home.clone();
-                verin::CustomMethod::callable(move |ctx, e| {
-                    let described = Described::of(ctx, e)?;
-                    verin::on_host_stack(|| Python::attach(|py| {
-                        let invalid = |message: String| {
-                            Error::new(
-                                verin::ErrorKind::InvalidArgument {
-                                    parameter: "method_custom".into(),
-                                },
-                                message,
-                            )
-                        };
-                        let e = described
-                            .wrap(py, workspace.clone())
-                            .map_err(|err| invalid(err.to_string()))?;
-                        let output = callable
-                            .bind(py)
-                            .call1((e,))
-                            .map_err(|err| invalid(format!("custom method raised: {err}")))?;
+                verin::CustomMethod::callable(callbacks::function(
+                    callable,
+                    home,
+                    move |ctx, output| {
                         if output.is_none() {
-                            return Ok(None);
+                            return Ok(Ok(None));
                         }
-                        let expression = output.cast::<Expression>().map_err(|_| {
-                            invalid("a custom method must return an expression or None".to_owned())
-                        })?;
-                        Handle::of(expression.get(), &workspace)
+                        let Ok(expression) = output.cast::<Expression>() else {
+                            return Ok(Err(invalid_result(
+                                "method_custom",
+                                "a custom method must return an expression or None",
+                            )));
+                        };
+                        Ok(Handle::of(expression.get(), &workspace)
                             .resolve(ctx)
-                            .map(Some)
-                    }))
-                })
+                            .map(Some))
+                    },
+                ))
                 .into_value()
             }
             Argument::Expression(e, workspace) => {

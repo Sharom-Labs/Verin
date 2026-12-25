@@ -989,7 +989,7 @@ unsafe fn gcd_options(ctx: &Ctx<'_>, options: *const verin_gcd_options) -> Resul
     Ok(chosen)
 }
 
-/// Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
+/// Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Independent symbolic radicals can be polynomial generators. Composite radicals that can interact with other generators and unsupported algebraic constants can be undecided.
 ///
 /// # Safety
 ///
@@ -1013,7 +1013,7 @@ pub unsafe extern "C" fn verin_gcd(
     }
 }
 
-/// Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
+/// Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Independent symbolic radicals can be polynomial generators. Composite radicals that can interact with other generators and unsupported algebraic constants can be undecided.
 ///
 /// The lazy form: returns a pending value, computed when observed.
 ///

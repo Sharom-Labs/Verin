@@ -20,6 +20,7 @@ use verin_kernel::{
     BuiltinFunction, Error, ErrorKind, Expr, FunctionId, Integer, NodeView, Rational,
 };
 
+use super::branches::OnCut;
 use super::coefficient::Coefficient;
 use super::expand::Expander;
 use super::recurrences;
@@ -246,11 +247,17 @@ impl Expander<'_, '_> {
         } else {
             self.expand(u, needed)?
         };
-        self.logarithm(series, bound)
+        let (series, cut) = self.resolve_cut(u, series)?;
+        self.logarithm(series, bound, cut)
     }
 
     /// `log` of a series with a known leading term.
-    pub(crate) fn logarithm(&mut self, u: Series, bound: Bound) -> Result<Series, Error> {
+    pub(crate) fn logarithm(
+        &mut self,
+        u: Series,
+        bound: Bound,
+        cut: OnCut,
+    ) -> Result<Series, Error> {
         let v = u.start;
         let c0 = u.coefficients[0].clone();
         // r = u/(c₀ t^v) - 1.
@@ -259,7 +266,7 @@ impl Expander<'_, '_> {
         let minus_one = Series::constant(Coefficient::integer(-1));
         let r = Series::add(&self.arithmetic, &normalized, &minus_one)?;
         let mut result = recurrences::log_one_plus(&self.arithmetic, &r, bound)?;
-        let constant = self.branch_logarithm(&u)?;
+        let constant = self.branch_logarithm(&u, cut)?;
         if !constant.is_zero() {
             result = Series::add(&self.arithmetic, &result, &Series::constant(constant))?;
         }
@@ -379,13 +386,18 @@ impl Expander<'_, '_> {
             self.ctx.run(),
         )?);
         let integrand_bound = bound.plus_integer(-1);
+        let cut = if self.real_along_path(argument)? {
+            OnCut::Real
+        } else {
+            OnCut::Refuse
+        };
         // The cut of f is where w ∈ (-∞, 0]; its value at the point decides
         // the guard, as for derivatives.
         let derivative = recurrences::derivative(&self.arithmetic, &u)?;
         let integrand = match named {
             Named::Arcsin | Named::Arccos => {
-                self.cut_of_function(&one_minus_square, name)?;
-                let root = self.power_of_series(one_minus_square, &half, -1, 2, integrand_bound)?;
+                self.cut_of_function(&one_minus_square, name, cut)?;
+                let root = self.power_of_series(one_minus_square, &half, integrand_bound, cut)?;
                 let root = if named == Named::Arccos {
                     root.negate(&self.arithmetic)?
                 } else {
@@ -394,8 +406,8 @@ impl Expander<'_, '_> {
                 Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             Named::Arsinh => {
-                self.cut_of_function(&one_plus_square, name)?;
-                let root = self.power_of_series(one_plus_square, &half, -1, 2, integrand_bound)?;
+                self.cut_of_function(&one_plus_square, name, cut)?;
+                let root = self.power_of_series(one_plus_square, &half, integrand_bound, cut)?;
                 Series::multiply(&self.arithmetic, &root, &derivative)?
             }
             Named::Arctan | Named::Artanh => {
@@ -412,7 +424,7 @@ impl Expander<'_, '_> {
                         ),
                     ));
                 }
-                self.cut_of_function(&w, name)?;
+                self.cut_of_function(&w, name, cut)?;
                 self.quotient(&derivative, &w, integrand_bound)?
             }
             Named::Arcosh => {
@@ -421,9 +433,9 @@ impl Expander<'_, '_> {
                 };
                 let minus = shifted(-1, &self.arithmetic)?;
                 let plus = shifted(1, &self.arithmetic)?;
-                self.cut_of_function(&minus, name)?;
-                let first = self.power_of_series(plus, &half, -1, 2, integrand_bound)?;
-                let second = self.power_of_series(minus, &half, -1, 2, integrand_bound)?;
+                self.cut_of_function(&minus, name, cut)?;
+                let first = self.power_of_series(plus, &half, integrand_bound, cut)?;
+                let second = self.power_of_series(minus, &half, integrand_bound, cut)?;
                 let root = Series::multiply(&self.arithmetic, &first, &second)?;
                 Series::multiply(&self.arithmetic, &root, &derivative)?
             }
@@ -452,14 +464,13 @@ impl Expander<'_, '_> {
         Ok(result.truncated_to(bound))
     }
 
-    /// `b^(r/s)` of a series (not an expression): probes nothing.
+    /// `b^(-1/2)` of a series (not an expression): probes nothing.
     fn power_of_series(
         &mut self,
         b: Series,
-        p: &Coefficient,
-        r: i64,
-        s: i64,
+        half: &Coefficient,
         bound: Bound,
+        cut: OnCut,
     ) -> Result<Series, Error> {
         if b.valuation().is_none() {
             return Err(verin_kernel::Error::new(
@@ -467,6 +478,6 @@ impl Expander<'_, '_> {
                 "series_expansion could not find the leading term of the argument of a root",
             ));
         }
-        self.rational_power(b, p, r, s, bound)
+        self.rational_power(b, half, -1, 2, bound, cut)
     }
 }

@@ -15,8 +15,12 @@ const Q: i128 = 1 << Q_BITS;
 const MAX_WIDTH: usize = 40;
 
 fn applicable(input: &IntegerPolynomial, count: usize) -> bool {
-    (33..=144).contains(&count)
-        && input.coefficients().len() <= 513
+    let degree = input.coefficients().len() - 1;
+    let minimum = if degree > 512 { 17 } else { 33 };
+    // Lattice dimension depends on the number of leaves, not the degree.
+    // Bound lift and reconstruction work separately from that dimension.
+    (minimum..=144).contains(&count)
+        && degree <= 1536
         && input.leading_coefficient() == Integer::ONE
 }
 

@@ -20,9 +20,8 @@ pub enum PolynomialError {
     DifferentRings,
     /// A monomial exponent left the `u32` range.
     ExponentOverflow,
-    /// A root search could not decide (a split line stayed degenerate after
-    /// every perturbation, or two real parts could not be told apart or
-    /// proved equal within the refinement limit). Never a wrong answer.
+    /// A bounded search could not decide, for example when root boxes
+    /// cannot be separated or a factorization cannot be certified.
     Undecided,
     /// The run stopped the computation; see [`Interrupt`].
     Interrupted(Interrupt),

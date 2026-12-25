@@ -21,5 +21,6 @@ mod properties;
 mod radical;
 mod rational;
 mod univariate;
+mod unknown_domains;
 mod unsolved;
 mod when;

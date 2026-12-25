@@ -156,7 +156,7 @@ Returns this rational function as a polynomial plus partial fractions over the r
 
 ## `gcd`
 
-Returns the greatest common divisor of two polynomials over the rationals, or over the Gaussian rationals when either contains `I`.
+Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Independent symbolic radicals can be polynomial generators. Composite radicals that can interact with other generators and unsupported algebraic constants can be undecided.
 
 - Python: `gcd(…)`
 - Rust: `ctx.gcd(…)`
@@ -169,7 +169,7 @@ Returns the greatest common divisor of two polynomials over the rationals, or ov
 | `expression` | `expression` | Required | A polynomial. |
 | `other` | `expression` | Required | Another polynomial. |
 
-**Claim:** The result divides `expression` and `other` as polynomials over the rationals (the Gaussian rationals when either contains `I`), and every common divisor divides it; normalized to a positive leading coefficient (positive real part and nonnegative imaginary part) with the gcd of the contents.
+**Claim:** The result divides `expression` and `other` over their supported coefficient field, and every common divisor divides it. With rational or Gaussian rational coefficients it has the gcd of the contents and a canonical leading coefficient (positive real part and nonnegative imaginary part); with other supported algebraic coefficients it is monic when nonzero.
 
 ## `pseudo_remainder`
 

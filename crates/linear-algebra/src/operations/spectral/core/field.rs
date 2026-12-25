@@ -9,7 +9,7 @@ pub(super) type Scalar = RationalPolynomial;
 pub(super) fn polynomial_error(error: PolynomialError) -> Error {
     match error {
         PolynomialError::Interrupted(interrupt) => interrupt.into(),
-        PolynomialError::Undecided => Error::new(ErrorKind::PrecisionNotReached, error.to_string()),
+        PolynomialError::Undecided => Error::new(ErrorKind::SolutionNotFound, error.to_string()),
         _ => Error::new(ErrorKind::Internal, error.to_string()),
     }
 }

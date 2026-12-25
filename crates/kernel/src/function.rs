@@ -82,6 +82,29 @@ pub enum Identity {
     Constant(BuiltinFunction),
 }
 
+/// How the calls of a function bind symbols: which arguments name them, and
+/// which arguments they are bound in. Substitution, function application,
+/// and free symbols read it, so that a bound symbol is neither replaced nor
+/// confused with one of the same name outside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SymbolBinding {
+    /// `for_all(x, …, body)`: the symbols before the last argument.
+    BeforeBody,
+    /// `ImageSet(element, n, …)`, with an optional final condition: the
+    /// symbols after the first argument, bound in it and the condition.
+    AfterElement,
+    /// `limit(e, x, to, …)`: the second argument, bound in the first only.
+    /// A call with fewer or more arguments than this binds nothing.
+    Second { fewest: u8, most: u8 },
+    /// `integral(f, x)`: the second of exactly two arguments, bound in the
+    /// first. The value is a function of the same `x`, so the call depends
+    /// on `x` even though nothing can be put in for it.
+    Antiderivative,
+    /// `solve(equations, (x, y), …)`: the symbols in the tuple that is the
+    /// second argument, bound in all the others.
+    SecondTuple,
+}
+
 /// Properties the kernel's generic construction applies before any rule.
 #[derive(Clone, Copy, Debug)]
 pub struct FunctionProperties {
@@ -99,6 +122,8 @@ pub struct FunctionProperties {
     /// are then taken as given (no flattening or identity removal), so the
     /// function should be neither associative nor have an identity.
     pub keeps_argument_guards: bool,
+    /// The symbols a call binds. `for_all` and `exists` always bind theirs.
+    pub binds_symbols: Option<SymbolBinding>,
 }
 
 impl Default for FunctionProperties {
@@ -109,6 +134,7 @@ impl Default for FunctionProperties {
             identity: None,
             holds_arguments: false,
             keeps_argument_guards: false,
+            binds_symbols: None,
         }
     }
 }

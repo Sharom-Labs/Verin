@@ -52,6 +52,16 @@ pub fn build_registry(extra_functions: usize) -> Arc<Registry> {
     builder
         .builtin_function(BuiltinFunction::Log, plain("log"))
         .unwrap();
+    // Calls that bind symbols, as calculus and solving register them.
+    for (name, binding) in [
+        ("limit", SymbolBinding::Second { fewest: 3, most: 4 }),
+        ("integral", SymbolBinding::Antiderivative),
+        ("solve", SymbolBinding::SecondTuple),
+    ] {
+        let mut descriptor = plain(name);
+        descriptor.properties.binds_symbols = Some(binding);
+        builder.function(descriptor).unwrap();
+    }
     // An operation's unevaluated result, as `integrate` will return.
     let unsolved = builder.function(plain("unsolved")).unwrap();
     let key = builder.property_key(verin_rewriting::UNEVALUATED_OPERATION);

@@ -24,7 +24,8 @@ pub(crate) fn fold(
     }
     let binomial = c[1..degree].iter().all(Integer::is_zero);
     if binomial {
-        return binomial_root(ctx, &c[degree], &c[0], degree, index).map(Some);
+        let q = Rational::new(c[0].negate(), c[degree].clone(), run)?;
+        return Binomial::new(ctx, q, degree)?.root(ctx, index).map(Some);
     }
     Ok(None)
 }
@@ -63,44 +64,61 @@ fn quadratic(
     ctx.add(constant, ctx.multiply(scale, root)?)
 }
 
-/// Root `index` of `a x^n + b`: `x^n = q = -b/a`, so the roots are
-/// `|q|^(1/n) (-1)^t` with `t = (2j + s)/n`, `s = 0` for `q > 0` and 1
-/// otherwise. Ordered as roots are: the real ones ascending (`t = 1`, then
-/// `t = 0`), then by real part (`cos πt` ascending, so the angle
-/// `min(t, 2 - t)` descending), negative imaginary part (`t > 1`) first.
-fn binomial_root(
-    ctx: &Ctx<'_>,
-    a: &Integer,
-    b: &Integer,
+/// `x^n = q` with nonzero rational q. Roots are ρ (-1)^(t/n),
+/// where ρ = |q|^(1/n) and t has parity 0 for q > 0 or 1 for q < 0.
+pub(crate) struct Binomial {
+    radius: Expr,
     degree: usize,
-    index: usize,
-) -> Result<Expr, Error> {
-    let run = ctx.run();
-    let quotient = Rational::new(b.negate(), a.clone(), run)?;
-    let shift = if quotient.signum() > 0 { 0 } else { 1 };
-    let n = degree as i64;
-    // Angles as numerators over n, in [0, 2n).
-    let mut angles: Vec<i64> = (0..n).map(|j| 2 * j + shift).collect();
-    let key = |t: i64| -> (u8, i64, bool) {
-        if t == 0 || t == n {
-            // Real: -ρ (t = n) before ρ (t = 0).
-            (0, if t == n { 0 } else { 1 }, false)
-        } else {
-            let angle = t.min(2 * n - t);
-            (1, -angle, t < n)
-        }
-    };
-    angles.sort_by_key(|&t| key(t));
-    let t = angles[index];
-    let radius = ctx.power(
-        number(ctx, &quotient.abs())?,
-        ctx.rational(Rational::new(Integer::ONE, Integer::from_i64(n), run)?)?,
-    )?;
-    if t == 0 {
-        return Ok(radius);
+    parity: usize,
+}
+
+impl Binomial {
+    pub(crate) fn new(ctx: &Ctx<'_>, q: Rational, degree: usize) -> Result<Self, Error> {
+        let radius = ctx.power(
+            number(ctx, &q.abs())?,
+            ctx.rational(Rational::new(
+                Integer::ONE,
+                Integer::from_u64(degree as u64),
+                ctx.run(),
+            )?)?,
+        )?;
+        Ok(Self {
+            radius,
+            degree,
+            parity: usize::from(q.signum() < 0),
+        })
     }
-    let minus_one = ctx.integer(Integer::from_i64(-1))?;
-    let exponent = Rational::new(Integer::from_i64(t), Integer::from_i64(n), run)?;
-    let unit = ctx.power(minus_one, number(ctx, &exponent)?)?;
-    ctx.multiply(radius, unit)
+
+    pub(crate) fn negative_real(&self) -> bool {
+        self.degree % 2 == self.parity
+    }
+
+    pub(crate) fn real_count(&self) -> usize {
+        usize::from(self.parity == 0) + usize::from(self.negative_real())
+    }
+
+    /// Real roots first, in ascending order. Then consider conjugate
+    /// pairs in decreasing angle k/n, which is increasing cos(πk/n),
+    /// taking the member with negative imaginary part first.
+    pub(crate) fn root(&self, ctx: &Ctx<'_>, index: usize) -> Result<Expr, Error> {
+        let n = self.degree as u64;
+        let negative = self.negative_real();
+        if index == 0 && negative {
+            return ctx.multiply(ctx.integer(Integer::from_i64(-1))?, self.radius);
+        }
+        if self.parity == 0 && index == usize::from(negative) {
+            return Ok(self.radius);
+        }
+        let i = (index - self.real_count()) as u64;
+        let largest = n - if negative { 2 } else { 1 };
+        let angle = largest - 2 * (i / 2);
+        let t = if i.is_multiple_of(2) {
+            2 * n - angle
+        } else {
+            angle
+        };
+        let exponent = Rational::new(Integer::from_u64(t), Integer::from_u64(n), ctx.run())?;
+        let phase = ctx.power(ctx.integer(Integer::from_i64(-1))?, number(ctx, &exponent)?)?;
+        ctx.multiply(self.radius, phase)
+    }
 }

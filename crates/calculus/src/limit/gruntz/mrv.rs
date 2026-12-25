@@ -5,10 +5,19 @@
 //! `f` varies faster when it tends to `±∞`. Only `y` and calls `exp(h)` with
 //! `h → ±∞` can be most rapidly varying: `log(u)` varies at most as fast as
 //! `u`, and powers with `y` in the exponent are read as `exp(w·log b)`.
+//!
+//! Other functions vary no faster than their arguments only where that is
+//! known ([`super::growth`]): `sinh(y)` and `Γ(y)` do not. A call whose
+//! growth is not known leaves the limit undecided. Calls bounded by a power
+//! of their argument but not bounded below (`sin(y)` has zeros arbitrarily
+//! far out, `erfc(y)` decays faster than `exp(-y)`) mark the set
+//! [`Mrv::may_vanish`]: they may not stand in a denominator, and the sign of
+//! a coefficient holding one is not read.
 
 use verin_kernel::{BuiltinFunction, Expr, NodeView};
 
 use super::Gruntz;
+use super::growth::Growth;
 use crate::limit::outcome::{Outcome, Stop};
 
 /// A set of subexpressions of one comparability class.
@@ -18,6 +27,8 @@ pub(crate) struct Mrv {
     pub(crate) elements: Vec<Expr>,
     /// Whether `y` itself is in the set.
     pub(crate) has_variable: bool,
+    /// Whether some subexpression may be far smaller than its class allows.
+    pub(crate) may_vanish: bool,
 }
 
 impl Mrv {
@@ -29,6 +40,7 @@ impl Mrv {
         Mrv {
             elements: Vec::new(),
             has_variable: true,
+            may_vanish: false,
         }
     }
 
@@ -39,6 +51,7 @@ impl Mrv {
             }
         }
         self.has_variable |= other.has_variable;
+        self.may_vanish |= other.may_vanish;
         self
     }
 }
@@ -68,17 +81,17 @@ impl Gruntz<'_, '_> {
             } => {
                 let is = |builtin: BuiltinFunction| function == builtin.id();
                 if is(BuiltinFunction::Exp) {
+                    // The mark stays: `exp(u)` is never small itself, but
+                    // `exp(u) - 1` is where `u` is.
                     let inner = self.mrv(arguments[0])?;
-                    let tends_to_infinity = matches!(
-                        self.limit(arguments[0])?,
-                        Outcome::PositiveInfinity | Outcome::NegativeInfinity
-                    );
-                    if !tends_to_infinity {
-                        return Ok(inner);
+                    match self.limit(arguments[0])? {
+                        Outcome::PositiveInfinity | Outcome::NegativeInfinity => {}
+                        Outcome::Value(_) => return Ok(inner),
+                        _ => return Err(Stop::Undecided),
                     }
                     let own = Mrv {
                         elements: vec![e],
-                        has_variable: false,
+                        ..Mrv::default()
                     };
                     return self.maximum(own, inner);
                 }
@@ -91,6 +104,11 @@ impl Gruntz<'_, '_> {
                 for &argument in arguments {
                     let other = self.mrv(argument)?;
                     set = self.maximum(set, other)?;
+                }
+                match self.growth(function, arguments, set.may_vanish)? {
+                    Growth::Tame => {}
+                    Growth::MayVanish => set.may_vanish = true,
+                    Growth::Unknown => return Err(Stop::Undecided),
                 }
                 Ok(set)
             }
@@ -109,14 +127,15 @@ impl Gruntz<'_, '_> {
         if a.elements.iter().any(|e| b.elements.contains(e)) || (a.has_variable && b.has_variable) {
             return Ok(a.union(b));
         }
+        let may_vanish = a.may_vanish || b.may_vanish;
         let representative = |set: &Mrv| set.elements.first().copied();
-        Ok(
-            match self.compare(representative(&a), representative(&b))? {
-                Comparison::Faster => a,
-                Comparison::Slower => b,
-                Comparison::Same => a.union(b),
-            },
-        )
+        let mut faster = match self.compare(representative(&a), representative(&b))? {
+            Comparison::Faster => a,
+            Comparison::Slower => b,
+            Comparison::Same => a.union(b),
+        };
+        faster.may_vanish = may_vanish;
+        Ok(faster)
     }
 
     /// `lim log|f|/log|g|` for `f`, `g` each `exp(h)` (`Some`) or `y` (`None`).
@@ -152,7 +171,7 @@ impl Gruntz<'_, '_> {
         let minus_one = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
         let ratio = ctx.multiply(numerator, ctx.power(denominator, minus_one)?)?;
         Ok(match self.limit(ratio)? {
-            Outcome::PositiveInfinity | Outcome::NegativeInfinity | Outcome::ComplexInfinity => {
+            Outcome::PositiveInfinity | Outcome::NegativeInfinity | Outcome::ComplexInfinity(_) => {
                 Comparison::Faster
             }
             Outcome::Value(c) => {
@@ -200,6 +219,8 @@ impl Gruntz<'_, '_> {
         else {
             return Ok(None);
         };
+        // The guards need no `accept` here: `lim h`, taken before for the
+        // same `h`, recorded them.
         let crate::series::leading::Leading::Term(term) = found.leading else {
             return Ok(None);
         };
@@ -207,6 +228,8 @@ impl Gruntz<'_, '_> {
         Ok(match (term.numerator.signum(), top) {
             // t = 1/y: a negative exponent of t is a positive power of y.
             (-1, _) => Some(Comparison::Faster),
+            // log(y)²/(log(y) + 1): the powers of log y don't add up.
+            (0, _) if term.varies => None,
             (0, 1) => Some(Comparison::Same),
             (0, k) if k >= 2 => Some(Comparison::Faster),
             _ => None,

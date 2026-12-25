@@ -6,7 +6,7 @@ mod constant;
 mod lattice;
 mod log_derivative;
 
-use super::{IrreducibilityEvidence, Piece, composition, lift, prime};
+use super::{IrreducibilityEvidence, Piece, binomial, composition, eisenstein, lift, prime};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -39,7 +39,13 @@ impl Search<'_> {
     /// A subset for an integral factor G lifts to G/lc(G). Multiply by
     /// lc(remaining) before centering: lc(G) divides that number, so the
     /// result is integral and its constant divides lc(remaining)*remaining(0).
-    fn plausible(&self, indices: &[usize], run: &Run) -> Result<bool, PolynomialError> {
+    fn plausible(
+        &self,
+        indices: &[usize],
+        leading: &Integer,
+        scaled_constant: &Integer,
+        run: &Run,
+    ) -> Result<bool, PolynomialError> {
         let mut degree = 0;
         for &index in indices {
             run.check()?;
@@ -49,7 +55,6 @@ impl Search<'_> {
         if !self.possible[degree] || !self.possible[complement] {
             return Ok(false);
         }
-        let leading = self.remaining.leading_coefficient();
         let mut constant = leading.clone();
         for &index in indices {
             run.check()?;
@@ -63,8 +68,7 @@ impl Search<'_> {
         if constant.is_zero() {
             return Ok(false);
         }
-        let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
-        Ok(scaled.divide_floor(&constant, run)?.1.is_zero())
+        Ok(scaled_constant.divide_floor(&constant, run)?.1.is_zero())
     }
 
     fn extract(
@@ -78,13 +82,24 @@ impl Search<'_> {
     fn extract_retaining(
         &mut self,
         indices: &[usize],
-        mut lifted: Option<&mut Vec<IntegerPolynomial>>,
+        lifted: Option<&mut Vec<IntegerPolynomial>>,
         run: &Run,
     ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
-        if !self.plausible(indices, run)? {
+        let leading = self.remaining.leading_coefficient();
+        let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
+        if !self.plausible(indices, &leading, &scaled, run)? {
             return Ok(None);
         }
-        let leading = self.remaining.leading_coefficient();
+        self.divide_candidate(indices, lifted, leading, run)
+    }
+
+    fn divide_candidate(
+        &mut self,
+        indices: &[usize],
+        mut lifted: Option<&mut Vec<IntegerPolynomial>>,
+        leading: Integer,
+        run: &Run,
+    ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
         let candidate = if (1024..=4096).contains(&self.remaining.coefficients().len())
             && indices.len() > 1
             && let Some(modulus) = self.modulus.to_i64().filter(|&m| m <= 1 << 24)
@@ -124,8 +139,11 @@ impl Search<'_> {
     fn find(
         &mut self,
         size: usize,
+        budget: &mut SubsetBudget,
         run: &Run,
     ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
+        let leading = self.remaining.leading_coefficient();
+        let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
         let mut indices: Vec<_> = (0..size).collect();
         loop {
             run.check()?;
@@ -133,13 +151,41 @@ impl Search<'_> {
             if size * 2 == self.leaves.len() && indices[0] != 0 {
                 return Ok(None);
             }
-            if let Some(divisor) = self.extract(&indices, run)? {
-                return Ok(Some(divisor));
+            SubsetBudget::charge(&mut budget.scanned)?;
+            if self.plausible(&indices, &leading, &scaled, run)? {
+                SubsetBudget::charge(&mut budget.divisions)?;
+                if let Some(divisor) =
+                    self.divide_candidate(&indices, None, leading.clone(), run)?
+                {
+                    return Ok(Some(divisor));
+                }
             }
             if !advance(&mut indices, self.leaves.len(), run)? {
                 return Ok(None);
             }
         }
+    }
+}
+
+// The cheap filters can reject millions of subsets of a highly split
+// polynomial. Keep separate bounds for scanning and exact division, and
+// replenish both after every extracted factor.
+struct SubsetBudget {
+    scanned: usize,
+    divisions: usize,
+}
+
+impl SubsetBudget {
+    fn new(large: bool) -> Self {
+        Self {
+            scanned: if large { 1 << 26 } else { usize::MAX },
+            divisions: if large { 1 << 20 } else { usize::MAX },
+        }
+    }
+
+    fn charge(remaining: &mut usize) -> Result<(), PolynomialError> {
+        *remaining = remaining.checked_sub(1).ok_or(PolynomialError::Undecided)?;
+        Ok(())
     }
 }
 
@@ -182,22 +228,85 @@ fn evidence(prime: u64, count: usize, primes: &[u64]) -> IrreducibilityEvidence 
     }
 }
 
+enum EarlySplit {
+    Complete(Vec<Piece>),
+    Divisor(TrialSplit),
+}
+
 pub(super) fn split(
     input: IntegerPolynomial,
     first: Option<ModularPolynomial>,
     run: &Run,
-    progress: Option<&mut super::Progress<'_>>,
+    mut progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
     let (reduction, trial) = prime::choose_or_split(&input, first, run, |parts, possible| {
+        // A highly split image can already provide a complete exact
+        // factorization. Avoid factoring further modular images first.
+        if parts.len() > 32
+            && let Some(pieces) = trial_linear_factors(&input, parts, possible, run, &mut progress)?
+        {
+            return Ok(Some(EarlySplit::Complete(pieces)));
+        }
         if input.coefficients().len() >= 512 && constant::applicable(&input, parts, run)? {
-            return trial_split(&input, parts, possible, run);
+            return Ok(trial_split(&input, parts, possible, run)?.map(EarlySplit::Divisor));
         }
         Ok(None)
     })?;
-    if let Some(trial) = trial {
-        return finish_trial(trial, &reduction, run, progress);
+    match trial {
+        Some(EarlySplit::Complete(pieces)) => Ok(pieces),
+        Some(EarlySplit::Divisor(trial)) => finish_trial(trial, &reduction, run, progress),
+        None => split_with_reduction(input, &reduction, run, progress, false),
     }
-    split_with_reduction(input, &reduction, run, progress, false)
+}
+
+pub(super) fn shortcut(
+    input: &IntegerPolynomial,
+    run: &Run,
+) -> Result<Option<binomial::Outcome>, PolynomialError> {
+    if input.coefficients().len() < 65 || input.coefficient(0).is_zero() {
+        return Ok(None);
+    }
+    if let Some(proof) = eisenstein::certify(input, run)? {
+        return Ok(Some(binomial::Outcome::Complete(vec![(
+            input.clone(),
+            proof,
+        )])));
+    }
+    binomial::analyze(input, run)
+}
+
+pub(super) fn finish_shortcut(
+    input: IntegerPolynomial,
+    answer: binomial::Outcome,
+    run: &Run,
+    progress: Option<&mut super::Progress<'_>>,
+) -> Result<Vec<Piece>, PolynomialError> {
+    let pieces = match answer {
+        binomial::Outcome::Complete(pieces) => pieces,
+        binomial::Outcome::Divisor(divisor) => {
+            let quotient = input.divide_exact(&divisor, run)?;
+            let mut pieces = Vec::new();
+            for child in [divisor, quotient] {
+                let result = if child.degree() == Some(1) {
+                    vec![(child, IrreducibilityEvidence::Linear)]
+                } else if let Some(answer) = shortcut(&child, run)? {
+                    finish_shortcut(child, answer, run, None)?
+                } else {
+                    split(child, None, run, None)?
+                };
+                pieces.extend(result);
+            }
+            pieces
+        }
+    };
+    if let Some(report) = progress {
+        let mut rest = input;
+        for (factor, _) in &pieces[..pieces.len() - 1] {
+            rest = rest.divide_exact(factor, run)?;
+            report(factor, &rest)?;
+        }
+    }
+    Ok(pieces)
 }
 
 fn degree_proof(reduction: &prime::Reduction) -> Option<IrreducibilityEvidence> {
@@ -225,7 +334,7 @@ fn trial_linear_factors(
     run: &Run,
     progress: &mut Option<&mut super::Progress<'_>>,
 ) -> Result<Option<Vec<Piece>>, PolynomialError> {
-    if !(8..=128).contains(&factors.len()) || input.degree() != Some(factors.len()) || !possible[1]
+    if !(8..=1024).contains(&factors.len()) || input.degree() != Some(factors.len()) || !possible[1]
     {
         return Ok(None);
     }
@@ -266,7 +375,13 @@ fn trial_split(
     possible: &[bool],
     run: &Run,
 ) -> Result<Option<TrialSplit>, PolynomialError> {
-    if input.coefficients().len() < 49 || factors.len() > 32 {
+    if input.coefficients().len() < 49 || factors.len() > 1024 {
+        return Ok(None);
+    }
+    // With many leaves, a short lift can still find a rational linear
+    // factor without the precision needed to certify the other factors.
+    let linear_only = factors.len() > 32;
+    if linear_only && !factors.iter().any(|factor| factor.degree() == Some(1)) {
         return Ok(None);
     }
     let bound = Integer::from_u64(1 << 20);
@@ -278,19 +393,22 @@ fn trial_split(
         remaining: input.clone(),
     };
     let mut attempts = 0;
-    for size in 1..=factors.len() / 2 {
+    let max_size = if linear_only { 1 } else { factors.len() / 2 };
+    for size in 1..=max_size {
         let mut indices: Vec<_> = (0..size).collect();
         loop {
             run.check()?;
             if size * 2 == factors.len() && indices[0] != 0 {
                 break;
             }
-            if attempts == 512 {
-                return constant::split(search, factors, run);
-            }
-            attempts += 1;
-            if let Some(split) = TrialSplit::extract(&mut search, factors, &indices, run)? {
-                return Ok(Some(split));
+            if !linear_only || factors[indices[0]].degree() == Some(1) {
+                if attempts == 512 {
+                    return constant::split(search, factors, run);
+                }
+                attempts += 1;
+                if let Some(split) = TrialSplit::extract(&mut search, factors, &indices, run)? {
+                    return Ok(Some(split));
+                }
             }
             if !advance(&mut indices, factors.len(), run)? {
                 break;
@@ -476,6 +594,7 @@ fn split_with_reduction(
         }
         return Ok(pieces);
     }
+    let large = input.degree().is_some_and(|degree| degree > 512);
     let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
         24
     } else {
@@ -503,6 +622,10 @@ fn split_with_reduction(
                     }
                     filter.remove(&indices);
                     pieces.push((divisor, evidence(prime, indices.len(), primes)));
+                    if let Some(answer) = binomial::analyze(&search.remaining, run)? {
+                        pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
+                        return Ok(pieces);
+                    }
                     found = true;
                     break;
                 }
@@ -517,13 +640,19 @@ fn split_with_reduction(
         }
     }
     let mut size = 1;
+    let mut budget = SubsetBudget::new(large);
     while size <= search.leaves.len() / 2 {
         run.check()?;
-        if let Some(divisor) = search.find(size, run)? {
+        if let Some(divisor) = search.find(size, &mut budget, run)? {
             if let Some(progress) = progress.as_deref_mut() {
                 progress(&divisor, &search.remaining)?;
             }
             pieces.push((divisor, evidence(prime, size, primes)));
+            if let Some(answer) = binomial::analyze(&search.remaining, run)? {
+                pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
+                return Ok(pieces);
+            }
+            budget = SubsetBudget::new(large);
         } else {
             size += 1;
         }
@@ -592,6 +721,11 @@ fn finish_child(
     run: &Run,
     progress: Option<&mut super::Progress<'_>>,
 ) -> Result<Vec<Piece>, PolynomialError> {
+    if input.coefficients().len() >= 65
+        && let Some(answer) = shortcut(&input, run)?
+    {
+        return finish_shortcut(input, answer, run, progress);
+    }
     let prime = factors[0].modulus().value();
     let reduction = prime::restrict(
         &input,

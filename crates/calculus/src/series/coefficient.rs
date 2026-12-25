@@ -8,6 +8,7 @@
 //! operation, and symbolic ones a few per monomial. Expressions are built
 //! only to read a coefficient's facts or to return it.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use verin_kernel::{
@@ -70,11 +71,57 @@ impl Coefficient {
 /// Coefficient arithmetic in one workspace.
 pub(crate) struct Arithmetic<'c, 'w> {
     pub(crate) ctx: &'c Ctx<'w>,
+    /// Symbolic coefficients the results rely on being nonzero, each up to
+    /// a rational factor ([`super::requirements`]).
+    required: RefCell<Vec<Symbolic>>,
 }
 
 impl<'c, 'w> Arithmetic<'c, 'w> {
     pub(crate) fn new(ctx: &'c Ctx<'w>) -> Self {
-        Arithmetic { ctx }
+        Arithmetic {
+            ctx,
+            required: RefCell::default(),
+        }
+    }
+
+    /// Records that the results hold only where `c` is not zero.
+    pub(crate) fn require_nonzero(&self, c: &Coefficient) -> Result<(), Error> {
+        let Coefficient::Symbolic(s) = c else {
+            return Ok(());
+        };
+        if let [(monomial, _)] = s.terms.as_slice() {
+            let mut known = true;
+            for &(atom, _) in monomial {
+                known = known
+                    && self
+                        .ctx
+                        .facts(atom)?
+                        .bits
+                        .contains(verin_kernel::FactBits::NONZERO);
+            }
+            if known {
+                return Ok(());
+            }
+        }
+        let first = &s.terms[0].1;
+        let divisor = if *first == Rational::ONE {
+            Symbolic::clone(s)
+        } else {
+            let inverse = Rational::ONE.divide(first, self.ctx.run())?;
+            Symbolic {
+                terms: symbolic::scale(self.ctx, &s.terms, &inverse)?,
+            }
+        };
+        let mut required = self.required.borrow_mut();
+        if !required.contains(&divisor) {
+            required.push(divisor);
+        }
+        Ok(())
+    }
+
+    /// The recorded coefficients, which are forgotten.
+    pub(super) fn take_required(&self) -> Vec<Symbolic> {
+        std::mem::take(&mut *self.required.borrow_mut())
     }
 
     /// A rational stays rational; anything else becomes a polynomial in
@@ -153,8 +200,19 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
 
     /// `a / b`. A symbolic divisor becomes a negative power: the result is
     /// undefined exactly where `b` vanishes, so it states its own
-    /// requirement (as construction does for `x/x`).
+    /// requirement (as construction does for `x/x`), and it is recorded for
+    /// where the result itself drops out.
     pub(crate) fn divide(&self, a: &Coefficient, b: &Coefficient) -> Result<Coefficient, Error> {
+        self.require_nonzero(b)?;
+        self.divide_by_required(a, b)
+    }
+
+    /// `a / b` for a `b` recorded before, up to a rational factor.
+    pub(crate) fn divide_by_required(
+        &self,
+        a: &Coefficient,
+        b: &Coefficient,
+    ) -> Result<Coefficient, Error> {
         match (a, b) {
             (Coefficient::Rational(x), Coefficient::Rational(y)) => {
                 Ok(Coefficient::Rational(x.divide(y, self.ctx.run())?))
@@ -233,6 +291,18 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         })
     }
 
+    /// Whether `c` is negative: by value, or by its facts.
+    pub(crate) fn is_negative(&self, c: &Coefficient) -> Result<bool, Error> {
+        Ok(match c {
+            Coefficient::Rational(q) => q.signum() < 0,
+            Coefficient::Symbolic(_) => self
+                .ctx
+                .facts(self.to_expr(c)?)?
+                .bits
+                .contains(FactBits::NEGATIVE),
+        })
+    }
+
     /// Whether `c` is a negative or zero rational: certainly on the cut.
     pub(crate) fn is_on_cut(&self, c: &Coefficient) -> bool {
         matches!(c, Coefficient::Rational(q) if q.signum() <= 0)
@@ -256,6 +326,12 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             && let Some(n) = exponent.numerator().to_i64()
         {
             return Ok(Coefficient::Rational(base.power(n, self.ctx.run())?));
+        }
+        let natural = matches!(p, Coefficient::Rational(q) if q.is_integer() && q.signum() >= 0);
+        if !natural {
+            // Also for a positive exponent: `(c + t)^p` has a branch point
+            // where `c = 0`.
+            self.require_nonzero(c)?;
         }
         let base = self.to_expr(c)?;
         let exponent = self.to_expr(p)?;

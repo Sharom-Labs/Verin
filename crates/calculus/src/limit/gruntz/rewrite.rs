@@ -7,12 +7,16 @@
 //! more slowly, so `exp(h - c·G)` is a coefficient for the expansion in
 //! `ω`. Elements are rewritten innermost first, so an element inside
 //! `h - c·G` is already replaced when its container is built.
+//!
+//! `G₀` must be real on a tail, up to a constant `k` added to it
+//! (`exp(y + 4ⅈ) = exp(4ⅈ)·ω⁻¹`): the expansion takes `ω` for a positive
+//! real, and `log ω` for `G` ([`super::real`]).
 
 use verin_kernel::{BuiltinFunction, Expr, IdSet, Integer, NodeView};
 use verin_rewriting::substitute_exact;
 
 use super::Gruntz;
-use crate::limit::outcome::{Outcome, Stop};
+use crate::limit::outcome::{Outcome, Stop, soften};
 
 impl Gruntz<'_, '_> {
     /// `e` in terms of `ω`, and the expression of `log ω`.
@@ -35,8 +39,23 @@ impl Gruntz<'_, '_> {
                 _ => Err(Stop::Undecided),
             }
         };
+        // `ω` must be a positive real: an innermost element with a real
+        // exponent, up to a constant.
+        let mut chosen = None;
+        for index in 0..ordered.len() {
+            if ordered[index].0 != ordered[0].0 {
+                break;
+            }
+            if let Some(parts) = soften(self.real_exponent(argument(ordered[index].1)?))? {
+                chosen = Some((index, parts));
+                break;
+            }
+        }
+        let Some((index, (g0, constant))) = chosen else {
+            return Err(Stop::Undecided);
+        };
+        ordered.swap(0, index);
         let representative = ordered[0].1;
-        let g0 = argument(representative)?;
         let sign = self.sign(g0)?;
         let (g, replacement) = match sign {
             1 => {
@@ -49,8 +68,15 @@ impl Gruntz<'_, '_> {
             -1 => (g0, self.omega),
             _ => return Err(Stop::Undecided),
         };
-        // For the representative, h is exactly g or -g: exp(h) is just
-        // ω or 1/ω. No limit of a ratio or exponential of a remainder is
+        let replacement = match constant {
+            Some(c) => ctx.multiply(
+                ctx.construct_builtin(BuiltinFunction::Exp, &[c])?,
+                replacement,
+            )?,
+            None => replacement,
+        };
+        // For the representative, h is g or -g, up to a constant: exp(h) is
+        // just ω or 1/ω. No limit of a ratio or exponential of a remainder is
         // needed for this replacement.
         let mut replacements: Vec<(Expr, Expr)> = Vec::with_capacity(ordered.len());
         replacements.push((representative, replacement));

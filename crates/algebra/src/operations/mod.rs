@@ -1,5 +1,6 @@
 //! The registered operations and the guard handling they share.
 
+mod algebraic_gcd;
 pub(crate) mod apart;
 pub(crate) mod cancel;
 mod cancel_radicals;

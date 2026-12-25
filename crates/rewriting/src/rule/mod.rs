@@ -169,7 +169,7 @@ fn build(
     }
     let mut parts = [sides[0]; 3];
     for (part, side) in parts.iter_mut().zip(sides) {
-        *part = replace_placeholders(ctx, functions, side, &mut |p| {
+        *part = replace_placeholders(ctx, functions, side, &mut |p, _| {
             Ok(variable::read(ctx, functions, p).and_then(|p| renamed.get(&p.name).copied()))
         })?;
     }

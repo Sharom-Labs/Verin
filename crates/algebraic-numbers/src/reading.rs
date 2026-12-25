@@ -42,6 +42,130 @@ pub(crate) fn coefficients(
     Ok(Some(result))
 }
 
+/// Sparse root data for a nonzero multiple of `x^zeros * (x^degree-q)^copies`.
+/// Keep the multiplicities outside the polynomial so reading a product or
+/// power does not require expanding it or allocating dense coefficients.
+pub(crate) struct SparseBinomial {
+    pub zeros: usize,
+    pub degree: usize,
+    pub q: Rational,
+    pub copies: usize,
+}
+
+pub(crate) fn binomial(
+    ctx: &Ctx<'_>,
+    polynomial: Expr,
+    variable: Expr,
+) -> Result<Option<SparseBinomial>, Error> {
+    let mut pending = vec![(polynomial, 1usize)];
+    let mut zeros = 0usize;
+    let mut roots = None;
+    while let Some((e, multiplicity)) = pending.pop() {
+        ctx.check()?;
+        if let Some((power, coefficient)) = monomial(ctx, e, variable)? {
+            if coefficient.is_zero() {
+                return Ok(None);
+            }
+            let Some(total) = power
+                .checked_mul(multiplicity)
+                .and_then(|n| zeros.checked_add(n))
+            else {
+                return Ok(None);
+            };
+            zeros = total;
+            continue;
+        }
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(e)?
+        else {
+            return Ok(None);
+        };
+        if function == BuiltinFunction::Multiply.id() {
+            pending.extend(arguments.iter().map(|&factor| (factor, multiplicity)));
+        } else if function == BuiltinFunction::Power.id()
+            && let [base, exponent] = *arguments
+            && let NodeView::Integer(exponent) = ctx.view(exponent)?
+            && let Some(n) = exponent
+                .to_i64()
+                .and_then(|n| usize::try_from(n).ok())
+                .filter(|&n| n != 0)
+            && let Some(total) = multiplicity.checked_mul(n)
+        {
+            pending.push((base, total));
+        } else if function == BuiltinFunction::Add.id()
+            && roots.is_none()
+            && (2..=3).contains(&arguments.len())
+        {
+            let mut terms = Vec::with_capacity(arguments.len());
+            for &term in arguments {
+                let Some((exponent, coefficient)) = monomial(ctx, term, variable)? else {
+                    return Ok(None);
+                };
+                if coefficient.is_zero() {
+                    return Ok(None);
+                }
+                terms.push((exponent, coefficient));
+            }
+            terms.sort_unstable_by_key(|t| t.0);
+            let (offset, degree, q, copies) = match terms.as_slice() {
+                [(lo, c), (hi, a)] if lo < hi => {
+                    (*lo, hi - lo, c.negate().divide(a, ctx.run())?, multiplicity)
+                }
+                [(lo, c), (mid, b), (hi, a)] if lo < mid && mid < hi && mid - lo == hi - mid => {
+                    // A scaled square, checked by b² = 4ac.
+                    let twice_a = a.add(a, ctx.run())?;
+                    let twice_c = c.add(c, ctx.run())?;
+                    if b.multiply(b, ctx.run())? != twice_a.multiply(&twice_c, ctx.run())? {
+                        return Ok(None);
+                    }
+                    let Some(copies) = multiplicity.checked_mul(2) else {
+                        return Ok(None);
+                    };
+                    (
+                        *lo,
+                        hi - mid,
+                        b.negate().divide(&twice_a, ctx.run())?,
+                        copies,
+                    )
+                }
+                _ => return Ok(None),
+            };
+            let Some(total) = offset
+                .checked_mul(multiplicity)
+                .and_then(|n| zeros.checked_add(n))
+            else {
+                return Ok(None);
+            };
+            zeros = total;
+            roots = Some((degree, q, copies));
+        } else {
+            return Ok(None);
+        }
+    }
+    let Some((degree, q, copies)) = roots else {
+        return Ok(None);
+    };
+    // Limit storage even when the sparse path doesn't allocate coefficients.
+    if !degree
+        .checked_mul(copies)
+        .and_then(|n| n.checked_add(zeros))
+        .is_some_and(|n| n <= budget::MAX_SLOTS)
+    {
+        return Err(Error::new(
+            verin_kernel::ErrorKind::SolutionNotFound,
+            "the root list exceeds the polynomial storage budget",
+        ));
+    }
+    Ok(Some(SparseBinomial {
+        zeros,
+        degree,
+        q,
+        copies,
+    }))
+}
+
 /// `(k, c)` for `c · variable^k`, the coefficient possibly a product of
 /// several numbers: construction folds them, but keeps numbers apart when
 /// their product would exceed its exact budget.

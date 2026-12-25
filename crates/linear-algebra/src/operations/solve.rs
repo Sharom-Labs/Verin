@@ -77,25 +77,73 @@ fn solve(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<Expr
             Square::Singular => return augmented(ctx, matrix, right),
             Square::Outside => {}
         }
-        let coefficients = characteristic_coefficients(ctx, n, &matrix.entries)?;
-        let determinant = determinant_from(ctx, n, &coefficients)?;
-        if !is_zero(ctx, determinant)? {
-            let cofactor = cayley_hamilton_cofactor(ctx, n, &matrix.entries, &coefficients)?;
-            let scale = negate(ctx, coefficients[n])?;
-            let width = right.columns;
-            let mut entries = Vec::with_capacity(n * width);
-            for row in 0..n {
-                for column in 0..width {
-                    let numerator = dot(ctx, &cofactor, n, row, &right.entries, width, column)?;
-                    let (value, _) = cancel(ctx, divide(ctx, numerator, scale)?)?;
-                    entries.push(value);
-                }
+        return super::inverse::with_symbolic_budget(ctx, |ctx| {
+            if let Some(result) = solve_fractions(ctx, matrix, right)? {
+                return Ok(result);
             }
-            let guards: Vec<Expr> = nonzero_condition(ctx, determinant)?.into_iter().collect();
-            return Ok((build(ctx, n, width, &entries)?, guards));
-        }
+            expression_solve(ctx, matrix, right)
+        });
     }
     augmented(ctx, matrix, right)
+}
+
+fn solve_fractions(
+    ctx: &Ctx<'_>,
+    matrix: &Dense,
+    right: &Dense,
+) -> Result<Option<(Expr, Vec<Expr>)>, Error> {
+    let Some((left, right, mut guards)) = crate::domain::clear_rows::clear(ctx, matrix, right)?
+    else {
+        return Ok(None);
+    };
+    let (value, more) =
+        match crate::domain::compute::solve_cleared(ctx, &left, &right.entries, right.columns)? {
+            Square::Solved((entries, guards)) => {
+                (build(ctx, left.rows, right.columns, &entries)?, guards)
+            }
+            Square::Singular => augmented(ctx, &left, &right)?,
+            Square::Outside => return Ok(None),
+        };
+    guards.extend(more);
+    Ok(Some((value, guards)))
+}
+
+fn expression_solve(
+    ctx: &Ctx<'_>,
+    matrix: &Dense,
+    right: &Dense,
+) -> Result<(Expr, Vec<Expr>), Error> {
+    let n = matrix.rows;
+    let coefficients = characteristic_coefficients(ctx, n, &matrix.entries)?;
+    let determinant = determinant_from(ctx, n, &coefficients)?;
+    if super::inverse::determinant_is_zero(ctx, determinant)? {
+        return augmented(ctx, matrix, right);
+    }
+    let cofactor = cayley_hamilton_cofactor(ctx, n, &matrix.entries, &coefficients)?;
+    let scale = negate(ctx, coefficients[n])?;
+    let width = right.columns;
+    let mut entries = Vec::with_capacity(n * width);
+    let mut guards: Vec<_> = nonzero_condition(ctx, determinant)?.into_iter().collect();
+    for row in 0..n {
+        for column in 0..width {
+            ctx.check()?;
+            let numerator = dot(ctx, &cofactor, n, row, &right.entries, width, column)?;
+            let (value, more) = cancel(ctx, divide(ctx, numerator, scale)?)?;
+            entries.push(value);
+            guards.extend(more);
+        }
+    }
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &matrix.entries,
+        &entries,
+    )?);
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &right.entries,
+        &entries,
+    )?);
+    Ok((build(ctx, n, width, &entries)?, guards))
 }
 
 /// Eliminates `[A | b]` and reads off the general solution.

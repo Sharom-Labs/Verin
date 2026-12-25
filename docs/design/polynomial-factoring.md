@@ -9,6 +9,14 @@ Both lists use the order of the primitive integer representatives: degree,
 then lexicographic coefficients from the constant term up. Zero, like other
 constants, has no listed factors.
 
+Large primitive polynomials first get a bounded, exact Eisenstein test.
+The test also considers an integer shift and the reciprocal polynomial.
+Modulo a candidate prime, use Lucas's theorem to recover and check the
+shift from the coefficients; evaluating at the shift modulo the prime
+squared checks the required constant valuation without translating `F`.
+For a binomial, Capelli's criterion either proves irreducibility or gives
+an exact divisor. Roots of unity use cyclotomic factors directly.
+
 For a square-free layer `F`, try primes in ascending order. Keep full-degree
 square-free images only. Berlekamp's fixed space gives a deterministic split,
 including in characteristic two. Intersect the possible subset degrees of up
@@ -29,7 +37,13 @@ that must occur together in every factor. A single group proves
 irreducibility; several groups are accepted only if their lifted products
 all divide exactly and exhaust the input. Overflow, an inconclusive
 partition, or failed reconstruction does not exclude any factors: the
-subset search remains the fallback.
+subset search remains a fallback. Above degree 512, separate limits cap
+subset scans and exact reconstruction trials: a subset rejected by the cheap
+degree or constant test does not consume a reconstruction trial. Both budgets
+reset after an exact split, and exhaustion returns undecided. When the remaining
+polynomial is a binomial, try its exact shortcut before scanning any more
+subsets. The lattice attempt itself is limited by both the polynomial degree
+and the number of modular leaves.
 
 Lift a balanced product tree of monic factors and Bézout inverses by squaring
 the modulus at every step. The root represents `F / lc(F)` modulo the final
@@ -47,6 +61,7 @@ halves the search at equal sizes. This fallback remains exponential.
 
 `check(input, run)` multiplies back exactly. It does **not** certify that the
 factors are irreducible. The parallel `evidence` entries record linearity,
+Eisenstein witnesses, the applicable binomial or cyclotomic criterion,
 an irreducible reduction, disjoint proper degree patterns, or
 recombination (prime, number of leaves, primes used for degree pruning).
 

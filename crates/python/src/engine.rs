@@ -15,7 +15,7 @@ use verin::{
 use crate::classes;
 use crate::thread::{CachedRun, STATE, ThreadState};
 use crate::workspaces::Workspace;
-use crate::{errors, interrupts, panics, settings};
+use crate::{callbacks, errors, interrupts, panics, settings};
 
 /// A `Run` for one call: limits from the settings, a clock started now,
 /// this thread's cancellation token, and the workspace's memory accounting.
@@ -188,20 +188,25 @@ where
     R: Send,
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error> + Send,
 {
-    let outcome = py.detach(move || {
+    let (outcome, raised) = py.detach(move || {
         STATE.with(|state| {
-            let main = state.main.get();
-            interrupts::enter(main);
-            let sender = state.test_interrupt.take();
-            let outcome = match sender {
-                Some(sender) => interrupts::send_test_interrupt(sender)
-                    .map(|()| enter(state, active, workspace, body)),
-                None => Ok(enter(state, active, workspace, body)),
-            };
-            interrupts::leave(main);
-            outcome
+            callbacks::scope(state, || {
+                interrupts::enter(state);
+                let sender = state.test_interrupt.take();
+                let outcome = match sender {
+                    Some(sender) => interrupts::send_test_interrupt(sender)
+                        .map(|()| enter(state, active, workspace, body)),
+                    None => Ok(enter(state, active, workspace, body)),
+                };
+                interrupts::leave(state);
+                outcome
+            })
         })
-    })?;
+    });
+    if let Some(exception) = raised.and_then(|raised| raised.into_exception(py)) {
+        return Err(exception);
+    }
+    let outcome = outcome?;
     finish(py, outcome, workspace)
 }
 

@@ -21,6 +21,7 @@
 
 pub(crate) mod adjugate;
 pub(crate) mod berkowitz;
+pub(crate) mod clear_rows;
 pub(crate) mod compute;
 mod denominator;
 mod determinant;

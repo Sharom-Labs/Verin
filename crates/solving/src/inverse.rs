@@ -477,6 +477,8 @@ fn invert(
     let mut branches: Vec<(Expr, Vec<(Expr, bool)>)> = Vec::new();
     let truth = build::truth(ctx, true)?;
     match name.as_str() {
+        // An exponential is never zero, and log(0) is undefined.
+        "exp" if is(0)? => branches.push((truth, Vec::new())),
         "exp" => {
             let nonzero = build::not_equal(ctx, v, zero)?;
             let log = ctx.construct_builtin(BuiltinFunction::Log, &[v])?;

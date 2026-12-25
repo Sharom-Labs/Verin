@@ -39,6 +39,10 @@ fn intersect_degrees(
     factors: &[ModularPolynomial],
     run: &Run,
 ) -> Result<(), PolynomialError> {
+    // A fully split image permits every degree and adds no constraint.
+    if factors.len() + 1 == possible.len() {
+        return Ok(());
+    }
     let mut sums = vec![false; possible.len()];
     sums[0] = true;
     for factor in factors {

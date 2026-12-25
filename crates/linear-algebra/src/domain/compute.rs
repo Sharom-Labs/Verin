@@ -511,6 +511,28 @@ pub(crate) fn solve_square(
     right: &[Expr],
     width: usize,
 ) -> Result<Square, Error> {
+    solve_square_with(ctx, matrix, right, width, true)
+}
+
+/// A cleared system already has explicit guards for its original poles.
+/// Avoid up to n² multivariate GCDs merely to change the presentation of
+/// a guarded answer; the small univariate path still reduces fractions.
+pub(crate) fn solve_cleared(
+    ctx: &Ctx<'_>,
+    matrix: &Dense,
+    right: &[Expr],
+    width: usize,
+) -> Result<Square, Error> {
+    solve_square_with(ctx, matrix, right, width, false)
+}
+
+fn solve_square_with(
+    ctx: &Ctx<'_>,
+    matrix: &Dense,
+    right: &[Expr],
+    width: usize,
+    lowest_terms: bool,
+) -> Result<Square, Error> {
     let n = matrix.rows;
     let total = n + width;
     let mut joined = Vec::with_capacity(n * total);
@@ -525,7 +547,8 @@ pub(crate) fn solve_square(
         let (domain, entries, _) = read.constant_rows(ctx)?;
         return solve_numbers(ctx, &domain, n, width, entries);
     }
-    let degree = (n >= 8
+    let degree = (lowest_terms
+        && n >= 8
         && width != 0
         && read.domain.variables.len() == 1
         && read.domain.imaginary.is_none()
@@ -539,6 +562,15 @@ pub(crate) fn solve_square(
         .then(|| super::minor_degree(&read.terms, n, total, 0))
         .and_then(|degree| usize::try_from(degree).ok())
         .filter(|degree| (8..=super::interpolate_determinant::MAX_DEGREE).contains(degree));
+    let form = SolveForm {
+        cleared: !lowest_terms,
+        reduce_entries: lowest_terms
+            || (n <= 4
+                && width <= 4
+                && read.domain.variables.len() == 1
+                && read.domain.imaginary.is_none()
+                && super::minor_degree(&read.terms, n, total, 0) <= 64),
+    };
     let (mut domain, entries, multipliers) = read.by_rows(ctx)?;
     if let Some(degree) = degree
         && let Some((numerators, denominator)) =
@@ -546,7 +578,49 @@ pub(crate) fn solve_square(
     {
         return write_interpolated_solve(ctx, &mut domain, &numerators, &denominator, &multipliers);
     }
-    solve_packed(ctx, n, width, domain, entries, &multipliers)
+    if !lowest_terms && (3..=6).contains(&n) && domain.variables.len() >= 2 {
+        return solve_cleared_by_cofactors(ctx, n, width, &mut domain, &entries);
+    }
+    solve_packed(ctx, n, width, domain, entries, &multipliers, form)
+}
+
+/// On small multivariate systems, reuse the same cofactors for the
+/// determinant and every column of adj(A) B. This trades the tiny subset
+/// table for avoiding divisions by intermediate multivariate minors.
+fn solve_cleared_by_cofactors(
+    ctx: &Ctx<'_>,
+    n: usize,
+    width: usize,
+    domain: &mut Domain<'_>,
+    entries: &[Polynomial],
+) -> Result<Square, Error> {
+    let stride = n + width;
+    let (subsets, minors) = super::adjugate::cofactor_minors(domain, n, entries, stride)?;
+    let minor = |i: usize, j: usize| &minors[i * subsets + ((subsets - 1) ^ (1 << j))];
+    let denominator = domain
+        .arithmetic
+        .signed_dot((0..n).map(|i| (minor(i, 0), &entries[i * stride], i % 2 != 0)))?;
+    let determinant = domain.expression(ctx, &denominator, &Integer::ONE)?;
+    if determinant_is_zero(ctx, determinant)? {
+        return Ok(Square::Singular);
+    }
+    let reciprocal = ctx.power(determinant, ctx.integer(Integer::from_i64(-1))?)?;
+    let mut solution = Vec::with_capacity(n * width);
+    for j in 0..n {
+        for column in 0..width {
+            ctx.check()?;
+            let top = domain.arithmetic.signed_dot((0..n).map(|i| {
+                (
+                    minor(i, j),
+                    &entries[i * stride + n + column],
+                    (i + j) % 2 != 0,
+                )
+            }))?;
+            solution.push(ctx.multiply(domain.expression(ctx, &top, &Integer::ONE)?, reciprocal)?);
+        }
+    }
+    let guards = solve_guards(ctx, determinant, false)?;
+    Ok(Square::Solved((solution, guards)))
 }
 
 fn write_interpolated_solve(
@@ -579,6 +653,11 @@ fn write_interpolated_solve(
     Ok(Square::Solved((solution, guards)))
 }
 
+struct SolveForm {
+    cleared: bool,
+    reduce_entries: bool,
+}
+
 fn solve_packed(
     ctx: &Ctx<'_>,
     n: usize,
@@ -586,6 +665,7 @@ fn solve_packed(
     mut domain: Domain<'_>,
     entries: Vec<Polynomial>,
     multipliers: &[Integer],
+    form: SolveForm,
 ) -> Result<Square, Error> {
     let total = n + width;
     // For a small sparse polynomial system with one right-hand side,
@@ -601,11 +681,18 @@ fn solve_packed(
             return Ok(Square::Singular);
         }
         let mut ring = None;
+        let reciprocal = common_reciprocal(ctx, &domain, &denominator, form.reduce_entries)?;
         let solution = numerators
             .iter()
-            .map(|entry| quotient(ctx, &mut domain, entry, &denominator, &mut ring))
+            .map(|entry| {
+                if let Some(reciprocal) = reciprocal {
+                    ctx.multiply(domain.expression(ctx, entry, &Integer::ONE)?, reciprocal)
+                } else {
+                    quotient(ctx, &mut domain, entry, &denominator, &mut ring)
+                }
+            })
             .collect::<Result<Vec<_>, _>>()?;
-        let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
+        let guards = solve_guards(ctx, determinant, !form.cleared)?;
         return Ok(Square::Solved((solution, guards)));
     }
     // For narrow right-hand sides, do not reduce every earlier row on
@@ -648,17 +735,58 @@ fn solve_packed(
     };
     let mut ring = None;
     let mut solution = Vec::with_capacity(n * width);
+    let reciprocal = common_reciprocal(ctx, &domain, &last, form.reduce_entries)?;
     for row in 0..n {
         for column in 0..width {
             let entry = match &numerators {
                 Some(entries) => &entries[row * width + column],
                 None => elimination.at(row, n + column),
             };
-            solution.push(quotient(ctx, &mut domain, entry, &last, &mut ring)?);
+            solution.push(if let Some(reciprocal) = reciprocal {
+                ctx.multiply(domain.expression(ctx, entry, &Integer::ONE)?, reciprocal)?
+            } else {
+                quotient(ctx, &mut domain, entry, &last, &mut ring)?
+            });
         }
     }
-    let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
+    let guards = solve_guards(ctx, determinant, !form.cleared)?;
     Ok(Square::Solved((solution, guards)))
+}
+
+fn common_reciprocal(
+    ctx: &Ctx<'_>,
+    domain: &Domain<'_>,
+    denominator: &Polynomial,
+    lowest_terms: bool,
+) -> Result<Option<Expr>, Error> {
+    if lowest_terms {
+        Ok(None)
+    } else {
+        let denominator = domain.expression(ctx, denominator, &Integer::ONE)?;
+        Ok(Some(
+            ctx.power(denominator, ctx.integer(Integer::from_i64(-1))?)?,
+        ))
+    }
+}
+
+fn solve_guards(ctx: &Ctx<'_>, determinant: Expr, lowest_terms: bool) -> Result<Vec<Expr>, Error> {
+    if lowest_terms {
+        return Ok(nonzero_condition(ctx, determinant)?.into_iter().collect());
+    }
+    if ctx
+        .facts(determinant)?
+        .bits
+        .contains(verin_kernel::FactBits::NONZERO)
+    {
+        return Ok(Vec::new());
+    }
+    // A cleared determinant can have opaque generators but no symbols.
+    // In that case the absence of symbols is not proof of nonzeroness.
+    let zero = ctx.integer(Integer::ZERO)?;
+    Ok(vec![ctx.construct_builtin(
+        verin_kernel::BuiltinFunction::NotEqual,
+        &[determinant, zero],
+    )?])
 }
 
 /// `M⁻¹ · B` for `[M | B]` (`n × (n + width)`, row denominators cleared)
@@ -779,7 +907,7 @@ fn shared_solve_minors(
 pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
     let n = dense.rows;
     let Some(read) = super::read_entries(ctx, &dense.entries)? else {
-        return Ok(None);
+        return inverse_of_fractions(ctx, dense);
     };
     // For small sparse matrices the shared cofactors beat even scalar
     // elimination. Clearing denominators preserves every zero entry.
@@ -846,7 +974,18 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
                 },
             ));
         }
-        solve_packed(ctx, n, n, domain, joined, &multipliers)?
+        solve_packed(
+            ctx,
+            n,
+            n,
+            domain,
+            joined,
+            &multipliers,
+            SolveForm {
+                cleared: false,
+                reduce_entries: true,
+            },
+        )?
     };
     match result {
         Square::Outside => Ok(None),
@@ -860,6 +999,36 @@ pub(crate) fn inverse(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, E
             Ok(Some((entries, guards)))
         }
     }
+}
+
+/// The polynomial reader rejects negative powers. Clear the entries of
+/// `[A | I]` together, so that the augmented right side is the diagonal
+/// matrix of row multipliers, not another identity matrix.
+fn inverse_of_fractions(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Guarded>, Error> {
+    crate::operations::inverse::with_symbolic_budget(ctx, |ctx| {
+        let n = dense.rows;
+        let zero = ctx.integer(Integer::ZERO)?;
+        let one = ctx.integer(Integer::ONE)?;
+        let mut right = Dense {
+            rows: n,
+            columns: n,
+            entries: vec![zero; dense.entries.len()],
+        };
+        for i in 0..n {
+            right.entries[i * n + i] = one;
+        }
+        let Some((left, right, mut guards)) = super::clear_rows::clear(ctx, dense, &right)? else {
+            return Ok(None);
+        };
+        match solve_cleared(ctx, &left, &right.entries, n)? {
+            Square::Solved((entries, more)) => {
+                guards.extend(more);
+                Ok(Some((entries, guards)))
+            }
+            Square::Singular => Err(singular()),
+            Square::Outside => Ok(None),
+        }
+    })
 }
 
 /// Share the cofactors of a small sparse matrix. Unlike Gauss–Jordan,

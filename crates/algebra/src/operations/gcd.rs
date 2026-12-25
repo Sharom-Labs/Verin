@@ -9,9 +9,15 @@
 //! With `I` in an argument the gcd is over the Gaussian rationals instead
 //! (see `gaussian_gcd`): `gcd(x**2 + 1, x - I)` is `x - I`.
 //!
-//! Negative powers (rational functions) raise `NotPolynomial`.
+//! With numeric radicals as coefficients the answer is monic. A monomial
+//! argument needs only nonzero coefficients and exponent minima; otherwise
+//! Euclid supports one rational radical (order at most 32) in a univariate
+//! polynomial (degree at most 512). Unsupported extensions are undecided.
+//! Negative powers of the variable raise `NotPolynomial`.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Rational, Value};
+mod independence;
+
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 
 use super::{split_guards, with_guards};
 use crate::convert::{
@@ -19,7 +25,9 @@ use crate::convert::{
     to_polynomial,
 };
 use crate::error::{from_polynomial, invalid_arguments};
-use crate::ring::{IntegerPolynomial, bezout, gcd, imaginary_unit, only_variable, to_rational};
+use crate::ring::{
+    IntegerPolynomial, bezout, gcd, imaginary_unit, numeric_roots, only_variable, to_rational,
+};
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(left), Value::Expr(right)] = arguments else {
@@ -43,7 +51,52 @@ fn polynomial_gcd(
     right: Expr,
 ) -> Result<(Expr, Option<Vec<Expr>>), Error> {
     let generators = Generators::of(ctx, &[left, right], Mode::Strict)?;
-    if let Some(index) = imaginary_unit(ctx, &generators)? {
+    let roots = numeric_roots(ctx, &generators)?;
+    if left == right && roots.is_empty() {
+        // No coprimality search is needed. Keep the ordinary sign/content
+        // convention, including for inputs containing opaque radicals.
+        let (content, mut primitive) = read_primitive(ctx, &generators, &[left])?
+            .pop()
+            .expect("one polynomial read");
+        let negative = primitive
+            .leading_term()
+            .is_some_and(|(_, c)| c.is_negative());
+        if negative {
+            primitive = primitive.negate();
+        }
+        let result = Builder::new(ctx, &generators)?.integer(&content, &primitive)?;
+        let payload = if ctx.recording() && !primitive.is_zero() {
+            let unit = ctx.integer(Integer::from_i64(if negative { -1 } else { 1 }))?;
+            Some(vec![
+                left,
+                right,
+                result,
+                unit,
+                unit,
+                unit,
+                ctx.integer(Integer::ZERO)?,
+            ])
+        } else {
+            None
+        };
+        return Ok((result, payload));
+    }
+    if independence::can_interact(ctx, &generators)? {
+        return Err(super::algebraic_gcd::undecided());
+    }
+    let imaginary = imaginary_unit(ctx, &generators)?;
+    if !roots.is_empty() && (roots.len() != 1 || imaginary.is_none()) {
+        let compute =
+            |ctx: &Ctx<'_>| super::algebraic_gcd::gcd(ctx, &generators, &roots, left, right);
+        let result = if ctx.run().limits().time_limit.is_some() {
+            compute(ctx)
+        } else {
+            ctx.with_time_budget(std::time::Duration::from_secs(2), compute)
+        }?;
+        // The rational/Cartesian checker cannot replay arithmetic in this field.
+        return Ok((result, None));
+    }
+    if let Some(index) = imaginary {
         return super::gaussian_gcd::gaussian_gcd(ctx, &generators, index, left, right);
     }
     if !ctx.recording()

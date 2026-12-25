@@ -1,6 +1,7 @@
 //! `parse(to_text(e)) == e`: the parser reads everything the one-line form
 //! prints, for seeded random expressions.
 
+use verin_api::{ParseOptions, ParsingOperations};
 use verin_kernel::*;
 
 use crate::support::*;
@@ -296,4 +297,42 @@ fn infinities_round_trip() {
         assert_eq!(parse(ctx, "1/∞"), integer(ctx, 0));
         Ok(())
     })
+}
+
+#[test]
+fn a_quantifier_binds_its_own_symbol_inside_a_lambda() {
+    with_ctx(|ctx| {
+        let inner = "for_all(x, x + y = 0)";
+        let lambda = parse(ctx, &format!("(x ↦ {inner})"));
+        assert_eq!(lambda, ctx.lambda(1, parse(ctx, inner))?);
+        // The parameter is itself again after the quantifier, and other
+        // parameters keep their places in it.
+        let both = parse(ctx, "((x, y) ↦ f(for_all(x, x + y = 0), x))");
+        let (one, two) = (parse(ctx, "1"), parse(ctx, "2"));
+        assert_eq!(
+            ctx.apply(both, &[one, two])?,
+            parse(ctx, "f(for_all(x, x + 2 = 0), 1)")
+        );
+        for e in [lambda, both, parse(ctx, "(x ↦ exists(t, t + x = 0))")] {
+            assert_eq!(parse(ctx, &line(ctx, e)), e);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn applying_a_written_function_does_not_capture() {
+    with_ctx(|ctx| {
+        assert_eq!(
+            parse(ctx, "(x ↦ (y ↦ x + 2·y))(y)"),
+            parse(ctx, "(t ↦ y + 2·t)")
+        );
+        let options = ParseOptions::default();
+        let error = ctx.parse("(x ↦ for_all(k, x + k = 0))(k)", options);
+        assert!(matches!(
+            error.unwrap_err().kind,
+            ErrorKind::InvalidArgument { .. }
+        ));
+        Ok(())
+    });
 }

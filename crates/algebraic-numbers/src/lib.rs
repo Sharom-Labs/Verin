@@ -82,10 +82,9 @@ pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
 pub(crate) fn polynomial_error(error: verin_polynomials::PolynomialError) -> Error {
     match error {
         verin_polynomials::PolynomialError::Interrupted(interrupt) => interrupt.into(),
-        verin_polynomials::PolynomialError::Undecided => Error::new(
-            ErrorKind::PrecisionNotReached,
-            "the root search could not order two roots within its refinement limit",
-        ),
+        verin_polynomials::PolynomialError::Undecided => {
+            Error::new(ErrorKind::SolutionNotFound, error.to_string())
+        }
         other => Error::new(ErrorKind::Internal, other.to_string()),
     }
 }

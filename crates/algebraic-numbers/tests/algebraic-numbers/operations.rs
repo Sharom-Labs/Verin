@@ -107,3 +107,117 @@ fn bad_indices_raise() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: enumerates approximately a thousand exact roots"]
+fn high_degree_binomial_all_roots() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for degree in [999, 1001] {
+            let p = parse(ctx, &format!("x^{degree} - 2"));
+            let roots = ctx.with_time_budget(std::time::Duration::from_secs(3), |ctx| {
+                ctx.all_roots(p, x, Default::default())
+            })?;
+            assert_eq!(roots.len(), degree);
+            assert_eq!(roots[0], parse(ctx, &format!("2^(1/{degree})")));
+            assert_eq!(
+                roots
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::HashSet<_>>()
+                    .len(),
+                degree
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: checks degree-10000 input without a dense Sturm calculation"]
+fn high_degree_binomial_real_roots() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (polynomial, expected) in [
+            ("x^10007-2", &["2^(1/10007)"][..]),
+            ("x^10008-2", &["-2^(1/10008)", "2^(1/10008)"]),
+            ("x^10008+2", &[]),
+            ("3*x^10007+2", &["-(2/3)^(1/10007)"]),
+        ] {
+            let p = parse(ctx, polynomial);
+            let roots = ctx.with_time_budget(std::time::Duration::from_secs(2), |ctx| {
+                ctx.real_roots(p, x, Default::default())
+            })?;
+            assert_eq!(
+                roots,
+                expected.iter().map(|e| parse(ctx, e)).collect::<Vec<_>>()
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: checks the indexed root beyond the old factorization ceiling"]
+fn indexed_root_of_large_eisenstein_binomial() {
+    with_ctx(|ctx| {
+        let root = ctx.with_time_budget(std::time::Duration::from_secs(2), |ctx| {
+            root_of(ctx, "x^4100-2", 0)
+        })?;
+        assert_eq!(root, parse(ctx, "-2^(1/4100)"));
+        Ok(())
+    });
+}
+
+#[test]
+fn sparse_real_roots_keep_zero_and_repeated_roots_when_recorded() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (poly, expected) in [
+            ("x^10008-2*x", &["0", "2^(1/10007)"][..]),
+            ("(x^10007-2)^2", &["2^(1/10007)", "2^(1/10007)"]),
+            ("x^514-4*x^257+4", &["2^(1/257)", "2^(1/257)"]),
+        ] {
+            let p = parse(ctx, poly);
+            let compute = |ctx: &Ctx<'_>| {
+                ctx.with_time_budget(std::time::Duration::from_millis(100), |ctx| {
+                    ctx.real_roots(p, x, Default::default())
+                })
+            };
+            let expected = expected.iter().map(|e| parse(ctx, e)).collect::<Vec<_>>();
+            assert_eq!(compute(ctx)?, expected);
+            assert_eq!(verin_checking::record(ctx, compute).0?, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn repeating_a_small_binomial_keeps_its_root_forms() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let roots = |p| ctx.all_roots(parse(ctx, p), x, Default::default());
+        let once = roots("x^3-8")?;
+        let repeated = roots("(x^3-8)^22")?;
+        let expected = once
+            .into_iter()
+            .flat_map(|root| std::iter::repeat_n(root, 22));
+        assert!(repeated.into_iter().eq(expected));
+        Ok(())
+    });
+}
+
+#[test]
+fn sparse_roots_respect_the_list_budget() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let p = parse(ctx, "x^1000000000*(x-1)");
+        for result in [
+            ctx.real_roots(p, x, Default::default()),
+            ctx.all_roots(p, x, Default::default()),
+        ] {
+            assert_eq!(result.unwrap_err().kind, ErrorKind::SolutionNotFound);
+        }
+        Ok(())
+    });
+}

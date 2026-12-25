@@ -98,7 +98,14 @@ impl Ring<'_, '_> {
         }
         let (reduced, pivots) = self.reduce(a.clone(), a.columns)?;
         match op {
-            "row_reduce" | "echelon_form" => self.result(&reduced, guards),
+            "row_reduce" => crate::operations::parameter_cases::row_reduction(
+                self.ctx,
+                self.build(&reduced)?,
+                &pivots,
+                guards,
+            )
+            .map(Value::Expr),
+            "echelon_form" => self.result(&reduced, guards),
             "rank" => Ok(integer_value(pivots.len())),
             "pivot_columns" => Ok(Value::List(pivots.into_iter().map(integer_value).collect())),
             _ => {

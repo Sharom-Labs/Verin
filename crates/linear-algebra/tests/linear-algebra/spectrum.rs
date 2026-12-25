@@ -364,3 +364,19 @@ fn exact_spectrum_consumers_agree_across_precision_settings() {
         Ok(())
     });
 }
+
+#[test]
+fn two_symbolic_eigenvalues_have_only_collision_and_separation_cases() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["a", "1"], &["0", "b"]]);
+        let spaces = ctx.eigenvectors(a, Default::default())?;
+        let cases = ctx.matrix_cases(spaces, Default::default())?;
+        let mut counts = cases
+            .iter()
+            .map(|&case| ctx.sequence_len(case, Default::default()))
+            .collect::<Result<Vec<_>, _>>()?;
+        counts.sort_unstable();
+        assert_eq!(counts, [Integer::ONE, Integer::from_i64(2)]);
+        Ok(())
+    });
+}

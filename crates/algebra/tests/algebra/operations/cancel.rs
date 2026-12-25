@@ -59,3 +59,28 @@ fn a_radical_relation_cancels_the_numerator_without_filling_the_pole() {
         Ok(())
     });
 }
+
+#[test]
+#[ignore = "slow: exercises cancellation at the dense workspace limit"]
+fn cancellation_keeps_a_nonzero_guard_when_it_cannot_factor_the_pole() {
+    use verin_kernel::{ErrorKind, NodeView};
+
+    with_checked_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        // The sparse division is cheap, but factoring the removed
+        // denominator would need a dense workspace beyond the limit.
+        let input = parse(ctx, "(x^2097152-1)/(x^1048576-1)");
+        let output = cancel(ctx, input)?;
+        let NodeView::Guarded { value, .. } = ctx.view(output)? else {
+            panic!("cancellation dropped the source pole");
+        };
+        assert_eq!(value, parse(ctx, "x^1048576+1"));
+        let at = |point| verin_rewriting::substitute(ctx, output, &[(x, parse(ctx, point))]);
+        assert_eq!(at("0")?, parse(ctx, "1"));
+        assert!(matches!(
+            at("1").unwrap_err().kind,
+            ErrorKind::Undefined { .. }
+        ));
+        Ok(())
+    });
+}

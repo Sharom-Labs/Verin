@@ -181,6 +181,9 @@ fn rational(
 ) -> Result<Vec<Case>, Error> {
     let ctx = solver.ctx;
     let unknowns = [unknown];
+    if p.terms.is_empty() {
+        return value::always(ctx, solver.everything(&unknowns)?);
+    }
     if p.total_degree() == 0 {
         return value::always(ctx, value::empty_set(ctx)?);
     }

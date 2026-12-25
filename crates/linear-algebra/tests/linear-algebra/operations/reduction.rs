@@ -195,3 +195,82 @@ fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
         Ok(())
     });
 }
+
+#[test]
+fn symbolic_reduction_does_not_publish_impossible_pivot_cases() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["a", "b"], &["2*a", "2*b"]]);
+        let reduction = ctx.row_reduce(a, Default::default())?;
+        let cases = ctx.matrix_cases(reduction, Default::default())?;
+        // Exactly three feasible alternatives: a != 0; a = 0 and b != 0;
+        // a = b = 0.  Neither 2*a nor 2*b can make an additional pivot.
+        assert_eq!(cases.len(), 3, "{}", text(ctx, reduction));
+        for (condition, pivot) in [
+            ("a = 1", Some(0)),
+            ("a = 0 ∧ b = 2", Some(1)),
+            ("a = 0 ∧ b = 0", None),
+        ] {
+            let case = ctx.matrix_when(reduction, parse(ctx, condition), Default::default())?;
+            assert_eq!(
+                ctx.row_reduction_pivot_columns(case, Default::default())?,
+                pivot.map(Integer::from_i64).into_iter().collect::<Vec<_>>()
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn row_reduction_pivots_agree_with_a_specialized_matrix() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["a", "1"], &["1", "a"]]);
+        let specialized = integers(ctx, &[&[1, 1], &[1, 1]]);
+        let reduction = ctx.row_reduce(a, Default::default())?;
+        let case = ctx.matrix_when(reduction, parse(ctx, "a = 1"), Default::default())?;
+        assert_eq!(
+            ctx.row_reduction_pivot_columns(case, Default::default())?,
+            ctx.pivot_columns(specialized, Default::default())?
+        );
+        Ok(())
+    });
+}
+
+fn check_dependent_first_column(lower: &str) {
+    with_ctx(|ctx| {
+        let matrix = matrix(ctx, &[&["a-b", "1"], &[lower, "1"]]);
+        let reduction = ctx.row_reduce(matrix, Default::default())?;
+        let mut pivots = ctx
+            .matrix_cases(reduction, Default::default())?
+            .into_iter()
+            .map(|case| ctx.row_reduction_pivot_columns(case, Default::default()))
+            .collect::<Result<Vec<_>, _>>()?;
+        pivots.sort();
+        // Two branches with a nonzero first pivot and one with the
+        // zero first column. In the latter column 1 is the pivot.
+        assert_eq!(
+            pivots,
+            [
+                vec![Integer::ZERO],
+                vec![Integer::ZERO, Integer::ONE],
+                vec![Integer::ONE]
+            ],
+            "{lower}"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_reduction_excludes_nonzero_multiples_of_a_zero_pivot() {
+    check_dependent_first_column("a*c-b*c");
+}
+
+#[test]
+fn symbolic_reduction_sees_repeated_factors_written_as_powers() {
+    check_dependent_first_column("a^2-a*b");
+}
+
+#[test]
+fn symbolic_reduction_sees_a_zero_pivot_in_a_difference_of_squares() {
+    check_dependent_first_column("a^2-b^2");
+}

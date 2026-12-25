@@ -265,3 +265,111 @@ fn irreducible_quadratic_reuses_exclusion_of_its_modular_singletons() {
     let factors = [(polynomial(&[286, -1, 1]), 1), (polynomial(&companion), 1)];
     super::assert_reference_factorization(integer(1), &factors);
 }
+
+#[test]
+#[ignore = "slow: tests distinct irreducible factors of products through degree 1500"]
+fn seeded_high_degree_products_reconstruct_their_factors() {
+    let run = run();
+    let mut rng = Generator::new(0xb762_5ad1);
+    for max_degree in [521, 997, 1499] {
+        let degree = max_degree - rng.below(4) as usize;
+        // Eisenstein over Z with randomized low coefficients. Multiply by
+        // an independent random linear factor before asking for the split.
+        let mut coefficients = vec![0; degree + 1];
+        coefficients[0] = -2;
+        for _ in 0..4 {
+            coefficients[1 + rng.below(8) as usize] = 2 * (1 + rng.below(5) as i64);
+        }
+        coefficients[degree] = 1;
+        let large = polynomial(&coefficients);
+        let linear = polynomial(&[-1 - rng.below(5) as i64, 1]);
+        let input = linear.multiply(&large, &run).unwrap();
+        let got = input
+            .factor(&run.within(std::time::Duration::from_secs(12)))
+            .unwrap();
+        assert!(got.check(&input, &run).unwrap());
+        assert_eq!(got.factors, [(linear, 1), (large, 1)]);
+    }
+}
+
+#[test]
+fn nonmonic_product_with_more_than_thirty_two_linear_factors() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let factors = std::iter::once((polynomial(&[-33, 2]), 1))
+        .chain((1..=32).rev().map(|i| (polynomial(&[-i, 1]), 1)))
+        .collect::<Vec<_>>();
+    let input = factors
+        .iter()
+        .fold(polynomial(&[1]), |product, (factor, _)| {
+            product.multiply(factor, &run).unwrap()
+        });
+    assert_eq!(input.factor(&run).unwrap().factors, factors);
+}
+
+#[test]
+#[ignore = "slow: factors degree-520 products with many modular factors"]
+fn large_products_with_many_linear_factors() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut factors = (1..=519)
+        .rev()
+        .map(|i| (polynomial(&[-i, 1]), 1))
+        .collect::<Vec<_>>();
+    let product = factors
+        .iter()
+        .fold(polynomial(&[1]), |product, (factor, _)| {
+            product.multiply(factor, &run).unwrap()
+        });
+    let linear = polynomial(&[-520, 1]);
+    let input = product.multiply(&linear, &run).unwrap();
+    let budget = || run.within(std::time::Duration::from_secs(120));
+    factors.insert(0, (linear, 1));
+    let result = input.factor(&budget()).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+    factors.remove(0);
+
+    // The quadratic is irreducible, and at good primes where it stays
+    // irreducible the modular image has many leaves but is not fully split.
+    let quadratic = polynomial(&[1, 0, 2]);
+    let input = product.multiply(&quadratic, &run).unwrap();
+    factors.push((quadratic, 1));
+    let result = input.factor(&budget()).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+}
+
+fn product_with_split_reductions(degree: usize, count: i64) {
+    let _test = verin_test_support::start();
+    let run = run();
+    // Each factor is Eisenstein at 2. Many split into several modular
+    // factors in each usable reduction of the product.
+    let factors: Vec<_> = (0..count)
+        .map(|k| {
+            let mut coefficients = vec![0; degree + 1];
+            coefficients[0] = 4 * k + 2;
+            coefficients[degree] = 1;
+            (polynomial(&coefficients), 1)
+        })
+        .collect();
+    let input = factors
+        .iter()
+        .fold(polynomial(&[1]), |p, (f, _)| p.multiply(f, &run).unwrap());
+    let budget = run.within(std::time::Duration::from_secs(180));
+    let result = input.factor(&budget).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+}
+
+#[test]
+#[ignore = "slow: recombines hundreds of modular factors into irreducible cubics"]
+fn large_product_of_cubics_with_split_reductions() {
+    product_with_split_reductions(3, 180);
+}
+
+#[test]
+#[ignore = "slow: recombines hundreds of modular factors into irreducible quartics"]
+fn large_product_of_quartics_with_split_reductions() {
+    product_with_split_reductions(4, 130);
+}

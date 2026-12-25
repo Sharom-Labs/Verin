@@ -1,10 +1,13 @@
 mod assumed;
+mod binders;
+pub use binders::{ArgumentScope, BINDER_NAMES, SymbolScope};
 mod construct;
 pub use construct::CanonicalPolynomialCalls;
 mod dispatch;
 mod facts;
 mod guards;
 mod hashing;
+mod instantiate;
 mod leaves;
 mod operators;
 mod order;

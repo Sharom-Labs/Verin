@@ -10,6 +10,7 @@
 //! | none through `t⁰` (remainder `O(t^r)`, `r > 0`) | `0` |
 //! | `e > 0` | `0` (`t^e·(log t)^k → 0`) |
 //! | `e = 0`, no `log t` | `c` |
+//! | `e ≤ 0`, `c` still mentions `log t` (in a denominator) | not read here |
 //! | `e < 0`, or `e = 0` with `log t` | the modulus tends to `∞`, in the direction of the top coefficient |
 //!
 //! On a one-sided path (`t > 0`, `log t → -∞`) the direction is
@@ -25,6 +26,7 @@ use super::outcome::{Evidence, Outcome, Stop, attempt, constant_sign, is_real};
 use super::{Answer, mentions};
 use crate::series::leading::{Leading, leading_term, leading_term_beyond};
 use crate::series::point::{Place, Point, Side};
+use crate::series::requirements::provably_nonzero;
 
 /// The limit from the expansion at `place`, with the guards the expansion
 /// needs; `None` when the expansion is not available (an essential
@@ -52,6 +54,10 @@ pub(crate) fn from_expansion(
     if term.numerator > 0 {
         return Ok(Some((Outcome::Value(zero()?), found.guards)));
     }
+    if term.varies {
+        // `log(x + 1)/log(x)`: the coefficient is a limit of its own.
+        return Ok(None);
+    }
     let (top_power, top) = *term
         .by_log_power
         .last()
@@ -64,7 +70,7 @@ pub(crate) fn from_expansion(
         directed(ctx, top, top_power)?
     } else if !real_variable {
         nonzero(ctx, top)?;
-        Outcome::ComplexInfinity
+        Outcome::ComplexInfinity(None)
     } else {
         // Along the reals on both sides: only integer exponents and no
         // log t reach here as a real expansion.
@@ -133,7 +139,7 @@ pub(super) fn positive_power(ctx: &Ctx<'_>, e: Expr, place: Place) -> Result<Opt
         }
     }
     let &(log_power, coefficient) = term.by_log_power.last().expect("nonzero leading term");
-    if (term.numerator == 0 && log_power == 0) || !is_real(ctx, coefficient)? {
+    if term.varies || (term.numerator == 0 && log_power == 0) || !is_real(ctx, coefficient)? {
         return Ok(None);
     }
     let sign = constant_sign(ctx, coefficient)?;
@@ -167,13 +173,12 @@ fn directed(ctx: &Ctx<'_>, c: Expr, k: u32) -> Result<Outcome, Stop> {
         return Ok(Outcome::infinite(sign));
     }
     nonzero(ctx, c)?;
-    Ok(Outcome::ComplexInfinity)
+    Ok(Outcome::ComplexInfinity(Some(c)))
 }
 
 /// Requires `c` to be provably nonzero.
 fn nonzero(ctx: &Ctx<'_>, c: Expr) -> Result<(), Stop> {
-    let facts = ctx.facts(c)?;
-    if facts.bits.contains(verin_kernel::FactBits::NONZERO) {
+    if provably_nonzero(ctx, c)? {
         return Ok(());
     }
     match ctx.view(c)? {
@@ -181,7 +186,10 @@ fn nonzero(ctx: &Ctx<'_>, c: Expr) -> Result<(), Stop> {
         verin_kernel::NodeView::Rational(q) if q.signum() != 0 => Ok(()),
         _ => {
             // A real parameter: its sign decides (zero included).
-            constant_sign(ctx, c).map(|_| ())
+            match constant_sign(ctx, c)? {
+                0 => Err(Stop::Undecided),
+                _ => Ok(()),
+            }
         }
     }
 }
