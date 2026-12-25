@@ -87,41 +87,64 @@ fn apply_arithmetic(
     b: Expr,
     right_literal: bool,
 ) -> Result<(Expr, NodeKind), Error> {
-    /// Subtraction is adding the product with -1; division is multiplying
-    /// by the power -1.
-    use BuiltinFunction::{Add, Multiply, Power};
     // Shape and pending are carried by the same facts. Check both before
     // following the matrix and forcing paths, which must keep their order.
     // These fixed Python operators run at an unassumed API boundary.
     let (left, left_kind) = ctx.stored_facts_and_kind(a)?;
     let (right, right_kind) = ctx.stored_facts_and_kind(b)?;
-    if left.domain.shape.is_some() || right.domain.shape.is_some() {
-        let value =
-            verin::matrix_binary(ctx, operation, a, b)?.expect("a matrix operand was observed");
-        return Ok((value, ctx.node_kind(value)?));
+    let shaped = left.domain.shape.is_some() || right.domain.shape.is_some();
+    if shaped || (left.bits.0 | right.bits.0) & FactBits::HAS_PENDING != 0 {
+        return apply_shaped_or_pending(operation, ctx, a, b, shaped, right_literal);
     }
-    let forced_a = if left.bits.0 & FactBits::HAS_PENDING != 0 {
-        ctx.force_tree(a)?
-    } else {
-        a
-    };
-    let forced_b = if right.bits.0 & FactBits::HAS_PENDING != 0 {
-        ctx.force_tree(b)?
-    } else {
-        b
-    };
-    let forced = (forced_a, forced_b) != (a, b);
-    if forced && let Some(value) = verin::matrix_binary(ctx, operation, forced_a, forced_b)? {
-        return Ok((value, ctx.node_kind(value)?));
-    }
-    let (a, b) = (forced_a, forced_b);
     // An explicit rounded number is a call. For unforced leaves we
     // already have both kinds, so skip the redundant numeric lookup.
-    if (forced || matches!(left_kind, NodeKind::Call(_)) || matches!(right_kind, NodeKind::Call(_)))
+    if (matches!(left_kind, NodeKind::Call(_)) || matches!(right_kind, NodeKind::Call(_)))
         && let Some(value) = verin::rounded_binary(ctx, operation, a, b)?
     {
         return Ok((value, ctx.node_kind(value)?));
     }
+    apply_symbolic_binary(operation, ctx, a, b, right_literal)
+}
+
+// Keep the forcing and shaped-value dispatch out of the scalar path's frame.
+#[inline(never)]
+fn apply_shaped_or_pending(
+    operation: verin::Arithmetic,
+    ctx: &Ctx<'_>,
+    a: Expr,
+    b: Expr,
+    shaped: bool,
+    right_literal: bool,
+) -> Result<(Expr, NodeKind), Error> {
+    if shaped {
+        let value =
+            verin::matrix_binary(ctx, operation, a, b)?.expect("a matrix operand was observed");
+        return Ok((value, ctx.node_kind(value)?));
+    }
+    let forced_a = ctx.force_tree(a)?;
+    let forced_b = ctx.force_tree(b)?;
+    if (forced_a, forced_b) != (a, b)
+        && let Some(value) = verin::matrix_binary(ctx, operation, forced_a, forced_b)?
+    {
+        return Ok((value, ctx.node_kind(value)?));
+    }
+    if let Some(value) = verin::rounded_binary(ctx, operation, forced_a, forced_b)? {
+        return Ok((value, ctx.node_kind(value)?));
+    }
+    apply_symbolic_binary(operation, ctx, forced_a, forced_b, right_literal)
+}
+
+#[inline]
+fn apply_symbolic_binary(
+    operation: verin::Arithmetic,
+    ctx: &Ctx<'_>,
+    a: Expr,
+    b: Expr,
+    right_literal: bool,
+) -> Result<(Expr, NodeKind), Error> {
+    // Subtraction is adding the product with -1; division is multiplying
+    // by the power -1.
+    use BuiltinFunction::{Add, Multiply, Power};
     let commutative = |function| {
         // Small literal coefficients often occur on the right in Python.
         // The constructor puts scalar numbers first. Offer that order to
@@ -198,6 +221,25 @@ impl Expression {
             .binder_names(e)
             .map(|names| names.map_or(e, |(value, _)| value))
             .map_err(|error| errors::to_python(py, error))
+    }
+
+    // Leave the cached hash path with only observation and a load. Hashing
+    // an expression for the first time may require numeric conversion.
+    #[cold]
+    #[inline(never)]
+    fn compute_hash(&self, py: Python<'_>, e: Expr) -> PyResult<isize> {
+        let (number, structural) = engine::run_attached(py, &self.workspace, move |ctx| {
+            let e = verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value);
+            Ok((
+                numeric_comparison::Number::read(ctx, e)?,
+                ctx.content_hash(e),
+            ))
+        })?;
+        let numeric = number.map(|n| n.hash(py)).transpose()?.flatten();
+        let hash = numeric.unwrap_or(((structural as u64) ^ ((structural >> 64) as u64)) as isize);
+        let hash = if hash == -1 { -2 } else { hash };
+        self.hash.store(hash as u64, Ordering::Relaxed);
+        Ok(hash)
     }
 
     fn observed(&self, py: Python<'_>) -> PyResult<Expr> {
@@ -398,18 +440,7 @@ impl Expression {
         if stored != 0 {
             return Ok(stored as isize);
         }
-        let (number, structural) = engine::run_attached(py, &self.workspace, move |ctx| {
-            let e = verin::binder::names(ctx, e)?.map_or(e, |(value, _)| value);
-            Ok((
-                numeric_comparison::Number::read(ctx, e)?,
-                ctx.content_hash(e),
-            ))
-        })?;
-        let numeric = number.map(|n| n.hash(py)).transpose()?.flatten();
-        let hash = numeric.unwrap_or(((structural as u64) ^ ((structural >> 64) as u64)) as isize);
-        let hash = if hash == -1 { -2 } else { hash };
-        self.hash.store(hash as u64, Ordering::Relaxed);
-        Ok(hash)
+        self.compute_hash(py, e)
     }
 
     /// Whether the computation is still pending, without computing it.
