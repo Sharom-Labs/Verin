@@ -442,3 +442,12 @@ fn a_large_monomial_factors_with_a_small_working_set() {
     assert_eq!(result.content, integer(-3));
     assert_eq!(result.factors, vec![(sparse(1, "x"), 400000)]);
 }
+
+#[test]
+fn linear_in_one_variable_does_not_require_a_dense_projection_in_another() {
+    let _test = verin_test_support::start();
+    for text in ["x^20000 + y", "x^20001 + x*y + y", "x^2000001 + x*y + y"] {
+        let input = sparse(2, text);
+        assert_eq!(assert_factors(&input).factors, vec![(input, 1)]);
+    }
+}

@@ -473,3 +473,22 @@ fn sparse_univariate_gcd_fits_a_small_working_set() {
     let result = a.gcd(&b, &run().within_budget(None, cap)).unwrap();
     assert_eq!(result, (sparse(1, "1"), a, b));
 }
+
+#[test]
+fn sparse_remainders_recover_a_nonconstant_gcd_and_both_cofactors() {
+    let _test = verin_test_support::start();
+    let a = sparse(1, "x^2000004 - x^2000003 + x - 1");
+    let b = sparse(1, "x^3 - 1");
+    assert_eq!(assert_gcd(&a, &b).0, sparse(1, "x - 1"));
+}
+
+#[test]
+#[ignore = "slow: materializes the 100000-term quotient"]
+fn sparse_inputs_can_have_large_affordable_cofactors() {
+    let _test = verin_test_support::start();
+    for (a, b) in [("x^20000 - 1", "x - 1"), ("x^100000 - 1", "x^3 - 1")] {
+        let (g, l, _) = sparse(1, a).gcd(&sparse(1, b), &run()).unwrap();
+        assert_eq!(g, sparse(1, "x - 1"));
+        assert_eq!(l.terms().len(), if b == "x - 1" { 20000 } else { 100000 });
+    }
+}
