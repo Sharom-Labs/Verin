@@ -11,8 +11,8 @@ use crate::numbers::{small, write_fraction, write_integer, write_unsigned, write
 use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify, level};
 use crate::structure::{
-    Scratch, is_negative_term, is_reciprocal, number_sign, order_pair, order_terms, resolve,
-    split_product,
+    Scratch, is_negative_term, is_reciprocal, negative_view, number_sign, order_terms, resolve,
+    sort_key_from_view, split_product,
 };
 use crate::units;
 
@@ -95,8 +95,17 @@ fn imaginary_unit_registered(ctx: &Ctx<'_>) -> bool {
 impl<'w> Printer<'_, 'w> {
     /// Prints `e`, in parentheses if it binds more loosely than `required`.
     fn expression(&mut self, e: Expr, required: u8) -> Result<(), Error> {
-        self.scope.visit(self.ctx)?;
         let (e, view) = resolve(self.ctx, e, !self.reconstruct)?;
+        self.expression_from_view(e, view, required)
+    }
+
+    fn expression_from_view(
+        &mut self,
+        e: Expr,
+        view: NodeView<'w>,
+        required: u8,
+    ) -> Result<(), Error> {
+        self.scope.visit(self.ctx)?;
         if !self.reconstruct
             && matches!(view, NodeView::Call { .. })
             && let Some(number) = verin_rewriting::numeric_presentation::read(self.ctx, e)?
@@ -599,9 +608,23 @@ impl<'w> Printer<'_, 'w> {
 
     fn sum(&mut self, terms: &[Expr]) -> Result<(), Error> {
         if let [a, b] = terms {
-            let [first, second] = order_pair(self.ctx, *a, *b, !self.reconstruct)?;
-            self.expression(first, level::PRODUCT)?;
-            return self.signed_term(second);
+            let transparent = !self.reconstruct;
+            let (left, left_view) = resolve(self.ctx, *a, transparent)?;
+            let left_key = sort_key_from_view(self.ctx, left_view, transparent)?;
+            let (right, right_view) = resolve(self.ctx, *b, transparent)?;
+            let (left, left_view, original, right, right_view) =
+                if left_key <= sort_key_from_view(self.ctx, right_view, transparent)? {
+                    (left, left_view, *b, right, right_view)
+                } else {
+                    (right, right_view, *a, left, left_view)
+                };
+            self.expression_from_view(left, left_view, level::PRODUCT)?;
+            if negative_view(self.ctx, right_view, transparent)? {
+                self.out.push_str(" - ");
+                return self.absolute(original);
+            }
+            self.out.push_str(" + ");
+            return self.expression_from_view(right, right_view, level::PRODUCT);
         }
         let range = order_terms(self.ctx, terms, !self.reconstruct, &mut self.scratch)?;
         for index in range.clone() {

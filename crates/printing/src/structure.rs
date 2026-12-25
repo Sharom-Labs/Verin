@@ -154,6 +154,14 @@ pub(crate) fn is_negative_term(
     transparent: bool,
 ) -> Result<bool, Error> {
     let (_, view) = resolve(ctx, term, transparent)?;
+    negative_view(ctx, view, transparent)
+}
+
+pub(crate) fn negative_view(
+    ctx: &Ctx<'_>,
+    view: NodeView<'_>,
+    transparent: bool,
+) -> Result<bool, Error> {
     if let Some(sign) = number_sign(&view) {
         return Ok(sign);
     }
@@ -194,24 +202,17 @@ pub(crate) fn order_terms(
     Ok(start..scratch.terms.len())
 }
 
-/// Order a binary sum without reserving scratch space. As with the
-/// stable sort, equal keys keep canonical order.
-pub(crate) fn order_pair(
-    ctx: &Ctx<'_>,
-    a: Expr,
-    b: Expr,
-    transparent: bool,
-) -> Result<[Expr; 2], Error> {
-    if sort_key(ctx, a, transparent)? <= sort_key(ctx, b, transparent)? {
-        Ok([a, b])
-    } else {
-        Ok([b, a])
-    }
-}
-
 /// Smaller prints first.
 fn sort_key(ctx: &Ctx<'_>, term: Expr, transparent: bool) -> Result<i64, Error> {
     let (_, view) = resolve(ctx, term, transparent)?;
+    sort_key_from_view(ctx, view, transparent)
+}
+
+pub(crate) fn sort_key_from_view(
+    ctx: &Ctx<'_>,
+    view: NodeView<'_>,
+    transparent: bool,
+) -> Result<i64, Error> {
     if number_sign(&view).is_some() {
         return Ok(i64::MAX);
     }
