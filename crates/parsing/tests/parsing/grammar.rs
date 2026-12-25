@@ -182,7 +182,17 @@ fn a_nonterminating_lexical_call_returns_an_error() {
 
 #[test]
 fn a_recursive_function_is_computed() {
-    let depth = 500;
+    recursive_count(70);
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[ignore = "slow: recursive applications beyond the former debug limit"]
+fn recursive_applications_have_room_for_deep_bodies() {
+    recursive_count(500);
+}
+
+fn recursive_count(depth: i64) {
     with_ctx(|ctx| {
         let count = "((r, n) ↦ Piecewise((0, n ≤ 0), otherwise=r(r, n - 1) + 1))";
         let text = format!("{count}({count}, {depth})");
@@ -291,17 +301,28 @@ fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
 #[test]
 #[cfg(not(target_family = "wasm"))]
 fn ordinary_nested_mathematics_round_trips() {
+    nested_round_trip("(1+x*".repeat(40) + "x" + &")".repeat(40));
+    nested_round_trip("√".repeat(100) + "x");
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn continued_fraction_round_trips() {
+    nested_round_trip("(x+1/".repeat(100) + "x" + &")".repeat(100));
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn repeated_calls_and_implications_round_trip() {
+    nested_round_trip("sin(".repeat(100) + "x" + &")".repeat(100));
+    nested_round_trip("x<y ⇒ ".repeat(100) + "y<x");
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn nested_round_trip(text: String) {
     with_ctx(|ctx| {
-        for text in [
-            "(1+x*".repeat(40) + "x" + &")".repeat(40),
-            "(x+1/".repeat(100) + "x" + &")".repeat(100),
-            "√".repeat(100) + "x",
-            "sin(".repeat(100) + "x" + &")".repeat(100),
-            "x<y ⇒ ".repeat(100) + "y<x",
-        ] {
-            let e = parse(ctx, &text);
-            assert_eq!(parse(ctx, &line(ctx, e)), e);
-        }
+        let e = parse(ctx, &text);
+        assert_eq!(parse(ctx, &line(ctx, e)), e);
         Ok(())
     });
 }

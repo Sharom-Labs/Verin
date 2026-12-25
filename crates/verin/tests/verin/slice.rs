@@ -252,7 +252,7 @@ fn a_stopped_search_can_publish_its_best_valid_expression() -> Result<(), Error>
                 InterruptKind::MemoryLimit { .. } | InterruptKind::EngineMemoryLimit { .. } => {
                     IncompleteLimit::Memory
                 }
-                InterruptKind::Cancelled => return Err(stop.into()),
+                InterruptKind::StackLimit | InterruptKind::Cancelled => return Err(stop.into()),
             };
             limited
                 .incomplete_best("test.best", *value, limit)

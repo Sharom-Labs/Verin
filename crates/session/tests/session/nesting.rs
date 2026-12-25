@@ -69,6 +69,57 @@ pub fn probe(op: &str, shape: &str, n: usize) -> Result<(), Error> {
                 "print" => {
                     black_box(c.to_text(e, Default::default())?);
                 }
+                "latex" | "pretty" | "code" => {
+                    let form = ToTextForm::from_name(op).unwrap();
+                    black_box(c.to_text(
+                        e,
+                        ToTextOptions {
+                            form: Some(form),
+                            ..Default::default()
+                        },
+                    )?);
+                }
+                "count" => {
+                    c.operation_count(e, Default::default())?;
+                }
+                "assume" => {
+                    let positive =
+                        c.construct_builtin(B::Greater, &[x, c.integer(Integer::ZERO)?])?;
+                    c.assume(e, positive, Default::default())?;
+                }
+                "replace" => {
+                    c.replace_matching(
+                        e,
+                        &[x],
+                        ReplaceMatchingOptions {
+                            becomes: Some(y),
+                            ..Default::default()
+                        },
+                    )?;
+                }
+                "series" => {
+                    c.series_expansion(
+                        e,
+                        x,
+                        SeriesExpansionOptions {
+                            up_to: Some(c.integer(Integer::ONE)?),
+                            ..Default::default()
+                        },
+                    )?;
+                }
+                "limit" => {
+                    c.limit(
+                        e,
+                        x,
+                        LimitOptions {
+                            to: Some(c.integer(Integer::ZERO)?),
+                            ..Default::default()
+                        },
+                    )?;
+                }
+                "solve" => {
+                    c.solve(e, &[x], Default::default())?;
+                }
                 "compare" => {
                     let _ = black_box(c.compare(e, second));
                 }
@@ -85,7 +136,7 @@ pub fn probe(op: &str, shape: &str, n: usize) -> Result<(), Error> {
                     c.derivative(e, x, Default::default())?;
                 }
                 "expand" => {
-                    c.expand(e, Default::default())?;
+                    c.force(c.expand(e, Default::default())?)?;
                 }
                 "factor" => {
                     c.factor(e, Default::default())?;
