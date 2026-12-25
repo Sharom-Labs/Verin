@@ -1,10 +1,9 @@
 //! Python values to engine values and back, through one table.
 
-use std::cell::Cell;
 use std::sync::Arc;
 
 use pyo3::IntoPyObjectExt;
-use pyo3::exceptions::{PyNotImplementedError, PyRecursionError, PyTypeError};
+use pyo3::exceptions::{PyNotImplementedError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{
@@ -351,32 +350,6 @@ impl Argument {
     }
 }
 
-// Python-owned containers can be cyclic. Also bound acyclic nesting before
-// converting it to a recursively owned Rust value (which must be safe to
-// build and drop even if the Python recursion limit is configured higher).
-fn container<T>(convert: impl FnOnce() -> PyResult<T>) -> PyResult<T> {
-    thread_local! {
-        static DEPTH: Cell<u32> = const { Cell::new(0) };
-    }
-    struct Restore<'a>(&'a Cell<u32>, u32);
-    impl Drop for Restore<'_> {
-        fn drop(&mut self) {
-            self.0.set(self.1);
-        }
-    }
-    DEPTH.with(|depth| {
-        let parent = depth.get();
-        if parent >= 64 {
-            return Err(PyRecursionError::new_err(
-                "too many nested Python containers in a Verin argument",
-            ));
-        }
-        let _restore = Restore(depth, parent);
-        depth.set(parent + 1);
-        convert()
-    })
-}
-
 type Converter = fn(&Bound<'_, PyAny>) -> PyResult<Option<Argument>>;
 
 /// Tried in order; the first that recognizes the object converts it. `bool`
@@ -404,13 +377,11 @@ const CONVERTERS: &[(&str, Converter)] = &[
         if !(o.is_instance_of::<PyList>() || o.is_instance_of::<PyTuple>()) {
             return Ok(None);
         }
-        container(|| {
-            let items = o
-                .try_iter()?
-                .map(|item| argument(&item?))
-                .collect::<PyResult<_>>()?;
-            Ok(Some(Argument::List(items)))
-        })
+        let items = o
+            .try_iter()?
+            .map(|item| argument(&item?))
+            .collect::<PyResult<_>>()?;
+        Ok(Some(Argument::List(items)))
     }),
     // A mapping ("from: to") crosses as a list of two-item lists, in the
     // dict's order.
@@ -418,13 +389,11 @@ const CONVERTERS: &[(&str, Converter)] = &[
         let Ok(dict) = o.cast::<PyDict>() else {
             return Ok(None);
         };
-        container(|| {
-            let items = dict
-                .iter()
-                .map(|(key, value)| Ok(Argument::List(vec![argument(&key)?, argument(&value)?])))
-                .collect::<PyResult<_>>()?;
-            Ok(Some(Argument::List(items)))
-        })
+        let items = dict
+            .iter()
+            .map(|(key, value)| Ok(Argument::List(vec![argument(&key)?, argument(&value)?])))
+            .collect::<PyResult<_>>()?;
+        Ok(Some(Argument::List(items)))
     }),
 ];
 

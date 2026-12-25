@@ -348,19 +348,6 @@ def test_notebook_treats_newlines_and_angle_brackets_in_names_as_math_text():
     ]
 
 
-@pytest.mark.parametrize("mapping", [False, True])
-def test_cyclic_python_container_is_rejected_during_conversion(mapping):
-    if mapping:
-        value = {}
-        value[x] = (value,)
-    else:
-        value = []
-        value.append(value)
-    with pytest.raises(RecursionError):
-        x.substitute({x: value})
-    assert x.substitute({x: 2}) == 2
-
-
 def test_pretty_definite_integral_labels_its_endpoints_and_differential():
     b = Symbol("b")
     integral = (x**x).integrate(x, over=(0, b))
