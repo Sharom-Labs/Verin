@@ -7,7 +7,6 @@ import pytest
 
 from verin import (
     Integer,
-
     NameConflict,
     Reals,
     SavedWork,
@@ -189,9 +188,31 @@ def test_pickle_loads_a_deferred_expression_into_the_current_workspace(protocol)
 
 def test_deep_container_is_refused_before_writing(tmp_path):
     value = Integer(1)
-    for _ in range(100):
+    for _ in range(257):
         value = [value]
     path = tmp_path / "nested.verin"
     with pytest.raises(TypeError, match="nest too deeply"):
         save(path, nested=value)
     assert not path.exists()
+
+
+def test_saved_lists_at_the_original_depth_limit_round_trip(tmp_path):
+    value = Integer(7)
+    for _ in range(256):
+        value = [value]
+    path = tmp_path / "deep.verin"
+    save(path, deep=value)
+    restored = load(path, merge=True)["deep"]
+    for _ in range(256):
+        (restored,) = restored
+    assert restored == Integer(7)
+
+
+def test_a_cyclic_container_does_not_replace_saved_work(tmp_path):
+    path = tmp_path / "cycle.verin"
+    save(path, original=Integer(7))
+    loop = []
+    loop.append(loop)
+    with pytest.raises(TypeError, match="nest too deeply"):
+        save(path, cycle=loop)
+    assert load(path, merge=True)["original"] == Integer(7)

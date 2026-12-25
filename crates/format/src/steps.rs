@@ -217,7 +217,7 @@ fn read_construction(
 
 // Lists are owned trees, unlike expression handles. Bound both directions
 // so a successful read is also safe to clone and drop on a worker.
-const VALUE_DEPTH: usize = 64;
+const VALUE_DEPTH: usize = verin_kernel::MAX_CONTAINER_DEPTH;
 
 pub(super) fn write_value(
     ctx: &Ctx<'_>,
@@ -235,7 +235,7 @@ fn write_nested(
     value: &Value,
     depth: usize,
 ) -> Result<(), Error> {
-    if depth > VALUE_DEPTH {
+    if depth > VALUE_DEPTH || (depth == VALUE_DEPTH && matches!(value, Value::List(_))) {
         return Err(invalid("value nesting exceeds the supported list depth"));
     }
     match value {
@@ -294,16 +294,17 @@ pub(super) fn read_value(
     read_nested(ctx, reader, input, 0)
 }
 
-fn read_nested(
+pub(super) fn read_nested(
     ctx: &Ctx<'_>,
     reader: &ExpressionReader,
     input: &mut Decoder<'_>,
     depth: usize,
 ) -> Result<Value, Error> {
-    if depth > VALUE_DEPTH {
+    let tag = input.byte()?;
+    if depth > VALUE_DEPTH || (depth == VALUE_DEPTH && tag == 5) {
         return Err(invalid("value nesting exceeds the supported list depth"));
     }
-    Ok(match input.byte()? {
+    Ok(match tag {
         0 => Value::Expr(reader.expression(input)?),
         1 => match input.byte()? {
             0 => Value::Bool(false),

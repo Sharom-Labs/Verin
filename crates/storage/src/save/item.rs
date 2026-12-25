@@ -21,7 +21,7 @@ impl SavedItem {
     }
 
     fn force_nested(&self, ctx: &Ctx<'_>, depth: usize) -> Result<SavedItem, Error> {
-        if depth > super::format::DEPTH_LIMIT {
+        if depth >= super::format::DEPTH_LIMIT && !matches!(self, SavedItem::Value(_)) {
             return Err(crate::invalid(
                 "containers in this save file nest too deeply",
             ));
@@ -52,7 +52,7 @@ impl SavedItem {
 }
 
 fn forced_value(ctx: &Ctx<'_>, value: &Value, depth: usize) -> Result<Value, Error> {
-    if depth > super::format::DEPTH_LIMIT {
+    if depth >= super::format::DEPTH_LIMIT && matches!(value, Value::List(_)) {
         return Err(crate::invalid(
             "value nesting exceeds the supported list depth",
         ));

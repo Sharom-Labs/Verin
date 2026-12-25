@@ -300,7 +300,7 @@ fn saved_values_cannot_hide_unbounded_lists_inside_one_item() {
 fn saving_rejects_a_container_too_deep_to_reload() {
     in_workspace(|ctx| {
         let mut item = SavedItem::Value(Value::Nothing);
-        for _ in 0..100 {
+        for _ in 0..257 {
             item = SavedItem::Tuple(vec![item]);
         }
         let error = save(ctx, &[("tree".into(), item)], &options(&FakeClock::new())).unwrap_err();

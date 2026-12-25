@@ -140,14 +140,15 @@ pub(crate) fn read<'b>(ctx: &Ctx<'_>, bytes: &'b [u8]) -> Result<Contents<'b>, E
 
 /// Containers nest at most this deep, so damaged input cannot exhaust the
 /// stack.
-pub(super) const DEPTH_LIMIT: usize = 64;
+pub(super) const DEPTH_LIMIT: usize = verin_kernel::MAX_CONTAINER_DEPTH;
 
 fn read_item(
     ctx: &Ctx<'_>,
     reader: &mut ValueReader<'_>,
     depth: usize,
 ) -> Result<SavedItem, Error> {
-    if depth > DEPTH_LIMIT {
+    let tag = reader.byte()?;
+    if depth > DEPTH_LIMIT || (depth == DEPTH_LIMIT && tag != 0) {
         return Err(invalid("containers in this save file nest too deeply"));
     }
     let items = |reader: &mut ValueReader<'_>| -> Result<Vec<SavedItem>, Error> {
@@ -156,8 +157,8 @@ fn read_item(
             .map(|_| read_item(ctx, reader, depth + 1))
             .collect()
     };
-    Ok(match reader.byte()? {
-        0 => SavedItem::Value(reader.value(ctx)?),
+    Ok(match tag {
+        0 => SavedItem::Value(reader.nested_value(ctx, depth)?),
         1 => SavedItem::List(items(reader)?),
         2 => SavedItem::Tuple(items(reader)?),
         3 => {

@@ -214,7 +214,22 @@ static void generic_pattern_match(verin_context* ctx) {
     verin_value_free(match);
 }
 
+static void nested_list_limit(void) {
+    verin_value *item = verin_value_new_integer(42);
+    for (int i = 0; i < 256; ++i) {
+        verin_value *list = NULL;
+        CHECK(verin_value_new_list((const verin_value*[]){item}, 1, &list) == VERIN_OK);
+        verin_value_free(item);
+        item = list;
+    }
+    verin_value *result = item;
+    CHECK(verin_value_new_list((const verin_value*[]){item}, 1, &result) == VERIN_USAGE_ERROR);
+    CHECK(result == NULL);
+    verin_value_free(item);
+}
+
 int main(void) {
+    nested_list_limit();
     CHECK(verin_abi_version() == VERIN_ABI_VERSION);
     CHECK(strlen(verin_version()) > 0);
     verin_use_cache(false);

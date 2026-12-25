@@ -346,3 +346,21 @@ def test_deep_input_on_a_worker_raises_and_releases_its_workspace():
 
     with ThreadPoolExecutor(max_workers=1) as worker:
         worker.submit(exercise).result()
+
+
+def test_cyclic_or_too_deep_arguments_are_rejected_before_dispatch():
+    from verin import Matrix, Symbol
+
+    items = []
+    items.append(items)
+    with pytest.raises(TypeError, match="nest too deeply"):
+        Matrix(items)
+    mapping = {}
+    mapping[1] = mapping
+    with pytest.raises(TypeError, match="nest too deeply"):
+        Symbol("x").substitute(mapping)
+    nested = 1
+    for _ in range(257):
+        nested = [nested]
+    with pytest.raises(TypeError, match="nest too deeply"):
+        Matrix(nested)
