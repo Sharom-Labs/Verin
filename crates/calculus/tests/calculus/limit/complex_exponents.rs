@@ -37,3 +37,27 @@ fn an_exponent_that_leaves_the_real_line_is_undecided() {
         assert!(got.starts_with("limit("), "{input}: {got}");
     }
 }
+
+/// `complex_infinity` from one side may agree with `∞` from the other: for
+/// `z = 0` this is `2·cosh(1/x)`.
+#[test]
+fn an_unknown_direction_does_not_disprove_a_limit() {
+    let symbols = [("x", "Reals"), ("z", "Complexes")];
+    let got = limit_declared(&symbols, "exp(z + 1/x) + exp(-1/x)", "0", BOTH);
+    assert!(got.starts_with("limit("), "{got}");
+}
+
+#[test]
+fn a_direction_off_the_real_line_disproves_a_limit() {
+    let got = limit_declared(&[("x", "Reals")], "exp(4*I + 1/x) + exp(-1/x)", "0", BOTH);
+    assert!(got.starts_with("no_limit("), "{got}");
+}
+
+/// The exponent is real because `1/x` stays inside `(-1, 1)`.
+#[test]
+fn exponents_with_inverse_functions_are_real_on_a_tail() {
+    wrong(&[
+        ("exp(x^2*arcsin(1/x))", "infinity", BOTH, "∞"),
+        ("exp(-x*arccos(1/x))", "infinity", BOTH, "0"),
+    ]);
+}

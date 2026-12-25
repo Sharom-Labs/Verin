@@ -8,9 +8,10 @@
 //! its own leading coefficient is, and in the end where a constant is: one
 //! with a parameter in it becomes a condition of the answer.
 
-use verin_kernel::{BuiltinFunction, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
 use super::{DEPTH, Gruntz, Lead};
+use crate::derivative::named::Named;
 use crate::limit::conditions::{is_nonzero, symbol_in};
 use crate::limit::outcome::{Outcome, Stop, attempt, is_real, soften};
 use crate::series::branches::off_cut_value;
@@ -51,6 +52,12 @@ impl Gruntz<'_, '_> {
         };
         let sum =
             function == BuiltinFunction::Add.id() || function == BuiltinFunction::Multiply.id();
+        if let &[u] = arguments
+            && let Some(head) = self.named.of(ctx, function)
+            && let Some(real) = self.real_on_interval(head, u)?
+        {
+            return Ok(real);
+        }
         // The call at symbols with the arguments' signs: its facts say
         // whether real arguments of these signs give a real value.
         let mut symbols = Vec::with_capacity(arguments.len());
@@ -79,6 +86,31 @@ impl Gruntz<'_, '_> {
             Some(call) => is_real(ctx, call)?,
             None => false,
         })
+    }
+
+    /// Whether `head(u)` is real because `u` stays in the interval where it
+    /// is: `(-1, 1)`, or `(1, ∞)` for `arcosh`. `None` for other heads.
+    fn real_on_interval(&mut self, head: Named, u: Expr) -> Result<Option<bool>, Stop> {
+        let ctx = self.ctx;
+        let one = ctx.integer(Integer::ONE)?;
+        let minus_one = ctx.integer(Integer::from_i64(-1))?;
+        let positive = match head {
+            Named::Arcsin | Named::Arccos | Named::Artanh => {
+                let negative = ctx.multiply(minus_one, u)?;
+                vec![ctx.add(one, u)?, ctx.add(one, negative)?]
+            }
+            Named::Arcosh => vec![ctx.add(u, minus_one)?],
+            _ => return Ok(None),
+        };
+        if !self.eventually_real(u)? {
+            return Ok(Some(false));
+        }
+        for e in positive {
+            if soften(self.sign(e))? != Some(1) {
+                return Ok(Some(false));
+            }
+        }
+        Ok(Some(true))
     }
 
     /// `g` as a real part and a constant added to it, if any:
@@ -175,7 +207,7 @@ impl Gruntz<'_, '_> {
                     Some(
                         Outcome::PositiveInfinity
                         | Outcome::NegativeInfinity
-                        | Outcome::ComplexInfinity,
+                        | Outcome::ComplexInfinity(_),
                     ) => return Ok(()),
                     Some(Outcome::Value(c)) if matches!(ctx.view(c)?, NodeView::Integer(n) if n.is_zero()) =>
                     {
@@ -212,7 +244,7 @@ impl Gruntz<'_, '_> {
                         Outcome::Value(c) if !self.mentions(c)? => self.eventually_nonzero(c),
                         Outcome::PositiveInfinity
                         | Outcome::NegativeInfinity
-                        | Outcome::ComplexInfinity => Ok(()),
+                        | Outcome::ComplexInfinity(_) => Ok(()),
                         _ => Err(Stop::Undecided),
                     };
                 }
@@ -302,7 +334,7 @@ impl Gruntz<'_, '_> {
             && !is_real(self.ctx, c)?
             && is_nonzero(self.ctx, c)? == Some(true)
         {
-            return Ok(Outcome::ComplexInfinity);
+            return Ok(Outcome::ComplexInfinity(Some(c)));
         }
         Err(Stop::Undecided)
     }

@@ -15,7 +15,7 @@ use super::{Answer, Problem, enclosure, exponentials, gruntz, mentions, path_to}
 use crate::series::branches::off_cut_value;
 use crate::series::leading::{Leading, leading_term_beyond};
 use crate::series::point::{Place, Point, Side};
-use crate::series::requirements::{Defined, nonzero_argument, not_zero};
+use crate::series::requirements::{Defined, nonzero_argument, not_zero, provably_nonzero};
 
 /// `answer` with only the conditions that say something.
 pub(super) fn settle(ctx: &Ctx<'_>, mut answer: Answer) -> Result<Answer, Stop> {
@@ -54,10 +54,10 @@ pub(super) fn settle(ctx: &Ctx<'_>, mut answer: Answer) -> Result<Answer, Stop> 
 /// Whether `u` is nonzero: `Some(false)` also when it is zero, as far as
 /// can be told, for every value of its symbols.
 pub(crate) fn is_nonzero(ctx: &Ctx<'_>, u: Expr) -> Result<Option<bool>, Stop> {
-    let bits = ctx.facts(u)?.bits;
-    if bits.contains(FactBits::NONZERO) {
+    if provably_nonzero(ctx, u)? {
         return Ok(Some(true));
     }
+    let bits = ctx.facts(u)?.bits;
     if bits.contains(FactBits::ZERO) {
         return Ok(Some(false));
     }

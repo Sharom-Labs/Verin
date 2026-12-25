@@ -72,3 +72,32 @@ fn a_guard_that_fails_arbitrarily_far_out_is_undecided() {
 fn the_argument_of_a_logarithm() {
     holds_off_zero("log(s^2 + x)/log(x)", "0", LimitSide::Right, "0");
 }
+
+#[test]
+fn a_nonzero_complex_constant_needs_no_condition() {
+    for input in [
+        "1/((1 + I)*x + 1)",
+        "1/((sqrt(2) + I)*x + 1)",
+        "1/((exp(I) - 1)*x + 1)",
+        "1/((1 + I)*exp(x) + 1)",
+    ] {
+        let got = with_parameter(input, "infinity", LimitSide::Both);
+        assert_eq!(got, "0", "{input}");
+    }
+}
+
+/// A coefficient that is zero can't be a condition.
+#[test]
+fn a_complex_constant_that_is_zero_in_disguise_is_undecided() {
+    let input = "1/((exp(I) - cos(1) - I*sin(1))*x + 1)";
+    let got = with_parameter(input, "infinity", LimitSide::Both);
+    assert!(got.starts_with("limit("), "{got}");
+}
+
+/// The guard `exp(s·x) - 1 ≠ 0` holds near `∞` for each sign of `s`.
+#[test]
+fn a_guard_that_needs_the_sign_of_a_parameter_splits() {
+    let input = "x*(exp(s*x) - 1)/(exp(s*x) - 1)";
+    let got = with_parameter(input, "infinity", LimitSide::Both);
+    assert_eq!(got, "Piecewise((∞, s > 0 ∨ s < 0))");
+}

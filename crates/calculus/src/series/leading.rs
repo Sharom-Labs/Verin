@@ -132,7 +132,7 @@ pub(crate) fn leading_term_beyond(
 }
 
 /// `c` as `Σ c_k·(log t)^k`, the coefficients built as expressions.
-pub(super) fn split_by_log(
+fn split_by_log(
     expander: &Expander<'_, '_>,
     c: &Coefficient,
     log_atom: Expr,

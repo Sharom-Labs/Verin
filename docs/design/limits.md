@@ -79,7 +79,10 @@ The imaginary part may diverge too: `log(x)·exp(-x)` at `-∞` is
 `(log|x| + πⅈ)·exp(|x|)`, whose limit is `∞`. For real values this is the
 usual meaning. `complex_infinity` claims only that the modulus tends to
 infinity: `exp(x + 4ⅈ)` has the direction `exp(4ⅈ)`. It is also the answer
-where the direction is not known to be real.
+where the direction is not known to be real, so it does not contradict `±∞`
+from the other side: `exp(z + 1/x) + exp(-1/x)` at `0` is undecided (for
+`z = 0` the limit is `∞`), and `no_limit` needs a direction that is proved
+not to be real, by an enclosure of its imaginary part.
 
 ## Methods
 

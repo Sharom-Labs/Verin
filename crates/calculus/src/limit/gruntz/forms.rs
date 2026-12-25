@@ -44,10 +44,17 @@ impl Gruntz<'_, '_> {
                     | Named::Arsinh
                     | Named::Arcosh
                     | Named::Artanh
+                    | Named::GammaFunction
+                    | Named::LogGamma
             )
         })?;
+        let gamma = |head: Named| matches!(head, Named::GammaFunction | Named::LogGamma);
+        let gammas = calls.iter().filter(|&&(_, head, _)| gamma(head)).count();
         let mut replacements: Vec<(Expr, Expr)> = Vec::with_capacity(calls.len());
         for (call, head, u) in calls {
+            if gamma(head) {
+                continue;
+            }
             let real = is_real(ctx, u)?;
             let u = if replacements.is_empty() {
                 u
@@ -63,6 +70,9 @@ impl Gruntz<'_, '_> {
         } else {
             substitute_exact(ctx, e, &replacements)?
         };
+        if gammas < 2 {
+            return Ok(written);
+        }
         self.shifted_gammas(written)
     }
 

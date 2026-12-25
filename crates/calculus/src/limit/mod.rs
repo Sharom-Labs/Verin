@@ -157,6 +157,9 @@ fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer
         (Outcome::NoLimit(evidence), _) | (_, Outcome::NoLimit(evidence)) => {
             Outcome::NoLimit(evidence.clone())
         }
+        (Outcome::ComplexInfinity(_), Outcome::ComplexInfinity(_)) if problem.real_variable => {
+            Outcome::ComplexInfinity(None)
+        }
         (l, r) if l == r && problem.real_variable => l.clone(),
         (l, r) => {
             if !differ(ctx, l, r)? {
@@ -191,6 +194,15 @@ fn differ(ctx: &Ctx<'_>, a: &Outcome, b: &Outcome) -> Result<bool, Stop> {
                 || matches!(ctx.view(difference)?, NodeView::Rational(q) if q.signum() != 0)
         }
         (Outcome::Value(_), _) | (_, Outcome::Value(_)) => true,
+        // `complex_infinity` says nothing of the direction, so it can agree
+        // with `±∞` unless the direction is known not to be real.
+        (Outcome::ComplexInfinity(_), Outcome::ComplexInfinity(_)) => false,
+        (Outcome::ComplexInfinity(direction), _) | (_, Outcome::ComplexInfinity(direction)) => {
+            match direction {
+                Some(c) => enclosure::off_real_line(ctx, *c)?,
+                None => false,
+            }
+        }
         (p, q) => p != q,
     })
 }

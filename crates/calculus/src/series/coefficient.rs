@@ -89,6 +89,20 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         let Coefficient::Symbolic(s) = c else {
             return Ok(());
         };
+        if let [(monomial, _)] = s.terms.as_slice() {
+            let mut known = true;
+            for &(atom, _) in monomial {
+                known = known
+                    && self
+                        .ctx
+                        .facts(atom)?
+                        .bits
+                        .contains(verin_kernel::FactBits::NONZERO);
+            }
+            if known {
+                return Ok(());
+            }
+        }
         let first = &s.terms[0].1;
         let divisor = if *first == Rational::ONE {
             Symbolic::clone(s)

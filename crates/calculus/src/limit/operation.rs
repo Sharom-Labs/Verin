@@ -138,6 +138,10 @@ fn decide(
             match found {
                 Ok(Some(conditions)) => near.extend(conditions),
                 Err(Stop::Error(error)) if super::outcome::is_fatal(&error) => return Err(error),
+                Err(Stop::NeedsSign(parameter)) if depth < SPLIT_DEPTH => {
+                    cites.push("Verin.Rules.limitCases");
+                    return split(ctx, e, to, problem, parameter, depth, cites);
+                }
                 _ => {
                     let unevaluated = unevaluated(ctx, e, to, problem)?;
                     return crate::derivative::guard(ctx, unevaluated, &kept);

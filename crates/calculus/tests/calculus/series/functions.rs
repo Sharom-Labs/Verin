@@ -1,6 +1,7 @@
 //! Expansions of the elementary functions, against coefficients known
 //! independently (standard tables, and products of known series).
 
+use crate::engine::*;
 use crate::support::with_ctx;
 
 use super::assert_terms;
@@ -156,7 +157,7 @@ fn symbolic_coefficients() {
 #[test]
 fn a_parameter_divided_by_stays_nonzero() {
     with_ctx(|ctx| {
-        let both = crate::engine::SeriesExpansionSide::Both;
+        let both = SeriesExpansionSide::Both;
         let short = super::series(ctx, "1/(a*x + 1)", "infinity", "0", both)?;
         assert_eq!(crate::support::text(ctx, short), "O(1/x, x → ∞)  (a ≠ 0)");
         let stated = super::series(ctx, "1/(a*x + 1)", "infinity", "1", both)?;
@@ -164,6 +165,57 @@ fn a_parameter_divided_by_stays_nonzero() {
             crate::support::text(ctx, stated),
             "1/(a·x) + O(1/x², x → ∞)"
         );
+        Ok(())
+    });
+}
+
+/// `1/(a·x)` states `a ≠ 0`; what is computed from it keeps saying so where
+/// that term is gone.
+#[test]
+fn a_condition_survives_the_term_that_states_it() {
+    with_ctx(|ctx| {
+        let both = SeriesExpansionSide::Both;
+        let one = super::series(ctx, "1/(a*x + 1)", "infinity", "1", both)?;
+        let other = super::series(ctx, "-1/(a*x + 2)", "infinity", "1", both)?;
+        let text = |e| crate::support::text(ctx, e);
+        assert_eq!(text(one), "1/(a·x) + O(1/x², x → ∞)");
+        let sum = ctx.series_add(one, other, Default::default())?;
+        assert_eq!(text(sum), "O(1/x², x → ∞)  (a ≠ 0)");
+        assert_eq!(
+            text(ctx.big_o(one, Default::default())?),
+            "O(1/x², x → ∞)  (a ≠ 0)"
+        );
+        let unit = crate::support::parse(ctx, "1");
+        assert_eq!(
+            text(ctx.coefficient_of(one, unit, Default::default())?),
+            "0  (a ≠ 0)"
+        );
+        let first = crate::support::parse(ctx, "1/x");
+        assert_eq!(
+            text(ctx.coefficient_of(one, first, Default::default())?),
+            "1/a"
+        );
+        Ok(())
+    });
+}
+
+/// A polynomial in logarithms that is not zero has no zeros near the point.
+#[test]
+fn divisors_in_logarithms() {
+    with_ctx(|ctx| {
+        let right = SeriesExpansionSide::Right;
+        for (input, terms) in [
+            ("1/(1 + 1/log(x))", "1/(1 + 1/log(x))"),
+            ("1/log(log(x))", "1/log(log(x))"),
+        ] {
+            let result = super::series(ctx, input, "0", "1", right)?;
+            let got = ctx.without_big_o(result, Default::default())?;
+            let expected = crate::support::parse(ctx, terms);
+            assert_eq!(
+                crate::support::text(ctx, got),
+                crate::support::text(ctx, expected)
+            );
+        }
         Ok(())
     });
 }

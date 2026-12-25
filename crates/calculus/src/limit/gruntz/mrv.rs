@@ -171,7 +171,7 @@ impl Gruntz<'_, '_> {
         let minus_one = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
         let ratio = ctx.multiply(numerator, ctx.power(denominator, minus_one)?)?;
         Ok(match self.limit(ratio)? {
-            Outcome::PositiveInfinity | Outcome::NegativeInfinity | Outcome::ComplexInfinity => {
+            Outcome::PositiveInfinity | Outcome::NegativeInfinity | Outcome::ComplexInfinity(_) => {
                 Comparison::Faster
             }
             Outcome::Value(c) => {
@@ -219,6 +219,8 @@ impl Gruntz<'_, '_> {
         else {
             return Ok(None);
         };
+        // The guards need no `accept` here: `lim h`, taken before for the
+        // same `h`, recorded them.
         let crate::series::leading::Leading::Term(term) = found.leading else {
             return Ok(None);
         };

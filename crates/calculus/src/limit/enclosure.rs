@@ -1,5 +1,6 @@
 //! The sign of a real constant from guaranteed enclosures: `log(5) - log(3)`
-//! or `1 - log(3)/log(5)`, which no fact gives. The functions' own
+//! or `1 - log(3)/log(5)`, which no fact gives, and whether a complex one
+//! (`exp(ⅈ) - 1`) is nonzero. The functions' own
 //! enclosure hooks (the registry property `"enclosure"`, a precision and
 //! one complex box per argument as eight integers in, one box out) evaluate
 //! calls; sums, products, and powers are ball arithmetic. A sign is reported
@@ -39,14 +40,40 @@ pub(crate) fn enclosed_sign(ctx: &Ctx<'_>, c: Expr) -> Result<Option<i8>, Error>
     Ok(None)
 }
 
-/// Whether the enclosure of the real constant `c` contains zero at a
-/// precision where a constant that is not zero is expected to differ from
-/// it; `None` when `c` can't be evaluated.
+/// Whether the constant `c`, real or complex, is nonzero because the
+/// enclosure of its real or its imaginary part excludes zero.
+pub(crate) fn excludes_zero(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
+    for precision in PRECISIONS {
+        match (Balls { ctx, precision }).complex(c)? {
+            Some(parts) if parts.iter().any(|part| !part.contains_zero()) => return Ok(true),
+            Some(_) => {}
+            None => return Ok(false),
+        }
+    }
+    Ok(false)
+}
+
+/// Whether the constant `c` is not real because the enclosure of its
+/// imaginary part excludes zero.
+pub(crate) fn off_real_line(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
+    for precision in PRECISIONS {
+        match (Balls { ctx, precision }).complex(c)? {
+            Some([_, imaginary]) if !imaginary.contains_zero() => return Ok(true),
+            Some(_) => {}
+            None => return Ok(false),
+        }
+    }
+    Ok(false)
+}
+
+/// Whether the enclosure of the constant `c` contains zero at a precision
+/// where a constant that is not zero is expected to differ from it; `None`
+/// when `c` can't be evaluated.
 pub(crate) fn contains_zero(ctx: &Ctx<'_>, c: Expr) -> Result<Option<bool>, Error> {
     let precision = PRECISIONS[1];
     Ok(Balls { ctx, precision }
-        .of(c)?
-        .map(|ball| ball.contains_zero()))
+        .complex(c)?
+        .map(|parts| parts.iter().all(Ball::contains_zero)))
 }
 
 fn is_real(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
@@ -67,6 +94,130 @@ struct Balls<'c, 'w> {
 }
 
 impl Balls<'_, '_> {
+    fn zero(&self) -> Result<Ball, Error> {
+        Ball::from_integer(&Integer::ZERO, self.precision).map_err(arithmetic)
+    }
+
+    /// Enclosures of the real and the imaginary part of the constant `e`;
+    /// `None` where it can't be evaluated.
+    fn complex(&self, e: Expr) -> Result<Option<[Ball; 2]>, Error> {
+        if is_real(self.ctx, e)?
+            && let Some(ball) = self.of(e)?
+        {
+            return Ok(Some([ball, self.zero()?]));
+        }
+        self.ctx.check()?;
+        let precision = self.precision;
+        let (function, arguments) = match self.ctx.view(e)? {
+            NodeView::Guarded { value, .. } => return self.complex(value),
+            NodeView::Function(function) => (function, &[][..]),
+            NodeView::Call {
+                function,
+                arguments,
+            } => (function, arguments),
+            _ => return Ok(None),
+        };
+        if function == BuiltinFunction::Power.id()
+            && let NodeView::Integer(n) = self.ctx.view(arguments[1])?
+        {
+            let (Some(n), Some(base)) = (n.to_i64(), self.complex(arguments[0])?) else {
+                return Ok(None);
+            };
+            return self.complex_power(base, n);
+        }
+        let mut parts = Vec::with_capacity(arguments.len());
+        for &argument in arguments {
+            let Some(part) = self.complex(argument)? else {
+                return Ok(None);
+            };
+            parts.push(part);
+        }
+        if function == BuiltinFunction::Add.id() {
+            let mut total = [self.zero()?, self.zero()?];
+            for part in &parts {
+                for (sum, term) in total.iter_mut().zip(part) {
+                    *sum = sum.add(term, precision).map_err(arithmetic)?;
+                }
+            }
+            return Ok(Some(total));
+        }
+        if function == BuiltinFunction::Multiply.id() {
+            let one = Ball::from_integer(&Integer::ONE, precision).map_err(arithmetic)?;
+            let mut total = [one, self.zero()?];
+            for part in &parts {
+                total = self.complex_product(&total, part)?;
+            }
+            return Ok(Some(total));
+        }
+        if function == BuiltinFunction::Power.id() {
+            // exp(w·log b), off the branch point.
+            let [base, exponent] = parts.as_slice() else {
+                return Ok(None);
+            };
+            if base.iter().all(Ball::contains_zero) {
+                return Ok(None);
+            }
+            let Some(logarithm) =
+                self.boxed(BuiltinFunction::Log.id(), std::slice::from_ref(base))?
+            else {
+                return Ok(None);
+            };
+            let product = self.complex_product(exponent, &logarithm)?;
+            return self.boxed(BuiltinFunction::Exp.id(), &[product]);
+        }
+        self.boxed(function, &parts)
+    }
+
+    fn complex_product(&self, a: &[Ball; 2], b: &[Ball; 2]) -> Result<[Ball; 2], Error> {
+        let precision = self.precision;
+        let product =
+            |x: &Ball, y: &Ball| x.multiply(y, precision, self.ctx.run()).map_err(arithmetic);
+        Ok([
+            product(&a[0], &b[0])?
+                .add(&product(&a[1], &b[1])?.negate(), precision)
+                .map_err(arithmetic)?,
+            product(&a[0], &b[1])?
+                .add(&product(&a[1], &b[0])?, precision)
+                .map_err(arithmetic)?,
+        ])
+    }
+
+    /// `base^n` by repeated squaring; `None` for a reciprocal of a box that
+    /// contains zero.
+    fn complex_power(&self, base: [Ball; 2], n: i64) -> Result<Option<[Ball; 2]>, Error> {
+        if n.unsigned_abs() > LARGEST_EXPONENT as u64 {
+            return Ok(None);
+        }
+        let precision = self.precision;
+        let one = Ball::from_integer(&Integer::ONE, precision).map_err(arithmetic)?;
+        let mut result = [one, self.zero()?];
+        let mut square = base;
+        let mut rest = n.unsigned_abs();
+        while rest > 0 {
+            if rest % 2 == 1 {
+                result = self.complex_product(&result, &square)?;
+            }
+            rest /= 2;
+            if rest > 0 {
+                square = self.complex_product(&square, &square)?;
+            }
+        }
+        if n >= 0 {
+            return Ok(Some(result));
+        }
+        // conj(z)/|z|²
+        let run = self.ctx.run();
+        let squared = |part: &Ball| part.power(2, precision, run).map_err(arithmetic);
+        let norm = squared(&result[0])?
+            .add(&squared(&result[1])?, precision)
+            .map_err(arithmetic)?;
+        if norm.contains_zero() {
+            return Ok(None);
+        }
+        let divided = |part: &Ball| part.divide(&norm, precision, run).map_err(arithmetic);
+        Ok(Some([divided(&result[0])?, divided(&result[1].negate())?]))
+    }
+
     /// An enclosure of the real constant `e`; `None` where it can't be
     /// evaluated (a symbol, a function without a hook, a non-real value).
     fn of(&self, e: Expr) -> Result<Option<Ball>, Error> {
@@ -194,6 +345,19 @@ impl Balls<'_, '_> {
     /// `function(arguments)` on real balls through its hook: the real part
     /// of the box (the caller knows the value is real).
     fn call(&self, function: FunctionId, arguments: &[Ball]) -> Result<Option<Ball>, Error> {
+        let mut boxes = Vec::with_capacity(arguments.len());
+        for ball in arguments {
+            boxes.push([ball.clone(), self.zero()?]);
+        }
+        Ok(self.boxed(function, &boxes)?.map(|[real, _]| real))
+    }
+
+    /// `function(arguments)` on complex boxes through its hook.
+    fn boxed(
+        &self,
+        function: FunctionId,
+        arguments: &[[Ball; 2]],
+    ) -> Result<Option<[Ball; 2]>, Error> {
         let Some(key) = self.ctx.registry().property_key("enclosure") else {
             return Ok(None);
         };
@@ -202,10 +366,9 @@ impl Balls<'_, '_> {
         };
         let mut values = Vec::with_capacity(arguments.len() + 1);
         values.push(Value::Integer(Integer::from_i64(self.precision as i64)));
-        let zero = Ball::from_integer(&Integer::ZERO, self.precision).map_err(arithmetic)?;
-        for ball in arguments {
+        for argument in arguments {
             let mut parts = Vec::with_capacity(8);
-            for part in [ball, &zero] {
+            for part in argument {
                 for dyadic in [part.midpoint(), part.radius()] {
                     parts.push(Value::Integer(dyadic.mantissa().clone()));
                     parts.push(Value::Integer(Integer::from_i64(dyadic.exponent())));
@@ -227,23 +390,34 @@ impl Balls<'_, '_> {
         let Value::List(parts) = result else {
             return Ok(None);
         };
-        let [
-            Value::Integer(mantissa),
-            Value::Integer(exponent),
-            Value::Integer(radius_mantissa),
-            Value::Integer(radius_exponent),
-            ..,
-        ] = parts.as_slice()
-        else {
+        let [real @ .., _, _, _, _] = parts.as_slice() else {
             return Ok(None);
         };
-        let (Some(exponent), Some(radius_exponent)) = (exponent.to_i64(), radius_exponent.to_i64())
-        else {
+        let imaginary = &parts[real.len()..];
+        let (Some(real), Some(imaginary)) = (ball(real)?, ball(imaginary)?) else {
             return Ok(None);
         };
-        let midpoint = Dyadic::from_parts(mantissa.clone(), exponent).map_err(arithmetic)?;
-        let radius =
-            Dyadic::from_parts(radius_mantissa.clone(), radius_exponent).map_err(arithmetic)?;
-        Ok(Some(Ball::new(midpoint, &radius).map_err(arithmetic)?))
+        Ok(Some([real, imaginary]))
     }
+}
+
+/// A ball from the mantissas and exponents of its midpoint and radius.
+fn ball(parts: &[Value]) -> Result<Option<Ball>, Error> {
+    let [
+        Value::Integer(mantissa),
+        Value::Integer(exponent),
+        Value::Integer(radius_mantissa),
+        Value::Integer(radius_exponent),
+    ] = parts
+    else {
+        return Ok(None);
+    };
+    let (Some(exponent), Some(radius_exponent)) = (exponent.to_i64(), radius_exponent.to_i64())
+    else {
+        return Ok(None);
+    };
+    let midpoint = Dyadic::from_parts(mantissa.clone(), exponent).map_err(arithmetic)?;
+    let radius =
+        Dyadic::from_parts(radius_mantissa.clone(), radius_exponent).map_err(arithmetic)?;
+    Ok(Some(Ball::new(midpoint, &radius).map_err(arithmetic)?))
 }
