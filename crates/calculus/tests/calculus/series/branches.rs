@@ -121,3 +121,19 @@ fn real_variables_follow_the_real_line() {
         Ok(())
     });
 }
+
+/// The terms asked for are real, but the remainder leaves the real line:
+/// only a one-sided expansion exists, below the cut from the right.
+#[test]
+fn a_truncated_argument_on_the_cut_is_followed_off_the_real_line() {
+    use SeriesExpansionSide::{Both, Left, Right};
+    with_ctx(|ctx| {
+        let input = "log(-1 - I*x^3)";
+        assert!(side_error(series(ctx, input, "0", "2", Both)));
+        let below = series(ctx, input, "0", "2", Right)?;
+        assert_eq!(text(ctx, below), "-π·ⅈ + O(x³, x → 0⁺)");
+        let above = series(ctx, input, "0", "2", Left)?;
+        assert_eq!(text(ctx, above), "π·ⅈ + O(-x³, x → 0⁻)");
+        Ok(())
+    });
+}

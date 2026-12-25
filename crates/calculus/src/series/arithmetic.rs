@@ -7,6 +7,7 @@ use super::coefficient::{Arithmetic, Coefficient};
 use super::expand::Expander;
 use super::operations::{MAX_ORDER, stored};
 use super::point::Place;
+use super::requirements::{stated, with_unstated};
 use super::truncated::{Bound, Series, gcd};
 use super::{build, infinite, series_of};
 
@@ -75,6 +76,9 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
         (Some(_), Some(_)) => unreachable!("handled two infinite series above"),
     };
     guards.extend(extra);
+    // What a term of an operand states is lost where the terms cancel.
+    let mut conditions = stated(ctx, place, &a)?;
+    conditions.extend(stated(ctx, place, &b)?);
     check_grid(&a, &b)?;
     let arithmetic = Arithmetic::new(ctx);
     let result = if product {
@@ -154,6 +158,7 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
     } else {
         result
     };
+    let guards = with_unstated(ctx, guards, conditions, &result.coefficients)?;
     build(ctx, &place, &result, &guards).map(Value::Expr)
 }
 
@@ -194,7 +199,8 @@ fn product_prefix(
         // Jump to it rather than probing term by term from zero.
         other = expander.with_valuation(source, Bound::new(other.order, other.denominator))?;
     }
-    let mut guards = expander.guards;
+    let mut guards = std::mem::take(&mut expander.guards);
+    guards.extend(expander.conditions_beside(&other, &guards)?);
     if let (Some(v), Some(w)) = (finite.valuation(), other.valuation())
         && !other.is_exact()
     {

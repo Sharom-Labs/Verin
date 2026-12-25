@@ -12,6 +12,7 @@ use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, NodeView, Rational,
 };
 
+use super::branches::OnCut;
 use super::coefficient::{Arithmetic, Coefficient};
 use super::point::{Place, Point, Side};
 use super::recurrences;
@@ -400,7 +401,8 @@ impl<'c, 'w> Expander<'c, 'w> {
             }
             Coefficient::Symbolic(_) => {
                 let b = self.with_valuation(base, bound)?;
-                self.symbolic_power(b, &p, bound)
+                let (b, cut) = self.resolve_cut(base, b)?;
+                self.symbolic_power(b, &p, bound, cut)
             }
         }
     }
@@ -489,7 +491,8 @@ impl<'c, 'w> Expander<'c, 'w> {
                 b = self.expand(base, needed)?;
             }
         }
-        self.rational_power(b, p, r, s, bound)
+        let (b, cut) = self.resolve_cut(base, b)?;
+        self.rational_power(b, p, r, s, bound, cut)
     }
 
     /// `b^(r/s)` for `s > 1`: the leading exponent `v·r/s` may need a finer
@@ -502,6 +505,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         r: i64,
         s: i64,
         bound: Bound,
+        cut: OnCut,
     ) -> Result<Series, Error> {
         if b.is_zero_exactly() {
             return if r > 0 {
@@ -522,7 +526,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         let fine = lcm(q, denominator);
         let b = b.ramified(fine);
         let start = numerator * (fine / denominator);
-        let leading = self.branch_power(&b, p)?;
+        let leading = self.branch_power(&b, p, cut)?;
         recurrences::power(&self.arithmetic, &b, p, leading, start, bound)
     }
 
@@ -533,6 +537,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         b: Series,
         p: &Coefficient,
         bound: Bound,
+        cut: OnCut,
     ) -> Result<Series, Error> {
         if b.start != 0 {
             return Err(crate::invalid(
@@ -540,7 +545,7 @@ impl<'c, 'w> Expander<'c, 'w> {
                 "series_expansion cannot expand a power with a symbolic exponent at a zero or pole of its base: the leading term t^(v·p) is not a power series term (not supported yet)",
             ));
         }
-        let leading = self.branch_power(&b, p)?;
+        let leading = self.branch_power(&b, p, cut)?;
         recurrences::power(&self.arithmetic, &b, p, leading, 0, bound)
     }
 

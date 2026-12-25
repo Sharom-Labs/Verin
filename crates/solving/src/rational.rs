@@ -3,7 +3,7 @@
 //! free of the unknowns says where the equations are defined: `d ≠ 0` is
 //! recorded beside the answer (a guard on the solution), not as a case.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, Facts, Truth};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, Truth};
 
 use crate::build::{self, mentions};
 use crate::operation::Solver;
@@ -217,7 +217,13 @@ fn nonzero_at(
         let Some(at) = build::substitute(ctx, d, &replacements)? else {
             return Ok(Truth::False);
         };
-        let at = build::expand(ctx, at)?;
+        // A root of a polynomial is an atom that `expand` may refuse; its
+        // vanishing is decided on the value as it stands.
+        let at = match build::expand(ctx, at) {
+            Ok(expanded) => expanded,
+            Err(error) if matches!(error.kind, ErrorKind::NotPolynomial) => at,
+            Err(error) => return Err(error),
+        };
         match build::algebraic_zero(ctx, at)? {
             Truth::False => {}
             Truth::True => return Ok(Truth::False),

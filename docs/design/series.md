@@ -108,7 +108,19 @@ order. In Rust and C the operations are `series_add` and `series_multiply`.
   polynomials, 1,491). Expressions are built only to read a coefficient's
   facts or to return it. A symbolic divisor becomes the atom `c⁻¹` built by
   construction, which keeps its definedness (`1/a` carries `a ≠ 0`), so the
-  result is undefined exactly where the expansion's form changes.
+  result is undefined exactly where the expansion's form changes. Every
+  coefficient divided by, or raised to a power that is not a natural
+  number, is recorded (`series/requirements.rs`), and where the terms kept
+  don't state it, `u ≠ 0` goes with the result: `1/(a·x + 1)` at `∞` up to
+  `0` is `O(1/x)  (a ≠ 0)`. A constant whose real or imaginary part is
+  enclosed away from zero (`1 + ⅈ`) needs no condition. If such a
+  coefficient varies and can't be shown to stay away from zero, there is no
+  expansion; a polynomial in `log t`, `log(log t)`, ..., and their
+  reciprocals can.
+- **Conditions a term states** are not repeated beside it: `1/(a·x)` is
+  undefined for `a = 0`. The operations on stored series (sums, products,
+  `big_o`, `coefficient_of`) read them back from the terms before they
+  combine, and state what the result no longer does.
 - **Natural powers** of a series with symbolic coefficients are computed by
   repeated squaring (no division); Miller's recurrence, which divides by the
   leading coefficient, is kept for rational coefficients and for other
@@ -158,13 +170,18 @@ carry the cut as a guard; [derivatives](derivatives.md#branch-cuts-as-built-2026
 - **Off a branch point** (`u → c₀ ≠ 0`), `log u` and `u^p` (`p` not an
   integer) expand around the principal value at `c₀`. No condition when `c₀`
   is positive (value or facts), or when the path is real (one-sided, or a
-  real variable) and every coefficient is real (the path stays on the real
-  line, where the principal branch is continuous). A number `c₀` on the cut
+  real variable) and the expression is real on it: by its facts, or because
+  the series is exact with real coefficients (the path stays on the real
+  line, where the principal branch is continuous). Real coefficients of a
+  truncated series are no proof: `-1 - i·t³` starts as `-1`. On a one-sided
+  path with `c₀` on the cut, the first coefficient that is not real gives the
+  side: above, the principal value; below, `log(c₀) - 2πi` and
+  `c₀^p·exp(-2πi·p)`. A number `c₀` on the cut
   otherwise raises `InvalidArgument` naming `side` (no expansion holds on both
   sides of the cut). A symbolic `c₀` gets the guard `¬(c₀ ∈ NonpositiveReals)`:
   `log(a + x)` is `log(a) + x/a + O(x²)  (¬(a ∈ NonpositiveReals))`. The
   inverse functions check their cut expression `w` (`1 - u²`, `1 + u²`,
-  `u - 1`) the same way.
+  `u - 1`) the same way, without choosing a side off the real line.
 - **At a branch point** (`u = t^v·W`, `v ≠ 0`): one-sided, `t^v > 0`, so
   `(t^v·W)^p = t^(vp)·W^p` and `log(t^v·W) = v·log t + log W` hold exactly.
   Two-sided they hold near the point only for `v = 1`, integer exponents, and

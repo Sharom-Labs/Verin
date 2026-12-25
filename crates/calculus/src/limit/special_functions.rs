@@ -4,10 +4,7 @@
 use verin_kernel::{BuiltinFunction, Expr, FactBits, Integer, NodeView, Rational};
 
 use super::{Answer, Evidence, Outcome, Stop, attempt, gruntz::Gruntz, soften};
-use crate::derivative::{
-    complete_gamma,
-    named::{Named, NamedFunctions},
-};
+use crate::derivative::{complete_gamma, named::Named};
 
 /// Finite or infinite real limits of the three entire Gaussian functions.
 pub(super) fn error_function_tail(
@@ -70,7 +67,7 @@ fn error_function_tail_inner(
         head @ (Named::ErrorFunction
         | Named::ComplementaryErrorFunction
         | Named::ImaginaryErrorFunction),
-    ) = NamedFunctions::default().of(ctx, function)
+    ) = method.named.of(ctx, function)
     else {
         return Ok(None);
     };
@@ -115,20 +112,8 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
     else {
         return Ok(None);
     };
-    let named = NamedFunctions::default().of(ctx, function);
-    if let &[x] = arguments
-        && let Some(
-            head @ (Named::SineIntegral
-            | Named::CosineIntegral
-            | Named::FresnelSine
-            | Named::FresnelCosine
-            | Named::HyperbolicSineIntegral
-            | Named::HyperbolicCosineIntegral
-            | Named::ExponentialIntegral
-            | Named::LogarithmicIntegral),
-        ) = named
-        && let Some(outcome) = integral_real_tail(method, head, x)?
-    {
+    let named = method.named.of(ctx, function);
+    if let Some(outcome) = integral_tail(method, e)? {
         return Ok(Some(Answer {
             outcome,
             conditions: Vec::new(),
@@ -256,6 +241,31 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
         conditions,
         cites,
     }))
+}
+
+/// The sine, cosine, exponential, logarithmic, and Fresnel integrals at a
+/// real infinity.
+pub(super) fn integral_tail(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Outcome>, Stop> {
+    let NodeView::Call {
+        function,
+        arguments: &[x],
+    } = method.ctx.view(e)?
+    else {
+        return Ok(None);
+    };
+    match method.named.of(method.ctx, function) {
+        Some(
+            head @ (Named::SineIntegral
+            | Named::CosineIntegral
+            | Named::FresnelSine
+            | Named::FresnelCosine
+            | Named::HyperbolicSineIntegral
+            | Named::HyperbolicCosineIntegral
+            | Named::ExponentialIntegral
+            | Named::LogarithmicIntegral),
+        ) => integral_real_tail(method, head, x),
+        _ => Ok(None),
+    }
 }
 
 fn integral_real_tail(

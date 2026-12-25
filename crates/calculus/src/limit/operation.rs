@@ -9,8 +9,9 @@ use verin_kernel::{
 use verin_rewriting::substitute_exact;
 
 use super::outcome::{Outcome, Stop};
-use super::{Answer, Problem, compute, heads, mentions};
+use super::{Answer, Problem, compute, conditions, heads, mentions};
 use crate::series::point::{Point, Side};
+use crate::series::requirements::nonzero_argument;
 
 /// Case splits nest at most this deep; deeper ones stay unevaluated.
 const SPLIT_DEPTH: u32 = 3;
@@ -122,18 +123,40 @@ fn decide(
         _ => (e, Vec::new()),
     };
     // Guards that do not mention the variable are the input's definedness
-    // and stay on the answer; `u ≠ 0` guards that do hold near the point
-    // wherever the expansion of `u` is not zero, which the methods see.
+    // and stay on the answer; `u ≠ 0` guards that do hold near the point,
+    // under conditions on the parameters in them (`(s·x)/(s·x)`).
     let mut kept = Vec::new();
+    let mut near = Vec::new();
     for guard in guards {
         if !mentions(ctx, guard, problem.variable)? {
             kept.push(guard);
-        } else if !is_nonzero_guard(ctx, guard)? {
-            let unevaluated = unevaluated(ctx, e, to, problem)?;
-            return crate::derivative::guard(ctx, unevaluated, &kept);
+        } else {
+            let found = match nonzero_argument(ctx, guard)? {
+                Some(u) => conditions::nonzero_near(ctx, u, problem),
+                None => Ok(None),
+            };
+            match found {
+                Ok(Some(conditions)) => near.extend(conditions),
+                Err(Stop::Error(error)) if super::outcome::is_fatal(&error) => return Err(error),
+                Err(Stop::NeedsSign(parameter)) if depth < SPLIT_DEPTH => {
+                    cites.push("Verin.Rules.limitCases");
+                    return split(ctx, e, to, problem, parameter, depth, cites);
+                }
+                _ => {
+                    let unevaluated = unevaluated(ctx, e, to, problem)?;
+                    return crate::derivative::guard(ctx, unevaluated, &kept);
+                }
+            }
         }
     }
-    let answer = match compute(ctx, value, problem) {
+    let answer = compute(ctx, value, problem).and_then(|mut answer| {
+        if near.is_empty() {
+            return Ok(answer);
+        }
+        answer.conditions.append(&mut near);
+        conditions::settle(ctx, answer)
+    });
+    let answer = match answer {
         Ok(answer) => {
             for cite in &answer.cites {
                 if !cites.contains(cite) {
@@ -152,15 +175,6 @@ fn decide(
         Err(Stop::Error(_)) => unevaluated(ctx, e, to, problem)?,
     };
     crate::derivative::guard(ctx, answer, &kept)
-}
-
-pub(crate) fn is_nonzero_guard(ctx: &Ctx<'_>, guard: Expr) -> Result<bool, Error> {
-    Ok(matches!(
-        ctx.view(guard)?,
-        NodeView::Call { function, arguments: [_, zero] }
-            if function == BuiltinFunction::NotEqual.id()
-                && matches!(ctx.view(*zero)?, NodeView::Integer(n) if n.signum() == 0)
-    ))
 }
 
 fn unevaluated(ctx: &Ctx<'_>, e: Expr, to: Expr, problem: Problem) -> Result<Expr, Error> {

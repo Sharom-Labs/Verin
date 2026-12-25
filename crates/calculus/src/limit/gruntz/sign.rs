@@ -1,8 +1,10 @@
 //! The eventual sign of an exp-log function as `y → +∞`: `1`, `-1`, or `0`
 //! (identically zero). Products multiply signs; `exp` of a real argument,
-//! `y`, and positive bases to real powers are positive; `log(u)` has the
-//! sign of `u - 1`; anything else has the sign of its leading coefficient
-//! in the most rapidly varying scale.
+//! `y`, and positive bases to real powers are positive; `log(u)` of an
+//! eventually positive `u` has the sign of `u - 1`; anything else has the
+//! sign of its leading coefficient in the most rapidly varying scale. For a
+//! function that is not real the sign is that of the limit of its direction
+//! `f/|f|`: `1` for `log(-y) = log(y) + πⅈ`.
 
 use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
@@ -28,9 +30,7 @@ impl Gruntz<'_, '_> {
         let ctx = self.ctx;
         if let NodeView::Guarded { value, conditions } = ctx.view(e)? {
             for &condition in conditions {
-                if !crate::limit::operation::is_nonzero_guard(ctx, condition)? {
-                    return Err(Stop::Undecided);
-                }
+                self.accept(condition)?;
             }
             return self.sign(value);
         }
@@ -73,22 +73,19 @@ impl Gruntz<'_, '_> {
                     return Ok(1);
                 }
             }
-            if is(BuiltinFunction::Log) {
+            // log(u) of a negative u is not real: its leading term decides.
+            if is(BuiltinFunction::Log) && self.sign(arguments[0])? == 1 {
                 let minus_one = ctx.integer(Integer::from_i64(-1))?;
                 let shifted = ctx.add(arguments[0], minus_one)?;
                 return self.sign(shifted);
             }
         }
         match self.lead(e)? {
-            Lead::Term { coefficient, .. } => {
-                let sign = self.sign(coefficient)?;
-                if sign == 0 {
-                    // A coefficient zero in disguise: the term is not the
-                    // leading one.
-                    return Err(Stop::Undecided);
-                }
-                Ok(sign)
-            }
+            Lead::Term {
+                coefficient,
+                may_vanish,
+                ..
+            } => self.leading_sign(coefficient, may_vanish),
             Lead::Vanishes => Err(Stop::Undecided),
         }
     }

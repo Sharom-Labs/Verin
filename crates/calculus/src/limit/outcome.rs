@@ -11,9 +11,11 @@ pub(crate) enum Outcome {
     Value(Expr),
     PositiveInfinity,
     NegativeInfinity,
-    /// The modulus tends to infinity with no fixed direction (the point at
-    /// infinity of the Riemann sphere).
-    ComplexInfinity,
+    /// The modulus tends to infinity (the point at infinity of the Riemann
+    /// sphere). The constant, where there is one, has the direction that
+    /// `f/|f|` or `-f/|f|` tends to along the path; it need not be known
+    /// whether it is real.
+    ComplexInfinity(Option<Expr>),
     /// Proved not to exist.
     NoLimit(Evidence),
 }
@@ -88,7 +90,7 @@ impl Outcome {
             Outcome::NegativeInfinity => {
                 ctx.construct_builtin(BuiltinFunction::NegativeInfinity, &[])?
             }
-            Outcome::ComplexInfinity => {
+            Outcome::ComplexInfinity(_) => {
                 ctx.construct_builtin(BuiltinFunction::ComplexInfinity, &[])?
             }
             Outcome::NoLimit(_) => return Ok(None),
