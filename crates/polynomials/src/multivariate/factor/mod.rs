@@ -185,11 +185,15 @@ impl MultivariateIntegerPolynomial {
         }
         // A primitive polynomial linear in one variable is irreducible
         // regardless of the degrees of its other variables (Gauss's lemma).
-        if degree_list
-            .iter()
-            .any(|&d| d as usize >= super::MAX_SLOTS / 8)
-            && let Some(variable) = degree_list.iter().position(|&d| d == 1)
-            && is_constant(&self.content_in(variable, run)?)
+        // With at most three terms, one of the two coefficients is a
+        // monomial. Its only possible nonconstant common divisors with the
+        // other coefficient are variable powers, so no projection is needed.
+        if let Some(variable) = degree_list.iter().position(|&d| d == 1)
+            && ((self.terms().len() <= 3 && super::gcd::lowest_exponents(self).is_none())
+                || (degree_list
+                    .iter()
+                    .any(|&d| d as usize >= super::MAX_SLOTS / 8)
+                    && is_constant(&self.content_in(variable, run)?)))
         {
             let mut content = self.content(run)?;
             if self.terms()[0].1.is_negative() {
