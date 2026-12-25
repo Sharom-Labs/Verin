@@ -442,6 +442,14 @@ fn check_modified_inputs(
         check_operation_step(ctx, &step)?,
         EvidenceLevel::Unsupported
     );
+    if name == "solve" {
+        let mut legacy = step.clone();
+        legacy.inputs.truncate(3);
+        assert_eq!(
+            check_operation_step(ctx, &legacy)?,
+            check_operation_step(ctx, &step)?
+        );
+    }
     for &(index, ref replacement) in changes {
         let mut changed = step.clone();
         assert_ne!(changed.inputs[index], *replacement);
