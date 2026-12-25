@@ -262,7 +262,9 @@ pub(super) fn shortcut(ctx: &Ctx<'_>, op: &str, args: &[Value]) -> Result<Option
             && finite_entries(ctx, base)?
         {
             let value = if op == "determinant" {
-                ctx.construct_builtin(F::Exp, &[invoke(ctx, "trace", &[base])?])?
+                let trace = invoke(ctx, "trace", &[base])?;
+                let (trace, guards) = matrix::split_guards(ctx, trace)?;
+                with_guards(ctx, ctx.construct_builtin(F::Exp, &[trace])?, &guards)?
             } else {
                 invoke(
                     ctx,

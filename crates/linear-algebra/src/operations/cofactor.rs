@@ -16,7 +16,7 @@ use crate::symbolic::berkowitz::{cayley_hamilton_cofactor, characteristic_coeffi
 use crate::symbolic::{expand, integer, negate};
 
 pub(crate) fn cofactor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, guards) = matrix_argument(ctx, "cofactor", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "cofactor", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("cofactor", &dense));
     }
@@ -49,6 +49,7 @@ pub(crate) fn cofactor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     } else {
         determinant
     };
+    super::keep_entry_domains(ctx, &dense, &[value], &mut guards)?;
     let output = Value::Expr(with_guards(ctx, value, &guards)?);
     let matrix = expression("cofactor", arguments, 0)?;
     crate::certificates::record(ctx, "cofactor", arguments, &output, "cofactor", || {
@@ -79,7 +80,7 @@ fn adjugate_or_cofactors(
     operation: &str,
     transposed: bool,
 ) -> Result<Value, Error> {
-    let (dense, guards) = matrix_argument(ctx, operation, arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, operation, arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square(operation, &dense));
     }
@@ -92,6 +93,7 @@ fn adjugate_or_cofactors(
     } else {
         adjugate
     };
+    super::keep_entry_domains(ctx, &dense, &entries, &mut guards)?;
     let result = build(ctx, n, n, &entries)?;
     let output = Value::Expr(with_guards(ctx, result, &guards)?);
     let matrix = expression(operation, arguments, 0)?;

@@ -17,7 +17,7 @@ use super::{Domain, Gaussian, Reach, berkowitz, read_matrix};
 use crate::matrix::Dense;
 use crate::operations::{determinant::normalize_zero, inverse::determinant_is_zero};
 use crate::symbolic::elimination::SymbolicReduction;
-use crate::symbolic::{is_zero, mentions, nonzero_condition};
+use crate::symbolic::{mentions, nonzero_condition};
 
 fn product(ctx: &Ctx<'_>, values: &[Integer]) -> Result<Integer, Error> {
     let mut total = Integer::ONE;
@@ -323,8 +323,8 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
         )?;
         if bareiss.pivots.len() == rows {
             let determinant = determinant_expression(ctx, &domain, &bareiss, &multipliers)?;
-            if is_zero(ctx, determinant)? {
-                // As in `solve_square`.
+            if determinant_is_zero(ctx, determinant)? {
+                // The generator ring may hide relations between entries.
                 return Ok(None);
             }
             let guards = nonzero_condition(ctx, determinant)?.into_iter().collect();
@@ -339,7 +339,9 @@ pub(crate) fn row_reduce(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<Symbolic
         columns,
         true,
     )?;
-    let guards = pivot_guards(ctx, &mut domain, &elimination)?;
+    let Some(guards) = pivot_guards(ctx, &mut domain, &elimination)? else {
+        return Ok(None);
+    };
     let last = elimination.last_pivot();
     let mut ring = None;
     reduction(ctx, &elimination, guards, |entry| {
@@ -468,21 +470,24 @@ fn pivot_guards(
     ctx: &Ctx<'_>,
     domain: &mut Domain<'_>,
     elimination: &Elimination,
-) -> Result<Vec<Expr>, Error> {
+) -> Result<Option<Vec<Expr>>, Error> {
     let mut guards = Vec::new();
     if domain.variables.is_empty() {
-        return Ok(guards);
+        return Ok(Some(guards));
     }
     let mut previous = Polynomial::one();
     let mut ring = None;
     for pivot in &elimination.pivot_values {
         if !is_constant_multiple(&mut domain.arithmetic, pivot, &previous)? {
             let value = domain.lowest_terms(ctx, &mut ring, pivot, &previous)?;
+            if determinant_is_zero(ctx, value)? {
+                return Ok(None);
+            }
             guards.extend(nonzero_condition(ctx, value)?);
         }
         previous = pivot.clone();
     }
-    Ok(guards)
+    Ok(Some(guards))
 }
 
 fn singular() -> Error {
@@ -633,8 +638,8 @@ fn write_interpolated_solve(
     // The same row scales applied to A and B; the rational solution
     // stays unchanged. Undo the scales only for the original determinant.
     let determinant = domain.expression(ctx, denominator, &product(ctx, multipliers)?)?;
-    if is_zero(ctx, determinant)? {
-        return Ok(Square::Outside);
+    if determinant_is_zero(ctx, determinant)? {
+        return Ok(Square::Singular);
     }
     let mut shared = super::lowest_terms::UnivariateQuotient::new(ctx, domain, denominator)?;
     let mut ring = None;

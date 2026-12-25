@@ -274,3 +274,23 @@ fn symbolic_reduction_sees_repeated_factors_written_as_powers() {
 fn symbolic_reduction_sees_a_zero_pivot_in_a_difference_of_squares() {
     check_dependent_first_column("a^2-b^2");
 }
+
+#[test]
+fn algebraically_zero_entries_and_minors_are_not_pivots() {
+    with_ctx(|ctx| {
+        let a = matrix(
+            ctx,
+            &[&["sqrt(5+2*sqrt(6))", "sqrt(2)+sqrt(3)"], &["1", "1"]],
+        );
+        assert_eq!(
+            ctx.pivot_columns(a, PivotColumnsOptions::default())?,
+            [Integer::ZERO]
+        );
+        let a = matrix(ctx, &[&["sqrt(5+2*sqrt(6))-sqrt(2)-sqrt(3)", "1"]]);
+        assert_eq!(
+            ctx.pivot_columns(a, PivotColumnsOptions::default())?,
+            [Integer::ONE]
+        );
+        Ok(())
+    });
+}

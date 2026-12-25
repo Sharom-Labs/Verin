@@ -33,7 +33,11 @@ impl Work<'_, '_> {
     fn normalize(&mut self, e: Expr) -> Result<Expr, Error> {
         let (value, guards) = cancel(self.ctx, e)?;
         self.guards.extend(guards);
-        Ok(value)
+        if crate::operations::inverse::determinant_is_zero(self.ctx, value)? {
+            integer(self.ctx, 0)
+        } else {
+            Ok(value)
+        }
     }
 
     fn swap_rows(&mut self, first: usize, second: usize) {

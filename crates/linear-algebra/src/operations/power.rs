@@ -10,11 +10,10 @@
 
 use verin_kernel::{Ctx, Error, Expr, Value};
 
-use super::determinant::determinant_of;
 use super::inverse::{check_input_conditions, inverse_of};
 use super::{expression, invalid, matrix_argument, not_square};
-use crate::matrix::{Dense, build, read_dense, with_guards};
-use crate::symbolic::{dot, integer, nonzero_condition};
+use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
+use crate::symbolic::{dot, integer};
 
 pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     if let Some(v) = crate::deferred::shortcut(ctx, "matrix_power", arguments)? {
@@ -36,16 +35,26 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
     if exponent.is_negative() {
         check_input_conditions(ctx, &dense, &guards)?;
     }
-    let result = if exponent.is_negative() && magnitude == 1 {
+    let result = if exponent.is_negative() {
         let (inverse, added) = inverse_of(ctx, &dense)?;
         guards.extend(added);
-        inverse
-    } else if exponent.is_negative() {
-        let positive = power_of(ctx, &dense, magnitude)?;
-        let (inverse, _) = inverse_of(ctx, &read_dense(ctx, "matrix_power", positive)?)?;
-        // The inverse's own guard is a power of the determinant's.
-        guards.extend(nonzero_condition(ctx, determinant_of(ctx, &dense)?)?);
-        inverse
+        let (inverse, intrinsic) = split_guards(ctx, inverse)?;
+        guards.extend(intrinsic);
+        if magnitude == 1 {
+            inverse
+        } else {
+            // Only invert once: raising the inverse to a positive power
+            // cannot fill a pole or discard the inverse's conditions.
+            let inverse = read_dense(ctx, "matrix_power", inverse)?;
+            let raised = power_of(ctx, &inverse, magnitude)?;
+            let (bare, _) = split_guards(ctx, raised)?;
+            let result = read_dense(ctx, "matrix_power", bare)?;
+            super::keep_entry_domains(ctx, &inverse, &result.entries, &mut guards)?;
+            raised
+        }
+    } else if magnitude == 0 {
+        super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
+        power_of(ctx, &dense, magnitude)?
     } else {
         power_of(ctx, &dense, magnitude)?
     };

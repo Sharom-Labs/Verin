@@ -15,7 +15,7 @@ use crate::matrix::{Dense, build, with_guards};
 use crate::symbolic::berkowitz::{characteristic_coefficients, determinant_from};
 use crate::symbolic::elimination::{SymbolicReduction, row_reduce as symbolic_row_reduce};
 use crate::symbolic::reduction_cases::{conjunction, reduce_cases};
-use crate::symbolic::{integer, is_zero, negate, nonzero_condition};
+use crate::symbolic::{integer, negate, nonzero_condition};
 
 /// A prime below `2^63` for the modular rank bound (`2^61 − 1`).
 const RANK_PRIME: u64 = (1 << 61) - 1;
@@ -150,7 +150,7 @@ fn full_rank(ctx: &Ctx<'_>, dense: &Dense) -> Result<Option<SymbolicReduction>, 
     let n = dense.rows;
     let coefficients = characteristic_coefficients(ctx, n, &dense.entries)?;
     let determinant = determinant_from(ctx, n, &coefficients)?;
-    if is_zero(ctx, determinant)? {
+    if super::inverse::determinant_is_zero(ctx, determinant)? {
         return Ok(None);
     }
     let (zero, one) = (integer(ctx, 0)?, integer(ctx, 1)?);
@@ -211,7 +211,8 @@ pub(crate) fn row_reduction_cases(
     arguments: &[Value],
     take: usize,
 ) -> Result<Expr, Error> {
-    let (dense, guards) = matrix_argument(ctx, "row_reduce", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "row_reduce", arguments, 0)?;
+    super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
     let cases = reduce_cases(ctx, &dense, &guards, take)?;
     let mut results = Vec::with_capacity(cases.len());
     for case in cases {
@@ -258,7 +259,7 @@ pub(crate) fn rank_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value
     if let Some(Value::Integer(rank)) = crate::matrix::strict::dispatch(ctx, "rank", arguments)? {
         return Ok(Value::Expr(ctx.integer(rank)?));
     }
-    let (dense, guards) = matrix_argument(ctx, "rank", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "rank", arguments, 0)?;
     let full = dense.rows.min(dense.columns);
     if let Some(matrix) = rational_matrix(ctx, &dense)? {
         let rank = if full >= crate::exact::rational::MULTIMODULAR_RANK_MINIMUM_SIZE {
@@ -281,6 +282,7 @@ pub(crate) fn rank_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value
             &guards,
         )?));
     }
+    super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
     let cases = reduce_cases(ctx, &dense, &guards, usize::MAX)?;
     if let [only] = cases.as_slice() {
         return Ok(Value::Expr(with_guards(
@@ -350,7 +352,8 @@ pub(crate) fn null_space_cases(
 ) -> Result<Expr, Error> {
     use super::parameter_cases::{join, subspace};
     let matrix = expression("null_space", arguments, 0)?;
-    let (dense, guards) = matrix_argument(ctx, "null_space", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "null_space", arguments, 0)?;
+    super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
     let cases = reduce_cases(ctx, &dense, &guards, take)?;
     let mut spaces = Vec::with_capacity(cases.len());
     for case in cases {

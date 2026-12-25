@@ -1267,3 +1267,36 @@ def test_symbolic_diagonalizability_when_a_triangular_block_has_a_repeated_root(
     if lower:
         a = a.transpose()
     assert a.is_diagonalizable() is expected
+
+
+@pytest.mark.parametrize("operation", ["cofactor", "rank", "nilpotence", "exponential determinant"])
+def test_matrix_operations_keep_domains_of_erased_entries(operation):
+    from verin import Condition, Undefined, exp, log
+
+    x = Symbol("matrix_source_domain")
+    if operation == "cofactor":
+        actual = Matrix([[1, log(x)], [0, 1]]).cofactor(0, 0)
+        expected = Integer(1)
+    elif operation == "rank":
+        actual = Matrix([[1, log(x)]]).rank()
+        expected = Integer(1)
+    elif operation == "nilpotence":
+        actual = Matrix([[0, log(x)], [0, 0]]).is_nilpotent()
+        expected = Condition.true
+    else:
+        actual = exp(Matrix([[1, 1 / x], [0, 2]])).det()
+        expected = exp(Integer(3))
+    assert actual.substitute({x: 1}).evaluate() == expected.evaluate()
+    with pytest.raises(Undefined):
+        actual.substitute({x: 0}).evaluate()
+
+
+@pytest.mark.parametrize("operation", ["row_reduce", "null_space"])
+def test_matrix_cases_keep_domains_of_erased_entries(operation):
+    from verin import log
+
+    x = Symbol("matrix_case_source_domain")
+    result = getattr(Matrix([[1, log(x)], [0, 1]]), operation)()
+    case = result.generic
+    assert case.condition.substitute({x: 1}).always() is True
+    assert case.condition.substitute({x: 0}).always() is False

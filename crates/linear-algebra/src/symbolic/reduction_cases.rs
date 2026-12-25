@@ -352,7 +352,11 @@ impl ReductionCases {
                     let index = row * n + col;
                     let entry = branch.entries[index];
                     let facts = ctx.facts(entry)?.bits;
-                    if entry == zero || facts.contains(FactBits::ZERO) {
+                    if entry == zero
+                        || facts.contains(FactBits::ZERO)
+                        || (!facts.contains(FactBits::NONZERO)
+                            && crate::operations::inverse::determinant_is_zero(ctx, entry)?)
+                    {
                         branch.entries[index] = zero;
                         continue;
                     }

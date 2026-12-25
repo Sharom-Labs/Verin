@@ -172,3 +172,42 @@ fn dense_exact_solve_keeps_large_and_small_rational_solutions() {
         Ok(())
     });
 }
+
+#[test]
+fn disguised_algebraic_zero_does_not_turn_an_inconsistent_system_into_a_solution() {
+    with_ctx(|ctx| {
+        let left = matrix(
+            ctx,
+            &[&["sqrt(5+2*sqrt(6))", "sqrt(2)+sqrt(3)"], &["1", "1"]],
+        );
+        let right = integers(ctx, &[&[1], &[0]]);
+        assert!(matches!(
+            kind(solve(ctx, left, right).unwrap_err()),
+            ErrorKind::Undefined { .. }
+        ));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_solution_that_erases_a_logarithm_keeps_its_source_domain() {
+    with_ctx(|ctx| {
+        let left = matrix(ctx, &[&["1", "log(x)"], &["0", "1"]]);
+        let right = integers(ctx, &[&[1], &[0]]);
+        let answer = solve(ctx, left, right)?;
+        let x = parse(ctx, "x");
+        let at = |n| {
+            ctx.force(ctx.substitute_exact(
+                answer,
+                &[(x, ctx.integer(Integer::from_i64(n))?)],
+                SubstituteExactOptions::default(),
+            )?)
+        };
+        assert_eq!(at(1)?, right);
+        assert!(matches!(
+            kind(at(0).unwrap_err()),
+            ErrorKind::Undefined { .. }
+        ));
+        Ok(())
+    });
+}

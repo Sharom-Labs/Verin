@@ -167,11 +167,12 @@ pub(crate) fn trace_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         return Ok(Value::Expr(v));
     }
 
-    let (dense, guards) = matrix_argument(ctx, "trace", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "trace", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("trace", &dense));
     }
     let diagonal: Vec<Expr> = (0..dense.rows).map(|i| dense.entry(i, i)).collect();
     let result = sum(ctx, &diagonal)?;
+    super::keep_entry_domains(ctx, &dense, &[result], &mut guards)?;
     Ok(Value::Expr(with_guards(ctx, result, &guards)?))
 }

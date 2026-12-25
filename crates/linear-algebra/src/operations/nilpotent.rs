@@ -19,7 +19,7 @@ use crate::symbolic::berkowitz::characteristic_coefficients;
 use crate::symbolic::{expand, integer, is_number, numerator};
 
 pub(crate) fn is_nilpotent_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, guards) = matrix_argument(ctx, "is_nilpotent", arguments, 0)?;
+    let (dense, mut guards) = matrix_argument(ctx, "is_nilpotent", arguments, 0)?;
     if !dense.is_square() {
         return Err(not_square("is_nilpotent", &dense));
     }
@@ -42,6 +42,7 @@ pub(crate) fn is_nilpotent_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
             }
         }
     };
+    super::keep_entry_domains(ctx, &dense, &[condition], &mut guards)?;
     let result = with_guards(ctx, condition, &guards)?;
     let output = Value::Expr(result);
     let matrix = expression("is_nilpotent", arguments, 0)?;

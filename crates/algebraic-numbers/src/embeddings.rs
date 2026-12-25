@@ -51,12 +51,15 @@ pub fn proves_zero(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
     }
     use verin_checking::checkers::roots::quotient::bounded_annihilator;
     match bounded_annihilator(ctx, value, 1) {
-        Ok(relation) => Ok(relation.degree() == Some(1) && relation.coefficient(0).is_zero()),
-        Err(_) => {
-            ctx.check()?;
-            Ok(false)
+        Ok(relation) if relation.degree() == Some(1) => {
+            return Ok(relation.coefficient(0).is_zero());
         }
+        _ => ctx.check()?,
     }
+    // Independent generators may yield a relation with several roots even
+    // though this embedding is exactly zero. Exclude the other roots with
+    // the checker's bounded algebraic enclosure proof.
+    verin_checking::checkers::exact_algebraic_zero(ctx, value)
 }
 
 /// Prove the order of two real algebraic expressions. Enclosures resolve

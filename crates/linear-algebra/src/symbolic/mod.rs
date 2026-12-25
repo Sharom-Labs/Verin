@@ -133,7 +133,12 @@ pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, target: Expr) -> Result<bool, Err
 /// it, and nonzero numbers never vanish.
 pub(crate) fn nonzero_condition(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Expr>, Error> {
     let numerator = numerator(ctx, value)?;
-    if !has_symbols(ctx, numerator)? {
+    if !has_symbols(ctx, numerator)?
+        && ctx
+            .facts(numerator)?
+            .bits
+            .contains(verin_kernel::FactBits::NONZERO)
+    {
         return Ok(None);
     }
     let condition =

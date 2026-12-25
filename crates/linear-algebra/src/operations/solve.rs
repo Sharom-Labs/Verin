@@ -16,7 +16,7 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 use super::reduction::{Reduced, reduce};
 use super::{from_rational, matrix_argument, rational_matrix};
 use crate::domain::compute::Square;
-use crate::matrix::{Dense, build, with_guards};
+use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
 use crate::symbolic::berkowitz::{
     cayley_hamilton_cofactor, characteristic_coefficients, determinant_from,
 };
@@ -40,6 +40,17 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
     }
     let (solution, added) = solve(ctx, &matrix, &right)?;
     guards.extend(added);
+    if matrix
+        .entries
+        .iter()
+        .chain(&right.entries)
+        .any(|&entry| crate::symbolic::is_number(ctx, entry) != Ok(true))
+    {
+        let (bare, _) = split_guards(ctx, solution)?;
+        let solved = read_dense(ctx, "linear_solve", bare)?;
+        super::keep_entry_domains(ctx, &matrix, &solved.entries, &mut guards)?;
+        super::keep_entry_domains(ctx, &right, &solved.entries, &mut guards)?;
+    }
     let output = Value::Expr(with_guards(ctx, solution, &guards)?);
     let (a, b) = (
         super::expression("linear_solve", arguments, 0)?,
@@ -133,16 +144,6 @@ fn expression_solve(
             guards.extend(more);
         }
     }
-    guards.extend(verin_core_functions::generator_guards(
-        ctx,
-        &matrix.entries,
-        &entries,
-    )?);
-    guards.extend(verin_core_functions::generator_guards(
-        ctx,
-        &right.entries,
-        &entries,
-    )?);
     Ok((build(ctx, n, width, &entries)?, guards))
 }
 

@@ -89,6 +89,21 @@ pub(crate) fn matrix_argument(
     Ok((read_dense(ctx, operation, value)?, guards))
 }
 
+/// Preserve domains of entries erased by a strict matrix computation.
+pub(crate) fn keep_entry_domains(
+    ctx: &Ctx<'_>,
+    dense: &Dense,
+    output: &[Expr],
+    guards: &mut Vec<Expr>,
+) -> Result<(), Error> {
+    guards.extend(verin_core_functions::generator_guards(
+        ctx,
+        &dense.entries,
+        output,
+    )?);
+    Ok(())
+}
+
 /// The entries as rationals, if every entry is an integer or a rational.
 pub(crate) fn rational_matrix(
     ctx: &Ctx<'_>,

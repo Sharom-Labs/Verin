@@ -76,3 +76,27 @@ fn powers_need_a_square_matrix() {
         Ok(())
     });
 }
+
+#[test]
+fn powers_that_erase_original_poles_do_not_fill_them() {
+    with_ctx(|ctx| {
+        let input = matrix(ctx, &[&["1/x"]]);
+        let x = parse(ctx, "x");
+        for (exponent, expected) in [(-2, 4), (-3, 8), (0, 1)] {
+            let value = power(ctx, input, exponent)?;
+            let at = |n| {
+                ctx.force(ctx.substitute_exact(
+                    value,
+                    &[(x, ctx.integer(Integer::from_i64(n))?)],
+                    SubstituteExactOptions::default(),
+                )?)
+            };
+            assert_eq!(at(2)?, integers(ctx, &[&[expected]]));
+            assert!(matches!(
+                kind(at(0).unwrap_err()),
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        Ok(())
+    });
+}
