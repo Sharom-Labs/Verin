@@ -140,7 +140,7 @@ pub(crate) fn read<'b>(ctx: &Ctx<'_>, bytes: &'b [u8]) -> Result<Contents<'b>, E
 
 /// Containers nest at most this deep, so damaged input cannot exhaust the
 /// stack.
-const DEPTH_LIMIT: usize = 256;
+pub(super) const DEPTH_LIMIT: usize = 64;
 
 fn read_item(
     ctx: &Ctx<'_>,

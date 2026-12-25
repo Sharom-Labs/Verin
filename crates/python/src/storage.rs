@@ -48,11 +48,16 @@ enum Object {
 }
 
 impl Object {
-    fn of(object: &Bound<'_, PyAny>, home: &Arc<Workspace>) -> PyResult<Object> {
+    fn of(object: &Bound<'_, PyAny>, home: &Arc<Workspace>, depth: usize) -> PyResult<Object> {
+        if depth > 64 {
+            return Err(PyTypeError::new_err(
+                "containers in this save file nest too deeply",
+            ));
+        }
         let all = |items: Bound<'_, PyAny>| -> PyResult<Vec<Object>> {
             items
                 .try_iter()?
-                .map(|item| Object::of(&item?, home))
+                .map(|item| Object::of(&item?, home, depth + 1))
                 .collect()
         };
         if let Ok(expression) = object.cast::<Expression>() {
@@ -79,7 +84,12 @@ impl Object {
         if let Ok(mapping) = object.cast::<PyDict>() {
             return mapping
                 .iter()
-                .map(|(key, value)| Ok((Object::of(&key, home)?, Object::of(&value, home)?)))
+                .map(|(key, value)| {
+                    Ok((
+                        Object::of(&key, home, depth + 1)?,
+                        Object::of(&value, home, depth + 1)?,
+                    ))
+                })
                 .collect::<PyResult<_>>()
                 .map(Object::Mapping);
         }
@@ -177,7 +187,7 @@ pub(crate) fn _save<'py>(
     let workspace = workspaces::current(py)?;
     let objects = values
         .iter()
-        .map(|value| Object::of(value, &workspace))
+        .map(|value| Object::of(value, &workspace, 0))
         .collect::<PyResult<Vec<_>>>()?;
     let options = SaveOptions {
         include_cache,

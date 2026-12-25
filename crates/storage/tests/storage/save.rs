@@ -278,3 +278,33 @@ fn cache_entries_travel_with_the_values() {
         Ok(())
     });
 }
+
+#[test]
+fn saved_values_cannot_hide_unbounded_lists_inside_one_item() {
+    in_workspace(|ctx| {
+        // No expression nodes, one item named x. Its Value is nested
+        // singleton lists around True, followed by the empty cache.
+        let mut bytes = verin_format::header(WORK_TAG, WORK_VERSION);
+        bytes.extend_from_slice(&[0, 0, 0, 0, 1, 1, b'x', 0]);
+        for _ in 0..1000 {
+            bytes.extend_from_slice(&[5, 1]);
+        }
+        bytes.extend_from_slice(&[1, 1, 0]);
+        let error = load(ctx, &bytes).unwrap_err();
+        assert!(error.message.contains("nesting"), "{error}");
+        Ok(())
+    });
+}
+
+#[test]
+fn saving_rejects_a_container_too_deep_to_reload() {
+    in_workspace(|ctx| {
+        let mut item = SavedItem::Value(Value::Nothing);
+        for _ in 0..100 {
+            item = SavedItem::Tuple(vec![item]);
+        }
+        let error = save(ctx, &[("tree".into(), item)], &options(&FakeClock::new())).unwrap_err();
+        assert!(error.message.contains("nest too deeply"), "{error}");
+        Ok(())
+    });
+}

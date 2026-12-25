@@ -185,3 +185,13 @@ def test_pickle_loads_a_deferred_expression_into_the_current_workspace(protocol)
         Symbol("pickle_t")
         with pytest.raises(NameConflict):
             pickle.loads(payload)
+
+
+def test_deep_container_is_refused_before_writing(tmp_path):
+    value = Integer(1)
+    for _ in range(100):
+        value = [value]
+    path = tmp_path / "nested.verin"
+    with pytest.raises(TypeError, match="nest too deeply"):
+        save(path, nested=value)
+    assert not path.exists()
