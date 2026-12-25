@@ -250,7 +250,7 @@ def finite_field(q: int, *, budget: timedelta | dict[str, int | timedelta] | Non
 
 @_WithLazy
 def gcd(expression: Expression, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> Expression:
-    """Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Other algebraic extensions, including radicals of composite symbolic bases, can be undecided.
+    """Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Independent symbolic radicals can be polynomial generators. Composite radicals that can interact with other generators and unsupported algebraic constants can be undecided.
 
     Args:
         expression: A polynomial.
@@ -262,7 +262,7 @@ def gcd(expression: Expression, other: Expression, *, budget: timedelta | dict[s
 @gcd._deferred
 def gcd(expression: Expression, other: Expression, *, budget: timedelta | dict[str, int | timedelta] | None = None) -> LazyExpression[Expression]:
     """[deferred] Deferred: computed when observed.
-    Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Other algebraic extensions, including radicals of composite symbolic bases, can be undecided.
+    Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Independent symbolic radicals can be polynomial generators. Composite radicals that can interact with other generators and unsupported algebraic constants can be undecided.
 
     Args:
         expression: A polynomial.

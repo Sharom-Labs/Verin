@@ -39,7 +39,13 @@ impl Search<'_> {
     /// A subset for an integral factor G lifts to G/lc(G). Multiply by
     /// lc(remaining) before centering: lc(G) divides that number, so the
     /// result is integral and its constant divides lc(remaining)*remaining(0).
-    fn plausible(&self, indices: &[usize], run: &Run) -> Result<bool, PolynomialError> {
+    fn plausible(
+        &self,
+        indices: &[usize],
+        leading: &Integer,
+        scaled_constant: &Integer,
+        run: &Run,
+    ) -> Result<bool, PolynomialError> {
         let mut degree = 0;
         for &index in indices {
             run.check()?;
@@ -49,7 +55,6 @@ impl Search<'_> {
         if !self.possible[degree] || !self.possible[complement] {
             return Ok(false);
         }
-        let leading = self.remaining.leading_coefficient();
         let mut constant = leading.clone();
         for &index in indices {
             run.check()?;
@@ -63,8 +68,7 @@ impl Search<'_> {
         if constant.is_zero() {
             return Ok(false);
         }
-        let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
-        Ok(scaled.divide_floor(&constant, run)?.1.is_zero())
+        Ok(scaled_constant.divide_floor(&constant, run)?.1.is_zero())
     }
 
     fn extract(
@@ -78,13 +82,24 @@ impl Search<'_> {
     fn extract_retaining(
         &mut self,
         indices: &[usize],
-        mut lifted: Option<&mut Vec<IntegerPolynomial>>,
+        lifted: Option<&mut Vec<IntegerPolynomial>>,
         run: &Run,
     ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
-        if !self.plausible(indices, run)? {
+        let leading = self.remaining.leading_coefficient();
+        let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
+        if !self.plausible(indices, &leading, &scaled, run)? {
             return Ok(None);
         }
-        let leading = self.remaining.leading_coefficient();
+        self.divide_candidate(indices, lifted, leading, run)
+    }
+
+    fn divide_candidate(
+        &mut self,
+        indices: &[usize],
+        mut lifted: Option<&mut Vec<IntegerPolynomial>>,
+        leading: Integer,
+        run: &Run,
+    ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
         let candidate = if (1024..=4096).contains(&self.remaining.coefficients().len())
             && indices.len() > 1
             && let Some(modulus) = self.modulus.to_i64().filter(|&m| m <= 1 << 24)
@@ -124,9 +139,11 @@ impl Search<'_> {
     fn find(
         &mut self,
         size: usize,
-        remaining: &mut usize,
+        budget: &mut SubsetBudget,
         run: &Run,
     ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
+        let leading = self.remaining.leading_coefficient();
+        let scaled = self.remaining.coefficient(0).multiply(&leading, run)?;
         let mut indices: Vec<_> = (0..size).collect();
         loop {
             run.check()?;
@@ -134,14 +151,41 @@ impl Search<'_> {
             if size * 2 == self.leaves.len() && indices[0] != 0 {
                 return Ok(None);
             }
-            *remaining = remaining.checked_sub(1).ok_or(PolynomialError::Undecided)?;
-            if let Some(divisor) = self.extract(&indices, run)? {
-                return Ok(Some(divisor));
+            SubsetBudget::charge(&mut budget.scanned)?;
+            if self.plausible(&indices, &leading, &scaled, run)? {
+                SubsetBudget::charge(&mut budget.divisions)?;
+                if let Some(divisor) =
+                    self.divide_candidate(&indices, None, leading.clone(), run)?
+                {
+                    return Ok(Some(divisor));
+                }
             }
             if !advance(&mut indices, self.leaves.len(), run)? {
                 return Ok(None);
             }
         }
+    }
+}
+
+// The cheap filters can reject millions of subsets of a highly split
+// polynomial. Keep separate bounds for scanning and exact division, and
+// replenish both after every extracted factor.
+struct SubsetBudget {
+    scanned: usize,
+    divisions: usize,
+}
+
+impl SubsetBudget {
+    fn new(large: bool) -> Self {
+        Self {
+            scanned: if large { 1 << 26 } else { usize::MAX },
+            divisions: if large { 1 << 20 } else { usize::MAX },
+        }
+    }
+
+    fn charge(remaining: &mut usize) -> Result<(), PolynomialError> {
+        *remaining = remaining.checked_sub(1).ok_or(PolynomialError::Undecided)?;
+        Ok(())
     }
 }
 
@@ -331,7 +375,13 @@ fn trial_split(
     possible: &[bool],
     run: &Run,
 ) -> Result<Option<TrialSplit>, PolynomialError> {
-    if input.coefficients().len() < 49 || factors.len() > 32 {
+    if input.coefficients().len() < 49 || factors.len() > 1024 {
+        return Ok(None);
+    }
+    // With many leaves, a short lift can still find a rational linear
+    // factor without the precision needed to certify the other factors.
+    let linear_only = factors.len() > 32;
+    if linear_only && !factors.iter().any(|factor| factor.degree() == Some(1)) {
         return Ok(None);
     }
     let bound = Integer::from_u64(1 << 20);
@@ -343,19 +393,22 @@ fn trial_split(
         remaining: input.clone(),
     };
     let mut attempts = 0;
-    for size in 1..=factors.len() / 2 {
+    let max_size = if linear_only { 1 } else { factors.len() / 2 };
+    for size in 1..=max_size {
         let mut indices: Vec<_> = (0..size).collect();
         loop {
             run.check()?;
             if size * 2 == factors.len() && indices[0] != 0 {
                 break;
             }
-            if attempts == 512 {
-                return constant::split(search, factors, run);
-            }
-            attempts += 1;
-            if let Some(split) = TrialSplit::extract(&mut search, factors, &indices, run)? {
-                return Ok(Some(split));
+            if !linear_only || factors[indices[0]].degree() == Some(1) {
+                if attempts == 512 {
+                    return constant::split(search, factors, run);
+                }
+                attempts += 1;
+                if let Some(split) = TrialSplit::extract(&mut search, factors, &indices, run)? {
+                    return Ok(Some(split));
+                }
             }
             if !advance(&mut indices, factors.len(), run)? {
                 break;
@@ -569,6 +622,10 @@ fn split_with_reduction(
                     }
                     filter.remove(&indices);
                     pieces.push((divisor, evidence(prime, indices.len(), primes)));
+                    if let Some(answer) = binomial::analyze(&search.remaining, run)? {
+                        pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
+                        return Ok(pieces);
+                    }
                     found = true;
                     break;
                 }
@@ -583,18 +640,19 @@ fn split_with_reduction(
         }
     }
     let mut size = 1;
-    // Bound unsuccessful trials per remaining cofactor, not successful
-    // divisions: highly split products can make steady progress.
-    let trial_limit = if large { 4096 } else { usize::MAX };
-    let mut remaining = trial_limit;
+    let mut budget = SubsetBudget::new(large);
     while size <= search.leaves.len() / 2 {
         run.check()?;
-        if let Some(divisor) = search.find(size, &mut remaining, run)? {
+        if let Some(divisor) = search.find(size, &mut budget, run)? {
             if let Some(progress) = progress.as_deref_mut() {
                 progress(&divisor, &search.remaining)?;
             }
             pieces.push((divisor, evidence(prime, size, primes)));
-            remaining = trial_limit;
+            if let Some(answer) = binomial::analyze(&search.remaining, run)? {
+                pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
+                return Ok(pieces);
+            }
+            budget = SubsetBudget::new(large);
         } else {
             size += 1;
         }

@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, Rational};
 
 use crate::convert::{Generators, to_expression};
 use crate::error::from_polynomial;
@@ -73,7 +73,7 @@ pub(crate) fn removed_definedness(
 }
 
 /// Irreducible factors of a square-free polynomial in one variable; a
-/// multivariate polynomial is returned whole.
+/// multivariate polynomial or an undecided factorization stays whole.
 fn irreducible_pieces(
     ctx: &Ctx<'_>,
     polynomial: &IntegerPolynomial,
@@ -81,9 +81,17 @@ fn irreducible_pieces(
     let Some(index) = only_variable(&[polynomial]) else {
         return Ok(vec![polynomial.clone()]);
     };
-    let factorization = as_univariate(polynomial, index)?
-        .factor(ctx.run())
-        .map_err(from_polynomial)?;
+    let factorization = match as_univariate(polynomial, index)
+        .and_then(|dense| dense.factor(ctx.run()).map_err(from_polynomial))
+    {
+        Ok(result) => result,
+        // Factoring here is only for presentation; a single nonzero
+        // condition excludes exactly the same points as these factors.
+        Err(error) if error.kind == ErrorKind::SolutionNotFound => {
+            return Ok(vec![polynomial.clone()]);
+        }
+        Err(error) => return Err(error),
+    };
     Ok(factorization
         .factors
         .iter()

@@ -339,3 +339,37 @@ fn large_products_with_many_linear_factors() {
     assert_eq!(result.content, integer(1));
     assert_eq!(result.factors, factors);
 }
+
+fn product_with_split_reductions(degree: usize, count: i64) {
+    let _test = verin_test_support::start();
+    let run = run();
+    // Each factor is Eisenstein at 2. Many split into several modular
+    // factors in each usable reduction of the product.
+    let factors: Vec<_> = (0..count)
+        .map(|k| {
+            let mut coefficients = vec![0; degree + 1];
+            coefficients[0] = 4 * k + 2;
+            coefficients[degree] = 1;
+            (polynomial(&coefficients), 1)
+        })
+        .collect();
+    let input = factors
+        .iter()
+        .fold(polynomial(&[1]), |p, (f, _)| p.multiply(f, &run).unwrap());
+    let budget = run.within(std::time::Duration::from_secs(180));
+    let result = input.factor(&budget).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, factors);
+}
+
+#[test]
+#[ignore = "slow: recombines hundreds of modular factors into irreducible cubics"]
+fn large_product_of_cubics_with_split_reductions() {
+    product_with_split_reductions(3, 180);
+}
+
+#[test]
+#[ignore = "slow: recombines hundreds of modular factors into irreducible quartics"]
+fn large_product_of_quartics_with_split_reductions() {
+    product_with_split_reductions(4, 130);
+}

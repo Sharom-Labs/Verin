@@ -242,3 +242,21 @@ fn high_degree_shortcuts_cover_square_free_layers_and_zero_roots() {
         );
     }
 }
+
+#[test]
+#[ignore = "slow: removes a small factor before testing a binomial of degree 4123"]
+fn irreducible_binomial_remaining_after_recombination() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut coefficients = vec![Integer::ZERO; 4124];
+    coefficients[0] = integer(-2);
+    coefficients[4123] = Integer::ONE;
+    let binomial = IntegerPolynomial::new(coefficients);
+    let linear = polynomial(&[-1, 1]);
+    let input = linear.multiply(&binomial, &run).unwrap();
+    let budget = run.within(std::time::Duration::from_secs(120));
+    assert_eq!(
+        input.factor(&budget).unwrap().factors,
+        [(linear, 1), (binomial, 1)]
+    );
+}

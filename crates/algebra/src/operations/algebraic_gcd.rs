@@ -222,7 +222,7 @@ fn trim(p: &mut Polynomial) {
 
 pub(super) fn undecided() -> Error {
     Error::new(
-        ErrorKind::PrecisionNotReached,
+        ErrorKind::SolutionNotFound,
         "could not determine the polynomial gcd in the algebraic coefficient field",
     )
 }

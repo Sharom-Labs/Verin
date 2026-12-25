@@ -54,8 +54,13 @@ fn roots(
     let real_only = matches!(selection, Selection::Real);
     let polynomial = expression(arguments, 0, "polynomial")?;
     let variable = expression(arguments, 1, "variable")?;
-    if (real_only || !ctx.recording())
-        && let Some(data) = crate::reading::binomial(ctx, polynomial, variable)?
+    let recording = ctx.recording();
+    // Keep the ordinary forms for small binomials. In recorded calls,
+    // also prefer isolation evidence whenever the binomial itself is small,
+    // independent of the multiplicity of its roots or the power of x.
+    if let Some(data) = crate::reading::binomial(ctx, polynomial, variable)?
+        && (real_only || !recording)
+        && data.degree >= if recording { 128 } else { 65 }
     {
         let roots = crate::radicals::Binomial::new(ctx, data.q, data.degree)?;
         let mut values = Vec::new();

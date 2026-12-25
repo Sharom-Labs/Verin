@@ -163,7 +163,14 @@ fn decompose(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
             _ => svd(ctx, &a, full, &guards),
         };
         return match result {
-            Err(error) if error.kind == ErrorKind::PrecisionNotReached => unevaluated(ctx, args),
+            Err(error)
+                if matches!(
+                    error.kind,
+                    ErrorKind::PrecisionNotReached | ErrorKind::SolutionNotFound
+                ) =>
+            {
+                unevaluated(ctx, args)
+            }
             other => other,
         };
     }

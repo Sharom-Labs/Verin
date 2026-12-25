@@ -269,3 +269,27 @@ fn the_checked_product_must_be_the_claimed_polynomial() {
     );
     assert_eq!(level, EvidenceLevel::Failed);
 }
+
+#[test]
+#[ignore = "slow: records the isolation of repeated and moderate-degree binomials"]
+fn small_binomials_keep_real_root_certificates() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let kind = ctx.registry().certificate_kind("root_isolation").unwrap();
+        for (polynomial, count) in [("(x^2-2)^33", 66), ("x^65-2", 1)] {
+            let p = parse(ctx, polynomial);
+            let (roots, recording) = record(ctx, |ctx| ctx.real_roots(p, x, Default::default()));
+            assert_eq!(roots?.len(), count);
+            // The high-degree checker may decline these certificates; the
+            // operation must preserve the isolation data for replay.
+            assert!(
+                recording.steps().into_iter().any(|step| {
+                    matches!(step, RecordedStep::Operation(step)
+                    if step.certificate.as_ref().is_some_and(|certificate| certificate.kind == kind))
+                }),
+                "{polynomial}"
+            );
+        }
+        Ok(())
+    });
+}

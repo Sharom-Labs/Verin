@@ -235,10 +235,9 @@ fn row_reduction_pivots_agree_with_a_specialized_matrix() {
     });
 }
 
-#[test]
-fn symbolic_reduction_excludes_nonzero_multiples_of_a_zero_pivot() {
+fn check_dependent_first_column(lower: &str) {
     with_ctx(|ctx| {
-        let matrix = matrix(ctx, &[&["a-b", "1"], &["a*c-b*c", "1"]]);
+        let matrix = matrix(ctx, &[&["a-b", "1"], &[lower, "1"]]);
         let reduction = ctx.row_reduce(matrix, Default::default())?;
         let mut pivots = ctx
             .matrix_cases(reduction, Default::default())?
@@ -246,16 +245,32 @@ fn symbolic_reduction_excludes_nonzero_multiples_of_a_zero_pivot() {
             .map(|case| ctx.row_reduction_pivot_columns(case, Default::default()))
             .collect::<Result<Vec<_>, _>>()?;
         pivots.sort();
-        // Two nonzero first-pivot cases, depending on c=1, and one
-        // zero first-column case. In the latter column 1 is the pivot.
+        // Two branches with a nonzero first pivot and one with the
+        // zero first column. In the latter column 1 is the pivot.
         assert_eq!(
             pivots,
             [
                 vec![Integer::ZERO],
                 vec![Integer::ZERO, Integer::ONE],
                 vec![Integer::ONE]
-            ]
+            ],
+            "{lower}"
         );
         Ok(())
     });
+}
+
+#[test]
+fn symbolic_reduction_excludes_nonzero_multiples_of_a_zero_pivot() {
+    check_dependent_first_column("a*c-b*c");
+}
+
+#[test]
+fn symbolic_reduction_sees_repeated_factors_written_as_powers() {
+    check_dependent_first_column("a^2-a*b");
+}
+
+#[test]
+fn symbolic_reduction_sees_a_zero_pivot_in_a_difference_of_squares() {
+    check_dependent_first_column("a^2-b^2");
 }

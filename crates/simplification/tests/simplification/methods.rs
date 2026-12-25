@@ -1506,13 +1506,24 @@ fn reciprocal_tangents_share_a_phase_without_filling_their_poles() {
 }
 
 #[test]
+fn simplification_keeps_a_polynomial_with_an_undecided_factorization() {
+    use verin::{AlgebraOperations, ErrorKind};
+
+    with_ctx(|ctx| {
+        let input = parse(ctx, "x^2000000 + x + 1");
+        let error = ctx.factor(input, Default::default()).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::SolutionNotFound);
+        assert_eq!(ctx.simplify(input, SimplifyOptions::default())?, input);
+        Ok(())
+    });
+}
+
+#[test]
 #[ignore = "slow: tries a large geometric sum"]
 fn large_rational_proposals_can_decline_without_failing_simplification() {
     with_ctx(|ctx| {
-        for text in ["(x^20001-1)/(x-1)", "x^2000000 + x + 1"] {
-            let input = parse(ctx, text);
-            let _ = ctx.simplify(input, SimplifyOptions::default())?;
-        }
+        let geometric = parse(ctx, "(x^20001-1)/(x-1)");
+        ctx.simplify(geometric, SimplifyOptions::default())?;
         Ok(())
     });
 }

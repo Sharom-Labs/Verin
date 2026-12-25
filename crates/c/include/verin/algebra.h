@@ -162,7 +162,7 @@ verin_status verin_apart(verin_context* ctx, verin_expression expression, verin_
 verin_status verin_apart_lazy(verin_context* ctx, verin_expression expression, verin_expression variable, const verin_apart_options* options, verin_expression* result);
 
 /*
- * gcd: Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Other algebraic extensions, including radicals of composite symbolic bases, can be undecided.
+ * gcd: Returns the greatest common divisor over the rationals or Gaussian rationals. With other numeric radical coefficients the result is monic: a monomial operand can be handled when the coefficient support is known, and otherwise univariate polynomials of degree at most 512 with a single rational radical of order at most 32 are supported when the requisite coefficient inverses exist. Independent symbolic radicals can be polynomial generators. Composite radicals that can interact with other generators and unsupported algebraic constants can be undecided.
  *   expression (expression): A polynomial.
  *   other (expression): Another polynomial.
  * Result (expression): an expression.

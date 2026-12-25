@@ -147,11 +147,18 @@ pub(crate) fn binomial(
     let Some((degree, q, copies)) = roots else {
         return Ok(None);
     };
-    // Small inputs keep their existing certificates and rational normal forms.
-    let degree_total = degree
+    // Limit storage even when the sparse path doesn't allocate coefficients.
+    if !degree
         .checked_mul(copies)
-        .and_then(|n| n.checked_add(zeros));
-    Ok(degree_total.filter(|&n| n >= 65).map(|_| SparseBinomial {
+        .and_then(|n| n.checked_add(zeros))
+        .is_some_and(|n| n <= budget::MAX_SLOTS)
+    {
+        return Err(Error::new(
+            verin_kernel::ErrorKind::SolutionNotFound,
+            "the root list exceeds the polynomial storage budget",
+        ));
+    }
+    Ok(Some(SparseBinomial {
         zeros,
         degree,
         q,

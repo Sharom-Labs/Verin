@@ -118,40 +118,68 @@ fn nonzero_factors(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
             _ => None,
         })
     }
-    if let Some(factors) = operands(ctx, e, F::Multiply)? {
-        return Ok(if factors.len() <= 16 {
-            factors.to_vec()
-        } else {
-            Vec::new()
-        });
+    fn power(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, i64)>, Error> {
+        Ok(match operands(ctx, e, F::Power)? {
+            Some([base, exponent]) => match ctx.view(*exponent)? {
+                NodeView::Integer(n) => n.to_i64().filter(|&n| n > 1).map(|n| (*base, n)),
+                _ => None,
+            },
+            _ => None,
+        })
+    }
+    fn product(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Vec<Expr>>, Error> {
+        let mut expanded = Vec::new();
+        for &factor in operands(ctx, e, F::Multiply)?.unwrap_or(std::slice::from_ref(&e)) {
+            let (base, count) = power(ctx, factor)?.unwrap_or((factor, 1));
+            if count > (16 - expanded.len()) as i64 {
+                return Ok(None);
+            }
+            expanded.extend(std::iter::repeat_n(base, count as usize));
+        }
+        Ok(Some(expanded))
     }
     let Some(terms) = operands(ctx, e, F::Add)?.filter(|terms| (2..=16).contains(&terms.len()))
     else {
-        return Ok(Vec::new());
+        return Ok(product(ctx, e)?.unwrap_or_default());
     };
-    let mut rows = Vec::with_capacity(terms.len());
-    for term in terms {
-        ctx.check()?;
-        let factors = operands(ctx, *term, F::Multiply)?.unwrap_or(std::slice::from_ref(term));
-        if factors.len() > 16 {
-            return Ok(Vec::new());
-        }
-        rows.push(factors.to_vec());
-    }
     let mut common = Vec::new();
+    if let [a, b] = terms {
+        // A difference of like powers is nonzero only if the bases differ.
+        // Recognize the unit sign without expanding the cofactor.
+        for (positive, negative) in [(*a, *b), (*b, *a)] {
+            if let Some([sign, value]) = operands(ctx, negative, F::Multiply)?
+                && rational(ctx, *sign)? == Some(Rational::ONE.negate())
+                && let (Some((first, n)), Some((second, m))) =
+                    (power(ctx, positive)?, power(ctx, *value)?)
+                && n == m
+            {
+                common.push(subtract(ctx, first, second)?);
+            }
+        }
+    }
+    let mut rows = Vec::with_capacity(terms.len());
+    for &term in terms {
+        ctx.check()?;
+        let Some(factors) = product(ctx, term)? else {
+            return Ok(common);
+        };
+        rows.push(factors);
+    }
+    let mut extracted = false;
     for factor in rows[0].clone() {
         let positions: Option<Vec<_>> = rows
             .iter()
             .map(|row| row.iter().position(|&f| f == factor))
             .collect();
         if let Some(positions) = positions {
+            extracted = true;
             common.push(factor);
             for (row, position) in rows.iter_mut().zip(positions) {
                 row.remove(position);
             }
         }
     }
-    if !common.is_empty() {
+    if extracted {
         let terms = rows
             .iter()
             .map(|row| match row.as_slice() {

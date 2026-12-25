@@ -26,24 +26,53 @@ use super::reading::Atoms;
 use super::split;
 use crate::core::algebra::{self, Cofactors};
 
-// The Cartesian polynomial reader already handles I. Other roots are
-// atoms there, not independent variables of the coefficient field.
-fn has_root_atoms(ctx: &Ctx<'_>, atoms: &Atoms) -> Result<bool, Error> {
+// The Cartesian reader already handles I. A root of a plain symbol can
+// be replayed when nothing else uses that base. Numeric and composite
+// roots need a different coefficient field and normalization.
+fn symbolic_roots(ctx: &Ctx<'_>, atoms: &Atoms) -> Result<Option<bool>, Error> {
     let root = ctx.registry().function("root");
+    let mut bases = verin_kernel::IdSet::default();
+    let mut opaque = false;
     for &atom in &atoms.list {
         ctx.check()?;
-        if let verin_kernel::NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(atom)?
-            && (Some(function) == root
-                || (function == BuiltinFunction::Power.id()
-                    && matches!(arguments, [_, power] if matches!(ctx.view(*power)?, verin_kernel::NodeView::Rational(q) if !q.is_integer()))))
-        {
-            return Ok(true);
+        match ctx.view(atom)? {
+            verin_kernel::NodeView::Symbol(_) => {}
+            verin_kernel::NodeView::Call { function, .. } if Some(function) == root => {
+                return Ok(None);
+            }
+            verin_kernel::NodeView::Call {
+                function,
+                arguments: [base, power],
+            } if function == BuiltinFunction::Power.id()
+                && matches!(ctx.view(*power)?, verin_kernel::NodeView::Rational(q) if !q.is_integer()) =>
+            {
+                if !matches!(ctx.view(*base)?, verin_kernel::NodeView::Symbol(_))
+                    || atoms.list.contains(base)
+                    || !bases.insert(*base)
+                {
+                    return Ok(None);
+                }
+            }
+            _ => opaque = true,
         }
     }
-    Ok(false)
+    Ok(if !bases.is_empty() && opaque {
+        None
+    } else {
+        Some(!bases.is_empty())
+    })
+}
+
+fn replay_symbolic(
+    symbolic: bool,
+    replay: impl FnOnce() -> Result<EvidenceLevel, Error>,
+) -> Result<EvidenceLevel, Error> {
+    match replay() {
+        Err(e) if symbolic && matches!(e.kind, ErrorKind::ClaimRefuted { .. }) => {
+            Ok(EvidenceLevel::Inconclusive)
+        }
+        result => result,
+    }
 }
 
 /// `gcd(a, b) = g`.
@@ -59,9 +88,19 @@ pub(crate) fn check_gcd(
     let (b, _) = split(ctx, *b)?;
     let (g, _) = split(ctx, *g)?;
     let atoms = Atoms::of(ctx, &[a, b, g])?;
-    if has_root_atoms(ctx, &atoms)? {
+    let Some(symbolic) = symbolic_roots(ctx, &atoms)? else {
         return Ok(EvidenceLevel::Inconclusive);
-    }
+    };
+    replay_symbolic(symbolic, || check_read_gcd(ctx, &atoms, a, b, g))
+}
+
+fn check_read_gcd(
+    ctx: &Ctx<'_>,
+    atoms: &Atoms,
+    a: Expr,
+    b: Expr,
+    g: Expr,
+) -> Result<EvidenceLevel, Error> {
     let (Some(pa), Some(pb), Some(pg)) = (
         atoms.polynomial(ctx, a)?,
         atoms.polynomial(ctx, b)?,
@@ -74,7 +113,7 @@ pub(crate) fn check_gcd(
             // Both inputs and all coefficients in the identity are zero.
             replay(
                 ctx,
-                &atoms,
+                atoms,
                 [&pa, &pb, &pg, &pg, &pg],
                 Some((&pg, &pg)),
                 || refuted(ctx, a, b, g, "invalid zero gcd"),
@@ -101,7 +140,7 @@ pub(crate) fn check_gcd(
             "the result does not divide both arguments",
         )?);
     }
-    replay(ctx, &atoms, [&pa, &pb, &pg, &qa, &qb], None, || {
+    replay(ctx, atoms, [&pa, &pb, &pg, &qa, &qb], None, || {
         refuted(ctx, a, b, g, "invalid greatest common divisor")
     })
 }
@@ -113,9 +152,9 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         return Ok(EvidenceLevel::Failed);
     };
     let atoms = Atoms::of(ctx, payload)?;
-    if has_root_atoms(ctx, &atoms)? {
+    let Some(symbolic) = symbolic_roots(ctx, &atoms)? else {
         return Ok(EvidenceLevel::Inconclusive);
-    }
+    };
     let mut read = Vec::with_capacity(payload.len());
     for &e in payload {
         let Some(p) = atoms.polynomial(ctx, e)? else {
@@ -128,13 +167,15 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         Some([_, _]) => Some((&read[5], &read[6])),
         _ => return Ok(EvidenceLevel::Failed),
     };
-    replay(
-        ctx,
-        &atoms,
-        [&read[0], &read[1], &read[2], &read[3], &read[4]],
-        witness,
-        || refuted(ctx, a, b, g, "invalid gcd or cofactors"),
-    )
+    replay_symbolic(symbolic, || {
+        replay(
+            ctx,
+            &atoms,
+            [&read[0], &read[1], &read[2], &read[3], &read[4]],
+            witness,
+            || refuted(ctx, a, b, g, "invalid gcd or cofactors"),
+        )
+    })
 }
 
 fn replay(

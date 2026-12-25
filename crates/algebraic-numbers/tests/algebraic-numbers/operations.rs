@@ -176,7 +176,7 @@ fn sparse_real_roots_keep_zero_and_repeated_roots_when_recorded() {
         for (poly, expected) in [
             ("x^10008-2*x", &["0", "2^(1/10007)"][..]),
             ("(x^10007-2)^2", &["2^(1/10007)", "2^(1/10007)"]),
-            ("x^130-4*x^65+4", &["2^(1/65)", "2^(1/65)"]),
+            ("x^514-4*x^257+4", &["2^(1/257)", "2^(1/257)"]),
         ] {
             let p = parse(ctx, poly);
             let compute = |ctx: &Ctx<'_>| {
@@ -187,6 +187,36 @@ fn sparse_real_roots_keep_zero_and_repeated_roots_when_recorded() {
             let expected = expected.iter().map(|e| parse(ctx, e)).collect::<Vec<_>>();
             assert_eq!(compute(ctx)?, expected);
             assert_eq!(verin_checking::record(ctx, compute).0?, expected);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn repeating_a_small_binomial_keeps_its_root_forms() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let roots = |p| ctx.all_roots(parse(ctx, p), x, Default::default());
+        let once = roots("x^3-8")?;
+        let repeated = roots("(x^3-8)^22")?;
+        let expected = once
+            .into_iter()
+            .flat_map(|root| std::iter::repeat_n(root, 22));
+        assert!(repeated.into_iter().eq(expected));
+        Ok(())
+    });
+}
+
+#[test]
+fn sparse_roots_respect_the_list_budget() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let p = parse(ctx, "x^1000000000*(x-1)");
+        for result in [
+            ctx.real_roots(p, x, Default::default()),
+            ctx.all_roots(p, x, Default::default()),
+        ] {
+            assert_eq!(result.unwrap_err().kind, ErrorKind::SolutionNotFound);
         }
         Ok(())
     });
