@@ -16,7 +16,7 @@ use std::ops::Deref;
 use std::sync::{Arc, LazyLock, RwLock, RwLockReadGuard};
 
 use pyo3::prelude::*;
-use verin::{Ctx, Error, ErrorKind, Expr, NodeView};
+use verin::{Ctx, Error, ErrorKind, Expr, IdMap, NodeView};
 
 use crate::scopes;
 
@@ -138,47 +138,64 @@ impl PythonWorkspace {
 pub(crate) fn import(ctx: &Ctx<'_>, source: &Workspace, e: Expr) -> Result<Expr, Error> {
     source
         .read()
-        .run(ctx.settings().clone(), ctx.run(), |from| copy(from, ctx, e))
+        .run(ctx.settings().clone(), ctx.run(), |from| {
+            Copy {
+                from,
+                to: ctx,
+                done: IdMap::default(),
+            }
+            .copy(e)
+        })
 }
 
-fn copy(from: &Ctx<'_>, to: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
-    to.check()?;
-    let all = |arguments: &[Expr]| -> Result<Vec<Expr>, Error> {
-        arguments.iter().map(|&a| copy(from, to, a)).collect()
-    };
-    match from.view(e)? {
-        NodeView::Integer(value) => to.integer(value.clone()),
-        NodeView::Rational(value) => to.rational(value.clone()),
-        NodeView::Symbol(_) => Err(Error::new(
-            ErrorKind::WorkspaceMismatch,
-            "these values come from different workspaces, and a symbol belongs to the \
-             workspace it was made in; make the symbol inside this workspace",
-        )),
-        NodeView::Function(function) => to.function_value(function),
-        NodeView::Slot(index) => to.slot(index),
-        NodeView::Operator { name, formula } => {
-            let formula = copy(from, to, formula)?;
-            to.restore_operator(name, formula)
+struct Copy<'a, 'f, 't> {
+    from: &'a Ctx<'f>,
+    to: &'a Ctx<'t>,
+    done: IdMap<Expr, Expr>,
+}
+
+impl Copy<'_, '_, '_> {
+    fn copy(&mut self, e: Expr) -> Result<Expr, Error> {
+        if let Some(&done) = self.done.get(&e) {
+            return Ok(done);
         }
-        NodeView::Lambda { arity, body } => {
-            let body = copy(from, to, body)?;
-            to.lambda(arity, body)
-        }
-        NodeView::Call {
-            function,
-            arguments,
-        } => to.construct(function, &all(arguments)?),
-        NodeView::Apply { head, arguments } => {
-            let head = copy(from, to, head)?;
-            to.apply(head, &all(arguments)?)
-        }
-        NodeView::Guarded { value, conditions } => {
-            let value = copy(from, to, value)?;
-            to.guarded(value, &all(conditions)?)
-        }
-        NodeView::Pending(_) => {
-            let forced = from.force(e)?;
-            copy(from, to, forced)
-        }
+        let (from, to) = (self.from, self.to);
+        to.check()?;
+        let result = match from.view(e)? {
+            NodeView::Integer(value) => to.integer(value.clone())?,
+            NodeView::Rational(value) => to.rational(value.clone())?,
+            NodeView::Symbol(_) => {
+                return Err(Error::new(
+                    ErrorKind::WorkspaceMismatch,
+                    "these values come from different workspaces, and a symbol belongs to the \
+                     workspace it was made in; make the symbol inside this workspace",
+                ));
+            }
+            NodeView::Function(function) => to.function_value(function)?,
+            NodeView::Slot(index) => to.slot(index)?,
+            NodeView::Operator { name, formula } => {
+                to.restore_operator(name, self.copy(formula)?)?
+            }
+            NodeView::Lambda { arity, body } => to.lambda(arity, self.copy(body)?)?,
+            NodeView::Call {
+                function,
+                arguments,
+            } => to.construct(function, &self.all(arguments)?)?,
+            NodeView::Apply { head, arguments } => {
+                let head = self.copy(head)?;
+                to.apply(head, &self.all(arguments)?)?
+            }
+            NodeView::Guarded { value, conditions } => {
+                let value = self.copy(value)?;
+                to.guarded(value, &self.all(conditions)?)?
+            }
+            NodeView::Pending(_) => self.copy(from.force(e)?)?,
+        };
+        self.done.insert(e, result);
+        Ok(result)
+    }
+
+    fn all(&mut self, arguments: &[Expr]) -> Result<Vec<Expr>, Error> {
+        arguments.iter().map(|&a| self.copy(a)).collect()
     }
 }

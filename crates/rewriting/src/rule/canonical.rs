@@ -50,16 +50,12 @@ impl<'c, 'w> Numbering<'c, 'w> {
         let ctx = self.ctx;
         let functions = self.functions;
         let slot = self.slot_zero;
-        let result =
-            crate::substitute::replace_placeholders(
-                ctx,
-                functions,
-                e,
-                &mut |p| match variable::read(ctx, functions, p) {
-                    Some(placeholder) => placeholder.renamed(ctx, functions, slot).map(Some),
-                    None => Ok(None),
-                },
-            )?;
+        let result = crate::substitute::replace_placeholders(ctx, functions, e, &mut |p, _| {
+            match variable::read(ctx, functions, p) {
+                Some(placeholder) => placeholder.renamed(ctx, functions, slot).map(Some),
+                None => Ok(None),
+            }
+        })?;
         self.erased.insert(e, result);
         Ok(result)
     }

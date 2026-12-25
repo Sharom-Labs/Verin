@@ -56,6 +56,37 @@ result costs one node read (about 100 instructions on `x + y`).
   `FunctionCall`, whose `.function` and `.arguments` give its parts.
   Derivatives are calls of the head `derivative_of(q1, 1)` (also a
   `Function`), printed `q1′(t)`. See [derivatives](derivatives.md).
+- **Application** puts the arguments in wherever a parameter occurs, also in
+  nested lambdas and operator formulas, so `(x ↦ (y ↦ x - y))(5)(3)` is `2`.
+  Every application uses the kernel's one instantiation
+  (`crates/kernel/src/ctx/instantiate.rs`). A nested lambda never captures an
+  argument. An argument that mentions a symbol the function binds where the
+  argument would go raises `InvalidArgument`: rename the bound symbol first.
+  An application may set off others inside it, as a recursive function does,
+  at most 2,700 levels deep (one for each expression entered on the way, two
+  for each application), and raises beyond that, since
+  `(f ↦ f(f))(f ↦ f(f))` never ends. The limit fits the 2 MB stack of a
+  worker thread by measurement; a build without optimization, whose frames
+  are larger, stops at 400.
+- **Symbols bound by name.** Lambdas, and sums, products, and definite
+  integrals over them, bind slots. These calls bind a symbol by its name,
+  and their registration says so (`FunctionProperties::binds_symbols`):
+
+  | Call | Binds | In | Outside the scope |
+  |---|---|---|---|
+  | `for_all(x, …, body)`, `exists` | `x, …` | `body` | |
+  | `ImageSet(element, n, …, where)` | `n, …` | `element`, `where` | |
+  | `limit(e, x, to[, side])`, `no_limit(e, x, to[, side], evidence)` | `x` | `e` | `to`, `side`, `evidence` |
+  | `solve(equations, unknowns)`, `solution(equations, unknowns, cases)` | the symbols in `unknowns` | `equations`, `cases` | |
+  | `integral(f, x)`, not computed | `x` | `f` | |
+
+  A bound symbol is not a free symbol of the call, and application,
+  substitution, and rules neither replace nor capture it. The one exception
+  is `integral(f, x)`, a function of the same `x`: there `x` is free, can be
+  replaced by another symbol that `f` does not mention, and raises for
+  anything else, since an integral that is not computed has no value at a
+  point. The invocation kept by a stopped call (`time_limit(…)`) is not
+  covered yet.
 - `Operator` (approved 2026-12-12, placed under `Function` 2026-12-16):
   `Operator.from_formula([name,] f)`, applied by calling, `A * B` composes,
   `is_linear` computed from the formula, spectral methods only for operators

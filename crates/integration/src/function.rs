@@ -5,7 +5,7 @@
 
 use verin_kernel::{
     Construction, Ctx, Decorations, Error, Expr, FunctionDescriptor, FunctionProperties, NodeView,
-    PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome,
+    PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome, SymbolBinding,
 };
 
 /// The function's exact name (proposed).
@@ -20,6 +20,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         arity: None,
         properties: FunctionProperties {
             keeps_argument_guards: true,
+            binds_symbols: Some(SymbolBinding::Antiderivative),
             ..Default::default()
         },
         construct: Some(validate),

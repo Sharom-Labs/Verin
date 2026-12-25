@@ -53,7 +53,7 @@ pub fn as_equation(ctx: &Ctx<'_>, rule: Expr) -> Result<Expr, Error> {
     let symbols: Vec<Expr> = symbols.into_iter().flatten().collect();
     let mut sides = [parts.pattern, parts.becomes, parts.condition];
     for side in &mut sides {
-        *side = replace_placeholders(ctx, functions, *side, &mut |p| {
+        *side = replace_placeholders(ctx, functions, *side, &mut |p, _| {
             Ok(variable::read(ctx, functions, p)
                 .and_then(|p| p.slot(ctx))
                 .and_then(|index| symbols.get(index as usize).copied()))

@@ -24,6 +24,13 @@ impl Handles {
         }
     }
 
+    /// Makes room for `capacity` handles in an empty list.
+    pub(crate) fn reserve(&mut self, capacity: usize) {
+        if capacity > INLINE {
+            *self = Handles::with_capacity(capacity);
+        }
+    }
+
     #[inline]
     pub(crate) fn push(&mut self, e: Expr) {
         match self {

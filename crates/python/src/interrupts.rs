@@ -18,7 +18,7 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use verin::CancelToken;
 
-use crate::thread::STATE;
+use crate::thread::{STATE, ThreadState};
 
 /// Read by every main-thread run's token. True only between the watcher's
 /// interrupt and the end of the call it interrupted, so a call that starts
@@ -71,20 +71,31 @@ pub(crate) fn token(main: bool) -> CancelToken {
     }
 }
 
-/// Starts a released engine call on the main thread (`main`).
+/// Starts a released engine call on this thread. A call made by a callback
+/// of another one belongs to that one: an interrupt of either stops both.
 #[inline]
-pub(crate) fn enter(main: bool) {
-    if main {
-        CALL.store(RUNNING, Ordering::SeqCst);
+pub(crate) fn enter(state: &ThreadState) {
+    if state.main.get() {
+        let released = state.released.get();
+        state.released.set(released + 1);
+        if released == 0 {
+            CALL.store(RUNNING, Ordering::SeqCst);
+        }
     }
 }
 
-/// Ends a call started by [`enter`]. If it was interrupted, waits for the
-/// watcher's store to the flag (it follows the state change at once) and
-/// clears it.
+/// Ends a call started by [`enter`]. If the outermost one was interrupted,
+/// waits for the watcher's store to the flag (it follows the state change
+/// at once) and clears it.
 #[inline]
-pub(crate) fn leave(main: bool) {
-    if main && CALL.swap(IDLE, Ordering::SeqCst) == INTERRUPTED {
+pub(crate) fn leave(state: &ThreadState) {
+    if !state.main.get() {
+        return;
+    }
+    // Zero only if the thread was marked as main inside a call.
+    let released = state.released.get().saturating_sub(1);
+    state.released.set(released);
+    if released == 0 && CALL.swap(IDLE, Ordering::SeqCst) == INTERRUPTED {
         while !FLAG.load(Ordering::SeqCst) {
             std::hint::spin_loop();
         }
