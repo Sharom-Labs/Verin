@@ -39,6 +39,16 @@ pub(crate) fn enclosed_sign(ctx: &Ctx<'_>, c: Expr) -> Result<Option<i8>, Error>
     Ok(None)
 }
 
+/// Whether the enclosure of the real constant `c` contains zero at a
+/// precision where a constant that is not zero is expected to differ from
+/// it; `None` when `c` can't be evaluated.
+pub(crate) fn contains_zero(ctx: &Ctx<'_>, c: Expr) -> Result<Option<bool>, Error> {
+    let precision = PRECISIONS[1];
+    Ok(Balls { ctx, precision }
+        .of(c)?
+        .map(|ball| ball.contains_zero()))
+}
+
 fn is_real(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(ctx
         .facts(e)?

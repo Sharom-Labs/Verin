@@ -20,16 +20,19 @@
 //! "undecided", never an answer.
 
 mod equivalent;
+mod forms;
 mod generalized;
 mod growth;
 mod mrv;
+mod real;
 mod rewrite;
 mod sign;
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, Integer, NodeView, SymbolOptions};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, IdMap, IdSet, Integer, NodeView};
 
 use super::outcome::{Outcome, Stop, constant_sign};
 use crate::derivative::dependence::Dependence;
+use crate::derivative::named::NamedFunctions;
 use crate::series::leading::Leading;
 
 /// Nested limit computations deeper than this are undecided.
@@ -64,28 +67,23 @@ pub(crate) struct Gruntz<'c, 'w> {
     limits: IdMap<Expr, Outcome>,
     /// Comparisons of exponential scales against `y`, by exponential node.
     against_variable: IdMap<Expr, Option<mrv::Comparison>>,
+    /// Whether an expression is real on a tail.
+    real: IdMap<Expr, bool>,
+    /// Expressions known to be nonzero on a tail.
+    nonzero_on_tail: IdSet<Expr>,
+    pub(crate) named: NamedFunctions,
     depth: u32,
     spent: u32,
+    /// What the steps need of the parameters: the answers hold only where
+    /// all of these do.
+    pub(crate) conditions: Vec<Expr>,
     /// Rule theorems the steps rely on.
     pub(crate) cites: Vec<&'static str>,
 }
 
 /// A positive real fresh symbol, unique within this call.
 pub(crate) fn positive_symbol(ctx: &Ctx<'_>, index: u32) -> Result<Expr, Error> {
-    let set = ctx.registry().function("PositiveReals").ok_or_else(|| {
-        Error::new(
-            verin_kernel::ErrorKind::Internal,
-            "internal error: the set 'PositiveReals' is not registered; please report this bug",
-        )
-    })?;
-    let domain = ctx.construct(set, &[])?;
-    ctx.fresh_symbol(
-        index,
-        SymbolOptions {
-            domain: Some(domain),
-            ..SymbolOptions::default()
-        },
-    )
+    super::conditions::symbol_in(ctx, "PositiveReals", index)
 }
 
 impl<'c, 'w> Gruntz<'c, 'w> {
@@ -97,8 +95,12 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             dependence: Dependence::new(ctx, vec![y])?,
             limits: IdMap::default(),
             against_variable: IdMap::default(),
+            real: IdMap::default(),
+            nonzero_on_tail: IdSet::default(),
+            named: NamedFunctions::default(),
             depth: 0,
             spent: 0,
+            conditions: Vec::new(),
             cites: Vec::new(),
         })
     }
@@ -122,13 +124,10 @@ impl<'c, 'w> Gruntz<'c, 'w> {
             return Ok(known.clone());
         }
         if let NodeView::Guarded { value, conditions } = self.ctx.view(e)? {
-            // An exp-log function that is not identically zero has no zeros
-            // near `+∞` (Hardy's field), so `u ≠ 0` holds eventually; other
-            // guards are not read.
+            // An exp-log function has no zeros near `+∞` where its leading
+            // coefficient is nonzero (Hardy's field).
             for &condition in conditions {
-                if !super::operation::is_nonzero_guard(self.ctx, condition)? {
-                    return Err(Stop::Undecided);
-                }
+                self.accept(condition)?;
             }
             self.cite("Verin.Rules.limitEventuallyNonzero");
             return self.limit(value);
@@ -194,14 +193,7 @@ impl<'c, 'w> Gruntz<'c, 'w> {
                     return Ok(Outcome::Value(self.ctx.integer(Integer::ZERO)?));
                 }
                 if numerator < 0 {
-                    if may_vanish && self.mrv(coefficient)?.may_vanish {
-                        return Err(Stop::Undecided);
-                    }
-                    let sign = self.sign(coefficient)?;
-                    if sign == 0 {
-                        return Err(Stop::Undecided);
-                    }
-                    return Ok(Outcome::infinite(sign));
+                    return self.diverging(coefficient, may_vanish);
                 }
                 self.limit(coefficient)
             }
@@ -242,6 +234,21 @@ impl<'c, 'w> Gruntz<'c, 'w> {
         )?)
     }
 
+    /// `e` with `ω` written as `exp(log_omega)` again.
+    pub(super) fn without_omega(&self, e: Expr, log_omega: Expr) -> Result<Expr, Stop> {
+        if !self.contains_omega(e)? {
+            return Ok(e);
+        }
+        let omega = self
+            .ctx
+            .construct_builtin(BuiltinFunction::Exp, &[log_omega])?;
+        Ok(verin_rewriting::substitute_exact(
+            self.ctx,
+            e,
+            &[(self.omega, omega)],
+        )?)
+    }
+
     fn lead_in_omega(&mut self, e: Expr, set: &mrv::Mrv) -> Result<Lead, Stop> {
         let may_vanish = set.may_vanish;
         let (f, log_omega) = self.rewrite(e, &set.elements)?;
@@ -271,16 +278,9 @@ impl<'c, 'w> Gruntz<'c, 'w> {
                 None => Err(Stop::Undecided),
             };
         };
-        // `u ≠ 0` holds near `+∞` for an exp-log `u` not identically zero.
-        // `¬(w ∈ NonpositiveReals)` holds for a `w` eventually positive.
         for &guard in &found.guards {
-            if super::operation::is_nonzero_guard(self.ctx, guard)? {
-                continue;
-            }
-            match crate::series::branches::off_cut_value(self.ctx, guard)? {
-                Some(w) if self.sign(w)? == 1 => {}
-                _ => return Err(Stop::Undecided),
-            }
+            let guard = self.without_omega(guard, log_omega)?;
+            self.accept(guard)?;
         }
         for cite in found.cites {
             self.cite(cite);

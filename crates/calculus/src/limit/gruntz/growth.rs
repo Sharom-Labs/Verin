@@ -10,7 +10,7 @@
 use verin_kernel::{BuiltinFunction, Expr, FactBits, FunctionId, NodeView};
 
 use super::Gruntz;
-use crate::derivative::named::{Named, NamedFunctions};
+use crate::derivative::named::Named;
 use crate::limit::outcome::{Outcome, Stop, constant_sign, is_real, soften};
 
 /// The size of a call compared with its arguments.
@@ -45,9 +45,11 @@ impl Gruntz<'_, '_> {
         if is(BuiltinFunction::Power) || is(BuiltinFunction::Sqrt) || is(BuiltinFunction::Log) {
             let natural = is(BuiltinFunction::Power)
                 && matches!(ctx.view(arguments[1])?, NodeView::Integer(n) if n.signum() > 0);
+            let exponential = matches!(ctx.view(arguments[0])?, NodeView::Call { function, .. }
+                if function == BuiltinFunction::Exp.id());
             // 1/sin(y) and log(1 + sin(y)) are unbounded near every zero.
             return Ok(
-                if !may_vanish || natural || self.away_from_zero(arguments[0])? {
+                if !may_vanish || natural || exponential || self.away_from_zero(arguments[0])? {
                     Growth::Tame
                 } else {
                     Growth::Unknown
@@ -55,7 +57,7 @@ impl Gruntz<'_, '_> {
             );
         }
         let sine = is(BuiltinFunction::Sin) || is(BuiltinFunction::Cos);
-        let named = NamedFunctions::default().of(ctx, function);
+        let named = self.named.of(ctx, function);
         if !sine && !is(BuiltinFunction::Tan) && named.is_none() {
             return Ok(Growth::Unknown);
         }

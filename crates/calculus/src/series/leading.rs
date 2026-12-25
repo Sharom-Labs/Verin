@@ -40,7 +40,8 @@ pub(crate) enum Leading {
 }
 
 /// The leading behavior of an expression at a place, with the guards the
-/// expansion needs (cut guards, the input's own guards) and the rule
+/// expansion needs (cut guards, the input's own guards, `u ≠ 0` for the
+/// parameters it divides by: [`super::requirements`]) and the rule
 /// theorems it cites.
 #[derive(Clone, Debug)]
 pub(crate) struct Found {
@@ -108,7 +109,10 @@ pub(crate) fn leading_term_beyond(
             None
         };
         if let Some(leading) = leading {
-            for guard in expander.guards {
+            let Some(conditions) = expander.nonzero_conditions()? else {
+                return Err(super::requirements::unreadable_divisor());
+            };
+            for guard in expander.guards.into_iter().chain(conditions) {
                 if !guards.contains(&guard) {
                     guards.push(guard);
                 }
@@ -128,7 +132,7 @@ pub(crate) fn leading_term_beyond(
 }
 
 /// `c` as `Σ c_k·(log t)^k`, the coefficients built as expressions.
-fn split_by_log(
+pub(super) fn split_by_log(
     expander: &Expander<'_, '_>,
     c: &Coefficient,
     log_atom: Expr,

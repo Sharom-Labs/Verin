@@ -152,6 +152,22 @@ fn symbolic_coefficients() {
     });
 }
 
+/// The condition is stated where the terms kept don't mention it.
+#[test]
+fn a_parameter_divided_by_stays_nonzero() {
+    with_ctx(|ctx| {
+        let both = crate::engine::SeriesExpansionSide::Both;
+        let short = super::series(ctx, "1/(a*x + 1)", "infinity", "0", both)?;
+        assert_eq!(crate::support::text(ctx, short), "O(1/x, x → ∞)  (a ≠ 0)");
+        let stated = super::series(ctx, "1/(a*x + 1)", "infinity", "1", both)?;
+        assert_eq!(
+            crate::support::text(ctx, stated),
+            "1/(a·x) + O(1/x², x → ∞)"
+        );
+        Ok(())
+    });
+}
+
 #[test]
 fn puiseux_series() {
     with_ctx(|ctx| {

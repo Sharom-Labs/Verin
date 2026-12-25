@@ -194,7 +194,8 @@ fn product_prefix(
         // Jump to it rather than probing term by term from zero.
         other = expander.with_valuation(source, Bound::new(other.order, other.denominator))?;
     }
-    let mut guards = expander.guards;
+    let mut guards = std::mem::take(&mut expander.guards);
+    guards.extend(expander.conditions_beside(&other, &guards)?);
     if let (Some(v), Some(w)) = (finite.valuation(), other.valuation())
         && !other.is_exact()
     {

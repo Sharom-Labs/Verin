@@ -81,10 +81,9 @@ impl Gruntz<'_, '_> {
             } => {
                 let is = |builtin: BuiltinFunction| function == builtin.id();
                 if is(BuiltinFunction::Exp) {
-                    let mut inner = self.mrv(arguments[0])?;
-                    // An exponential is never small where its argument is
-                    // not large.
-                    inner.may_vanish = false;
+                    // The mark stays: `exp(u)` is never small itself, but
+                    // `exp(u) - 1` is where `u` is.
+                    let inner = self.mrv(arguments[0])?;
                     match self.limit(arguments[0])? {
                         Outcome::PositiveInfinity | Outcome::NegativeInfinity => {}
                         Outcome::Value(_) => return Ok(inner),
@@ -92,8 +91,7 @@ impl Gruntz<'_, '_> {
                     }
                     let own = Mrv {
                         elements: vec![e],
-                        has_variable: false,
-                        may_vanish: false,
+                        ..Mrv::default()
                     };
                     return self.maximum(own, inner);
                 }

@@ -73,6 +73,14 @@ which limit results have evidence; the value class does not promote it.
 `no_limit(...)` has no facts, so arithmetic keeps it as built
 (`no_limit(...) + 1` stays a sum), as the unevaluated integral does.
 
+**What an infinity means for complex values.** `∞` says that the modulus
+tends to infinity and the direction `f/|f|` to `1`; `-∞` the same with `-1`.
+The imaginary part may diverge too: `log(x)·exp(-x)` at `-∞` is
+`(log|x| + πⅈ)·exp(|x|)`, whose limit is `∞`. For real values this is the
+usual meaning. `complex_infinity` claims only that the modulus tends to
+infinity: `exp(x + 4ⅈ)` has the direction `exp(4ⅈ)`. It is also the answer
+where the direction is not known to be real.
+
 ## Methods
 
 Cheapest first (`limit/mod.rs`):
@@ -161,13 +169,25 @@ Cheapest first (`limit/mod.rs`):
 - **Tails.** `sine_integral` and the other integral functions with a finite
   value at infinity are read by that value inside a larger expression too
   (`exp(-x)/sine_integral(x) → 0`).
+- **Exact forms** (`forms.rs`), tried before the equivalents: hyperbolic
+  functions as exponentials, `arctan u = ±π/2 - arctan(1/u)` for
+  `u → ±∞`, the logarithmic forms of `arsinh`, `arcosh`, and `artanh`, and
+  values of `Γ` and `log_gamma` whose arguments differ by integers, by the
+  recurrence (`Γ(x + 1)/Γ(x) - x → 0`).
+- **A real exponent.** `ω = exp(G)` is a positive real, and `log ω = G`,
+  only for a real `G`, so `G` must be known to be real on a tail
+  (`real.rs`). A constant added to it is split off:
+  `exp(y + 4ⅈ) = exp(4ⅈ)·ω⁻¹`. Any other exponent (`y + ⅈ·log(y)`) leaves
+  the limit undecided.
 - **Rewrite.** The element of Ω containing no other element gives
   `G = ±(its argument)` with `G → -∞`; each element `exp(h)` becomes
   `exp(h - c·G)·ω^c`, `c = lim h/G`, innermost first; the result must not
   contain an element of Ω any more.
-- **Guards.** `u ≠ 0` guards (from cancellation at construction) hold near
-  `+∞` for an exp-log `u` that is not identically zero (Hardy field), so
-  they are accepted; any other guard makes the step undecided.
+- **Guards.** `u ≠ 0` (from cancellation at construction, and for every
+  coefficient a series divides by) holds near `+∞` where the leading
+  coefficient of `u` is nonzero, down to a constant (`real.rs`). A constant
+  with a parameter in it becomes a condition of the answer. Any other guard
+  that mentions `y` makes the step undecided.
 - **Bounds.** Nesting depth 40, 4,000 limit computations per call, 8 moves
   up, probes up to `t⁶⁴` for a leading term; running out is undecided,
   never an answer. A leading coefficient that is zero in disguise (sign `0`)
@@ -205,6 +225,16 @@ branch). Complex parameters are not split (the answer would need
 `real_part(a)` cases and directed infinities): those limits stay
 unevaluated. Signs of constants come from exact values and facts, then
 from guaranteed enclosures (above): `exp(x·(log(2) − 1))` tends to `0`.
+
+Where a method divides by a coefficient with a parameter in it, or takes a
+root of one, the answer holds only where that coefficient is not zero, and
+says so, also when the answer is `0`: `1/(s·x + 1)` at `∞` is
+`Piecewise((0, s ≠ 0), otherwise=limit(…))`. The series engine records these
+coefficients (`series/requirements.rs`), and `limit/conditions.rs` drops the
+conditions that are known or that the value states by being undefined there
+(`1/s`). A coefficient that can't be told from zero at sample values of the
+parameters (`sin(s)² + cos(s)² - 1`) leaves the limit undecided: the
+condition would exclude everything.
 
 ## Certification
 

@@ -38,7 +38,7 @@ fn a_real_path_onto_the_cut_keeps_the_principal_value() {
 
 #[test]
 fn a_root_of_a_factored_complex_path() {
-    // Below the cut, so the answer would be ⅈ, not the principal -ⅈ.
+    // Below the cut, so the limit is ⅈ, not the principal -ⅈ: undecided.
     let got = super::real_limit("(exp(x^(1/3))*(x - 1))^(-1/2)", "0", LimitSide::Left);
-    assert!(got == "ⅈ" || got.starts_with("limit("), "{got}");
+    assert_eq!(got, "limit(1/√((x - 1)·exp(∛x)), x, 0, -1)");
 }

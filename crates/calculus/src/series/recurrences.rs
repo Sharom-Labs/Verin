@@ -229,7 +229,8 @@ pub(crate) fn power(
         }
         let total = arithmetic.sum(terms)?;
         let divisor = arithmetic.scale(&c0, k)?;
-        b.push(arithmetic.divide(&total, &divisor)?);
+        // `leading = c₀^p` recorded c₀ already.
+        b.push(arithmetic.divide_by_required(&total, &divisor)?);
     }
     // Truncated at the bound even for a natural power of a polynomial.
     let order = start + n as i64;

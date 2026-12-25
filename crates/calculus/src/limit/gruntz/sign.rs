@@ -1,8 +1,10 @@
 //! The eventual sign of an exp-log function as `y → +∞`: `1`, `-1`, or `0`
 //! (identically zero). Products multiply signs; `exp` of a real argument,
 //! `y`, and positive bases to real powers are positive; `log(u)` of an
-//! eventually positive `u` has the sign of `u - 1`; anything else has the sign of its leading coefficient
-//! in the most rapidly varying scale.
+//! eventually positive `u` has the sign of `u - 1`; anything else has the
+//! sign of its leading coefficient in the most rapidly varying scale. For a
+//! function that is not real the sign is that of the limit of its direction
+//! `f/|f|`: `1` for `log(-y) = log(y) + πⅈ`.
 
 use verin_kernel::{BuiltinFunction, Expr, Integer, NodeView};
 
@@ -28,9 +30,7 @@ impl Gruntz<'_, '_> {
         let ctx = self.ctx;
         if let NodeView::Guarded { value, conditions } = ctx.view(e)? {
             for &condition in conditions {
-                if !crate::limit::operation::is_nonzero_guard(ctx, condition)? {
-                    return Err(Stop::Undecided);
-                }
+                self.accept(condition)?;
             }
             return self.sign(value);
         }
@@ -85,18 +85,7 @@ impl Gruntz<'_, '_> {
                 coefficient,
                 may_vanish,
                 ..
-            } => {
-                if may_vanish && self.mrv(coefficient)?.may_vanish {
-                    return Err(Stop::Undecided);
-                }
-                let sign = self.sign(coefficient)?;
-                if sign == 0 {
-                    // A coefficient zero in disguise: the term is not the
-                    // leading one.
-                    return Err(Stop::Undecided);
-                }
-                Ok(sign)
-            }
+            } => self.leading_sign(coefficient, may_vanish),
             Lead::Vanishes => Err(Stop::Undecided),
         }
     }

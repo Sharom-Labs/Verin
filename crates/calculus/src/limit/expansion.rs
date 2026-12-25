@@ -186,7 +186,10 @@ fn nonzero(ctx: &Ctx<'_>, c: Expr) -> Result<(), Stop> {
         verin_kernel::NodeView::Rational(q) if q.signum() != 0 => Ok(()),
         _ => {
             // A real parameter: its sign decides (zero included).
-            constant_sign(ctx, c).map(|_| ())
+            match constant_sign(ctx, c)? {
+                0 => Err(Stop::Undecided),
+                _ => Ok(()),
+            }
         }
     }
 }

@@ -11,10 +11,9 @@
 //! - `exp f ~ exp g` needs `f - g → 0`, so only an exp-log `f` is read.
 
 use verin_kernel::{BuiltinFunction as F, Expr, Integer, NodeView, Rational};
-use verin_rewriting::substitute_exact;
 
 use super::Gruntz;
-use crate::derivative::named::{Named, NamedFunctions};
+use crate::derivative::named::Named;
 use crate::limit::exp_log;
 use crate::limit::outcome::{Outcome, Stop, attempt, is_real, soften};
 
@@ -84,7 +83,7 @@ impl Gruntz<'_, '_> {
                 return Ok(None);
             }
             attempt(ctx.construct_builtin(F::Log, &[g]))?
-        } else if let Some(named) = NamedFunctions::default().of(ctx, function) {
+        } else if let Some(named) = self.named.of(ctx, function) {
             let arguments = arguments.to_vec();
             self.special(named, &arguments)?
         } else {
@@ -252,7 +251,6 @@ impl Gruntz<'_, '_> {
     /// Whether a named function (hyperbolic, special, ...) of `y` occurs in
     /// `e`: without one there is nothing to replace.
     pub(crate) fn mentions_named(&mut self, e: Expr) -> Result<bool, Stop> {
-        let mut named = NamedFunctions::default();
         let mut seen = verin_kernel::IdSet::default();
         let mut stack = vec![e];
         while let Some(node) = stack.pop() {
@@ -260,72 +258,12 @@ impl Gruntz<'_, '_> {
                 continue;
             }
             if let NodeView::Call { function, .. } = self.ctx.view(node)?
-                && named.of(self.ctx, function).is_some()
+                && self.named.of(self.ctx, function).is_some()
             {
                 return Ok(true);
             }
             super::rewrite::push_children(self.ctx, node, &mut stack)?;
         }
         Ok(false)
-    }
-
-    /// `e` with the hyperbolic functions that mention `y` written with
-    /// exponentials, which Gruntz's algorithm compares.
-    pub(crate) fn hyperbolic_as_exponentials(&mut self, e: Expr) -> Result<Expr, Stop> {
-        let ctx = self.ctx;
-        let mut named = NamedFunctions::default();
-        let mut calls = Vec::new();
-        let mut seen = verin_kernel::IdSet::default();
-        // Children before their containers.
-        let mut stack = vec![(e, false)];
-        while let Some((node, done)) = stack.pop() {
-            if done {
-                calls.push(node);
-                continue;
-            }
-            if !seen.insert(node) || !self.mentions(node)? {
-                continue;
-            }
-            if let NodeView::Call { function, .. } = ctx.view(node)?
-                && matches!(
-                    named.of(ctx, function),
-                    Some(Named::Sinh | Named::Cosh | Named::Tanh)
-                )
-            {
-                stack.push((node, true));
-            }
-            let mut children = Vec::new();
-            super::rewrite::push_children(ctx, node, &mut children)?;
-            stack.extend(children.into_iter().map(|child| (child, false)));
-        }
-        let mut replacements: Vec<(Expr, Expr)> = Vec::with_capacity(calls.len());
-        for call in calls {
-            let NodeView::Call {
-                function,
-                arguments: &[u],
-            } = ctx.view(call)?
-            else {
-                continue;
-            };
-            let head = named.of(ctx, function);
-            let u = substitute_exact(ctx, u, &replacements)?;
-            let minus_one = ctx.integer(Integer::from_i64(-1))?;
-            let grows = ctx.construct_builtin(F::Exp, &[u])?;
-            let decays = ctx.construct_builtin(F::Exp, &[ctx.multiply(minus_one, u)?])?;
-            let difference = ctx.add(grows, ctx.multiply(minus_one, decays)?)?;
-            let sum = ctx.add(grows, decays)?;
-            let half =
-                ctx.rational(Rational::from_i128_ratio(1, 2).map_err(verin_kernel::Error::from)?)?;
-            let value = match head {
-                Some(Named::Sinh) => ctx.multiply(half, difference)?,
-                Some(Named::Cosh) => ctx.multiply(half, sum)?,
-                _ => ctx.multiply(difference, ctx.power(sum, minus_one)?)?,
-            };
-            replacements.push((call, value));
-        }
-        if replacements.is_empty() {
-            return Ok(e);
-        }
-        Ok(substitute_exact(ctx, e, &replacements)?)
     }
 }

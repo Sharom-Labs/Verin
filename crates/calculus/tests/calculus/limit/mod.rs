@@ -3,11 +3,13 @@
 
 mod cases;
 mod certificates;
+mod complex_exponents;
 mod cut_sides;
 mod growth;
 mod gruntz;
 mod logarithms;
 mod nonexistence;
+mod parameters;
 mod properties;
 mod unevaluated;
 mod values;

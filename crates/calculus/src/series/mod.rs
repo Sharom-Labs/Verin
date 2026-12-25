@@ -12,6 +12,7 @@
 //!   memoized pass asking each node for the precision it must reach;
 //! - [`branches`]: branch cuts and branch points, guarded as derivatives
 //!   are;
+//! - [`requirements`]: the parameters that must not vanish;
 //! - [`point`]: the expansion variable `t → 0` for each point and side;
 //! - [`node`]: the result as the expression `truncated_series(...)`;
 //! - [`reading`]: the value back from its printed parts;
@@ -48,6 +49,7 @@ mod polylog;
 mod rational_product;
 pub(crate) mod reading;
 mod recurrences;
+pub(crate) mod requirements;
 mod symbolic;
 mod truncated;
 mod zeta;
@@ -84,11 +86,13 @@ pub(crate) fn series_of(
         if series.meets(bound) {
             let series = series.truncated_to(bound);
             let mut guards = std::mem::take(&mut input_guards);
-            for guard in expander.guards {
+            let own = std::mem::take(&mut expander.guards);
+            for guard in own {
                 if !guards.contains(&guard) {
                     guards.push(guard);
                 }
             }
+            guards.extend(expander.conditions_beside(&series, &guards)?);
             return Ok((series, guards, expander.cites));
         }
         padding = if padding == 0 { 1 } else { padding * 2 };

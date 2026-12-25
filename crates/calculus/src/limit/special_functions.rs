@@ -4,10 +4,7 @@
 use verin_kernel::{BuiltinFunction, Expr, FactBits, Integer, NodeView, Rational};
 
 use super::{Answer, Evidence, Outcome, Stop, attempt, gruntz::Gruntz, soften};
-use crate::derivative::{
-    complete_gamma,
-    named::{Named, NamedFunctions},
-};
+use crate::derivative::{complete_gamma, named::Named};
 
 /// Finite or infinite real limits of the three entire Gaussian functions.
 pub(super) fn error_function_tail(
@@ -70,7 +67,7 @@ fn error_function_tail_inner(
         head @ (Named::ErrorFunction
         | Named::ComplementaryErrorFunction
         | Named::ImaginaryErrorFunction),
-    ) = NamedFunctions::default().of(ctx, function)
+    ) = method.named.of(ctx, function)
     else {
         return Ok(None);
     };
@@ -115,7 +112,7 @@ pub(super) fn at_top(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Option<Answ
     else {
         return Ok(None);
     };
-    let named = NamedFunctions::default().of(ctx, function);
+    let named = method.named.of(ctx, function);
     if let Some(outcome) = integral_tail(method, e)? {
         return Ok(Some(Answer {
             outcome,
@@ -256,7 +253,7 @@ pub(super) fn integral_tail(method: &mut Gruntz<'_, '_>, e: Expr) -> Result<Opti
     else {
         return Ok(None);
     };
-    match NamedFunctions::default().of(method.ctx, function) {
+    match method.named.of(method.ctx, function) {
         Some(
             head @ (Named::SineIntegral
             | Named::CosineIntegral

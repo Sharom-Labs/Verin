@@ -108,7 +108,12 @@ order. In Rust and C the operations are `series_add` and `series_multiply`.
   polynomials, 1,491). Expressions are built only to read a coefficient's
   facts or to return it. A symbolic divisor becomes the atom `c⁻¹` built by
   construction, which keeps its definedness (`1/a` carries `a ≠ 0`), so the
-  result is undefined exactly where the expansion's form changes.
+  result is undefined exactly where the expansion's form changes. Every
+  coefficient divided by, or raised to a power that is not a natural
+  number, is recorded (`series/requirements.rs`), and where the terms kept
+  don't state it, `u ≠ 0` goes with the result: `1/(a·x + 1)` at `∞` up to
+  `0` is `O(1/x)  (a ≠ 0)`. If such a coefficient varies and can't be shown
+  to stay away from zero, there is no expansion.
 - **Natural powers** of a series with symbolic coefficients are computed by
   repeated squaring (no division); Miller's recurrence, which divides by the
   leading coefficient, is kept for rational coefficients and for other

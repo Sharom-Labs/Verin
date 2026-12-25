@@ -140,6 +140,49 @@ fn a_ratio_with_poles_far_out_is_undecided() {
     }
 }
 
+/// `exp(u) - 1` vanishes where `u` does.
+#[test]
+fn an_exponential_less_one_has_the_zeros_of_its_argument() {
+    for input in [
+        "exp(-2*x)/(exp(exp(-x)*sin(x)) - 1)",
+        "exp(-x)/(exp(sin(log(x))/x) - 1)",
+        "exp(-x)/(exp(x + exp(-x)*sin(x)) - exp(x))",
+    ] {
+        let got = limit_declared(&[("x", "Reals")], input, UP, LimitSide::Both);
+        assert!(got.starts_with("limit("), "{input}: {got}");
+    }
+}
+
+/// A factor that tends to a nonzero constant leads although a part of it
+/// oscillates.
+#[test]
+fn an_oscillation_beside_a_constant_keeps_the_growth() {
+    wrong(&at(&[
+        ("exp(x)*(exp(exp(-x)*sin(x)) + 1)", UP, "∞"),
+        ("exp(x)/(exp(-x)*sin(x) - 2)", UP, "-∞"),
+    ]));
+}
+
+#[test]
+fn inverse_functions_at_infinity() {
+    wrong(&at(&[
+        ("arctan(x)", UP, "π/2"),
+        ("arctan(x)", DOWN, "-π/2"),
+        ("x*(arctan(x) - pi/2)", UP, "-1"),
+        ("arsinh(x) - log(x)", UP, "log(2)"),
+        ("arcosh(x) - log(x)", UP, "log(2)"),
+    ]));
+}
+
+#[test]
+fn values_of_gamma_at_shifted_arguments_cancel() {
+    wrong(&at(&[
+        ("gamma_function(x + 1)/gamma_function(x) - x", UP, "0"),
+        ("gamma_function(x + 2)/(x^2*gamma_function(x))", UP, "1"),
+        ("log_gamma(x + 1) - log_gamma(x) - log(x)", UP, "0"),
+    ]));
+}
+
 /// `log(-y) = log(y) + iπ`: the direction of the product tends to the
 /// positive real axis.
 #[test]

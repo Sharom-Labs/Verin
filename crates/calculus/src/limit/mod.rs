@@ -19,6 +19,7 @@
 //! unevaluated `limit(...)` when no method decides it.
 
 mod bounded;
+pub(crate) mod conditions;
 pub(crate) mod continuity;
 pub(crate) mod enclosure;
 pub(crate) mod expansion;
@@ -94,6 +95,7 @@ pub(crate) fn compute(ctx: &Ctx<'_>, e: Expr, problem: Problem) -> Result<Answer
         }
         _ => at_infinity(ctx, e, problem)?,
     };
+    let answer = conditions::settle(ctx, answer)?;
     if problem.sequence && matches!(answer.outcome, Outcome::NoLimit(_)) {
         // The function has no limit, but its values at the integers may.
         return Err(Stop::Undecided);
@@ -221,12 +223,7 @@ fn one_sided(
     }
     // x = a + 1/y from the right, a - 1/y from the left, y → +∞.
     let y = gruntz::positive_symbol(ctx, 0)?;
-    let minus_one = ctx.integer(Integer::from_i64(-1))?;
-    let mut offset = ctx.power(y, minus_one)?;
-    if side == Side::Left {
-        offset = ctx.multiply(minus_one, offset)?;
-    }
-    let substituted = ctx.add(a, offset)?;
+    let substituted = path_to(ctx, Point::Finite(a), side, y)?;
     at_positive_infinity(ctx, e, problem.variable, substituted, y)
 }
 
@@ -243,11 +240,24 @@ fn at_infinity(ctx: &Ctx<'_>, e: Expr, problem: Problem) -> Result<Answer, Stop>
         return Ok(answer);
     }
     let y = gruntz::positive_symbol(ctx, 0)?;
-    let substituted = match problem.point {
-        Point::NegativeInfinity => ctx.multiply(ctx.integer(Integer::from_i64(-1))?, y)?,
-        _ => y,
-    };
+    let substituted = path_to(ctx, problem.point, side, y)?;
     at_positive_infinity(ctx, e, problem.variable, substituted, y)
+}
+
+/// The path to `point` from `side` in terms of `y → +∞`.
+fn path_to(ctx: &Ctx<'_>, point: Point, side: Side, y: Expr) -> Result<Expr, Error> {
+    let minus_one = ctx.integer(Integer::from_i64(-1))?;
+    match point {
+        Point::PositiveInfinity => Ok(y),
+        Point::NegativeInfinity => ctx.multiply(minus_one, y),
+        Point::Finite(a) => {
+            let mut offset = ctx.power(y, minus_one)?;
+            if side == Side::Left {
+                offset = ctx.multiply(minus_one, offset)?;
+            }
+            ctx.add(a, offset)
+        }
+    }
 }
 
 /// The limit of `e` with `x` replaced by `substituted`, as `y → +∞`.
@@ -264,22 +274,20 @@ fn at_positive_infinity(
     let f = exponentials(ctx, f, y)?;
     let omega = gruntz::positive_symbol(ctx, 1)?;
     let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
-    if let Some(answer) = special_functions::at_top(&mut method, f)? {
+    // A sine never tends to an infinity, so the growth of its argument
+    // decides first.
+    if let Some(answer) = soften(oscillation(&mut method, f))? {
         return Ok(answer);
     }
-    let answer = |outcome, mut cites: Vec<&'static str>| {
-        cites.push("Verin.Rules.limitGruntz");
-        Ok(Answer {
-            outcome,
-            conditions: Vec::new(),
-            cites,
-        })
-    };
-    match method.limit(f) {
-        Ok(outcome) => answer(outcome, method.cites),
-        Err(Stop::Undecided) => {
-            if let Some((outcome, cites)) = by_growth(ctx, f, y, omega)? {
-                return answer(outcome, cites);
+    if let Some(mut answer) = special_functions::at_top(&mut method, f)? {
+        answer.conditions.append(&mut method.conditions);
+        return Ok(answer);
+    }
+    match soften(method.limit(f))? {
+        Some(outcome) => Ok(from_gruntz(outcome, method)),
+        None => {
+            if let Some(answer) = by_growth(ctx, f, y, omega)? {
+                return Ok(answer);
             }
             // A bounded-factor proof is a fallback, not a scan of every
             // product the ordinary methods can already decide. Use a new
@@ -293,41 +301,46 @@ fn at_positive_infinity(
                     cites.push("Verin.Rules.limitBoundedProduct");
                     return Ok(Answer {
                         outcome: Outcome::Value(value),
-                        conditions: Vec::new(),
+                        conditions: squeeze.conditions,
                         cites,
                     });
                 }
             }
-            oscillation(&mut method, f)
+            Err(Stop::Undecided)
         }
-        Err(stop) => Err(stop),
     }
 }
 
-/// The limit of `f` with its hyperbolic functions written as exponentials,
-/// or of an exp-log function asymptotically equivalent to it: for functions
-/// that grow or decay as exponentials without being written as one.
-fn by_growth(
-    ctx: &Ctx<'_>,
-    f: Expr,
-    y: Expr,
-    omega: Expr,
-) -> Result<Option<(Outcome, Vec<&'static str>)>, Stop> {
+fn from_gruntz(outcome: Outcome, method: gruntz::Gruntz<'_, '_>) -> Answer {
+    let mut cites = method.cites;
+    cites.push("Verin.Rules.limitGruntz");
+    Answer {
+        outcome,
+        conditions: method.conditions,
+        cites,
+    }
+}
+
+/// The limit of `f` in an exact form that Gruntz's algorithm can compare
+/// (hyperbolic functions written as exponentials, ...), or of an exp-log
+/// function asymptotically equivalent to it: for functions that grow or
+/// decay as exponentials without being written as one.
+fn by_growth(ctx: &Ctx<'_>, f: Expr, y: Expr, omega: Expr) -> Result<Option<Answer>, Stop> {
     let mut method = gruntz::Gruntz::new(ctx, y, omega)?;
     if !method.mentions_named(f)? {
         return Ok(None);
     }
-    let written = method.hyperbolic_as_exponentials(f)?;
+    let written = method.exact_form(f)?;
     if written != f
         && let Some(outcome) = soften(method.limit(written))?
     {
-        return Ok(Some((outcome, method.cites)));
+        return Ok(Some(from_gruntz(outcome, method)));
     }
     if let Some(equivalent) = soften(method.equivalent(written))?.flatten()
         && equivalent != written
         && let Some(outcome) = soften(method.limit(equivalent))?
     {
-        return Ok(Some((outcome, method.cites)));
+        return Ok(Some(from_gruntz(outcome, method)));
     }
     Ok(None)
 }
@@ -353,7 +366,7 @@ fn oscillation(method: &mut gruntz::Gruntz<'_, '_>, f: Expr) -> Result<Answer, S
         let high = ctx.integer(Integer::ONE)?;
         return Ok(Answer {
             outcome: Outcome::NoLimit(Evidence::Oscillation { low, high }),
-            conditions: Vec::new(),
+            conditions: method.conditions.clone(),
             cites: vec![
                 "Verin.Rules.limitOscillation",
                 "Verin.Rules.limitOscillationBounds",
