@@ -219,7 +219,15 @@ fn certificates(ctx: &Ctx<'_>) -> Result<Vec<Certificate>, Error> {
             ctx.cancel(e, CancelOptions::default())
         })?,
         certified(ctx, reciprocals(ctx)?, together)?,
-        certified(ctx, ctx.add(square(ctx)?, square(ctx)?)?, simplify)?,
+        // Construction leaves the product intact; simplifying cancels x².
+        certified(
+            ctx,
+            ctx.add(
+                ctx.multiply(x, ctx.add(x, int(ctx, 1))?)?,
+                ctx.multiply(int(ctx, -1), ctx.power(x, int(ctx, 2))?)?,
+            )?,
+            simplify,
+        )?,
     ])
 }
 
@@ -448,6 +456,28 @@ fn an_unrelated_certificate_kind_cannot_replay_a_reflexive_equation() {
             cites: Vec::new(),
         };
         assert!(lean_claim(ctx, &certificate).is_err());
+        Ok(())
+    });
+}
+
+#[test]
+fn an_undecidable_complex_order_cannot_choose_a_piecewise_arm_in_lean() {
+    use BuiltinFunction as B;
+    with_ctx(|ctx| {
+        let z = member(ctx, "z", "Complexes");
+        let zero = int(ctx, 0);
+        let one = int(ctx, 1);
+        let truth = ctx.construct_builtin(B::True, &[])?;
+        for operand in [z, ctx.power(z, int(ctx, -1))?] {
+            let test = relation(ctx, B::Less, operand, zero);
+            let negated = ctx.construct_builtin(B::Not, &[test])?;
+            let guarded = ctx.guarded(one, &[negated])?;
+            let claim = ctx.claim_call(B::Equal, &[guarded, one])?;
+            assert!(lean_claim(ctx, &rewrite_chain(ctx, claim, &[])?).is_err());
+            let value = ctx.construct_builtin(B::Piecewise, &[one, test, zero, truth])?;
+            let claim = ctx.claim_call(B::Equal, &[value, zero])?;
+            assert!(lean_claim(ctx, &rewrite_chain(ctx, claim, &[])?).is_err());
+        }
         Ok(())
     });
 }

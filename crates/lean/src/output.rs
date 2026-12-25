@@ -48,6 +48,12 @@ pub(crate) fn has_unplaced_error(output: &str, file: &str) -> bool {
 /// Public so tests can check the parser on forged output; [`check`](crate::check)
 /// is what uses it.
 pub fn standard_axioms_only(output: &str, name: &str) -> bool {
+    axiom_report(output, name) == Some(true)
+}
+
+/// A missing, duplicated or truncated report is not a verdict. Only a
+/// complete list can establish that the proof used an extra axiom.
+pub(crate) fn axiom_report(output: &str, name: &str) -> Option<bool> {
     let quoted = format!("'{name}' ");
     // Lean prints the report at the start of a line; claims may not print
     // anything themselves (see `FORBIDDEN`).
@@ -55,18 +61,22 @@ pub fn standard_axioms_only(output: &str, name: &str) -> bool {
         .lines()
         .filter_map(|line| line.trim_end().strip_prefix(&quoted));
     let (Some(report), None) = (reports.next(), reports.next()) else {
-        return false;
+        return None;
     };
     if report == "does not depend on any axioms" {
-        return true;
+        return Some(true);
     }
-    report
-        .strip_prefix("depends on axioms: [")
-        .and_then(|rest| rest.strip_suffix(']'))
-        .is_some_and(|list| {
-            list.split(',')
-                .all(|axiom| STANDARD_AXIOMS.contains(&axiom.trim()))
-        })
+    let list = report
+        .strip_prefix("depends on axioms: [")?
+        .strip_suffix(']')?;
+    let mut standard = true;
+    for axiom in list.split(',').map(str::trim) {
+        if axiom.is_empty() || axiom.contains(['[', ']']) {
+            return None;
+        }
+        standard &= STANDARD_AXIOMS.contains(&axiom);
+    }
+    Some(standard)
 }
 
 /// Lean's error messages from lines `first` to `last` (inclusive), for a

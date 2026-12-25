@@ -127,3 +127,23 @@ fn printed_ast_round_trips_through_lean() {
         assert_eq!(verdict, Verdict::Accepted, "{}", claim.statement);
     }
 }
+
+#[test]
+fn real_arguments_still_use_the_principal_logarithm() {
+    use verin_lean::translation::{Expr, Kind, translate};
+    let test = verin_test_support::start();
+    // The binder is real but has no sign hypothesis. At -1 the two logs
+    // differ by iπ; the real logarithm cannot replace the principal one.
+    let x = Expr {
+        kind: Kind::Variable(1, Sort::Real),
+    };
+    let log = Expr {
+        kind: Kind::Apply(Function::Log, Box::new(x)),
+    };
+    let result = translate(&log, &Items::Empty).unwrap();
+    assert!(matches!(
+        result.value,
+        Ast::Apply(Function::Log, Sort::Complex, _)
+    ));
+    test.finish();
+}

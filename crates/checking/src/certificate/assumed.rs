@@ -61,10 +61,15 @@ fn fact_conditions(
         out.push(ctx.claim_call(BuiltinFunction::Element, &[e, set])?);
     }
     let zero = ctx.integer(Integer::ZERO)?;
+    // Equality already implies both weak signs. Do not turn an assumed
+    // zero into order tests on a symbol whose declared domain is complex.
+    if facts.bits.contains(FactBits::ZERO) {
+        out.push(ctx.claim_call(BuiltinFunction::Equal, &[e, zero])?);
+        return Ok(());
+    }
     for (flag, relation) in [
         (FactBits::POSITIVE, BuiltinFunction::Greater),
         (FactBits::NEGATIVE, BuiltinFunction::Less),
-        (FactBits::ZERO, BuiltinFunction::Equal),
         (FactBits::NONZERO, BuiltinFunction::NotEqual),
         (FactBits::NONNEGATIVE, BuiltinFunction::GreaterOrEqual),
         (FactBits::NONPOSITIVE, BuiltinFunction::LessOrEqual),

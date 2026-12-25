@@ -88,9 +88,9 @@ fn certificate_binds_result(
             return Ok(false);
         };
         let selected = match (operation, rest, ctx.view(selection)?) {
-            ("root_of", [Value::Integer(index), ..], NodeView::Integer(n)) => n == index,
-            ("real_roots", _, NodeView::Integer(n)) => n.to_i64() == Some(-2),
-            ("all_roots", _, NodeView::Integer(n)) => n.to_i64() == Some(-1),
+            ("root_of", [Value::Integer(index)], NodeView::Integer(n)) => n == index,
+            ("real_roots", [], NodeView::Integer(n)) => n.to_i64() == Some(-2),
+            ("all_roots", [], NodeView::Integer(n)) => n.to_i64() == Some(-1),
             _ => false,
         };
         if input != *actual_input || variable != *actual_variable || !selected {
@@ -147,15 +147,140 @@ fn certificate_binds_result(
         }
         _ => return Ok(false),
     };
-    match arguments.get(index) {
-        Some(&field) => matches_output(ctx, field, output),
-        None => Ok(false),
+    let Some(&field) = arguments.get(index) else {
+        return Ok(false);
+    };
+    if !matches_field(ctx, field, output)? {
+        return Ok(false);
     }
+    // The selection and the trailing problem fields were checked above.
+    if kind.name == "root_isolation" {
+        return Ok(true);
+    }
+    inputs_match(
+        ctx,
+        operation,
+        inputs,
+        &arguments[..index],
+        &certificate.payload,
+    )
+}
+
+/// Most diagnostic tuples start with the call's mathematical inputs.
+/// Account explicitly for option encodings, implicit defaults, and witnesses
+/// that are not inputs. Never accept an unmatched prefix or extra arguments.
+fn inputs_match(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    inputs: &[Value],
+    fields: &[Expr],
+    payload: &[Expr],
+) -> Result<bool, Error> {
+    let number = |e: Expr, expected: i64| -> Result<bool, Error> {
+        Ok(matches!(ctx.view(e)?, NodeView::Integer(n) if n.to_i64() == Some(expected)))
+    };
+    let prefix = match (operation, inputs) {
+        ("integrate", [_, _, Value::Text(_)] | [_, _, Value::Text(_), Value::Nothing]) => 2,
+        (
+            "solve",
+            [
+                _,
+                Value::List(_),
+                Value::Text(_) | Value::List(_) | Value::Nothing,
+            ],
+        ) => 2,
+        (
+            "solve",
+            [
+                _,
+                Value::List(_),
+                _,
+                Value::Nothing,
+                Value::Nothing,
+                Value::Nothing,
+                Value::Nothing,
+                Value::Nothing,
+                _,
+            ],
+        ) => 2,
+        ("to_root", [_]) if number(fields[1], 0)? => 1,
+        ("limit", [_, _, _, Value::Text(side)])
+        | ("series_expansion", [_, _, _, _, Value::Text(side)]) => {
+            let code = match side.as_str() {
+                "left" => -1,
+                "both" => 0,
+                "right" => 1,
+                _ => return Ok(false),
+            };
+            if !number(fields[fields.len() - 1], code)? {
+                return Ok(false);
+            }
+            fields.len() - 1
+        }
+        ("groebner_basis", [_, _, Value::Text(order), modulus])
+        | ("reduce", [_, _, _, Value::Text(order), modulus]) => {
+            let Some([order_field, modulus_field, ..]) = payload.get(fields.len()..) else {
+                return Ok(false);
+            };
+            let code = match order.as_str() {
+                "lexicographic" => 0,
+                "graded_lexicographic" => 1,
+                "graded_reverse_lexicographic" => 2,
+                _ => return Ok(false),
+            };
+            let same_modulus = match modulus {
+                Value::Nothing => number(*modulus_field, 0)?,
+                Value::Integer(n) if n.to_i64().is_some_and(|n| n > 1) => {
+                    matches_field(ctx, *modulus_field, modulus)?
+                }
+                _ => false,
+            };
+            if !number(*order_field, code)? || !same_modulus {
+                return Ok(false);
+            }
+            fields.len()
+        }
+        ("is_in_ideal", [_, _, _, Value::Nothing]) => 3, // field 3 is the remainder
+        ("is_zero_dimensional", [_, _, Value::Nothing]) => 2,
+        (
+            "integrate"
+            | "solve"
+            | "to_root"
+            | "limit"
+            | "series_expansion"
+            | "groebner_basis"
+            | "reduce"
+            | "is_in_ideal"
+            | "is_zero_dimensional",
+            _,
+        ) => return Ok(false),
+        _ if fields.len() == inputs.len() => fields.len(),
+        _ => return Ok(false),
+    };
+    for (i, (&field, input)) in fields[..prefix].iter().zip(inputs).enumerate() {
+        let same = match (operation, i, input) {
+            ("series_expansion", 2, Value::Nothing) => number(field, 0)?,
+            ("derivative", 2, Value::Integer(_))
+            | ("matrix_power", 1, Value::Integer(_))
+            | ("cofactor", 1 | 2, Value::Integer(_)) => matches_field(ctx, field, input)?,
+            ("solve" | "degree" | "jacobian", 1, Value::List(_))
+            | ("groebner_basis" | "is_zero_dimensional", 0 | 1, Value::List(_))
+            | ("reduce" | "is_in_ideal", 1 | 2, Value::List(_)) => {
+                matches_field(ctx, field, input)?
+            }
+            (_, _, Value::Expr(actual)) => field == *actual,
+            _ => false,
+        };
+        if !same {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Compare a diagnostic field with the returned value without constructing
 /// a new expression from it (in particular without moving its guards).
-fn matches_output(ctx: &Ctx<'_>, expression: Expr, output: &Value) -> Result<bool, Error> {
+fn matches_field(ctx: &Ctx<'_>, expression: Expr, output: &Value) -> Result<bool, Error> {
     if let Value::Expr(result) = output {
         return Ok(expression == *result);
     }
@@ -184,7 +309,7 @@ fn matches_output(ctx: &Ctx<'_>, expression: Expr, output: &Value) -> Result<boo
             Value::List(items),
         ) if function == BuiltinFunction::Tuple.id() && arguments.len() == items.len() => {
             for (&expression, value) in arguments.iter().zip(items) {
-                if !matches_output(ctx, expression, value)? {
+                if !matches_field(ctx, expression, value)? {
                     return Ok(false);
                 }
             }

@@ -105,7 +105,7 @@ mutual
     Source: 'crates/lean/src/translation/core.rs'
     Visibility: public -/
 inductive translation.core.Expr where
-| mk : translation.core.Kind → Bool → translation.core.Expr
+| mk : translation.core.Kind → translation.core.Expr
 
 /-- [verin_lean::translation::core::Kind]
     Source: 'crates/lean/src/translation/core.rs'
@@ -130,21 +130,11 @@ inductive translation.core.Kind where
 end
 
 def translation.core.Expr.kind (x : translation.core.Expr) :=
-  match x with | translation.core.Expr.mk x1 _ => x1
-
-def translation.core.Expr.nonnegative (x : translation.core.Expr) :=
-  match x with | translation.core.Expr.mk _ x1 => x1
+  match x with | translation.core.Expr.mk x1 => x1
 
 @[simp]
-theorem translation.core.Expr.kind._simpLemma_ (kind : translation.core.Kind)
-  (nonnegative : Bool) :
-  (translation.core.Expr.mk kind nonnegative).kind = kind := by rfl
-
-@[simp]
-theorem translation.core.Expr.nonnegative._simpLemma_ (kind :
-  translation.core.Kind) (nonnegative : Bool) :
-  (translation.core.Expr.mk kind nonnegative).nonnegative = nonnegative :=
-  by rfl
+theorem translation.core.Expr.kind._simpLemma_ (kind : translation.core.Kind) :
+  (translation.core.Expr.mk kind).kind = kind := by rfl
 
 /-- [verin_lean::translation::core::Condition]
     Source: 'crates/lean/src/translation/core.rs'
@@ -289,9 +279,7 @@ def translation.core.real_application
     | translation.core.Function.Tan => ok false
     | translation.core.Function.Magnitude => ok false
   if b
-  then if arg.nonnegative
-       then translation.core.real arg
-       else ok false
+  then ok false
   else translation.core.real arg
 partial_fixpoint
 
@@ -405,52 +393,52 @@ def translation.core.domains
   | translation.core.Kind.Variable _ _ => ok translation.core.Items.Empty
   | translation.core.Kind.Arithmetic _ args => translation.core.children args
   | translation.core.Kind.Power base exponent =>
-    let (base1, k, b, here) ←
+    let (base1, k, here) ←
       match exponent.kind with
-      | translation.core.Kind.Literal _ b1 =>
+      | translation.core.Kind.Literal _ b =>
         do
         let i ←
-          if b1
+          if b
           then
             do
             let a ← translation.core.value base translation.core.Sort.Complex
             ok (translation.core.Items.One (translation.core.Ast.Nonzero a))
           else ok translation.core.Items.Empty
-        ok (base, exponent.kind, exponent.nonnegative, i)
+        ok (base, exponent.kind, i)
       | translation.core.Kind.Variable _ _ =>
         do
         let a ← translation.core.value base translation.core.Sort.Complex
         let a1 ←
-          translation.core.value (translation.core.Expr.mk exponent.kind
-            exponent.nonnegative) translation.core.Sort.Complex
-        ok (base, exponent.kind, exponent.nonnegative,
-          translation.core.Items.One (translation.core.Ast.PowerDefined a a1))
+          translation.core.value (translation.core.Expr.mk exponent.kind)
+            translation.core.Sort.Complex
+        ok (base, exponent.kind, translation.core.Items.One
+          (translation.core.Ast.PowerDefined a a1))
       | translation.core.Kind.Arithmetic _ _ =>
         do
         let a ← translation.core.value base translation.core.Sort.Complex
         let a1 ←
-          translation.core.value (translation.core.Expr.mk exponent.kind
-            exponent.nonnegative) translation.core.Sort.Complex
-        ok (base, exponent.kind, exponent.nonnegative,
-          translation.core.Items.One (translation.core.Ast.PowerDefined a a1))
+          translation.core.value (translation.core.Expr.mk exponent.kind)
+            translation.core.Sort.Complex
+        ok (base, exponent.kind, translation.core.Items.One
+          (translation.core.Ast.PowerDefined a a1))
       | translation.core.Kind.Power _ _ =>
         do
         let a ← translation.core.value base translation.core.Sort.Complex
         let a1 ←
-          translation.core.value (translation.core.Expr.mk exponent.kind
-            exponent.nonnegative) translation.core.Sort.Complex
-        ok (base, exponent.kind, exponent.nonnegative,
-          translation.core.Items.One (translation.core.Ast.PowerDefined a a1))
+          translation.core.value (translation.core.Expr.mk exponent.kind)
+            translation.core.Sort.Complex
+        ok (base, exponent.kind, translation.core.Items.One
+          (translation.core.Ast.PowerDefined a a1))
       | translation.core.Kind.Apply _ _ =>
         do
         let a ← translation.core.value base translation.core.Sort.Complex
         let a1 ←
-          translation.core.value (translation.core.Expr.mk exponent.kind
-            exponent.nonnegative) translation.core.Sort.Complex
-        ok (base, exponent.kind, exponent.nonnegative,
-          translation.core.Items.One (translation.core.Ast.PowerDefined a a1))
+          translation.core.value (translation.core.Expr.mk exponent.kind)
+            translation.core.Sort.Complex
+        ok (base, exponent.kind, translation.core.Items.One
+          (translation.core.Ast.PowerDefined a a1))
     let i ← translation.core.domains base1
-    let i1 ← translation.core.domains (translation.core.Expr.mk k b)
+    let i1 ← translation.core.domains (translation.core.Expr.mk k)
     let i2 ← translation.core.joined i i1
     translation.core.joined i2 here
   | translation.core.Kind.Apply «fun» argument =>

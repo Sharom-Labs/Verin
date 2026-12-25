@@ -86,7 +86,7 @@ pub(super) fn modular_image(
     run.check()?;
     let count = a.variable_count;
     if level <= 1 {
-        let (gcd, left, right) = a.to_univariate(0).gcd(&b.to_univariate(0), run)?;
+        let (gcd, left, right) = a.to_univariate(0)?.gcd(&b.to_univariate(0)?, run)?;
         return Ok(Some((
             ModularMultivariate::from_univariate(&gcd, count, 0),
             ModularMultivariate::from_univariate(&left, count, 0),

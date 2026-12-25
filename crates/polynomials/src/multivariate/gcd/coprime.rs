@@ -56,7 +56,7 @@ pub(crate) fn coprime(
             continue;
         }
         let (left_degree, right_degree) = (left_degrees[variable], right_degrees[variable]);
-        if left_degree.max(right_degree) <= 16_384 {
+        if (left_degree.max(right_degree) as usize) < super::super::MAX_SLOTS / 8 {
             let left = evaluation.dense(a, variable, left_degree);
             let right = evaluation.dense(b, variable, right_degree);
             let kept = left.degree() == Some(left_degree as usize)
@@ -203,6 +203,45 @@ fn sparse_coprime(
             );
         }
         return Ok(value != 0);
+    }
+    // Reduce the sparse, high-degree image in the quotient by the
+    // smaller one. Repeated squaring only materializes polynomials of
+    // degree less than twice the divisor degree, regardless of the gaps.
+    if ld.min(rd) <= 256 {
+        let (small, large) = if ld <= rd {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        let mut coefficients = vec![0; ld.min(rd) as usize + 1];
+        for (&d, &c) in small {
+            coefficients[d as usize] = c;
+        }
+        let divisor = ModularPolynomial::new(field, coefficients);
+        let product =
+            |a: &ModularPolynomial, b: &ModularPolynomial| -> Result<_, PolynomialError> {
+                Ok(a.multiply(b, run)?.divide_with_remainder(&divisor, run)?.1)
+            };
+        let mut powers = vec![ModularPolynomial::variable(field)];
+        let mut remainder = ModularPolynomial::zero(field);
+        // Sparse Horner: advance by the gap, not by the absolute exponent.
+        let mut previous = ld.max(rd);
+        for (&d, &c) in large.iter().rev().chain(std::iter::once((&0, &0))) {
+            run.check()?;
+            let mut bits = previous - d;
+            previous = d;
+            while bits != 0 {
+                let i = bits.trailing_zeros() as usize;
+                while powers.len() <= i {
+                    let last = &powers[powers.len() - 1];
+                    powers.push(product(last, last)?);
+                }
+                remainder = product(&remainder, &powers[i])?;
+                bits &= bits - 1;
+            }
+            remainder = remainder.add(&ModularPolynomial::constant(field, c))?;
+        }
+        return Ok(divisor.gcd_only(&remainder, run)?.degree() == Some(0));
     }
     // Equal degrees: one fraction-free Euclidean step may already leave a
     // nonzero constant. Compare the nonconstant streams without a new map.

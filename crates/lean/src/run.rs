@@ -20,7 +20,7 @@ use crate::LeanError;
 use crate::cache::VerdictCache;
 use crate::claims::{LeanClaim, Verdict};
 use crate::hash::{Hasher, hex};
-use crate::output::{error_lines, has_unplaced_error, messages_in, standard_axioms_only};
+use crate::output::{axiom_report, error_lines, has_unplaced_error, messages_in};
 use crate::project::LeanProject;
 use crate::resident::{self, ResidentChecker};
 
@@ -87,7 +87,10 @@ pub fn check_fresh(
     claims: &[LeanClaim],
     cache: Option<&VerdictCache>,
 ) -> Result<Checked, LeanError> {
-    check_pending(project, &project.identity, claims, cache, |batch| {
+    // Old fresh verdicts cannot distinguish an incomplete axiom report
+    // from a disallowed axiom. Do not invalidate resident verdicts.
+    let identity = format!("{}\nfresh protocol 2", project.identity);
+    check_pending(project, &identity, claims, cache, |batch| {
         let mut lean_runs = 0;
         let (first, definitive) = run_batch(project, batch)?;
         lean_runs += 1;
@@ -114,12 +117,10 @@ pub fn check_fresh(
             let (second, clean) = run_batch(project, &again)?;
             lean_runs += 1;
             for (&i, verdict) in retry.iter().zip(second) {
-                results[i] = if clean {
-                    (verdict, true)
-                } else {
-                    let reason = "Lean did not accept the file holding it".to_string();
-                    (Verdict::Rejected(reason), false)
-                };
+                if !clean && verdict == Verdict::Accepted {
+                    return Err(LeanError("Lean did not finish a clean retry".into()));
+                }
+                results[i] = (verdict, true);
             }
         }
         Ok((results, lean_runs))
@@ -269,19 +270,31 @@ fn run_batch(
             "Lean reported an error outside the claims (imports or setup):\n{output}"
         )));
     }
-    let verdicts: Vec<Verdict> = ranges
+    if !success && errors.is_empty() {
+        return Err(LeanError(format!(
+            "Lean failed without a claim diagnostic:\n{output}"
+        )));
+    }
+    let verdicts = ranges
         .iter()
         .zip(&names)
         .map(|(&(first, last), name)| {
             if errors.iter().any(|line| (first..=last).contains(line)) {
-                Verdict::Rejected(messages_in(&output, &file_name, first, last))
-            } else if !standard_axioms_only(&output, name) {
-                Verdict::Rejected(format!("'{name}' does not use only the standard axioms"))
-            } else {
-                Verdict::Accepted
+                return Ok(Verdict::Rejected(messages_in(
+                    &output, &file_name, first, last,
+                )));
+            }
+            match axiom_report(&output, name) {
+                Some(true) => Ok(Verdict::Accepted),
+                Some(false) => Ok(Verdict::Rejected(format!(
+                    "'{name}' does not use only the standard axioms"
+                ))),
+                None => Err(LeanError(format!(
+                    "Lean gave no complete, unique axiom report for '{name}'"
+                ))),
             }
         })
-        .collect();
+        .collect::<Result<Vec<_>, _>>()?;
     Ok((verdicts, success && errors.is_empty()))
 }
 
@@ -312,9 +325,9 @@ fn run_lean(project: &LeanProject, file: &Path) -> Result<(bool, String), LeanEr
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
             if let Some(mut pipe) = pipe {
-                let _ = pipe.read_to_end(&mut bytes);
+                pipe.read_to_end(&mut bytes)?;
             }
-            bytes
+            Ok::<_, std::io::Error>(bytes)
         })
     };
     let stdout = reader(
@@ -345,7 +358,28 @@ fn run_lean(project: &LeanProject, file: &Path) -> Result<(bool, String), LeanEr
             Err(error) => return Err(LeanError(format!("waiting for Lean failed: {error}"))),
         }
     };
-    let mut output = String::from_utf8_lossy(&stdout.join().unwrap_or_default()).into_owned();
-    output.push_str(&String::from_utf8_lossy(&stderr.join().unwrap_or_default()));
+    let mut output = String::new();
+    for reader in [stdout, stderr] {
+        let bytes = reader
+            .join()
+            .map_err(|_| LeanError("Lean output reader failed".into()))?
+            .map_err(|e| LeanError(format!("reading Lean output failed: {e}")))?;
+        output.push_str(&String::from_utf8_lossy(&bytes));
+        output.push('\n');
+    }
+    // Lean uses status 1 for ordinary elaboration errors. A signal or
+    // another exit code invalidates even a batch with earlier diagnostics.
+    if !matches!(status.code(), Some(0 | 1))
+        || output.lines().any(|line| {
+            let line = line.trim().to_ascii_lowercase();
+            line.contains("out of memory")
+                || line.contains("stack overflow")
+                || line.contains("bad_alloc")
+        })
+    {
+        return Err(LeanError(format!(
+            "Lean terminated abnormally ({status}):\n{output}"
+        )));
+    }
     Ok((status.success(), output))
 }

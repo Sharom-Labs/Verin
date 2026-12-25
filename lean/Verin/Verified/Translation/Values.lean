@@ -28,28 +28,21 @@ private theorem castFunction (f : Function) (x : ℝ) (h : f = .Log → 0 ≤ x)
     Complex.ofReal_cosh, Complex.norm_real]
   exact Complex.ofReal_log (h rfl)
 
-private theorem selectCall (env : Env) (f : Function) (a : Expr) (nn : Bool)
-    (ha : Selected env a) : Selected env (.mk (.Apply f a) nn) := by
+private theorem selectCall (env : Env) (f : Function) (a : Expr)
+    (ha : Selected env a) : Selected env (.mk (.Apply f a)) := by
   obtain ⟨b, c, r, hb, hc, hr, ec, er⟩ := ha
   obtain ⟨useReal, ht, huse⟩ : ∃ u, real_application f a = .ok u ∧
-      (u = true → b = true ∧ (f = .Log → a.nonnegative = true)) := by
-    cases f <;> cases hn : a.nonnegative <;> simp [real_application, hn, hb]
-  have fast (hv : validExpr env (.mk (.Apply f a) nn)) (hu : useReal = true) :
+      (u = true → b = true ∧ f ≠ .Log) := by
+    cases f <;> simp [real_application, hb]
+  have fast (hv : validExpr env (.mk (.Apply f a))) (hu : useReal = true) :
       ∃ y : ℝ, astValue env (.Apply f .Real r) = some (.real y) ∧
-        (sourceDefined env (.mk (.Apply f a) nn) → (y : ℂ) = sourceValue env (.mk (.Apply f a) nn)) := by
-    have va : validExpr env a := by rw [validExpr] at hv; exact hv.2
+        (sourceDefined env (.mk (.Apply f a)) → (y : ℂ) = sourceValue env (.mk (.Apply f a))) := by
+    have va : validExpr env a := by rw [validExpr] at hv; exact hv
     obtain ⟨x, hx, he⟩ := er va (huse hu).1
     refine ⟨realFunction f x, by simp [astValue, hx], fun hd => ?_⟩
     rw [sourceDefined.eq_def] at hd
     rw [sourceValue, ← he hd.1]
-    apply castFunction
-    intro hf
-    have hn := (huse hu).2 hf
-    have hs : 0 ≤ sourceValue env a := by
-      cases a with
-      | mk kind sign => rw [validExpr.eq_def] at va; exact va.1 hn hd.1
-    rw [← he hd.1] at hs
-    simpa using hs
+    exact castFunction f x (fun hf => ((huse hu).2 hf).elim)
   cases hu : useReal with
   | true =>
     refine ⟨true, .Cast (.Apply f .Real r), .Apply f .Real r, ?_, ?_, ?_, ?_, fun hv _ => fast hv hu⟩
@@ -66,14 +59,14 @@ private theorem selectCall (env : Env) (f : Function) (a : Expr) (nn : Bool)
     · rw [value]; simp only [Expr.kind]; rw [application]; simp [hr]
     · intro hv
       rw [validExpr] at hv
-      obtain ⟨x, hx, he⟩ := ec hv.2
+      obtain ⟨x, hx, he⟩ := ec hv
       refine ⟨complexFunction f x, by simp [astValue, hx], fun hd => ?_⟩
       rw [sourceDefined.eq_def] at hd
       rw [sourceValue, he hd.1]
 
 mutual
   theorem selectValue (env : Env) (a : Expr) : Selected env a := by
-    rcases a with ⟨kind, nn⟩
+    rcases a with ⟨kind⟩
     cases kind with
     | Literal i neg =>
       exact ⟨true, .Literal i .Complex, .Literal i .Real, by simp [real], by simp [value],
@@ -88,15 +81,15 @@ mutual
         refine ⟨false, .Variable i, .Variable i, by simp [real], by simp [value],
           by simp [value], ?_, by simp⟩
         cases h : env.symbol i <;> simp [validExpr, astValue, sourceValue, h, Scalar.toComplex]
-    | Apply f a => exact selectCall env f a nn (selectValue env a)
+    | Apply f a => exact selectCall env f a (selectValue env a)
     | Arithmetic op args =>
       obtain ⟨b, c, r, hb, hc, hr, ec, er⟩ := selectValues env op args
       refine ⟨b, .Arithmetic op .Complex c, .Arithmetic op .Real r, by simp [real, hb],
         by simp [value, hc], by simp [value, hr], ?_, ?_⟩
       · intro hv; rw [validExpr] at hv
-        simpa [astValue, sourceDefined, sourceValue] using ec hv.2
+        simpa [astValue, sourceDefined, sourceValue] using ec hv
       · intro hv; rw [validExpr] at hv
-        simpa [astValue, sourceDefined, sourceValue] using er hv.2
+        simpa [astValue, sourceDefined, sourceValue] using er hv
     | Power a b =>
       obtain ⟨_, c, _, _, hc, _, ec, _⟩ := selectValue env a
       obtain ⟨_, d, _, _, hd, _, ed, _⟩ := selectValue env b
@@ -104,8 +97,8 @@ mutual
         by simp [value, hc, hd], ?_, by simp⟩
       intro hv
       simp only [validExpr] at hv
-      obtain ⟨x, hx, ex⟩ := ec hv.2.1
-      obtain ⟨y, hy, ey⟩ := ed hv.2.2
+      obtain ⟨x, hx, ex⟩ := ec hv.1
+      obtain ⟨y, hy, ey⟩ := ed hv.2
       refine ⟨x ^ y, by simp [astValue, hx, hy], fun h => ?_⟩
       rw [sourceDefined] at h
       rw [sourceValue, ex h.1, ey h.2.1]

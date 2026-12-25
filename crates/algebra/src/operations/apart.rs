@@ -46,8 +46,8 @@ pub(crate) fn operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Err
                         "the function is not rational in the given variable over Q",
                     )
                 })?;
-            let numerator = as_univariate(&reduced.numerator, index);
-            let denominator = as_univariate(&reduced.denominator, index);
+            let numerator = as_univariate(&reduced.numerator, index)?;
+            let denominator = as_univariate(&reduced.denominator, index)?;
             decompose(ctx, &g, index, &numerator, &denominator, &reduced.scale)?
         } else {
             super::cancel::quotient_expression(

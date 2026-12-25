@@ -65,7 +65,10 @@ impl fmt::Display for PolynomialError {
                 "the polynomials have different variables or monomial orders"
             ),
             PolynomialError::ExponentOverflow => write!(f, "an exponent exceeds 2^32 - 1"),
-            PolynomialError::Undecided => write!(f, "the polynomial search could not decide"),
+            PolynomialError::Undecided => write!(
+                f,
+                "the polynomial computation could not decide within its resource bounds"
+            ),
             PolynomialError::Interrupted(interrupt) => write!(f, "{interrupt}"),
         }
     }

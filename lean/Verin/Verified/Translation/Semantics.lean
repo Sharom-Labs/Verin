@@ -83,11 +83,11 @@ mutual
   /-- Value before imposing definedness. Match the Verin operations over ℂ,
       not the choices of real functions made by the translator. -/
   def sourceValue (env : Env) : Expr → ℂ
-    | .mk (.Literal id _) _ => ↑(env.literal id)
-    | .mk (.Variable id _) _ => (env.symbol id).toComplex
-    | .mk (.Arithmetic op args) _ => sourceValues env op args
-    | .mk (.Power base exp) _ => sourceValue env base ^ sourceValue env exp
-    | .mk (.Apply fn arg) _ => complexFunction fn (sourceValue env arg)
+    | .mk (.Literal id _) => ↑(env.literal id)
+    | .mk (.Variable id _) => (env.symbol id).toComplex
+    | .mk (.Arithmetic op args) => sourceValues env op args
+    | .mk (.Power base exp) => sourceValue env base ^ sourceValue env exp
+    | .mk (.Apply fn arg) => complexFunction fn (sourceValue env arg)
 
   def sourceValues (env : Env) (op : Arithmetic) : Items Expr → ℂ
     | .Empty => unit op
@@ -97,11 +97,11 @@ end
 
 mutual
   def sourceDefined (env : Env) : Expr → Prop
-    | .mk (.Literal ..) _ | .mk (.Variable ..) _ => True
-    | .mk (.Arithmetic _ args) _ => argsDefined env args
-    | .mk (.Power base exp) _ => sourceDefined env base ∧ sourceDefined env exp ∧
+    | .mk (.Literal ..) | .mk (.Variable ..) => True
+    | .mk (.Arithmetic _ args) => argsDefined env args
+    | .mk (.Power base exp) => sourceDefined env base ∧ sourceDefined env exp ∧
         Verin.Rules.PowerDefined (sourceValue env base) (sourceValue env exp)
-    | .mk (.Apply fn arg) _ => sourceDefined env arg ∧
+    | .mk (.Apply fn arg) => sourceDefined env arg ∧
         match fn with
         | .Log => sourceValue env arg ≠ 0
         | .Tan => Complex.cos (sourceValue env arg) ≠ 0
@@ -210,12 +210,9 @@ def sourceDomain (env : Env) (expr : Expr) (guards : Items Condition) : Prop :=
 def targetDomain (env : Env) (output : Translated) : Prop :=
   ∃ ps, astProps env output.defined = some ps ∧ AllTrue ps
 
-/- Trusted adapter contract. `nonnegative` is only a soundness hint, so
-    leaving it false for an actually positive value is always allowed. -/
 mutual
   def validExpr (env : Env) : Expr → Prop
-    | .mk kind nn =>
-      (nn = true → sourceDefined env (.mk kind nn) → 0 ≤ sourceValue env (.mk kind nn)) ∧
+    | .mk kind =>
       match kind with
       | .Literal id neg => (neg = true ↔ env.literal id < 0)
       | .Variable id sort => match sort, env.symbol id with

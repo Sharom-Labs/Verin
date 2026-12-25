@@ -66,9 +66,6 @@ pub enum Items<T> {
 #[derive(Debug)]
 pub struct Expr {
     pub kind: Kind,
-    /// Intrinsic fact, valid wherever the expression is defined. It is
-    /// used only to choose Real.log instead of the principal Complex.log.
-    pub nonnegative: bool,
 }
 
 #[derive(Debug)]
@@ -207,8 +204,9 @@ fn all_real(args: &Items<Expr>) -> bool {
 }
 
 fn real_application(fun: Function, arg: &Expr) -> bool {
-    // Real.log does not agree with Complex.log on negative reals.
-    (!matches!(fun, Function::Log) || arg.nonnegative) && real(arg)
+    // A stored sign is not a proof in Lean. Keep principal logarithms
+    // complex, including inside another application or a product.
+    !matches!(fun, Function::Log) && real(arg)
 }
 
 fn values(args: &Items<Expr>, sort: Sort) -> Items<Ast> {

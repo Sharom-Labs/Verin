@@ -27,16 +27,19 @@ pub(crate) fn only_variable(polynomials: &[&IntegerPolynomial]) -> Option<usize>
 }
 
 /// `polynomial` (in variable `index` only) as a dense polynomial.
-pub(crate) fn as_univariate(polynomial: &IntegerPolynomial, index: usize) -> DensePolynomial {
+pub(crate) fn as_univariate(
+    polynomial: &IntegerPolynomial,
+    index: usize,
+) -> Result<DensePolynomial, verin_kernel::Error> {
     let degree = polynomial
         .terms()
         .first()
         .map_or(0, |(monomial, _)| monomial.exponents()[index] as usize);
-    let mut coefficients = vec![verin_kernel::Integer::ZERO; degree + 1];
+    let mut coefficients = vec![verin_kernel::Integer::ZERO; dense_len(degree)?];
     for (monomial, coefficient) in polynomial.terms() {
         coefficients[monomial.exponents()[index] as usize] = coefficient.clone();
     }
-    DensePolynomial::new(coefficients)
+    Ok(DensePolynomial::new(coefficients))
 }
 
 /// A dense polynomial as a polynomial in variable `index` of `count`.
@@ -56,4 +59,19 @@ pub(crate) fn from_univariate(
     }
     IntegerPolynomial::new(count, MonomialOrder::Lexicographic, terms)
         .unwrap_or_else(|_| IntegerPolynomial::zero(count, MonomialOrder::Lexicographic))
+}
+
+#[path = "../../../polynomials/src/dense_budget.rs"]
+mod budget;
+
+/// Operations which explicitly require a dense representation (partial
+/// fractions and Bézout witnesses) must not undo the sparse core's bound.
+pub(super) fn dense_len(degree: usize) -> Result<usize, verin_kernel::Error> {
+    if degree < budget::MAX_SLOTS {
+        Ok(degree + 1)
+    } else {
+        Err(crate::error::from_polynomial(
+            verin_polynomials::PolynomialError::Undecided,
+        ))
+    }
 }

@@ -200,7 +200,7 @@ fn specialize(
     value: reading::Fraction,
 ) -> Result<Option<Pair<Polynomial<Rational>>>, Error> {
     let reduce = |p: &verin_polynomials::MultivariateIntegerPolynomial| {
-        Ok::<_, Error>(p::divide_with_remainder(k.base, &base::dense(k.base, p), &k.modulus)?.1)
+        Ok::<_, Error>(p::divide_with_remainder(k.base, &base::dense(k.base, p)?, &k.modulus)?.1)
     };
     let convert = |v: &P| -> Result<Option<_>, Error> {
         let mut coefficients = Vec::with_capacity(v.coefficients().len());

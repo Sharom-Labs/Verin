@@ -21,3 +21,26 @@ fn repeated_cancelled_factors_give_one_guard() {
         "x - 1  (x ≠ 1)"
     );
 }
+
+#[test]
+#[ignore = "slow: constructs a 20001-term geometric sum"]
+fn cancelling_a_large_geometric_sum_preserves_the_pole() {
+    use verin_kernel::{BuiltinFunction, NodeView};
+    with_ctx(|ctx| {
+        let result = cancel(ctx, parse(ctx, "(x^20001-1)/(x-1)"))?;
+        let NodeView::Guarded { value, conditions } = ctx.view(result)? else {
+            panic!("missing pole")
+        };
+        assert_eq!(
+            conditions,
+            &[ctx.construct_builtin(
+                BuiltinFunction::NotEqual,
+                &[parse(ctx, "x"), parse(ctx, "1")]
+            )?]
+        );
+        assert!(
+            matches!(ctx.view(value)?, NodeView::Call{function,arguments} if function == BuiltinFunction::Add.id() && arguments.len()==20001)
+        );
+        Ok(())
+    });
+}

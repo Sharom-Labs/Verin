@@ -2,7 +2,7 @@ module
 public import Verin.Verified.Checking.Semantics
 
 /-! Agreement on the common arithmetic syntax with the expression translator.
-    Its sign hints are irrelevant and a root proposal has no denotation. -/
+    A root proposal has no denotation. -/
 @[expose] public noncomputable section
 open verin_checking.core.closed verin_lean.translation.core
 namespace Verin.Verified.Checking
@@ -10,12 +10,12 @@ open Translation (sourceValue sourceDefined)
 local instance (p : Prop) : Decidable p := Classical.propDecidable p
 
 inductive Reads : ClosedKind → Expr → Prop where
-  | literal : Reads (.Literal i) ⟨.Literal i neg, hint⟩
+  | literal : Reads (.Literal i) ⟨.Literal i neg⟩
   | add : Reads a x → Reads b y → Reads (.Binary .Add a b)
-      ⟨.Arithmetic .Sum (.Pair (.One x) (.One y)),hint⟩
+      ⟨.Arithmetic .Sum (.Pair (.One x) (.One y))⟩
   | multiply : Reads a x → Reads b y → Reads (.Binary .Multiply a b)
-      ⟨.Arithmetic .Product (.Pair (.One x) (.One y)),hint⟩
-  | power : Reads a x → Reads b y → Reads (.Binary (.Power root) a b) ⟨.Power x y,hint⟩
+      ⟨.Arithmetic .Product (.Pair (.One x) (.One y))⟩
+  | power : Reads a x → Reads b y → Reads (.Binary (.Power root) a b) ⟨.Power x y⟩
 
 private theorem same (env : Environment) {e x} (h : Reads e x) :
     source env e = if sourceDefined env.toEnv x then .number (sourceValue env.toEnv x) else .undefined := by

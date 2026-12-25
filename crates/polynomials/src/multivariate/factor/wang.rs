@@ -285,6 +285,12 @@ pub(super) fn evaluate_others(
     run: &Run,
 ) -> Result<IntegerPolynomial, PolynomialError> {
     let degree_list = degrees(polynomial);
+    if degree_list
+        .iter()
+        .any(|&d| d as usize >= super::super::MAX_SLOTS)
+    {
+        return Err(PolynomialError::Undecided);
+    }
     let mut powers: Vec<Vec<Integer>> = Vec::with_capacity(point.len());
     let mut variable = 0;
     while variable < point.len() {

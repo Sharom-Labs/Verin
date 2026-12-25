@@ -12,8 +12,7 @@ use verin_lean::translation::{
 use std::collections::BTreeMap;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Mark, NodeView, StandardDomain,
-    SymbolId,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Mark, NodeView, StandardDomain, SymbolId,
 };
 
 pub(crate) fn unsupported(what: impl Into<String>) -> Error {
@@ -110,8 +109,6 @@ impl<'c, 'w> Terms<'c, 'w> {
     }
 
     fn tree(&mut self, expr: Expr) -> Result<model::Expr, Error> {
-        let bits = self.ctx.stored_facts(expr)?.bits;
-        let nonnegative = bits.contains(FactBits::NONNEGATIVE) || bits.contains(FactBits::POSITIVE);
         let kind = match self.ctx.view(expr)? {
             NodeView::Integer(n) => Kind::Literal(self.atoms.intern(expr), n.is_negative()),
             NodeView::Rational(q) => {
@@ -135,7 +132,7 @@ impl<'c, 'w> Terms<'c, 'w> {
             NodeView::Guarded { .. } => return Err(unsupported("a guarded value inside a term")),
             _ => return Err(unsupported("a node other than numbers, symbols, and calls")),
         };
-        Ok(model::Expr { kind, nonnegative })
+        Ok(model::Expr { kind })
     }
 
     fn call_tree(
@@ -167,12 +164,7 @@ impl<'c, 'w> Terms<'c, 'w> {
                 .map_or("an unregistered function", |d| d.name.as_str());
             return Err(unsupported(format!("the function '{name}'")));
         };
-        // A raw step call has no stored facts. Only its children can be
-        // arguments of log in this tree, and they keep their stored facts.
-        Ok(model::Expr {
-            kind,
-            nonnegative: false,
-        })
+        Ok(model::Expr { kind })
     }
 
     fn function(&self, id: verin_kernel::FunctionId) -> Option<Function> {
@@ -245,6 +237,9 @@ impl<'c, 'w> Terms<'c, 'w> {
         .into_iter()
         .find_map(|(b, rel)| is(b).then_some(rel))
         .ok_or_else(|| unsupported("an unknown relation"))?;
+        if !matches!(rel, Relation::Equal | Relation::NotEqual) {
+            self.require_ordered(arguments)?;
+        }
         Ok(Condition::Compare(rel, self.tree(left)?, self.tree(right)?))
     }
 
@@ -365,6 +360,18 @@ impl<'c, 'w> Terms<'c, 'w> {
         Ok(rest)
     }
 
+    // ComplexOrder makes incomparable values compare false. Negation or
+    // an else arm would turn that lack of a decision into a positive claim.
+    fn require_ordered(&self, arguments: &[Expr]) -> Result<(), Error> {
+        for &argument in arguments {
+            let domain = &self.ctx.stored_facts(argument)?.domain;
+            if domain.shape.is_some() || !domain.standard.contains(StandardDomain::REALS) {
+                return Err(unsupported("an order test needs real operands"));
+            }
+        }
+        Ok(())
+    }
+
     /// Ordinary guards must be total in the Lean translator. A piecewise
     /// comparison may instead be partial: keep its operands' domains apart
     /// from the proposition tested, so undefined never means false.
@@ -393,6 +400,9 @@ impl<'c, 'w> Terms<'c, 'w> {
         .into_iter()
         .find_map(|(b, rel)| (function == b.id()).then_some(rel))
         .ok_or_else(partial_guard)?;
+        if function != B::Equal.id() && function != B::NotEqual.id() {
+            self.require_ordered(&[left, right])?;
+        }
         let mut left = self.side(left)?;
         let right = self.side(right)?;
         for condition in right.defined {

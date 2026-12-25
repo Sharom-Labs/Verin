@@ -131,6 +131,79 @@ fn fresh_lean_accepts_true_claims_and_rejects_false_ones_and_extra_axioms() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
+#[cfg(unix)]
+#[test]
+#[ignore = "slow: starts stand-in Lean processes"]
+fn unfinished_fresh_lean_answers_are_retryable_errors() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    const CHILD_ROOT: &str = "VERIN_FRESH_LEAN_TEST_CHILD_ROOT";
+    if let Some(root) = std::env::var_os(CHILD_ROOT) {
+        let root = PathBuf::from(root);
+        let cache = VerdictCache::in_directory(&root);
+        let project = LeanProject::unchecked(&root, Default::default(), "fresh stand-in");
+        let mut failures = Vec::new();
+        for (i, mode) in ["killed", "silent", "truncated", "oom"]
+            .into_iter()
+            .enumerate()
+        {
+            let claim = claim(&format!(": ({i} : ℕ) = {i}"), "rfl");
+            std::fs::write(root.join("mode"), mode).unwrap();
+            if let Ok(answer) = check_fresh(&project, std::slice::from_ref(&claim), Some(&cache)) {
+                failures.push(format!(
+                    "{mode}: expected a retryable error, got {answer:?}"
+                ));
+            }
+            std::fs::write(root.join("mode"), "accepted").unwrap();
+            let answer = check_fresh(&project, &[claim], Some(&cache)).unwrap();
+            if answer.verdicts != [Verdict::Accepted] || answer.cached != 0 {
+                failures.push(format!("{mode}: retry should reach Lean, got {answer:?}"));
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        return;
+    }
+
+    // Set PATH on the child only; other tests may run Lean concurrently.
+    let (_, root) = scratch_cache("fresh-interruptions");
+    std::fs::create_dir_all(&root).unwrap();
+    let script = root.join("lean");
+    std::fs::write(
+        &script,
+        r#"#!/bin/sh
+name=$(/usr/bin/sed -n 's/^#print axioms //p' "$1")
+case "$(/bin/cat mode)" in
+  killed) kill -KILL $$ ;;
+  silent) exit 0 ;;
+  truncated) printf "'%s' depends on axioms: [propext" "$name"; exit 1 ;;
+  oom) printf 'out of memory\n' >&2; exit 1 ;;
+  accepted) printf "'%s' does not depend on any axioms\n" "$name" ;;
+esac
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(script, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let search_path =
+        std::env::join_paths([root.as_path(), std::path::Path::new("/usr/bin")]).unwrap();
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "unfinished_fresh_lean_answers_are_retryable_errors",
+            "--ignored",
+        ])
+        .env(CHILD_ROOT, &root)
+        .env("PATH", search_path)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+    assert!(
+        child.status.success(),
+        "{}",
+        String::from_utf8_lossy(&child.stdout)
+    );
+}
+
 /// A minimal project shaped like Verin's (no packages; an empty Mathlib
 /// build folder satisfies the check that Mathlib is built).
 fn tiny_project(name: &str) -> PathBuf {

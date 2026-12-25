@@ -19,7 +19,7 @@ pub(crate) fn bezout(
 ) -> Result<(Polynomial, Polynomial), Error> {
     let run = ctx.run();
     let count = a.variable_count();
-    let (mut r0, mut r1) = (dense(a, index), dense(b, index));
+    let (mut r0, mut r1) = (dense(a, index)?, dense(b, index)?);
     let (mut s0, mut s1) = (
         RationalPolynomial::constant(Rational::ONE),
         RationalPolynomial::zero(),
@@ -40,7 +40,7 @@ pub(crate) fn bezout(
         (t0, t1) = (t1, t);
     }
     // r0 = s0*a + t0*b is a gcd; scale it to g.
-    let target = dense(g, index);
+    let target = dense(g, index)?;
     let scale = target
         .leading_coefficient()
         .divide(&r0.leading_coefficient(), run)?;
@@ -50,18 +50,18 @@ pub(crate) fn bezout(
     ))
 }
 
-pub(crate) fn dense(polynomial: &Polynomial, index: usize) -> RationalPolynomial {
+pub(crate) fn dense(polynomial: &Polynomial, index: usize) -> Result<RationalPolynomial, Error> {
     let degree = polynomial
         .terms()
         .iter()
         .map(|(monomial, _)| monomial.exponents()[index] as usize)
         .max()
         .unwrap_or(0);
-    let mut coefficients = vec![Rational::ZERO; degree + 1];
+    let mut coefficients = vec![Rational::ZERO; super::univariate::dense_len(degree)?];
     for (monomial, coefficient) in polynomial.terms() {
         coefficients[monomial.exponents()[index] as usize] = coefficient.clone();
     }
-    RationalPolynomial::new(coefficients)
+    Ok(RationalPolynomial::new(coefficients))
 }
 
 pub(crate) fn sparse(

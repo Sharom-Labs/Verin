@@ -10,8 +10,8 @@ pub(crate) fn from_polynomial(error: PolynomialError) -> Error {
     match error {
         PolynomialError::Interrupted(interrupt) => Error::from(interrupt),
         PolynomialError::Undecided => Error::new(
-            ErrorKind::PrecisionNotReached,
-            "the polynomial computation could not decide within its search bounds",
+            ErrorKind::SolutionNotFound,
+            "the polynomial computation could not decide within its resource bounds",
         ),
         PolynomialError::ExponentOverflow => Error::new(
             ErrorKind::InvalidArgument {
