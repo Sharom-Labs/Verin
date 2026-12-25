@@ -12,6 +12,26 @@ pub(crate) fn simplify_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
     let Some((Value::Expr(expression), rest)) = arguments.split_first() else {
         return Err(invalid("expression", "simplify takes one expression"));
     };
+    // With default options an inert leaf has neither guards to refine
+    // nor children to rewrite. Explicit strategies, custom rules and
+    // malformed option lists must still go through option validation.
+    if rest.len() <= 7
+        && rest
+            .iter()
+            .enumerate()
+            .all(|(i, v)| matches!(v, Value::Nothing) || i == 6 && matches!(v, Value::Bool(false)))
+        && matches!(
+            ctx.node_kind(*expression)?,
+            verin_kernel::NodeKind::Integer
+                | verin_kernel::NodeKind::Rational
+                | verin_kernel::NodeKind::Symbol
+                | verin_kernel::NodeKind::Function
+                | verin_kernel::NodeKind::Slot
+        )
+    {
+        ctx.check()?;
+        return Ok(Value::Expr(*expression));
+    }
     let options = Options::from_arguments(ctx, rest)?;
     let (result, report) = simplify_impl(ctx, *expression, &options, Some(arguments), false)?;
     if ctx.recording() && result != *expression && report.assumed.is_empty() {
