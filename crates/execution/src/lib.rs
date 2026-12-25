@@ -14,6 +14,9 @@ mod memory;
 mod parallel;
 mod process_memory;
 mod run;
+mod stack;
+
+pub use stack::*;
 
 pub use clock::{Clock, FakeClock};
 pub use interrupt::{Interrupt, InterruptKind};

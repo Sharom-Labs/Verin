@@ -36,7 +36,7 @@ pub(crate) struct NodeRecord {
     /// adding to it need not check them again.
     pub(crate) scalar_arguments: bool,
     /// Longest path to a leaf. Not part of expression identity.
-    depth: u8,
+    pub(crate) depth: u16,
 }
 
 impl NodeRecord {

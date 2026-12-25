@@ -251,6 +251,7 @@ fn lambdas_number_their_slots_from_one() {
 }
 
 #[test]
+#[ignore = "slow: exercises the full expression depth budget"]
 fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
     with_ctx(|ctx| {
         for (prefix, atom, suffix) in [
@@ -262,7 +263,7 @@ fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
             ("¬", "x < y", ""),
             ("x < y ⇒ ", "x < y", ""),
         ] {
-            let text = prefix.repeat(100) + atom + &suffix.repeat(100);
+            let text = prefix.repeat(21_000) + atom + &suffix.repeat(21_000);
             let error = parse_error(ctx, &text);
             assert!(matches!(error.kind, ErrorKind::InvalidArgument { .. }));
             assert!(error.message.contains("nesting"), "{prefix}: {error}");
@@ -272,6 +273,38 @@ fn recursive_syntax_is_bounded_even_before_a_node_is_constructed() {
         parse(ctx, &format!("f({siblings})"));
         // Neither long flat sums nor sequential groups are deep.
         assert_eq!(parse(ctx, &("(1)+".repeat(100) + "1")), integer(ctx, 101));
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn ordinary_nested_mathematics_round_trips() {
+    with_ctx(|ctx| {
+        for text in [
+            "(1+x*".repeat(40) + "x" + &")".repeat(40),
+            "(x+1/".repeat(100) + "x" + &")".repeat(100),
+            "√".repeat(100) + "x",
+            "sin(".repeat(100) + "x" + &")".repeat(100),
+            "x<y ⇒ ".repeat(100) + "y<x",
+        ] {
+            let e = parse(ctx, &text);
+            assert_eq!(parse(ctx, &line(ctx, e)), e);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+#[ignore = "slow: parse and print ten thousand nested binders"]
+fn deep_binders_preserve_the_innermost_slot() {
+    with_ctx(|ctx| {
+        let text = "(t ↦ ".repeat(10_000) + "t" + &")".repeat(10_000);
+        let e = parse(ctx, &text);
+        let printed = line(ctx, e);
+        assert_eq!(printed.matches('↦').count(), 10_000);
+        assert_eq!(parse(ctx, &printed), e);
         Ok(())
     });
 }

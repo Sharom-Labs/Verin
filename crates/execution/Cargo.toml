@@ -13,6 +13,13 @@ test = false
 
 [dependencies]
 
+[target.'cfg(all(not(target_family = "wasm"), not(all(windows, target_arch = "aarch64"))))'.dependencies]
+corosensei = "0.3.4"
+scoped-tls = "1"
+
+[target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
+stacker = "0.1.25"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 

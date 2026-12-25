@@ -75,6 +75,15 @@ opt-level = 2
 # instructions, every regular test under 0.8 ms, no measurable cost to an
 # edit, about 18% on a full rebuild; variables in these crates may be
 # optimized out in a debugger (docs/measurements/2026-12-17-build-speed.md).
+# Recursive descent and rendering dispatch through several precedence and
+# node-kind frames per level. Eliminate their debug temporaries without
+# disabling overflow checks or debug assertions.
+[profile.dev.package.verin-parsing]
+opt-level = 1
+
+[profile.dev.package.verin-printing]
+opt-level = 1
+
 [profile.dev.package.verin-kernel]
 opt-level = 1
 

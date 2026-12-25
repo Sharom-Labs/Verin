@@ -263,7 +263,7 @@ impl Argument {
                 let workspace = home.clone();
                 verin::Cost::measure(move |ctx, e| {
                     let described = Described::of(ctx, e)?;
-                    Python::attach(|py| {
+                    verin::on_host_stack(|| Python::attach(|py| {
                         let invalid = |message: String| {
                             Error::new(
                                 verin::ErrorKind::InvalidArgument {
@@ -289,7 +289,7 @@ impl Argument {
                                         .to_owned(),
                                 )
                             })
-                    })
+                    }))
                 })
                 .into_value()
             }
@@ -297,7 +297,7 @@ impl Argument {
                 let workspace = home.clone();
                 verin::CustomMethod::callable(move |ctx, e| {
                     let described = Described::of(ctx, e)?;
-                    Python::attach(|py| {
+                    verin::on_host_stack(|| Python::attach(|py| {
                         let invalid = |message: String| {
                             Error::new(
                                 verin::ErrorKind::InvalidArgument {
@@ -322,7 +322,7 @@ impl Argument {
                         Handle::of(expression.get(), &workspace)
                             .resolve(ctx)
                             .map(Some)
-                    })
+                    }))
                 })
                 .into_value()
             }

@@ -93,6 +93,7 @@ impl Run {
 
     /// Returns an interrupt if the computation must stop now.
     pub fn check(&self) -> Result<(), Interrupt> {
+        crate::sample_stack();
         if self.cancel.is_cancelled() || self.stopped() {
             return Err(Interrupt {
                 kind: InterruptKind::Cancelled,

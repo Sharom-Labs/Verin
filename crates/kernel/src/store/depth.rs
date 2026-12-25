@@ -5,7 +5,7 @@ use super::{Error, ErrorKind, Expr, Facts, Node, NodeRecord, Store, UNSETTLED};
 use crate::{Truth, Value};
 use std::sync::atomic::AtomicU8;
 
-const MAX_DEPTH: u8 = 72;
+use verin_execution::MAX_EXPRESSION_DEPTH as MAX_DEPTH;
 
 impl Store {
     pub(crate) fn record(
@@ -53,14 +53,14 @@ impl Store {
         })
     }
 
-    fn parent_depth(&self, child: Expr) -> u8 {
+    fn parent_depth(&self, child: Expr) -> u16 {
         self.node(child.index())
             .expect("child precedes parent")
             .depth
             + 1
     }
 
-    fn argument_depth(&self, args: &[Value]) -> u8 {
+    fn argument_depth(&self, args: &[Value]) -> u16 {
         args.iter()
             .map(|arg| match arg {
                 Value::Expr(e) | Value::Truth(Truth::UnknownWith(e)) => self.parent_depth(*e),

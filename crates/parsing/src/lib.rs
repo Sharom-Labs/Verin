@@ -18,7 +18,10 @@ pub use characters::{CHARACTERS, Character, Meaning, Operator, character};
 
 // Bound the recursive descent before any expression exists. An unmatched
 // delimiter can exhaust the stack just as easily as a valid function call.
+#[cfg(target_family = "wasm")]
 const MAX_NESTING: usize = 32;
+#[cfg(not(target_family = "wasm"))]
+const MAX_NESTING: usize = verin_kernel::MAX_EXPRESSION_DEPTH as usize;
 
 #[cold]
 fn too_deep() -> Error {

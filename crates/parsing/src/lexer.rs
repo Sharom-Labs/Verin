@@ -61,7 +61,7 @@ impl Lexer<'_> {
         let mut open = 0usize;
         // Implication is right associative even without parentheses. A
         // comma starts a sibling argument, not a deeper implication.
-        let mut implications = [0u8; crate::MAX_NESTING + 1];
+        let mut implications = Vec::<u16>::new();
         loop {
             let mut spaces = 0;
             while self.peek(0).is_some_and(char::is_whitespace) {
@@ -80,10 +80,13 @@ impl Lexer<'_> {
                     if open > crate::MAX_NESTING {
                         return Err(crate::too_deep());
                     }
-                    implications[open] = 0;
+                    implications.truncate(open);
                 }
-                Kind::Comma => implications[open] = 0,
+                Kind::Comma => implications.truncate(open),
                 Kind::Implies => {
+                    if implications.len() <= open {
+                        implications.resize(open + 1, 0);
+                    }
                     implications[open] += 1;
                     if usize::from(implications[open]) > crate::MAX_NESTING {
                         return Err(crate::too_deep());

@@ -123,14 +123,20 @@ fn displayed_names(ctx: &Ctx<'_>, body: Expr, names: &[Expr]) -> Result<Vec<Expr
 /// confusing a dummy root variable with the surrounding expression's x.
 pub(crate) struct Scope<'w> {
     root: Expr,
-    reserved: std::cell::RefCell<Option<std::collections::HashSet<&'w str>>>,
+    names: std::cell::RefCell<Option<Names<'w>>>,
+}
+
+struct Names<'w> {
+    reserved: std::collections::HashSet<&'w str>,
+    available: Vec<String>,
+    next: usize,
 }
 
 impl<'w> Scope<'w> {
     pub(crate) fn new(root: Expr) -> Self {
         Self {
             root,
-            reserved: Default::default(),
+            names: Default::default(),
         }
     }
 
@@ -143,23 +149,31 @@ impl<'w> Scope<'w> {
         if arity == 0 {
             return Ok(Vec::new());
         }
-        let mut reserved = self.reserved.borrow_mut();
-        if reserved.is_none() {
-            *reserved = Some(occupied(ctx, self.root)?);
+        // Every enclosing slot was allocated by this scope. Reversing a
+        // parameter group for slot lookup does not change the set: it is
+        // always the first `enclosing.len()` available names. Generate that
+        // sequence once, rather than searching the entire prefix per binder.
+        let mut names = self.names.borrow_mut();
+        if names.is_none() {
+            *names = Some(Names {
+                reserved: occupied(ctx, self.root)?,
+                available: Vec::new(),
+                next: 0,
+            });
         }
-        let names = reserved.as_ref().expect("names collected");
-        let candidates = ["t", "u", "v", "w"]
-            .into_iter()
-            .map(str::to_owned)
-            .chain((1..).map(|i| format!("t{i}")));
-        Ok(candidates
-            .filter(|n| {
-                !names.contains(n.as_str())
-                    && !enclosing.contains(n)
-                    && ctx.registry().function(n).is_none()
-            })
-            .take(arity as usize)
-            .collect())
+        let names = names.as_mut().expect("names collected");
+        let end = enclosing.len() + arity as usize;
+        while names.available.len() < end {
+            let candidate = match names.next {
+                i @ 0..=3 => ["t", "u", "v", "w"][i].to_owned(),
+                i => format!("t{}", i - 3),
+            };
+            names.next += 1;
+            if !names.reserved.contains(candidate.as_str()) && ctx.registry().function(&candidate).is_none() {
+                names.available.push(candidate);
+            }
+        }
+        Ok(names.available[enclosing.len()..end].to_vec())
     }
 }
 

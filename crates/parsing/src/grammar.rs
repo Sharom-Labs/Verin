@@ -149,7 +149,7 @@ impl<'w> Parser<'_, 'w, '_> {
         levels: usize,
         read: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        if levels > crate::MAX_NESTING - self.depth {
+        if levels > crate::MAX_NESTING + 1 - self.depth {
             return Err(crate::too_deep());
         }
         self.depth += levels;

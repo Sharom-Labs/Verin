@@ -243,7 +243,9 @@ impl<'w> Ctx<'w> {
     /// by 13%; found 2026-12-17 by paired A/B).
     #[inline(always)]
     pub fn view(&self, e: Expr) -> Result<NodeView<'w>, Error> {
-        Ok(self.record_of(e)?.node.view())
+        let record = self.record_of(e)?;
+        if record.depth & 127 == 127 { verin_execution::sample_stack(); }
+        Ok(record.node.view())
     }
 
     /// The kind of `e`'s node (for a guarded value, `Guarded`), without

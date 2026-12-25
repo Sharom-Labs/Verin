@@ -185,7 +185,7 @@ impl ThreadBudget {
         let next = AtomicUsize::new(0);
         let worker = || claim_chunks(items, chunk, &next, decided, task);
         let per_thread: Vec<Vec<(usize, O)>> = thread::scope(|scope| {
-            let handles: Vec<_> = (0..helpers).map(|_| scope.spawn(worker)).collect();
+            let handles: Vec<_> = (0..helpers).map(|_| scope.spawn(|| crate::on_engine_stack(worker))).collect();
             let mut all = vec![worker()];
             for handle in handles {
                 match handle.join() {
