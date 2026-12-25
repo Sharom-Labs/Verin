@@ -216,7 +216,7 @@ fn damaged_save_files_raise_and_never_load_partly() {
 
 #[test]
 #[ignore = "slow: temporary directory"]
-fn cache_entries_travel_with_the_values() {
+fn cache_entries_travel_without_seeding_the_destination_cache() {
     let source = TemporaryDirectory::new();
     let destination = TemporaryDirectory::new();
     let clock = FakeClock::new();
@@ -257,8 +257,16 @@ fn cache_entries_travel_with_the_values() {
     let workspace = workspace_with(registry(), &destination_cache);
     run(&workspace, &clock, |ctx| {
         let work = load(ctx, &with_cache.bytes)?;
-        assert_eq!((work.cache_entries, work.cache_entries_imported), (1, 1));
-        assert_eq!(call(ctx, "test.double", symbol(ctx, "x"))?.1, 0);
+        assert_eq!((work.cache_entries, work.cache_entries_imported), (1, 0));
+        let x = symbol(ctx, "x");
+        assert_eq!(
+            work.get("doubled"),
+            Some(&SavedItem::Value(Value::Expr(ctx.add(x, x)?)))
+        );
+        // The first value must come from actual computation, not the save
+        // file. The trusted local cache still answers the next call.
+        assert_eq!(call(ctx, "test.double", x)?.1, 1);
+        assert_eq!(call(ctx, "test.double", x)?.1, 0);
         Ok(())
     });
 

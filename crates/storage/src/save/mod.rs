@@ -165,20 +165,16 @@ pub fn decode_expression(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<Expr, Error> {
     }
 }
 
-/// Decodes a save file into the context's workspace. Cache entries written
-/// by this engine build are stored in the workspace's cache, if it has one.
+/// Decodes a save file into the context's workspace. A file can carry
+/// cache entries, but loading it does not trust them as computed results.
 pub fn load(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<SavedWork, Error> {
     let contents = format::read(ctx, bytes)?;
-    let imported = match workspace_cache(ctx) {
-        Some(cache) => cache.disk().import(ctx, &contents.cache_entries),
-        None => 0,
-    };
     Ok(SavedWork {
         items: contents.items,
         engine_version: contents.engine_version,
         saved_at: contents.saved_at,
         cache_entries: contents.cache_entries.len(),
-        cache_entries_imported: imported,
+        cache_entries_imported: 0,
     })
 }
 

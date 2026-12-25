@@ -200,8 +200,8 @@ symbols the values use (with name, decorations, and domain); declared
 functions (`Function("q1")`) are symbols whose domain is a function space, so
 they are saved and loaded the same way. Cache entries
 the workspace wrote or answered from go along up to 100 MB (proposed);
-loading stores those written by the same build in the local cache and ignores
-the rest. `load(path, *, merge=False)` returns `SavedWork` (proposed), a
+loading reports but never imports these entries, even from the same build.
+Save-file checksums detect damage, not authorship of cached answers. `load(path, *, merge=False)` returns `SavedWork` (proposed), a
 read-only `Mapping` with `names`, `unpack`, `engine_version`, `date` (UTC),
 `cache_entries`, and `cache_entries_imported`; `merge=True` (proposed) loads
 into the current workspace and raises `NameConflict` on a symbol defined

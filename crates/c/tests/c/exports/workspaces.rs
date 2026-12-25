@@ -76,3 +76,26 @@ fn freeing_everything_returns_every_byte() {
     sequence();
     assert_eq!(thread_allocations().live_bytes, live);
 }
+
+#[test]
+#[ignore = "slow: exhausts the generations of a workspace identifier"]
+fn a_handle_from_a_freed_workspace_never_becomes_valid_again() {
+    let old = {
+        let session = Session::new();
+        session.symbol("stale_name")
+    };
+    for _ in 0..u16::MAX {
+        let mut workspace = std::ptr::null_mut();
+        unsafe {
+            assert_eq!(verin_workspace_new(&mut workspace), OK);
+            verin_workspace_free(workspace);
+        }
+    }
+    let session = Session::new();
+    let current = session.symbol("current_name");
+    let mut answer = 0;
+    unsafe {
+        assert_eq!(verin_add(session.ctx, current, current, &mut answer), OK);
+        assert_eq!(verin_add(session.ctx, old, old, &mut answer), USAGE_ERROR);
+    }
+}

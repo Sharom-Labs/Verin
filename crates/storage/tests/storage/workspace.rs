@@ -135,12 +135,15 @@ fn fresh_unevaluated_and_negative_outcomes_equal_recomputation_after_load() {
     let workspace = workspace_with(registry(), &destination_cache);
     run(&workspace, &clock, |ctx| {
         let work = load(ctx, &saved.bytes)?;
-        assert_eq!(work.cache_entries_imported, inputs.len() * 3);
+        assert_eq!(
+            (work.cache_entries, work.cache_entries_imported),
+            (inputs.len() * 3, 0)
+        );
         let mut symbols = Vec::new();
         for n in inputs {
             let x = ctx.integer(Integer::from_i64(n))?;
             let (fresh, ran) = call(ctx, "test.fresh", x)?;
-            assert_eq!(ran, 0);
+            assert_eq!(ran, 1);
             assert!(!symbols.contains(&fresh));
             symbols.push(fresh.clone());
             assert_eq!(
@@ -148,11 +151,19 @@ fn fresh_unevaluated_and_negative_outcomes_equal_recomputation_after_load() {
                 Some(&SavedItem::Value(fresh.clone()))
             );
             let (unevaluated, ran) = call(ctx, "test.quick", x)?;
-            assert_eq!((unevaluated.clone(), ran), (Value::Expr(x), 0));
+            assert_eq!((unevaluated.clone(), ran), (Value::Expr(x), 1));
             let before = computed();
             let failure = ctx
                 .call_named("test.failing", &[Value::Expr(x)])
                 .unwrap_err();
+            assert_eq!(computed(), before + 1);
+            assert_eq!(call(ctx, "test.fresh", x)?, (fresh.clone(), 0));
+            assert_eq!(call(ctx, "test.quick", x)?, (unevaluated.clone(), 0));
+            let before = computed();
+            assert_eq!(
+                ctx.call_named("test.failing", &[Value::Expr(x)]),
+                Err(failure.clone())
+            );
             assert_eq!(computed(), before);
             destination_cache.set_enabled(false);
             assert_eq!(call(ctx, "test.fresh", x)?, (fresh, 1));

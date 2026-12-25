@@ -110,7 +110,14 @@ impl Workspace {
     /// fresh-symbol state are discarded. Handles from older generations
     /// are rejected from now on.
     pub fn restart(&mut self) {
-        self.generation = self.generation.wrapping_add(1);
+        if let Some(generation) = self.generation.checked_add(1) {
+            self.generation = generation;
+        } else {
+            // The old identifier is retired; it can never be assigned again.
+            let (id, generation) = ids::acquire();
+            self.id = WorkspaceId(id);
+            self.generation = generation;
+        }
         self.store = Store::new(self.memory.clone());
         self.guard_memo.take();
     }
@@ -159,6 +166,9 @@ fn stale() -> Error {
 
 impl Drop for Workspace {
     fn drop(&mut self) {
-        ids::release(self.id.0, self.generation.wrapping_add(1));
+        if let Some(generation) = self.generation.checked_add(1) {
+            ids::release(self.id.0, generation);
+        }
+        // Never release an identifier whose next generation would wrap.
     }
 }
