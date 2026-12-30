@@ -86,7 +86,7 @@ pub(crate) fn series_of(
         if series.meets(bound) {
             let series = series.truncated_to(bound);
             let mut guards = std::mem::take(&mut input_guards);
-            let own = std::mem::take(&mut expander.guards);
+            let own = expander.guards_near_point()?;
             for guard in own {
                 if !guards.contains(&guard) {
                     guards.push(guard);

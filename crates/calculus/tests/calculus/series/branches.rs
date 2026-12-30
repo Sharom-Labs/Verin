@@ -137,3 +137,20 @@ fn a_truncated_argument_on_the_cut_is_followed_off_the_real_line() {
         Ok(())
     });
 }
+
+/// `0·log(x - 1)` drops out on the way and leaves `x - 1 ≠ 0`. That holds
+/// near 1, so the expansion doesn't state it.
+#[test]
+fn a_condition_that_holds_near_the_point_is_not_stated() {
+    with_ctx(|ctx| {
+        let s = series(
+            ctx,
+            "logarithmic_integral(1 + x)",
+            "0",
+            "1",
+            SeriesExpansionSide::Right,
+        )?;
+        assert!(!matches!(ctx.view(s)?, NodeView::Guarded { .. }));
+        Ok(())
+    });
+}

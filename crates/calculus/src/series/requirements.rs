@@ -15,7 +15,7 @@ use super::coefficient::{Arithmetic, Coefficient};
 use super::expand::Expander;
 use super::point::Place;
 use super::symbolic::{self, Symbolic};
-use super::truncated::Series;
+use super::truncated::{Bound, Series};
 use crate::derivative::dependence::Dependence;
 use crate::limit::enclosure::excludes_zero;
 
@@ -129,6 +129,38 @@ fn unstated(
 }
 
 impl Expander<'_, '_> {
+    /// The conditions met on the way, without `u ≠ 0` where `u` has a
+    /// nonzero leading term at the point. An expansion only speaks about
+    /// points near its own, and `1 - x ≠ 0` holds at all of them for `x = 1`.
+    pub(super) fn guards_near_point(&mut self) -> Result<Vec<Expr>, Error> {
+        let mut open = Vec::new();
+        for guard in std::mem::take(&mut self.guards) {
+            let holds = match nonzero_argument(self.ctx, guard)? {
+                Some(u) if self.mentions(u)? => self.nonzero_near_point(u)?,
+                _ => false,
+            };
+            if !holds {
+                open.push(guard);
+            }
+        }
+        Ok(open)
+    }
+
+    fn nonzero_near_point(&self, u: Expr) -> Result<bool, Error> {
+        // On its own, so that nothing this needs mixes with the expansion.
+        let mut other = Expander::new(self.ctx, self.place)?;
+        let series = match other.expand(u, Bound::new(1, 1)) {
+            Ok(series) => series,
+            Err(error) if crate::limit::outcome::is_fatal(&error) => return Err(error),
+            // No expansion for it: the condition stays.
+            Err(_) => return Ok(false),
+        };
+        Ok(series.valuation().is_some()
+            && matches!(series.coefficients[0], Coefficient::Rational(_))
+            && other.guards.is_empty()
+            && other.arithmetic.take_required().is_empty())
+    }
+
     /// The conditions `u ≠ 0` on the parameters under which every
     /// coefficient divided by so far is nonzero near the point; `None` when
     /// one depends on the variable in a way that is not read.

@@ -112,7 +112,7 @@ pub(crate) fn leading_term_beyond(
             let Some(conditions) = expander.nonzero_conditions()? else {
                 return Err(super::requirements::unreadable_divisor());
             };
-            for guard in expander.guards.into_iter().chain(conditions) {
+            for guard in expander.guards_near_point()?.into_iter().chain(conditions) {
                 if !guards.contains(&guard) {
                     guards.push(guard);
                 }
