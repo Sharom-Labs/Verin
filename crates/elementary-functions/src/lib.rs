@@ -262,6 +262,11 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
         ) {
             builder.function_property(id, total, PropertyValue::Flag(true))?;
         }
+        if function == BuiltinFunction::Tan {
+            let defined_where = builder.property_key(verin_core_functions::DEFINED_WHERE_NONZERO);
+            let cosine: Implementation = |ctx, z| called(ctx, BuiltinFunction::Cos.id(), z);
+            builder.function_property(id, defined_where, PropertyValue::Native(cosine))?;
+        }
     }
     let facts = Some(constants::facts as FactsRule);
     let pi = builder.function(descriptor(constants::PI, 0, None, facts))?;
@@ -397,6 +402,10 @@ fn register_named(
         let nonzero: Option<Implementation> = match named {
             Named::Arctan => Some(|ctx, z| inverse::one_plus_square_of(ctx, z, 1)),
             Named::Artanh => Some(|ctx, z| inverse::one_plus_square_of(ctx, z, -1)),
+            Named::Tanh => Some(|ctx, z| {
+                let cosh = ctx.registry().function(Named::Cosh.name());
+                cosh.map_or(Ok(Value::Nothing), |cosh| called(ctx, cosh, z))
+            }),
             _ => None,
         };
         if let Some(hook) = nonzero {
@@ -404,6 +413,18 @@ fn register_named(
         }
     }
     Ok(())
+}
+
+/// `function(z)` for a one-argument hook.
+fn called(
+    ctx: &Ctx<'_>,
+    function: verin_kernel::FunctionId,
+    arguments: &[Value],
+) -> Result<Value, Error> {
+    let &[Value::Expr(z)] = arguments else {
+        return Ok(Value::Nothing);
+    };
+    ctx.construct(function, &[z]).map(Value::Expr)
 }
 
 fn descriptor(

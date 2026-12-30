@@ -3,15 +3,37 @@
 
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
-    Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, FunctionId, RegistrationError,
-    RegistryBuilder, RuleOutcome, StandardDomain,
+    Construction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, FunctionId, PropertyValue,
+    RegistrationError, RegistryBuilder, RuleOutcome, StandardDomain, Value,
 };
 
 use crate::{constants, descriptor, facts};
 
 pub(super) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.function(descriptor("gamma", 1, Some(construct), Some(infer)))?;
-    Ok(())
+    let id = builder.function(descriptor("gamma", 1, Some(construct), Some(infer)))?;
+    let defined_where = builder.property_key(verin_core_functions::DEFINED_WHERE_NONZERO);
+    builder.function_property(
+        id,
+        defined_where,
+        PropertyValue::Native(nonzero_where_defined),
+    )
+}
+
+/// The [`DEFINED_WHERE_NONZERO`](verin_core_functions::DEFINED_WHERE_NONZERO)
+/// hook: gamma is defined at every positive real. Elsewhere its poles, the
+/// nonpositive integers, are not the zeros of a value worth showing.
+pub(super) fn nonzero_where_defined(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let &[Value::Expr(z)] = arguments else {
+        return Ok(Value::Nothing);
+    };
+    let known = ctx.facts(z)?;
+    Ok(
+        if facts::real(&known) && known.bits.contains(FactBits::POSITIVE) {
+            Value::Expr(ctx.integer(Integer::ONE)?)
+        } else {
+            Value::Nothing
+        },
+    )
 }
 
 pub(super) fn infer(ctx: &Ctx<'_>, _: FunctionId, args: &[Expr]) -> Facts {

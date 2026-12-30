@@ -279,6 +279,8 @@ struct Domain {
     conditions: Vec<Expr>,
     applications: bool,
     logarithms: bool,
+    /// Of the other functions whose calls were read.
+    theorems: Vec<&'static str>,
 }
 
 impl Domain {
@@ -297,6 +299,11 @@ impl Domain {
         }
         if self.logarithms {
             construction.cite("Verin.Rules.logDomain");
+        }
+        for (index, theorem) in self.theorems.iter().enumerate() {
+            if !self.theorems[..index].contains(theorem) {
+                construction.cite(theorem);
+            }
         }
         construction.cite("Verin.Rules.binaryDomain");
         construction.cite("Verin.Rules.powerDomain");
@@ -324,6 +331,7 @@ fn domain(
     let mut conditions = Vec::new();
     let mut applications = false;
     let mut logarithms = false;
+    let mut theorems = Vec::new();
     let mut total_key = None;
     let mut total_on_reals_key = None;
     let mut constant_key = None;
@@ -394,7 +402,7 @@ fn domain(
                     if !facts::nonzero(ctx.facts(argument)?.bits)
                         && !known_nonzero.is_some_and(|known| known.contains(&argument))
                     {
-                        if !retain_opaque && kept.0.is_none() {
+                        if known_nonzero.is_some() {
                             return Ok(None);
                         }
                         requirements.push(argument);
@@ -445,14 +453,19 @@ fn domain(
                             pending.extend_from_slice(arguments);
                             continue;
                         }
-                        if kept.0.is_some()
+                        if !retain_opaque
                             && let &[argument] = arguments
                             && let Some(base) = nonzero_base(ctx, function, argument)?
                         {
-                            applications = true;
-                            if !facts::nonzero(ctx.facts(base)?.bits) {
-                                requirements.push(base);
+                            let nonzero = facts::nonzero(ctx.facts(base)?.bits);
+                            match known_nonzero {
+                                Some(known) if !nonzero && !known.contains(&base) => {
+                                    return Ok(None);
+                                }
+                                None if !nonzero => requirements.push(base),
+                                _ => {}
                             }
+                            theorems.extend(domain_theorem(ctx, function));
                             pending.push(argument);
                             continue;
                         }
@@ -498,6 +511,7 @@ fn domain(
         conditions,
         applications,
         logarithms,
+        theorems,
     }))
 }
 
@@ -582,6 +596,18 @@ fn nonzero_base(
     Ok(match hook(ctx, &[Value::Expr(argument)])? {
         Value::Expr(base) => Some(base),
         _ => None,
+    })
+}
+
+/// The theorem that says where a function with that hook is defined.
+fn domain_theorem(ctx: &Ctx<'_>, function: FunctionId) -> Option<&'static str> {
+    let descriptor = ctx.registry().function_descriptor(function)?;
+    Some(match descriptor.name.as_str() {
+        "arctan" => "Verin.Rules.arctanDomain",
+        "artanh" => "Verin.Rules.artanhDomain",
+        "tan" => "Verin.Rules.tanDomain",
+        "tanh" => "Verin.Rules.tanhDomain",
+        _ => return None,
     })
 }
 

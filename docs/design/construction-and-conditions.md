@@ -42,8 +42,8 @@ A rule does not have to remember this. When a strict function's rule changes
 a call, the kernel hands the arguments and the outcome to one registered
 comparison (`KeepDefinedness`, in `core-functions`). It reads the conditions
 under which the parts missing from the outcome were defined and attaches
-them; when it cannot read them (`tan(y)`, an unknown function), the rule does
-not apply and the call stays. A rule whose outcome is defined part by part
+them; when it cannot read them (`gamma_function(y)`, an unknown function), the
+rule does not apply and the call stays. A rule whose outcome is defined part by part
 where the input was (`|u^r| = |u|^r`) says so with
 `RuleOutcome::ReplaceMatched`. Most arguments need no comparison: each node's
 facts say whether some part of it may be undefined (`FactBits::HAS_PARTIAL`,

@@ -168,7 +168,13 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "gamma_function" => NotationMetadata {
             facts: Some(crate::gamma::infer),
-            ..unary!(gamma_function, Some(crate::gamma::construct))
+            ..entry!(
+                gamma_function,
+                Some(crate::gamma::construct),
+                POINT_ENCLOSURE => PropertyValue::Native(enclosure::gamma_function),
+                verin_core_functions::DEFINED_WHERE_NONZERO =>
+                    PropertyValue::Native(crate::gamma::nonzero_where_defined)
+            )
         },
         "log_gamma" => unary!(log_gamma, Some(crate::gamma::log_construct)),
         "polygamma" => entry!(polygamma, Some(crate::gamma::polygamma_construct)),

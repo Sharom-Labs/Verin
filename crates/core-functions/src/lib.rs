@@ -37,7 +37,9 @@ pub use verin_kernel::{DEFINED_WITH_ARGUMENTS, TOTAL};
 
 /// The property (`PropertyValue::Native`) of a unary function defined
 /// exactly where some expression in its argument is not zero: given `z`, the
-/// hook returns that expression (`1 + z²` for the principal arctan).
+/// hook returns that expression (`1 + z²` for the principal arctan, `cos z`
+/// for `tan`), or nothing where it cannot tell. The erasure check reads it,
+/// so `0·tan(y)` is `0` where `cos(y) ≠ 0`.
 pub const DEFINED_WHERE_NONZERO: &str = "defined_where_nonzero";
 
 /// The property of a unary function that is zero at zero (`abs`,

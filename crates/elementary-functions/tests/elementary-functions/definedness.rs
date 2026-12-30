@@ -41,13 +41,40 @@ fn total_calls_cancel() {
     })
 }
 
-/// A call with poles is only defined where its arguments allow: it is
-/// never dropped without knowing those points.
+/// A call that is defined where some expression is not zero leaves that
+/// condition when it is dropped.
+#[test]
+fn partial_calls_leave_their_condition() {
+    with_ctx(|ctx| {
+        let (zero, one, minus_one) = (int(ctx, 0), int(ctx, 1), int(ctx, -1));
+        for (name, base) in [
+            ("log", "x"),
+            ("tan", "cos(x)"),
+            ("tanh", "cosh(x)"),
+            ("arctan", "1 + x**2"),
+            ("artanh", "1 - x**2"),
+        ] {
+            let u = parse(ctx, &format!("{name}(x)"));
+            let defined = not_equal_zero(ctx, parse(ctx, base));
+            let expect = |value| guarded(ctx, value, &[defined]);
+            assert_eq!(ctx.multiply(zero, u)?, expect(zero), "{name}");
+            assert_eq!(ctx.power(u, zero)?, expect(one), "{name}");
+            let negated = ctx.multiply(minus_one, u)?;
+            assert_eq!(ctx.add(u, negated)?, expect(zero), "{name}");
+        }
+        member(ctx, "p", "PositiveReals");
+        let gamma = parse(ctx, "gamma_function(p)");
+        assert_eq!(ctx.multiply(zero, gamma)?, zero);
+        Ok(())
+    })
+}
+
+/// A call whose poles no condition describes is never dropped.
 #[test]
 fn partial_calls_are_kept() {
     with_ctx(|ctx| {
         let zero = int(ctx, 0);
-        for name in ["log", "tan", "tanh", "arctan", "artanh", "phase"] {
+        for name in ["gamma_function", "phase"] {
             let u = parse(ctx, &format!("{name}(x)"));
             let NodeView::Call { arguments, .. } = ctx.view(ctx.power(u, zero)?)? else {
                 panic!("{name}(x)⁰ was dropped");
@@ -76,7 +103,7 @@ fn a_real_hyperbolic_tangent_can_cancel_without_a_guard() {
 }
 
 /// `log u` is defined wherever `u ≠ 0`: with the facts proving it, the call
-/// drops (`log(3)⁰` is `1`, `log(3)·log(3)⁻¹` is `1`); without, it stays.
+/// drops with no condition (`log(3)⁰` is `1`, `log(3)·log(3)⁻¹` is `1`).
 #[test]
 fn a_logarithm_of_a_nonzero_argument_drops() {
     with_ctx(|ctx| {
@@ -89,11 +116,6 @@ fn a_logarithm_of_a_nonzero_argument_drops() {
         // log(3) > 0, so the outer call is defined; its sign is not known,
         // so a reciprocal still asks for log(log(3)) ≠ 0.
         assert_eq!(ctx.power(parse(ctx, "log(log(3))"), zero)?, one);
-        let u = parse(ctx, "log(x)");
-        assert!(matches!(
-            ctx.view(ctx.power(u, zero)?)?,
-            NodeView::Call { .. }
-        ));
         Ok(())
     })
 }

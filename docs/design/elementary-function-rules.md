@@ -56,8 +56,8 @@ Mathlib totalizes `log 0 = 0` and `tan` at the poles of `cos` (`tan (π/2) =
 `tanValue` return `none` there, construction of `log(0)` or `tan(π/2)` raises
 `Undefined`, and a rewrite that loses `z ≠ 0` adds the guard. A call such as
 `log(x)` for unknown `x` is kept with no guard: like `x^-1`, the node itself is
-only defined where its argument allows (core's erasure check `D(t)` vetoes
-dropping any such call). The functions defined everywhere (`exp`, `sin`,
+only defined where its argument allows (core's erasure check `D(t)` leaves
+that condition, `x ≠ 0` here and `cos z ≠ 0` for `tan z`, when it drops the call). The functions defined everywhere (`exp`, `sin`,
 `cos`, `pi`, `E`, and those marked "everywhere" below) carry the registry
 property `total` instead, so `D(t)` drops their calls like symbols:
 `exp(x)·exp(x)⁻¹` is `1` (proposed 2026-12-17, see

@@ -104,10 +104,17 @@ fn special_values_keep_the_conditions_of_dropped_parameters() {
             call("intersection", &[call("FiniteSet", &[reciprocal])?, empty])?,
             ctx.guarded(empty, &[nonzero])?
         );
-        // Where tan(y) is defined cannot be said by a condition on y.
+        // tan(y) is defined where cos(y) is not zero. No such condition is
+        // known for gamma(y), so the call stays.
         let tangent = ctx.construct_builtin(BuiltinFunction::Tan, &[y])?;
-        let kept = call("legendre", &[tangent, zero])?;
-        assert!(mentions(ctx, kept, tangent)?);
+        let cosine = ctx.construct_builtin(BuiltinFunction::Cos, &[y])?;
+        let defined = ctx.construct_builtin(BuiltinFunction::NotEqual, &[cosine, zero])?;
+        assert_eq!(
+            call("legendre", &[tangent, zero])?,
+            ctx.guarded(one, &[defined])?
+        );
+        let gamma = call("gamma_function", &[y])?;
+        assert!(mentions(ctx, call("legendre", &[gamma, zero])?, gamma)?);
         // Nothing is dropped, so nothing is added.
         assert_eq!(call("legendre", &[y, zero])?, integer(ctx, 1)?);
         let sine = |e| ctx.construct_builtin(BuiltinFunction::Sin, &[e]);

@@ -743,11 +743,14 @@ Built on the `construction-fixes` branch. Two user-visible changes, proposed:
    lambda built so far is over complex numbers). Alternative: slots without facts, as before,
    leaving every reader of a body to cope with uncanonical products.
 
-Not yet (proposed follow-up): functions with known poles still veto `D(t)`, so
-`log(x) - log(x)` and `0·log(x)` stay as built. A per-function `definedness` property (the
-values that must be nonzero, `x` for `log(x)` and `cos(x)` for `tan(x)`, with the domain
-theorem to cite) read by `D(t)` and by the complex-part definedness walk would give
-`0  (x ≠ 0)`.
+Built 2026-12-30: functions with known poles no longer veto `D(t)`. A property
+(`defined_where_nonzero`) gives the value that must be nonzero, `cos(x)` for `tan(x)`,
+`cosh(x)` for `tanh(x)`, and `1 ± x²` for `arctan(x)` and `artanh(x)`, so `0·tan(x)` is
+`0  (cos(x) ≠ 0)`; `0·log(x)` is `0  (x ≠ 0)`. Each cites its domain theorem. Gamma is
+known to be defined only at positive reals (no domain theorem yet); elsewhere its poles are
+not the zeros of a simple value, and `u^a` with unknown `a` is defined where
+`u ≠ 0 ∨ a = 0 ∨ 0 < re a`, so both still veto. The complex-part walk does not read the
+property yet.
 
 ## Integration (2026-12-17)
 
