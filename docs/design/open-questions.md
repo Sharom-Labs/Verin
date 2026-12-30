@@ -751,6 +751,8 @@ known to be defined only at positive reals (no domain theorem yet); elsewhere it
 not the zeros of a simple value, and `u^a` with unknown `a` is defined where
 `u ≠ 0 ∨ a = 0 ∨ 0 < re a`, so both still veto. The complex-part walk does not read the
 property yet.
+Decided 2026-12-30: `0·log(x)` is `0  (x ≠ 0)`; it is exact and follows the rule that a
+dropped value leaves its condition.
 
 ## Integration (2026-12-17)
 
