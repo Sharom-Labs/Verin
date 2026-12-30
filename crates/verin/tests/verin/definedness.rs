@@ -29,6 +29,7 @@ fn accounts_for(ctx: &Ctx<'_>, e: Expr, symbol: Expr) -> Result<bool, Error> {
                 }
                 pending.extend_from_slice(arguments);
             }
+            NodeView::Lambda { body, .. } => pending.push(body),
             NodeView::Apply { head, arguments } => {
                 pending.push(head);
                 pending.extend_from_slice(arguments);
@@ -185,6 +186,161 @@ fn a_dropped_argument_leaves_its_condition() {
         lost.sort();
         lost.dedup();
         assert!(lost.is_empty(), "{lost:#?}");
+        Ok(())
+    });
+}
+
+/// The functions the kernel does not compare, because a call can be defined
+/// where an argument is not, and yet have a rule. Each says why the rule
+/// loses no condition; the tests below construct them.
+const EXEMPT_WITH_A_RULE: &[&str] = &[
+    // Moves a guard into the condition that already states it.
+    "ImageSet",
+    // Presentation: checks that the names are symbols.
+    "binder_names",
+    // Only sorts its rows.
+    "function_table",
+    // Turns a written body into a bound one, which keeps its own guards.
+    "integral",
+    // Moves presentation names from the problem to the whole call.
+    "no_limit",
+    // Decides tests; see `a_decided_test_was_defined`.
+    "piecewise",
+    // As `integral`.
+    "product",
+    "sum",
+    // Check three stored numbers, or the source, and keep the call.
+    "verin.internal.approximation",
+    "verin.internal.float",
+];
+
+#[test]
+fn every_exempt_rule_is_accounted_for() {
+    with_ctx(|ctx| {
+        let mut exempt: Vec<&str> = ctx
+            .registry()
+            .functions()
+            .filter(|(_, d)| d.construct.is_some() && !d.properties.strict())
+            .map(|(_, d)| d.name.as_str())
+            .collect();
+        exempt.sort_unstable();
+        assert_eq!(exempt, EXEMPT_WITH_A_RULE);
+        Ok(())
+    });
+}
+
+/// The first test of a piecewise value is always evaluated, so the value is
+/// undefined where the test is, whatever the facts say about its truth. A
+/// later test or value matters only when it is reached.
+#[test]
+fn a_decided_test_was_defined() {
+    with_ctx(|ctx| {
+        use BuiltinFunction as F;
+        let (zero, one) = (integer(ctx, 0)?, integer(ctx, 1)?);
+        let real = ctx.symbol(
+            "r",
+            SymbolOptions {
+                domain: Some(ctx.parse("Reals", Default::default())?),
+                ..Default::default()
+            },
+        )?;
+        let otherwise = ctx.construct_builtin(F::True, &[])?;
+        let never = ctx.construct_builtin(F::False, &[])?;
+        let reals = ctx.parse("Reals", Default::default())?;
+        let mut lost = Vec::new();
+        for y in [symbol(ctx, "y")?, real] {
+            for power in [-1, -2] {
+                let undefined = ctx.power(y, integer(ctx, power)?)?;
+                let exponential = ctx.construct_builtin(F::Exp, &[undefined])?;
+                for left in [undefined, exponential] {
+                    let mut tests = vec![ctx.construct_builtin(F::Element, &[left, reals])?];
+                    for relation in [
+                        F::Equal,
+                        F::NotEqual,
+                        F::Less,
+                        F::LessOrEqual,
+                        F::Greater,
+                        F::GreaterOrEqual,
+                    ] {
+                        for right in [zero, one, left] {
+                            tests.push(ctx.construct_builtin(relation, &[left, right])?);
+                        }
+                    }
+                    for test in tests {
+                        // A later constant decides the truth of the last three,
+                        // but only after the first operand was evaluated.
+                        let composed = [
+                            test,
+                            ctx.construct_builtin(F::Not, &[test])?,
+                            ctx.construct_builtin(F::And, &[test, never])?,
+                            ctx.construct_builtin(F::Or, &[test, otherwise])?,
+                            ctx.construct_builtin(F::Implies, &[test, otherwise])?,
+                        ];
+                        for test in composed {
+                            for (first, second) in [(zero, one), (one, one)] {
+                                let arguments = [first, test, second, otherwise];
+                                let result = ctx.construct_builtin(F::Piecewise, &arguments)?;
+                                if !accounts_for(ctx, result, y)? {
+                                    lost.push(format!(
+                                        "{} from {}",
+                                        ctx.to_text(result, Default::default())?,
+                                        ctx.to_text(test, Default::default())?
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{lost:#?}");
+        Ok(())
+    });
+}
+
+#[test]
+fn a_binder_keeps_the_conditions_of_its_body_and_range() {
+    with_ctx(|ctx| {
+        let (y, k) = (symbol(ctx, "y")?, symbol(ctx, "k")?);
+        let reciprocal = ctx.power(y, integer(ctx, -1)?)?;
+        let one = integer(ctx, 1)?;
+        let call = |name: &str, arguments: &[Expr]| {
+            ctx.construct(ctx.registry().function(name).unwrap(), arguments)
+        };
+        let guarded = ctx.multiply(y, reciprocal)?;
+        let range = call(
+            "Interval",
+            &[
+                one,
+                reciprocal,
+                ctx.construct_builtin(BuiltinFunction::False, &[])?,
+                ctx.construct_builtin(BuiltinFunction::False, &[])?,
+            ],
+        )?;
+        let finite = call("FiniteSet", &[one, reciprocal])?;
+        for (name, body, over) in [
+            ("integral", guarded, None),
+            ("integral", reciprocal, None),
+            ("integral", guarded, Some(finite)),
+            ("integral", one, Some(range)),
+            ("sum", guarded, Some(finite)),
+            ("sum", one, Some(finite)),
+            ("product", guarded, Some(finite)),
+            ("product", one, Some(finite)),
+            ("ImageSet", guarded, None),
+        ] {
+            let mut arguments = vec![body, k];
+            arguments.extend(over);
+            // A range the operation refuses builds nothing.
+            let Ok(result) = call(name, &arguments) else {
+                continue;
+            };
+            assert!(
+                accounts_for(ctx, result, y)?,
+                "{name}: {}",
+                ctx.to_text(result, Default::default())?
+            );
+        }
         Ok(())
     });
 }
