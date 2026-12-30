@@ -29,7 +29,12 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             name: SERIES_FROM_PARTS.into(),
             decorations: Decorations::default(),
             arity: None,
-            properties: FunctionProperties::default(),
+            // Every coefficient stays in the series; the powers of its
+            // variable are formal, and the expansion point may be a pole.
+            properties: FunctionProperties {
+                keeps_definedness: true,
+                ..FunctionProperties::default()
+            },
             construct: Some(construct),
             facts: None,
         })

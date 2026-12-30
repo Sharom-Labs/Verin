@@ -38,6 +38,18 @@ arithmetic and function application, stop at binders that bind the variable
 they mention, and stay on their branch inside piecewise values. Exact division
 by zero raises; a guard proved false raises `Undefined`. There is no `nan`.
 
+A rule does not have to remember this. When a strict function's rule changes
+a call, the kernel hands the arguments and the outcome to one registered
+comparison (`KeepDefinedness`, in `core-functions`). It reads the conditions
+under which the parts missing from the outcome were defined and attaches
+them; when it cannot read them (`tan(y)`, an unknown function), the rule does
+not apply and the call stays. A rule whose outcome is defined part by part
+where the input was (`|u^r| = |u|^r`) says so with
+`RuleOutcome::ReplaceMatched`. Addition, multiplication, and powers run too
+often for a second look and keep the conditions themselves; they say so with
+`FunctionProperties::keeps_definedness`. Functions that hold their arguments,
+keep the arguments' guards, or bind symbols are not strict and are exempt.
+
 ## Assumptions (approved 2026-12-16)
 
 - There is no `assume=` keyword anywhere and no `with assuming():` scope.

@@ -105,7 +105,8 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             factors.push(build(ctx, Component::Magnitude, factor)?);
         }
         construction.cite("Verin.Rules.absMultiply");
-        return Ok(RuleOutcome::Replace(
+        // |t| is defined exactly where t is, for each factor and base.
+        return Ok(RuleOutcome::ReplaceMatched(
             ctx.construct_builtin(BuiltinFunction::Multiply, &factors)?,
         ));
     }
@@ -118,7 +119,9 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         }
         construction.cite("Verin.Rules.absRealPower");
         let magnitude = build(ctx, Component::Magnitude, *base)?;
-        return Ok(RuleOutcome::Replace(ctx.power(magnitude, *exponent)?));
+        return Ok(RuleOutcome::ReplaceMatched(
+            ctx.power(magnitude, *exponent)?,
+        ));
     }
     if function == BuiltinFunction::Exp.id() {
         construction.cite("Verin.Rules.absExp");
@@ -141,7 +144,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
     match part_of(ctx, function) {
         Some(Component::Conjugate) => {
             construction.cite("Verin.Rules.absConjugate");
-            Ok(RuleOutcome::Replace(build(
+            Ok(RuleOutcome::ReplaceMatched(build(
                 ctx,
                 Component::Magnitude,
                 arguments[0],

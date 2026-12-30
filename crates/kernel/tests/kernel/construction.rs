@@ -342,3 +342,67 @@ fn excessive_nesting_leaves_the_workspace_usable() {
         Ok(())
     });
 }
+
+/// `first(a, b)` is `a`.
+fn first(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    Ok(RuleOutcome::Replace(c.arguments()[0]))
+}
+
+/// A dropped `b**-1` needs `b ≠ 0`; a dropped symbol nothing; anything else
+/// is not understood.
+fn keep(c: &mut Construction<'_, '_>, outcome: &[Expr]) -> Result<bool, Error> {
+    let ctx = c.ctx();
+    let zero = ctx.integer(verin_arithmetic::Integer::ZERO)?;
+    for argument in c.arguments().to_vec() {
+        match ctx.view(argument)? {
+            _ if outcome.contains(&argument) => {}
+            NodeView::Symbol(_) => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Power.id() => {
+                let condition =
+                    ctx.construct_builtin(BuiltinFunction::NotEqual, &[arguments[0], zero])?;
+                c.require(condition);
+            }
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
+}
+
+#[test]
+fn a_rule_cannot_drop_an_argument_unnoticed() {
+    let mut b = builder();
+    b.function(plain("first", Some(2), Some(first))).unwrap();
+    b.function(plain("unknown", Some(1), None)).unwrap();
+    let audited = FunctionProperties {
+        keeps_definedness: true,
+        ..FunctionProperties::default()
+    };
+    b.function(descriptor("audited", audited, Some(first)))
+        .unwrap();
+    b.keep_definedness(keep).unwrap();
+    assert_eq!(
+        b.keep_definedness(keep),
+        Err(RegistrationError::DuplicateKeepDefinedness)
+    );
+    with_registry(Arc::new(b.finish(DECLARED).unwrap()), |ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let reciprocal = ctx.power(y, int(ctx, -1))?;
+        let nonzero = ctx.construct_builtin(BuiltinFunction::NotEqual, &[y, int(ctx, 0)])?;
+        assert_eq!(call(ctx, "first", &[x, y])?, x);
+        assert_eq!(
+            call(ctx, "first", &[x, reciprocal])?,
+            ctx.guarded(x, &[nonzero])?
+        );
+        // Not understood: the rule does not apply.
+        let kept = call(ctx, "first", &[x, call(ctx, "unknown", &[y])?])?;
+        assert_eq!(
+            ctx.node_kind(kept)?,
+            NodeKind::Call(ctx.registry().function("first").unwrap())
+        );
+        assert_eq!(call(ctx, "audited", &[x, reciprocal])?, x);
+        Ok(())
+    });
+}

@@ -30,6 +30,14 @@ impl Functions {
         self.builtins.iter().flatten().chain(&self.assigned)
     }
 
+    /// Their identifiers, in the same order.
+    pub(super) fn ids(&self) -> impl Iterator<Item = FunctionId> + '_ {
+        (0..self.builtins.len() as u32)
+            .filter(|id| self.builtins[*id as usize].is_some())
+            .chain((FIRST_ASSIGNED_FUNCTION..).take(self.assigned.len()))
+            .map(FunctionId)
+    }
+
     pub(super) fn find_hashed(
         &self,
         hash: u64,

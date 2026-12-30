@@ -90,7 +90,10 @@ fn geometric_value(_: &str) -> NotationMetadata {
     NotationMetadata {
         construct: Some(validate),
         facts: Some(facts),
-        properties: &[],
+        properties: &[(
+            verin_core_functions::DEFINED_WITH_ARGUMENTS,
+            PropertyValue::Flag(true),
+        )],
     }
 }
 

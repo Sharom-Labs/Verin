@@ -8,7 +8,7 @@ mod arctan_xy;
 mod table;
 
 use verin_arithmetic::Integer;
-use verin_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, RuleOutcome};
+use verin_kernel::{BuiltinFunction, Construction, Ctx, Error, Expr, FactBits, RuleOutcome, Value};
 
 pub(crate) use arctan_xy::construct as construct_arctan_xy;
 
@@ -125,4 +125,17 @@ pub(crate) fn one_plus_square(ctx: &Ctx<'_>, z: Expr, sign: i64) -> Result<Expr,
     let square = ctx.power(z, ctx.integer(Integer::from_i64(2))?)?;
     let term = ctx.multiply(ctx.integer(Integer::from_i64(sign))?, square)?;
     ctx.construct_builtin(BuiltinFunction::Add, &[ctx.integer(Integer::ONE)?, term])
+}
+
+/// The [`DEFINED_WHERE_NONZERO`](verin_core_functions::DEFINED_WHERE_NONZERO)
+/// hook of `arctan` (`sign` 1) and `artanh` (-1).
+pub(crate) fn one_plus_square_of(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    sign: i64,
+) -> Result<Value, Error> {
+    let &[Value::Expr(z)] = arguments else {
+        return Ok(Value::Nothing);
+    };
+    one_plus_square(ctx, z, sign).map(Value::Expr)
 }

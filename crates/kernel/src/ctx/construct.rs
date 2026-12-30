@@ -227,7 +227,10 @@ impl<'w> Ctx<'w> {
                 added: added.as_ref(),
             };
             let before = cited.map_or(0, |cited| cited.borrow().theorems.as_slice().len());
-            let outcome = rule(&mut construction)?;
+            let mut outcome = rule(&mut construction)?;
+            if properties.checks_definedness() && !matches!(outcome, RuleOutcome::Keep) {
+                outcome = self.keep_definedness(&mut construction, outcome, before)?;
+            }
             // Settled when the rule kept the call and required nothing;
             // quiet when it is also known to have cited nothing (only a
             // recording construction knows).
@@ -248,7 +251,7 @@ impl<'w> Ctx<'w> {
                     let e = self.intern_call(function, descriptor, arguments, &input, settle)?;
                     break (e, Some(NodeKind::Call(function)));
                 }
-                RuleOutcome::Replace(e) => break (e, None),
+                RuleOutcome::Replace(e) | RuleOutcome::ReplaceMatched(e) => break (e, None),
                 RuleOutcome::Canonical(new) => {
                     let settle = match (reuse, cited) {
                         (false, _) => UNSETTLED,
@@ -561,6 +564,36 @@ impl<'w> Ctx<'w> {
         if self.assumed.is_none() && self.store().is_settled(call.index(), SETTLED) {
             *added = Some(positions);
         }
+    }
+
+    /// A changed outcome, once the conditions under which the arguments it
+    /// drops were defined are required; `Keep`, as if the rule had not
+    /// applied, when they cannot be told. Out of line: a call of an
+    /// elementary or special function changes rarely.
+    #[cold]
+    #[inline(never)]
+    fn keep_definedness(
+        &self,
+        construction: &mut Construction<'_, 'w>,
+        outcome: RuleOutcome,
+        cited_before: usize,
+    ) -> Result<RuleOutcome, Error> {
+        let Some(keep) = self.registry().keep_definedness else {
+            return Ok(outcome);
+        };
+        let kept = match &outcome {
+            RuleOutcome::Keep | RuleOutcome::ReplaceMatched(_) => true,
+            RuleOutcome::Replace(e) => keep(construction, std::slice::from_ref(e))?,
+            RuleOutcome::Rebuild(new) | RuleOutcome::Canonical(new) => keep(construction, new)?,
+        };
+        if kept {
+            return Ok(outcome);
+        }
+        construction.guards.truncate(0);
+        if let Some(cited) = construction.cited {
+            cited.borrow_mut().theorems.truncate(cited_before);
+        }
+        Ok(RuleOutcome::Keep)
     }
 
     /// A rule's [`RuleOutcome::Canonical`], as `Rebuild` would end: the

@@ -1,9 +1,10 @@
 use crate::buffer::Buffer;
 use crate::facts;
+use std::collections::VecDeque;
 use verin_arithmetic::Integer;
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdSet,
-    NodeView, PropertyKey, PropertyValue, StandardDomain,
+    NodeView, PropertyKey, PropertyValue, StandardDomain, Value,
 };
 
 pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> Result<(), Error> {
@@ -39,31 +40,179 @@ pub fn preserve(
     let Some((&first, rest)) = expressions.split_first() else {
         return Ok(true);
     };
-    let Some(Domain {
-        requirements,
-        applications,
-        logarithms,
-        ..
-    }) = domain(ctx, first, rest, false, None)?
-    else {
+    let Some(domain) = domain(ctx, first, rest, false, None, &Kept::default())? else {
         return Ok(false);
     };
-    if !requirements.is_empty() {
-        construction.cite("Verin.Rules.nonpositiveDomain");
-    }
-    if applications {
-        construction.cite("Verin.Rules.applicationDomain");
-    }
-    if logarithms {
-        construction.cite("Verin.Rules.logDomain");
-    }
-    // D(t) composes the local domain steps over the erased trees.
-    construction.cite("Verin.Rules.binaryDomain");
-    construction.cite("Verin.Rules.powerDomain");
-    for base in requirements {
+    domain.cite(construction);
+    for base in domain.requirements {
         require_nonzero(construction, base)?;
     }
     Ok(true)
+}
+
+/// The registered [`KeepDefinedness`](verin_kernel::KeepDefinedness) hook:
+/// requires the conditions under which every part of the arguments missing
+/// from `outcome` was defined, unless the outcome or its conditions already
+/// say so. `false` when they cannot be read off the syntax.
+pub(crate) fn keep_definedness(
+    construction: &mut Construction<'_, '_>,
+    outcome: &[Expr],
+) -> Result<bool, Error> {
+    let ctx = construction.ctx();
+    let mut dropped = Vec::new();
+    for &argument in construction.arguments() {
+        let leaf = match ctx.view(argument)? {
+            NodeView::Call { arguments, .. } => arguments.is_empty(),
+            NodeView::Apply { .. } | NodeView::Guarded { .. } | NodeView::Pending(_) => false,
+            _ => true,
+        };
+        if !leaf && !outcome.contains(&argument) {
+            dropped.push(argument);
+        }
+    }
+    let Some((&first, rest)) = dropped.split_first() else {
+        return Ok(true);
+    };
+    // Most rules only move an argument, so its parts are near the top of
+    // the outcome; the whole outcome is read only when that does not settle
+    // the question.
+    let mut parts = strict_parts(ctx, outcome, NEAR_TOP)?;
+    let mut missing = domain(ctx, first, rest, false, None, &Kept(Some(&parts.seen)))?;
+    if parts.truncated && !missing.as_ref().is_some_and(Domain::is_everywhere) {
+        parts = strict_parts(ctx, outcome, usize::MAX)?;
+        missing = domain(ctx, first, rest, false, None, &Kept(Some(&parts.seen)))?;
+    }
+    let Some(missing) = missing else {
+        return Ok(false);
+    };
+    if missing.is_everywhere() {
+        return Ok(true);
+    }
+    let zero = ctx.integer(Integer::ZERO)?;
+    let cites = construction.has_citations();
+    let before = construction.required().len();
+    for &base in &missing.requirements {
+        if parts.nonzero.contains(&base) {
+            continue;
+        }
+        let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[base, zero])?;
+        if construction.required().contains(&condition) || parts.conditions.contains(&condition) {
+            continue;
+        }
+        require_nonzero(construction, base)?;
+    }
+    for &condition in &missing.conditions {
+        if !parts.conditions.contains(&condition) {
+            construction.require(condition);
+        }
+    }
+    // A rule that cites nothing records no step, and conditions alone
+    // would not prove its outcome.
+    if cites && construction.required().len() > before {
+        missing.cite(construction);
+    }
+    Ok(true)
+}
+
+/// How many parts of an outcome are read before its arguments.
+const NEAR_TOP: usize = 16;
+
+/// The expressions a value cannot be defined without.
+struct StrictParts {
+    seen: IdSet<Expr>,
+    /// Bases of negative powers and arguments of logarithms.
+    nonzero: Vec<Expr>,
+    conditions: Vec<Expr>,
+    truncated: bool,
+}
+
+/// The parts of `outcome` it is undefined without, breadth first, at most
+/// `limit` of them.
+fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictParts, Error> {
+    let mut parts = StrictParts {
+        seen: IdSet::default(),
+        nonzero: Vec::new(),
+        conditions: Vec::new(),
+        truncated: false,
+    };
+    let mut pending: VecDeque<Expr> = outcome.iter().copied().collect();
+    let mut nonzero_key = None;
+    while let Some(expression) = pending.pop_front() {
+        if parts.seen.len() == limit {
+            parts.truncated = true;
+            break;
+        }
+        if !parts.seen.insert(expression) {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(expression)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if function == BuiltinFunction::Power.id() {
+                    if ctx.facts(arguments[1])?.bits.contains(FactBits::NEGATIVE) {
+                        parts.nonzero.push(arguments[0]);
+                    }
+                } else if function == BuiltinFunction::Log.id() && arguments.len() == 1 {
+                    parts.nonzero.push(arguments[0]);
+                }
+                if function == BuiltinFunction::Tuple.id()
+                    || ctx
+                        .registry()
+                        .function_descriptor(function)
+                        .is_some_and(|descriptor| descriptor.properties.strict())
+                {
+                    pending.extend(arguments);
+                }
+            }
+            NodeView::Apply { arguments, .. } => pending.extend(arguments),
+            NodeView::Guarded { value, conditions } => {
+                parts.conditions.extend_from_slice(conditions);
+                pending.push_back(value);
+            }
+            _ => {}
+        }
+    }
+    // |u| ≠ 0 also says u ≠ 0, and uv ≠ 0 says both.
+    let mut next = 0;
+    while let Some(&base) = parts.nonzero.get(next) {
+        next += 1;
+        if let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(base)?
+        {
+            if function == BuiltinFunction::Multiply.id() {
+                parts.nonzero.extend_from_slice(arguments);
+            } else if has_domain_property(ctx, function, crate::ZERO_AT_ZERO, &mut nonzero_key) {
+                parts.nonzero.push(arguments[0]);
+            }
+        }
+    }
+    Ok(parts)
+}
+
+/// What a walk need not enter because a rule's outcome accounts for it.
+/// `None` when no outcome is compared. With one, constants and function
+/// values count as defined, and guarded parts give their conditions.
+#[derive(Default)]
+struct Kept<'a>(Option<&'a IdSet<Expr>>);
+
+impl Kept<'_> {
+    #[inline]
+    fn accounts_for(&self, expression: Expr, view: &NodeView<'_>) -> bool {
+        self.0.is_some_and(|parts| {
+            matches!(
+                view,
+                NodeView::Function(_)
+                    | NodeView::Lambda { .. }
+                    | NodeView::Operator { .. }
+                    | NodeView::Call { arguments: [], .. }
+            ) || parts.contains(&expression)
+        })
+    }
 }
 
 /// Whether dropping this value needs no additional definedness conditions.
@@ -83,7 +232,7 @@ pub(crate) fn defined_under(
     ) {
         return Ok(true);
     }
-    Ok(domain(ctx, expression, &[], false, Some(nonzero))?.is_some())
+    Ok(domain(ctx, expression, &[], false, Some(nonzero), &Kept::default())?.is_some())
 }
 
 struct Domain {
@@ -94,12 +243,35 @@ struct Domain {
     logarithms: bool,
 }
 
+impl Domain {
+    /// Whether nothing is asked of the values read.
+    fn is_everywhere(&self) -> bool {
+        self.requirements.is_empty() && self.opaque.is_empty() && self.conditions.is_empty()
+    }
+
+    /// D(t) composes the local domain steps over the erased trees.
+    fn cite(&self, construction: &Construction<'_, '_>) {
+        if !self.requirements.is_empty() {
+            construction.cite("Verin.Rules.nonpositiveDomain");
+        }
+        if self.applications {
+            construction.cite("Verin.Rules.applicationDomain");
+        }
+        if self.logarithms {
+            construction.cite("Verin.Rules.logDomain");
+        }
+        construction.cite("Verin.Rules.binaryDomain");
+        construction.cite("Verin.Rules.powerDomain");
+    }
+}
+
 fn domain(
     ctx: &Ctx<'_>,
     first: Expr,
     expressions: &[Expr],
     retain_opaque: bool,
     known_nonzero: Option<&[Expr]>,
+    kept: &Kept<'_>,
 ) -> Result<Option<Domain>, Error> {
     let mut pending: Buffer<Expr, 16> = Buffer::new(first);
     pending.push(first);
@@ -115,13 +287,15 @@ fn domain(
     let mut total_key = None;
     let mut total_on_reals_key = None;
     let mut constant_key = None;
+    let mut container_key = None;
     while let Some(expression) = pending.pop() {
         let view = ctx.view(expression)?;
         // Leaves need no visit record: they add nothing.
         if matches!(
             view,
             NodeView::Symbol(_) | NodeView::Slot(_) | NodeView::Integer(_) | NodeView::Rational(_)
-        ) {
+        ) || kept.accounts_for(expression, &view)
+        {
             continue;
         }
         if use_inline_seen && inline_seen.as_slice().len() < 8 {
@@ -176,7 +350,7 @@ fn domain(
                     if !facts::nonzero(ctx.facts(argument)?.bits)
                         && !known_nonzero.is_some_and(|known| known.contains(&argument))
                     {
-                        if !retain_opaque {
+                        if !retain_opaque && kept.0.is_none() {
                             return Ok(None);
                         }
                         requirements.push(argument);
@@ -217,6 +391,27 @@ fn domain(
                             .standard
                             .contains(StandardDomain::COMPLEXES)
                     {
+                        if has_domain_property(
+                            ctx,
+                            function,
+                            crate::DEFINED_WITH_ARGUMENTS,
+                            &mut container_key,
+                        ) {
+                            applications = true;
+                            pending.extend_from_slice(arguments);
+                            continue;
+                        }
+                        if kept.0.is_some()
+                            && let &[argument] = arguments
+                            && let Some(base) = nonzero_base(ctx, function, argument)?
+                        {
+                            applications = true;
+                            if !facts::nonzero(ctx.facts(base)?.bits) {
+                                requirements.push(base);
+                            }
+                            pending.push(argument);
+                            continue;
+                        }
                         if !retain_opaque {
                             return Ok(None);
                         }
@@ -243,7 +438,7 @@ fn domain(
             NodeView::Guarded {
                 value,
                 conditions: guards,
-            } if retain_opaque => {
+            } if retain_opaque || kept.0.is_some() => {
                 conditions.extend_from_slice(guards);
                 pending.push(value);
             }
@@ -275,12 +470,12 @@ pub fn generator_guards(
         let Some((&first, rest)) = expressions.split_first() else {
             return Ok(None);
         };
-        domain(ctx, first, rest, true, None)
+        domain(ctx, first, rest, true, None, &Kept::default())
     };
     let Some(source) = read(input)? else {
         return Ok(Vec::new());
     };
-    if source.requirements.is_empty() && source.opaque.is_empty() && source.conditions.is_empty() {
+    if source.is_everywhere() {
         return Ok(Vec::new());
     }
     let target = read(output)?;
@@ -322,6 +517,26 @@ pub fn generator_guards(
         }
     }
     Ok(guards)
+}
+
+/// The expression that is nonzero exactly where `function(argument)` is
+/// defined, if the function has a
+/// [`DEFINED_WHERE_NONZERO`](crate::DEFINED_WHERE_NONZERO) hook.
+fn nonzero_base(
+    ctx: &Ctx<'_>,
+    function: FunctionId,
+    argument: Expr,
+) -> Result<Option<Expr>, Error> {
+    let Some(key) = ctx.registry().property_key(crate::DEFINED_WHERE_NONZERO) else {
+        return Ok(None);
+    };
+    let Some(PropertyValue::Native(hook)) = ctx.property(function, key) else {
+        return Ok(None);
+    };
+    Ok(match hook(ctx, &[Value::Expr(argument)])? {
+        Value::Expr(base) => Some(base),
+        _ => None,
+    })
 }
 
 /// Each property key is looked up by name once per walk, on demand.

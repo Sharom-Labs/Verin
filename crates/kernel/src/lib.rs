@@ -85,9 +85,10 @@ pub use incomplete::{IncompleteBest, IncompleteLimit, register_incomplete_best};
 pub use node::{NodeKind, NodeView};
 pub use pending::{PendingId, PendingSpec};
 pub use registry::{
-    Checker, FormulaHook, GuardRewriteHead, Implementation, NotationMetadata, OperationId,
-    OperationRecording, PropertyKey, PropertyValue, Recorder, RegistrationError, Registry,
-    RegistryBuilder, StaticCatalogueIndex, StaticNotation, StaticNotations, static_row_count,
+    Checker, FormulaHook, GuardRewriteHead, Implementation, KeepDefinedness, NotationMetadata,
+    OperationId, OperationRecording, PropertyKey, PropertyValue, Recorder, RegistrationError,
+    Registry, RegistryBuilder, StaticCatalogueIndex, StaticNotation, StaticNotations,
+    static_row_count,
 };
 pub use report::{Report, ReportEvidence, ReportStep};
 pub use settings::{Rounding, Settings};

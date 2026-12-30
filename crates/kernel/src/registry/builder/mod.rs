@@ -9,7 +9,10 @@ use super::catalog::Catalog;
 use super::functions::Functions;
 use super::names::Names;
 use super::properties::Properties;
-use super::{Checker, GuardRewrite, Implementation, PropertyKey, PropertyValue, RegistrationError};
+use super::{
+    Checker, GuardRewrite, Implementation, KeepDefinedness, PropertyKey, PropertyValue,
+    RegistrationError,
+};
 
 /// Room reserved by the first operation (and the first checker): past the
 /// growth steps that cost most per entry, for half a kilobyte.
@@ -42,6 +45,7 @@ pub struct RegistryBuilder {
     domain_facts: Option<DomainFactsHook>,
     application_facts: Option<ApplicationFactsHook>,
     guard_rewrite: Option<GuardRewrite>,
+    keep_definedness: Option<KeepDefinedness>,
     property_keys: Names,
     properties: Properties,
     certificate_kinds: Catalog<CertificateKindDescriptor>,
@@ -287,6 +291,16 @@ impl RegistryBuilder {
             return Err(RegistrationError::DuplicateGuardRewrite);
         }
         self.guard_rewrite = Some(rewrite);
+        Ok(())
+    }
+
+    /// Registers the comparison that keeps the definedness of arguments a
+    /// construction rule drops.
+    pub fn keep_definedness(&mut self, keep: KeepDefinedness) -> Result<(), RegistrationError> {
+        if self.keep_definedness.is_some() {
+            return Err(RegistrationError::DuplicateKeepDefinedness);
+        }
+        self.keep_definedness = Some(keep);
         Ok(())
     }
 

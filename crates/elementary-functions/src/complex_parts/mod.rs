@@ -110,6 +110,7 @@ pub(crate) fn register(
     total: PropertyKey,
 ) -> Result<(), RegistrationError> {
     let facts = Some(facts::compute as FactsRule);
+    let zero_at_zero = builder.property_key(verin_core_functions::ZERO_AT_ZERO);
     let (construct, hook) = Component::Magnitude.rules();
     let id = builder.builtin_function(
         BuiltinFunction::Magnitude,
@@ -117,12 +118,14 @@ pub(crate) fn register(
     )?;
     builder.function_property(id, key, PropertyValue::Native(hook))?;
     builder.function_property(id, total, PropertyValue::Flag(true))?;
+    builder.function_property(id, zero_at_zero, PropertyValue::Flag(true))?;
     for part in Component::NAMED {
         let (construct, hook) = part.rules();
         let id = builder.function(crate::descriptor(part.name(), 1, Some(construct), facts))?;
         builder.function_property(id, key, PropertyValue::Native(hook))?;
         if part != Component::Phase {
             builder.function_property(id, total, PropertyValue::Flag(true))?;
+            builder.function_property(id, zero_at_zero, PropertyValue::Flag(true))?;
         }
     }
     operations::register(builder)

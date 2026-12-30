@@ -84,6 +84,13 @@ impl Theorems {
         }
     }
 
+    pub(crate) fn truncate(&mut self, length: usize) {
+        match self {
+            Theorems::Inline { len, .. } => *len = (*len).min(length),
+            Theorems::Heap(heap) => heap.truncate(length),
+        }
+    }
+
     pub(crate) fn as_slice(&self) -> &[RuleTheorem] {
         match self {
             Theorems::Inline { len, names } => &names[..*len],
@@ -124,6 +131,18 @@ impl<'c, 'w> Construction<'c, 'w> {
         self.guards.push(condition);
     }
 
+    /// The conditions required so far.
+    pub fn required(&self) -> &[Expr] {
+        self.guards.as_slice()
+    }
+
+    /// Whether this construction has cited a theorem, so that a condition
+    /// added to its result needs one too.
+    pub fn has_citations(&self) -> bool {
+        self.cited
+            .is_some_and(|cited| !cited.borrow().theorems.as_slice().is_empty())
+    }
+
     /// Reports that this rule's decision relies on a theorem of Verin's Lean
     /// library, by full name (`Verin.Rules.exponentOne`). When recording is
     /// on, the construction is recorded as one step citing every theorem its
@@ -149,6 +168,11 @@ pub enum RuleOutcome {
     Keep,
     /// The result is this value (already constructed).
     Replace(Expr),
+    /// As `Replace`, by a rule that vouches that each part of the outcome is
+    /// defined exactly where the part it came from is: `|u^r| = |u|^r`,
+    /// where `u^r` itself is gone. The kernel does not compare the outcome
+    /// with the arguments.
+    ReplaceMatched(Expr),
     /// Same function, new arguments: canonical form and the rule run again.
     Rebuild(Vec<Expr>),
     /// Same function, new arguments already in the kernel's canonical form

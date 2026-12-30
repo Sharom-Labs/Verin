@@ -306,6 +306,7 @@ fn register_named(
 ) -> Result<(), RegistrationError> {
     use names::Named;
     let total_on_reals = builder.property_key(verin_core_functions::TOTAL_ON_REALS);
+    let defined_where = builder.property_key(verin_core_functions::DEFINED_WHERE_NONZERO);
     type Entry = (Named, ConstructRule, FactsRule, Implementation);
     let entries: [Entry; 10] = [
         (
@@ -392,6 +393,14 @@ fn register_named(
             // Verin.Rules.arctanReal and tanhReal: both functions have
             // complex poles but are defined at every finite real argument.
             builder.function_property(id, total_on_reals, PropertyValue::Flag(true))?;
+        }
+        let nonzero: Option<Implementation> = match named {
+            Named::Arctan => Some(|ctx, z| inverse::one_plus_square_of(ctx, z, 1)),
+            Named::Artanh => Some(|ctx, z| inverse::one_plus_square_of(ctx, z, -1)),
+            _ => None,
+        };
+        if let Some(hook) = nonzero {
+            builder.function_property(id, defined_where, PropertyValue::Native(hook))?;
         }
     }
     Ok(())

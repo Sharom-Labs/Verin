@@ -16,8 +16,8 @@
 
 use verin_kernel::{
     BuiltinFunction as F, Construction, Ctx, Decorations, Error, ErrorKind, Expr,
-    FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
-    RuleOutcome, SymbolBinding,
+    FunctionDescriptor, FunctionProperties, NodeView, PropertyValue, RegistrationError,
+    RegistryBuilder, RuleOutcome, SymbolBinding,
 };
 
 pub const FINITE_SET: &str = "FiniteSet";
@@ -25,7 +25,8 @@ pub const UNION: &str = "union";
 pub const IMAGE_SET: &str = "ImageSet";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.function(FunctionDescriptor {
+    let container = builder.property_key(verin_core_functions::DEFINED_WITH_ARGUMENTS);
+    let id = builder.function(FunctionDescriptor {
         name: FINITE_SET.into(),
         decorations: Decorations::default(),
         arity: None,
@@ -33,7 +34,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(finite_set),
         facts: None,
     })?;
-    builder.function(FunctionDescriptor {
+    builder.function_property(id, container, PropertyValue::Flag(true))?;
+    let id = builder.function(FunctionDescriptor {
         name: UNION.into(),
         decorations: Decorations::default(),
         arity: None,
@@ -41,6 +43,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(union),
         facts: None,
     })?;
+    builder.function_property(id, container, PropertyValue::Flag(true))?;
     builder.function(FunctionDescriptor {
         name: IMAGE_SET.into(),
         decorations: Decorations::default(),

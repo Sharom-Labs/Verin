@@ -10,9 +10,9 @@ mod static_notation;
 mod suggest;
 
 use crate::{
-    ApplicationFactsHook, CertificateKindDescriptor, CertificateKindId, ConstructionRecord, Ctx,
-    Decorations, DomainFactsHook, Error, EvidenceLevel, Expr, FactSlotDescriptor, FactSlotId,
-    FunctionDescriptor, FunctionId, Step, Value,
+    ApplicationFactsHook, CertificateKindDescriptor, CertificateKindId, Construction,
+    ConstructionRecord, Ctx, Decorations, DomainFactsHook, Error, EvidenceLevel, Expr,
+    FactSlotDescriptor, FactSlotId, FunctionDescriptor, FunctionId, Step, Value,
 };
 
 use catalog::Catalog;
@@ -45,6 +45,12 @@ pub enum GuardRewriteHead {
 /// Returning `None` leaves the ordinary construction in place.
 pub type GuardRewrite =
     fn(&Ctx<'_>, GuardRewriteHead, &[Expr], &[Expr]) -> Result<Option<Expr>, Error>;
+
+/// Compares a rule's changed outcome with the arguments it replaces, and
+/// [requires](Construction::require) the conditions under which arguments
+/// missing from the outcome were defined. `false`: they cannot be told, and
+/// the rule must not apply.
+pub type KeepDefinedness = fn(&mut Construction<'_, '_>, &[Expr]) -> Result<bool, Error>;
 
 /// Checks an operation's result independently of the code that produced it.
 pub type Checker = fn(&Ctx<'_>, &[Value], &Value) -> Result<EvidenceLevel, Error>;
@@ -124,6 +130,7 @@ pub enum RegistrationError {
     /// A second crate tried to register the application-facts hook.
     DuplicateApplicationFacts,
     DuplicateGuardRewrite,
+    DuplicateKeepDefinedness,
     DuplicateProperty {
         function: String,
         key: String,
@@ -194,6 +201,7 @@ pub struct Registry {
     domain_facts: Option<DomainFactsHook>,
     application_facts: Option<ApplicationFactsHook>,
     pub(crate) guard_rewrite: Option<GuardRewrite>,
+    pub(crate) keep_definedness: Option<KeepDefinedness>,
     /// Numbered by property key.
     property_keys: Names,
     properties: Properties,
@@ -231,6 +239,14 @@ impl Registry {
     /// identifier whose owning crate is not linked).
     pub fn function_descriptor(&self, id: FunctionId) -> Option<&FunctionDescriptor> {
         self.function_entry(id).map(|entry| &entry.descriptor)
+    }
+
+    /// Every registered function, in a fixed order.
+    pub fn functions(&self) -> impl Iterator<Item = (FunctionId, &FunctionDescriptor)> {
+        self.functions
+            .ids()
+            .chain(self.static_notations.head_ids())
+            .filter_map(|id| Some((id, self.function_descriptor(id)?)))
     }
 
     pub(crate) fn function_entry(&self, id: FunctionId) -> Option<&FunctionEntry> {

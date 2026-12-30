@@ -16,7 +16,7 @@
 //! negative real axis (`Verin.MustFail.conjugateLogOnCut`,
 //! `conjugatePowerOnCut`).
 
-use verin_kernel::{BuiltinFunction, Construction, Error, Integer, NodeView, RuleOutcome};
+use verin_kernel::{BuiltinFunction, Construction, Error, Expr, Integer, NodeView, RuleOutcome};
 
 use super::gaussian;
 use super::{Component, build, part_of};
@@ -83,7 +83,7 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
             inner.push(build(ctx, Component::Conjugate, term)?);
         }
         construction.cite(theorem);
-        return Ok(RuleOutcome::Replace(ctx.construct_builtin(outer, &inner)?));
+        return Ok(mirrored(ctx.construct_builtin(outer, &inner)?));
     }
     if is(BuiltinFunction::Power) {
         let [base, exponent] = arguments else {
@@ -93,13 +93,13 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         if integral(&exponent_facts) && eligible(&*ctx.facts(*base)?) {
             construction.cite("Verin.Rules.conjugateIntegerPower");
             let conjugated = build(ctx, Component::Conjugate, *base)?;
-            return Ok(RuleOutcome::Replace(ctx.power(conjugated, *exponent)?));
+            return Ok(mirrored(ctx.power(conjugated, *exponent)?));
         }
         let minus_one = matches!(ctx.view(*base)?, NodeView::Integer(n) if n.to_i64() == Some(-1));
         if minus_one && real(&exponent_facts) {
             construction.cite("Verin.Rules.conjugateMinusOnePower");
             let negated = ctx.multiply(ctx.integer(Integer::from_i64(-1))?, *exponent)?;
-            return Ok(RuleOutcome::Replace(ctx.power(*base, negated)?));
+            return Ok(mirrored(ctx.power(*base, negated)?));
         }
         return Ok(RuleOutcome::Keep);
     }
@@ -108,4 +108,11 @@ pub(crate) fn construct(construction: &mut Construction<'_, '_>) -> Result<RuleO
         return Ok(RuleOutcome::Replace(arguments[0]));
     }
     Ok(RuleOutcome::Keep)
+}
+
+/// Nothing is dropped: the conjugate of each part is defined exactly where
+/// the part is (`tan(conjugate z)` where `tan z` is), and constructing the
+/// outcome keeps what cancels in it.
+fn mirrored(outcome: Expr) -> RuleOutcome {
+    RuleOutcome::ReplaceMatched(outcome)
 }

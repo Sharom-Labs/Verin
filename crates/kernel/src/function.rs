@@ -124,6 +124,27 @@ pub struct FunctionProperties {
     pub keeps_argument_guards: bool,
     /// The symbols a call binds. `for_all` and `exists` always bind theirs.
     pub binds_symbols: Option<SymbolBinding>,
+    /// The rule itself keeps, as conditions, the definedness of everything
+    /// it drops (`x/x` is `1` where `x ≠ 0`). Otherwise the kernel compares
+    /// each changed outcome with the arguments through the registered
+    /// [`KeepDefinedness`](crate::KeepDefinedness) hook. Only for rules that
+    /// run too often for that comparison.
+    pub keeps_definedness: bool,
+}
+
+impl FunctionProperties {
+    /// Whether a changed outcome is compared with the arguments: where
+    /// an argument is undefined, a strict call is, and must stay so.
+    pub(crate) fn checks_definedness(&self) -> bool {
+        !self.keeps_definedness && self.strict()
+    }
+
+    /// Whether a call is undefined wherever an argument is: not when the
+    /// function holds its arguments, keeps their guards, or binds symbols
+    /// in them.
+    pub fn strict(&self) -> bool {
+        !self.holds_arguments && !self.keeps_argument_guards && self.binds_symbols.is_none()
+    }
 }
 
 impl Default for FunctionProperties {
@@ -135,6 +156,7 @@ impl Default for FunctionProperties {
             holds_arguments: false,
             keeps_argument_guards: false,
             binds_symbols: None,
+            keeps_definedness: false,
         }
     }
 }

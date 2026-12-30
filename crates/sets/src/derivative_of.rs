@@ -21,8 +21,8 @@
 
 use verin_kernel::{
     Construction, Ctx, Decorations, Error, Expr, Facts, FunctionDescriptor, FunctionId,
-    FunctionProperties, Integer, NodeView, RegistrationError, RegistryBuilder, RuleOutcome,
-    StandardDomain,
+    FunctionProperties, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
+    RuleOutcome, StandardDomain,
 };
 
 /// The function's registered name.
@@ -32,7 +32,7 @@ pub const NAME: &str = "derivative_of";
 const FUNCTIONS: &str = "Functions";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    builder.function(FunctionDescriptor {
+    let id = builder.function(FunctionDescriptor {
         name: NAME.into(),
         decorations: Decorations::default(),
         arity: Some(2),
@@ -40,7 +40,9 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(construct),
         facts: Some(facts),
     })?;
-    Ok(())
+    // A function value: the call names a function, defined or not at a point.
+    let container = builder.property_key(verin_core_functions::DEFINED_WITH_ARGUMENTS);
+    builder.function_property(id, container, PropertyValue::Flag(true))
 }
 
 /// The registered identifier.

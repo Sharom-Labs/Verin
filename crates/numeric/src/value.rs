@@ -38,6 +38,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             // In particular two equal enclosures need not have the same source.
             facts: None,
         })?;
+        let key = builder.property_key("defined_with_arguments");
+        builder.function_property(id, key, verin_kernel::PropertyValue::Flag(true))?;
         let key = builder.property_key(verin_rewriting::numeric_presentation::PROPERTY);
         builder.function_property(
             id,

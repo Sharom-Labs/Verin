@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use crate::{ConstructRule, FactsRule, FunctionDescriptor};
+use crate::{ConstructRule, FactsRule, FunctionDescriptor, FunctionId};
 
 use super::index::text_hash;
 use super::static_index::StaticIndex;
@@ -314,6 +314,13 @@ impl StaticCatalogues {
 
     pub(super) fn head_names(&self) -> impl Iterator<Item = &str> {
         self.rows().filter(|row| row.has_head()).map(|row| row.name)
+    }
+
+    pub(super) fn head_ids(&self) -> impl Iterator<Item = FunctionId> + '_ {
+        (STATIC_ID..)
+            .zip(self.rows())
+            .filter(|(_, row)| row.has_head())
+            .map(|(id, _)| FunctionId(id))
     }
 
     pub(super) fn operation_names(&self) -> impl Iterator<Item = &str> {

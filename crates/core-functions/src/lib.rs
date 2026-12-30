@@ -41,6 +41,19 @@ use verin_kernel::{
 /// needs nothing beyond `x`'s own definedness.
 pub const TOTAL: &str = "total";
 
+/// The property of a container (a tuple, a set, a vector): defined, though
+/// not a number, wherever its arguments are.
+pub const DEFINED_WITH_ARGUMENTS: &str = "defined_with_arguments";
+
+/// The property (`PropertyValue::Native`) of a unary function defined
+/// exactly where some expression in its argument is not zero: given `z`, the
+/// hook returns that expression (`1 + z²` for the principal arctan).
+pub const DEFINED_WHERE_NONZERO: &str = "defined_where_nonzero";
+
+/// The property of a unary function that is zero at zero (`abs`,
+/// `conjugate`): a nonzero value has a nonzero argument.
+pub const ZERO_AT_ZERO: &str = "zero_at_zero";
+
 /// The analogous property for unary functions defined on every finite real
 /// input, but not on all complex inputs (for example the principal arctan).
 /// Erasing a call still requires the argument itself to be defined.
@@ -94,6 +107,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                     associative: true,
                     commutativity: Commutativity::AmongScalars,
                     identity: Some(Identity::Integer(if function == Add { 0 } else { 1 })),
+                    keeps_definedness: true,
                     ..FunctionProperties::default()
                 };
                 descriptor.construct = Some(if function == Add {
@@ -105,6 +119,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
             }
             And | Or => descriptor.properties.associative = true,
             Power => {
+                descriptor.properties.keeps_definedness = true;
                 descriptor.construct = Some(power::construct);
                 descriptor.facts = Some(facts::compute);
             }
@@ -120,6 +135,9 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
             builder.function_property(function.id(), key, PropertyValue::Flag(true))?;
         }
     }
+    let container = builder.property_key(DEFINED_WITH_ARGUMENTS);
+    builder.function_property(Tuple.id(), container, PropertyValue::Flag(true))?;
+    builder.keep_definedness(guards::keep_definedness)?;
     factorial::register(builder)?;
     piecewise::register(builder)?;
     kronecker::register(builder)

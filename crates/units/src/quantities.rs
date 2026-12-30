@@ -35,6 +35,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<FunctionId, Regi
     })?;
     let key = builder.property_key(MEMBER_FACTS_FROM);
     builder.function_property(id, key, PropertyValue::Formula(member_facts_from))?;
+    let container = builder.property_key("defined_with_arguments");
+    builder.function_property(id, container, PropertyValue::Flag(true))?;
     Ok(id)
 }
 

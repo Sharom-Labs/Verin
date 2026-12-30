@@ -98,6 +98,9 @@ impl Registry {
         if self.guard_rewrite.is_some() {
             hasher.byte(1);
         }
+        if self.keep_definedness.is_some() {
+            hasher.byte(2);
+        }
         hasher.finish()
     }
 }

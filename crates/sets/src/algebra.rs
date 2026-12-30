@@ -4,7 +4,8 @@
 use verin_core_functions::decide;
 use verin_kernel::{
     BuiltinFunction as F, Construction, Ctx, Decorations, Error, Expr, FunctionDescriptor,
-    FunctionProperties, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Truth, Value,
+    FunctionProperties, NodeView, PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome,
+    Truth, Value,
 };
 
 use crate::{finite::FINITE_SET, functions::invalid};
@@ -17,7 +18,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         (INTERSECTION, intersection as verin_kernel::ConstructRule),
         (DIFFERENCE, difference),
     ] {
-        builder.function(FunctionDescriptor {
+        let id = builder.function(FunctionDescriptor {
             name: name.into(),
             decorations: Decorations::default(),
             arity: Some(2),
@@ -25,6 +26,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
             construct: Some(construct),
             facts: None,
         })?;
+        let container = builder.property_key(verin_core_functions::DEFINED_WITH_ARGUMENTS);
+        builder.function_property(id, container, PropertyValue::Flag(true))?;
     }
     builder.operation("interval", interval_operation)?;
     builder.operation("finite_set", finite_operation)?;
