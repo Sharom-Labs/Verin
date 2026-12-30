@@ -2,7 +2,8 @@ use crate::handles::Handles;
 use crate::node::Node;
 use crate::workspace::guard_memo::GuardMemo;
 use crate::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, GuardRewriteHead, NodeView, Rational,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Facts, GuardRewriteHead, NodeView,
+    Rational,
 };
 
 impl<'w> Ctx<'w> {
@@ -133,6 +134,7 @@ impl<'w> Ctx<'w> {
                 unreachable!()
             };
             let mut facts: Facts = ctx.record_of(*value)?.facts.clone();
+            facts.bits.0 |= FactBits::HAS_PARTIAL;
             facts.bits.0 |= ctx.contained_bits(conditions.iter().copied())?;
             Ok(facts)
         })?;

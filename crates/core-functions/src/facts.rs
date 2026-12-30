@@ -86,7 +86,10 @@ fn signed(zero: bool, nonnull: bool, above: bool, below: bool) -> u32 {
 }
 
 pub fn compute(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Facts {
-    infer(ctx, function, arguments).unwrap_or_default()
+    infer(ctx, function, arguments).unwrap_or(Facts {
+        bits: FactBits(FactBits::HAS_PARTIAL),
+        ..Facts::default()
+    })
 }
 
 fn infer(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Result<Facts, Error> {
@@ -118,6 +121,9 @@ fn infer(ctx: &Ctx<'_>, function: FunctionId, arguments: &[Expr]) -> Result<Fact
         }
     }
     if common == 0 {
+        if function == BuiltinFunction::Power.id() {
+            result.bits.0 |= FactBits::HAS_PARTIAL;
+        }
         return Ok(result);
     }
     let (mut standard, sign) = if function == BuiltinFunction::Power.id() {
@@ -169,5 +175,10 @@ fn power(ctx: &Ctx<'_>, base: Expr, exponent: Expr) -> Result<(u16, u32), Error>
     } else if above {
         standard = REAL
     }
-    Ok((standard, signed(zero, nonnull, above, below)))
+    let mut bits = signed(zero, nonnull, above, below);
+    if !nonnegative(index.bits) && !nonzero(source.bits) {
+        // x⁻¹ is undefined at 0, as is x^a unless a is nonnegative.
+        bits |= FactBits::HAS_PARTIAL;
+    }
+    Ok((standard, bits))
 }

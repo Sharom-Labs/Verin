@@ -45,7 +45,10 @@ under which the parts missing from the outcome were defined and attaches
 them; when it cannot read them (`tan(y)`, an unknown function), the rule does
 not apply and the call stays. A rule whose outcome is defined part by part
 where the input was (`|u^r| = |u|^r`) says so with
-`RuleOutcome::ReplaceMatched`. Addition, multiplication, and powers run too
+`RuleOutcome::ReplaceMatched`. Most arguments need no comparison: each node's
+facts say whether some part of it may be undefined (`FactBits::HAS_PARTIAL`,
+set where the node is built and passed on to every ancestor), and the kernel
+compares only when an argument has that bit. Addition, multiplication, and powers run too
 often for a second look and keep the conditions themselves; they say so with
 `FunctionProperties::keeps_definedness`. Functions that hold their arguments,
 keep the arguments' guards, or bind symbols are not strict and are exempt.

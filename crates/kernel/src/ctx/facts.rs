@@ -9,7 +9,8 @@ const CONTAINS: u32 = FactBits::HAS_PATTERN_VARIABLE
     | FactBits::HAS_PENDING
     | FactBits::HAS_HOLD
     | FactBits::HAS_SLOT_VALUE
-    | FactBits::HAS_INFINITY;
+    | FactBits::HAS_INFINITY
+    | FactBits::HAS_PARTIAL;
 
 const NUMBER_DOMAINS: u16 = StandardDomain::RATIONALS
     | StandardDomain::REALS

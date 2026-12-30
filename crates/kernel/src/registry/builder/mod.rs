@@ -315,7 +315,16 @@ impl RegistryBuilder {
         key: PropertyKey,
         value: PropertyValue,
     ) -> Result<(), RegistrationError> {
+        let definedness = match (&value, (key.0 as usize) < self.property_keys.len()) {
+            (PropertyValue::Flag(true), true) => {
+                crate::Definedness::of_property(self.property_keys.get(key.0))
+            }
+            _ => None,
+        };
         if self.properties.insert(function, key, value) {
+            if let Some(definedness) = definedness {
+                self.functions.set_definedness(function, definedness);
+            }
             return Ok(());
         }
         let function = self.functions.entry(function).map_or_else(

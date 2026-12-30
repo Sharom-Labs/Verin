@@ -29,21 +29,11 @@ pub use piecewise::decide;
 pub use piecewise::register_piecewise_distribution;
 
 use verin_kernel::{
-    BuiltinFunction, Commutativity, Decorations, Error, Expr, FunctionDescriptor,
+    BuiltinFunction, Commutativity, Decorations, Definedness, Error, Expr, FunctionDescriptor,
     FunctionProperties, Identity, PropertyValue, RegistrationError, RegistryBuilder, RuleOutcome,
 };
 
-/// The per-function property (`PropertyValue::Flag(true)`) of a total
-/// function: a call is a finite complex value wherever its arguments are
-/// defined, as `f : ℂ → ℂ` in Lean (`exp`, `sin`, `pi`; not `log` or
-/// `tan`). The crate that owns the function sets it; the erasure check
-/// `D(t)` reads it, so dropping `exp(x)` from `0·exp(x)` or `exp(x)⁰`
-/// needs nothing beyond `x`'s own definedness.
-pub const TOTAL: &str = "total";
-
-/// The property of a container (a tuple, a set, a vector): defined, though
-/// not a number, wherever its arguments are.
-pub const DEFINED_WITH_ARGUMENTS: &str = "defined_with_arguments";
+pub use verin_kernel::{DEFINED_WITH_ARGUMENTS, TOTAL};
 
 /// The property (`PropertyValue::Native`) of a unary function defined
 /// exactly where some expression in its argument is not zero: given `z`, the
@@ -108,6 +98,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                     commutativity: Commutativity::AmongScalars,
                     identity: Some(Identity::Integer(if function == Add { 0 } else { 1 })),
                     keeps_definedness: true,
+                    definedness: Definedness::WithArguments,
                     ..FunctionProperties::default()
                 };
                 descriptor.construct = Some(if function == Add {
@@ -120,6 +111,7 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
             And | Or => descriptor.properties.associative = true,
             Power => {
                 descriptor.properties.keeps_definedness = true;
+                descriptor.properties.definedness = Definedness::ByFacts;
                 descriptor.construct = Some(power::construct);
                 descriptor.facts = Some(facts::compute);
             }

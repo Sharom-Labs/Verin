@@ -2,7 +2,7 @@
 //! the frozen registry.
 
 use crate::hash::{call_prefix, function_hash};
-use crate::{BuiltinFunction, Decorations, FunctionDescriptor, FunctionId};
+use crate::{BuiltinFunction, Decorations, Definedness, FunctionDescriptor, FunctionId};
 
 use super::index::{HashIndex, text_hash};
 use super::{FIRST_ASSIGNED_FUNCTION, FunctionEntry, RegistrationError};
@@ -22,6 +22,20 @@ impl Functions {
             self.assigned.get((id.0 - FIRST_ASSIGNED_FUNCTION) as usize)
         } else {
             self.builtins.get(id.0 as usize)?.as_ref()
+        }
+    }
+
+    pub(crate) fn set_definedness(&mut self, id: FunctionId, definedness: Definedness) {
+        let entry = if id.0 >= FIRST_ASSIGNED_FUNCTION {
+            self.assigned
+                .get_mut((id.0 - FIRST_ASSIGNED_FUNCTION) as usize)
+        } else {
+            self.builtins
+                .get_mut(id.0 as usize)
+                .and_then(Option::as_mut)
+        };
+        if let Some(entry) = entry {
+            entry.descriptor.properties.definedness = definedness;
         }
     }
 

@@ -57,6 +57,12 @@ impl FactBits {
     /// where their laws fail (`∞ - ∞`, `0·∞`). Set by the infinities'
     /// facts rule; the kernel propagates it to every ancestor.
     pub const HAS_INFINITY: u32 = 1 << 11;
+    /// Contains a part that may be undefined somewhere, such as `1/x` or
+    /// `log(x)`; without it, the value is defined wherever its symbols are.
+    /// The kernel sets it by the function's
+    /// [`Definedness`](crate::Definedness) and propagates it to every
+    /// ancestor, so dropping a value without it needs no look inside.
+    pub const HAS_PARTIAL: u32 = 1 << 13;
     /// This call is a presentation view of its first argument. It can
     /// carry printing data in later arguments, but ordinary construction
     /// and forcing consume the underlying value, not the presentation.

@@ -1,6 +1,5 @@
 use crate::buffer::Buffer;
 use crate::facts;
-use std::collections::VecDeque;
 use verin_arithmetic::Integer;
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdSet,
@@ -59,18 +58,7 @@ pub(crate) fn keep_definedness(
     outcome: &[Expr],
 ) -> Result<bool, Error> {
     let ctx = construction.ctx();
-    let mut dropped = Vec::new();
-    for &argument in construction.arguments() {
-        let leaf = match ctx.view(argument)? {
-            NodeView::Call { arguments, .. } => arguments.is_empty(),
-            NodeView::Apply { .. } | NodeView::Guarded { .. } | NodeView::Pending(_) => false,
-            _ => true,
-        };
-        if !leaf && !outcome.contains(&argument) {
-            dropped.push(argument);
-        }
-    }
-    let Some((&first, rest)) = dropped.split_first() else {
+    let Some((&first, rest)) = construction.arguments().split_first() else {
         return Ok(true);
     };
     // Most rules only move an argument, so its parts are near the top of
@@ -117,9 +105,53 @@ pub(crate) fn keep_definedness(
 /// How many parts of an outcome are read before its arguments.
 const NEAR_TOP: usize = 16;
 
-/// The expressions a value cannot be defined without.
+/// A set of a few expressions, or of many.
+struct Seen {
+    few: Buffer<Expr, NEAR_TOP>,
+    many: IdSet<Expr>,
+}
+
+impl Seen {
+    fn new(filler: Expr) -> Seen {
+        Seen {
+            few: Buffer::new(filler),
+            many: IdSet::default(),
+        }
+    }
+
+    fn contains(&self, e: Expr) -> bool {
+        self.few.as_slice().contains(&e) || (!self.many.is_empty() && self.many.contains(&e))
+    }
+
+    /// Whether `e` is new.
+    fn insert(&mut self, e: Expr) -> bool {
+        if self.few.as_slice().contains(&e) {
+            return false;
+        }
+        if self.few.as_slice().len() < NEAR_TOP {
+            self.few.push(e);
+            return true;
+        }
+        self.many.insert(e)
+    }
+
+    fn len(&self) -> usize {
+        self.few.as_slice().len() + self.many.len()
+    }
+}
+
+/// Whether some part of `e` may be undefined: without one, neither `e` nor
+/// anything in it has a condition.
+#[inline]
+fn may_be_undefined(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let bits = ctx.stored_facts(e)?.bits;
+    Ok(bits.contains(FactBits::HAS_PARTIAL | FactBits::HAS_PENDING))
+}
+
+/// The expressions a value cannot be defined without, among those that may
+/// be undefined.
 struct StrictParts {
-    seen: IdSet<Expr>,
+    seen: Seen,
     /// Bases of negative powers and arguments of logarithms.
     nonzero: Vec<Expr>,
     conditions: Vec<Expr>,
@@ -130,14 +162,20 @@ struct StrictParts {
 /// `limit` of them.
 fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictParts, Error> {
     let mut parts = StrictParts {
-        seen: IdSet::default(),
+        seen: Seen::new(outcome[0]),
         nonzero: Vec::new(),
         conditions: Vec::new(),
         truncated: false,
     };
-    let mut pending: VecDeque<Expr> = outcome.iter().copied().collect();
     let mut nonzero_key = None;
-    while let Some(expression) = pending.pop_front() {
+    let mut pending: Buffer<Expr, 32> = Buffer::new(outcome[0]);
+    pending.extend_from_slice(outcome);
+    let mut next = 0;
+    while let Some(&expression) = pending.as_slice().get(next) {
+        next += 1;
+        if !may_be_undefined(ctx, expression)? {
+            continue;
+        }
         if parts.seen.len() == limit {
             parts.truncated = true;
             break;
@@ -164,13 +202,13 @@ fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictP
                         .function_descriptor(function)
                         .is_some_and(|descriptor| descriptor.properties.strict())
                 {
-                    pending.extend(arguments);
+                    pending.extend_from_slice(arguments);
                 }
             }
-            NodeView::Apply { arguments, .. } => pending.extend(arguments),
+            NodeView::Apply { arguments, .. } => pending.extend_from_slice(arguments),
             NodeView::Guarded { value, conditions } => {
                 parts.conditions.extend_from_slice(conditions);
-                pending.push_back(value);
+                pending.push(value);
             }
             _ => {}
         }
@@ -198,7 +236,7 @@ fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictP
 /// `None` when no outcome is compared. With one, constants and function
 /// values count as defined, and guarded parts give their conditions.
 #[derive(Default)]
-struct Kept<'a>(Option<&'a IdSet<Expr>>);
+struct Kept<'a>(Option<&'a Seen>);
 
 impl Kept<'_> {
     #[inline]
@@ -210,7 +248,7 @@ impl Kept<'_> {
                     | NodeView::Lambda { .. }
                     | NodeView::Operator { .. }
                     | NodeView::Call { arguments: [], .. }
-            ) || parts.contains(&expression)
+            ) || parts.contains(expression)
         })
     }
 }
@@ -278,7 +316,9 @@ fn domain(
     pending.extend_from_slice(expressions);
     let mut seen = IdSet::default();
     let mut inline_seen = Buffer::<Expr, 8>::new(first);
-    let mut use_inline_seen = known_nonzero.is_some();
+    let mut use_inline_seen = known_nonzero.is_some() || kept.0.is_some();
+    // Recorded steps cite the domain theorem of every call read.
+    let prune = !ctx.recording();
     let mut requirements = Vec::new();
     let mut opaque = Vec::new();
     let mut conditions = Vec::new();
@@ -289,6 +329,10 @@ fn domain(
     let mut constant_key = None;
     let mut container_key = None;
     while let Some(expression) = pending.pop() {
+        let partial = may_be_undefined(ctx, expression)?;
+        if prune && !partial {
+            continue;
+        }
         let view = ctx.view(expression)?;
         // Leaves need no visit record: they add nothing.
         if matches!(
@@ -442,6 +486,8 @@ fn domain(
                 conditions.extend_from_slice(guards);
                 pending.push(value);
             }
+            // A function value; the answer must not depend on recording.
+            _ if !partial => {}
             _ if retain_opaque => opaque.push(expression),
             _ => return Ok(None),
         }

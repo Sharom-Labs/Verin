@@ -105,6 +105,46 @@ pub enum SymbolBinding {
     SecondTuple,
 }
 
+/// Where a call is defined, given that its arguments are: whether it gets
+/// [`FactBits::HAS_PARTIAL`](crate::FactBits::HAS_PARTIAL).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Definedness {
+    /// Nothing is known (`log`, `gamma`): the call may be undefined.
+    #[default]
+    Unknown,
+    /// Everywhere, for finite arguments (`sin`). Set by the property
+    /// [`TOTAL`](crate::TOTAL).
+    Total,
+    /// Everywhere (a tuple, a set). Set by the property
+    /// [`DEFINED_WITH_ARGUMENTS`](crate::DEFINED_WITH_ARGUMENTS).
+    WithArguments,
+    /// The function's facts rule sets the bit itself, as for powers.
+    ByFacts,
+}
+
+/// The per-function property (`PropertyValue::Flag(true)`) of a total
+/// function: a call is a finite complex value wherever its arguments are
+/// defined, as `f : ℂ → ℂ` in Lean (`exp`, `sin`, `pi`; not `log` or
+/// `tan`). The crate that owns the function sets it; the erasure check
+/// `D(t)` reads it, so dropping `exp(x)` from `0·exp(x)` or `exp(x)⁰`
+/// needs nothing beyond `x`'s own definedness.
+pub const TOTAL: &str = "total";
+
+/// The property of a container (a tuple, a set, a vector): defined, though
+/// not a number, wherever its arguments are.
+pub const DEFINED_WITH_ARGUMENTS: &str = "defined_with_arguments";
+
+impl Definedness {
+    /// What a flag under the property `name` says.
+    pub(crate) fn of_property(name: &str) -> Option<Definedness> {
+        match name {
+            TOTAL => Some(Definedness::Total),
+            DEFINED_WITH_ARGUMENTS => Some(Definedness::WithArguments),
+            _ => None,
+        }
+    }
+}
+
 /// Properties the kernel's generic construction applies before any rule.
 #[derive(Clone, Copy, Debug)]
 pub struct FunctionProperties {
@@ -130,6 +170,8 @@ pub struct FunctionProperties {
     /// [`KeepDefinedness`](crate::KeepDefinedness) hook. Only for rules that
     /// run too often for that comparison.
     pub keeps_definedness: bool,
+    /// Where a call is defined.
+    pub definedness: Definedness,
 }
 
 impl FunctionProperties {
@@ -157,6 +199,7 @@ impl Default for FunctionProperties {
             keeps_argument_guards: false,
             binds_symbols: None,
             keeps_definedness: false,
+            definedness: Definedness::Unknown,
         }
     }
 }

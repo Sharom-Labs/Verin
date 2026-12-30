@@ -3,9 +3,9 @@ use crate::handles::Handles;
 use crate::node::Node;
 use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
-    BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Error, ErrorKind, Expr,
-    FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties, GuardRewriteHead,
-    Identity, NodeKind, NodeView, PropertyValue, RuleOutcome,
+    BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Definedness, Error,
+    ErrorKind, Expr, FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties,
+    GuardRewriteHead, Identity, NodeKind, NodeView, PropertyValue, RuleOutcome, StandardDomain,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -228,7 +228,10 @@ impl<'w> Ctx<'w> {
             };
             let before = cited.map_or(0, |cited| cited.borrow().theorems.as_slice().len());
             let mut outcome = rule(&mut construction)?;
-            if properties.checks_definedness() && !matches!(outcome, RuleOutcome::Keep) {
+            if !matches!(outcome, RuleOutcome::Keep | RuleOutcome::ReplaceMatched(_))
+                && properties.checks_definedness()
+                && self.may_be_undefined(construction.arguments.as_slice())?
+            {
                 outcome = self.keep_definedness(&mut construction, outcome, before)?;
             }
             // Settled when the rule kept the call and required nothing;
@@ -566,10 +569,21 @@ impl<'w> Ctx<'w> {
         }
     }
 
+    /// Whether some value may be undefined where its symbols are not.
+    fn may_be_undefined(&self, values: &[Expr]) -> Result<bool, Error> {
+        const PARTIAL: u32 = FactBits::HAS_PARTIAL | FactBits::HAS_PENDING;
+        for &value in values {
+            if self.record_of(value)?.facts.bits.contains(PARTIAL) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// A changed outcome, once the conditions under which the arguments it
     /// drops were defined are required; `Keep`, as if the rule had not
-    /// applied, when they cannot be told. Out of line: a call of an
-    /// elementary or special function changes rarely.
+    /// applied, when they cannot be told. Out of line: few arguments may be
+    /// undefined.
     #[cold]
     #[inline(never)]
     fn keep_definedness(
@@ -736,6 +750,13 @@ impl<'w> Ctx<'w> {
             if function == BuiltinFunction::Hold.id() {
                 facts.bits.0 |= FactBits::HAS_HOLD;
             }
+            if match descriptor.properties.definedness {
+                Definedness::WithArguments | Definedness::ByFacts => false,
+                Definedness::Total => !facts.domain.standard.contains(StandardDomain::COMPLEXES),
+                Definedness::Unknown => true,
+            } {
+                facts.bits.0 |= FactBits::HAS_PARTIAL;
+            }
             Ok((facts, scalar_arguments))
         })?;
         if settle != UNSETTLED {
@@ -817,6 +838,10 @@ impl<'w> Ctx<'w> {
                 None => Facts::default(),
             };
             facts.bits.0 |= ctx.contained_bits(node.children())?;
+            // A declared function is total, as `f : ℂ → ℂ` in Lean.
+            if !facts.domain.standard.contains(StandardDomain::COMPLEXES) {
+                facts.bits.0 |= FactBits::HAS_PARTIAL;
+            }
             Ok(facts)
         })
     }

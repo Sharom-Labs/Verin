@@ -75,8 +75,8 @@ pub use facts::{
     FactSlotId, FactValue, Facts, Shape, StandardDomain,
 };
 pub use function::{
-    BuiltinFunction, Commutativity, ConstructRule, FactsRule, FunctionDescriptor, FunctionId,
-    FunctionProperties, Identity, SymbolBinding,
+    BuiltinFunction, Commutativity, ConstructRule, DEFINED_WITH_ARGUMENTS, Definedness, FactsRule,
+    FunctionDescriptor, FunctionId, FunctionProperties, Identity, SymbolBinding, TOTAL,
 };
 pub use handle::{Expr, WorkspaceId};
 pub use id_map::{IdHash, IdHasher, IdMap, IdSet};

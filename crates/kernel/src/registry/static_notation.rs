@@ -4,7 +4,9 @@
 
 use std::sync::OnceLock;
 
-use crate::{ConstructRule, FactsRule, FunctionDescriptor, FunctionId};
+use crate::{
+    ConstructRule, Definedness, FactsRule, FunctionDescriptor, FunctionId, FunctionProperties,
+};
 
 use super::index::text_hash;
 use super::static_index::StaticIndex;
@@ -116,13 +118,23 @@ impl StaticNotation {
     pub(super) fn entry(&self) -> &FunctionEntry {
         self.descriptor.get_or_init(|| {
             let NotationMetadata {
-                construct, facts, ..
+                construct,
+                facts,
+                properties,
             } = (self.metadata)(self.name);
+            let definedness = properties
+                .iter()
+                .filter(|(_, value)| matches!(value, PropertyValue::Flag(true)))
+                .find_map(|(name, _)| Definedness::of_property(name))
+                .unwrap_or_default();
             entry(FunctionDescriptor {
                 name: self.name.into(),
                 decorations: Default::default(),
                 arity: self.arity,
-                properties: Default::default(),
+                properties: FunctionProperties {
+                    definedness,
+                    ..FunctionProperties::default()
+                },
                 construct,
                 facts,
             })
