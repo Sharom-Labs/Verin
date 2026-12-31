@@ -15,9 +15,9 @@
 //!   values. Guards on the element are local to the image.
 
 use verin_kernel::{
-    BuiltinFunction as F, Construction, Ctx, Decorations, Error, ErrorKind, Expr,
-    FunctionDescriptor, FunctionProperties, NodeView, PropertyValue, RegistrationError,
-    RegistryBuilder, RuleOutcome, SymbolBinding,
+    BuiltinFunction as F, Construction, Ctx, Decorations, Definedness, Error, ErrorKind, Expr,
+    FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
+    RuleOutcome, SymbolBinding,
 };
 
 pub const FINITE_SET: &str = "FiniteSet";
@@ -25,25 +25,28 @@ pub const UNION: &str = "union";
 pub const IMAGE_SET: &str = "ImageSet";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    let container = builder.property_key(verin_core_functions::DEFINED_WITH_ARGUMENTS);
-    let id = builder.function(FunctionDescriptor {
+    builder.function(FunctionDescriptor {
         name: FINITE_SET.into(),
         decorations: Decorations::default(),
         arity: None,
-        properties: FunctionProperties::default(),
+        properties: FunctionProperties {
+            definedness: Definedness::WithArguments,
+            ..FunctionProperties::default()
+        },
         construct: Some(finite_set),
         facts: None,
     })?;
-    builder.function_property(id, container, PropertyValue::Flag(true))?;
-    let id = builder.function(FunctionDescriptor {
+    builder.function(FunctionDescriptor {
         name: UNION.into(),
         decorations: Decorations::default(),
         arity: None,
-        properties: FunctionProperties::default(),
+        properties: FunctionProperties {
+            definedness: Definedness::WithArguments,
+            ..FunctionProperties::default()
+        },
         construct: Some(union),
         facts: None,
     })?;
-    builder.function_property(id, container, PropertyValue::Flag(true))?;
     builder.function(FunctionDescriptor {
         name: IMAGE_SET.into(),
         decorations: Decorations::default(),

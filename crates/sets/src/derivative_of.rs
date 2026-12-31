@@ -20,8 +20,8 @@
 //! in `verin-calculus`, which calls it only on its cold paths.
 
 use verin_kernel::{
-    Construction, Ctx, Decorations, Error, Expr, Facts, FunctionDescriptor, FunctionId,
-    FunctionProperties, Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder,
+    Construction, Ctx, Decorations, Definedness, Error, Expr, Facts, FunctionDescriptor,
+    FunctionId, FunctionProperties, Integer, NodeView, RegistrationError, RegistryBuilder,
     RuleOutcome, StandardDomain,
 };
 
@@ -32,17 +32,19 @@ pub const NAME: &str = "derivative_of";
 const FUNCTIONS: &str = "Functions";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    let id = builder.function(FunctionDescriptor {
+    // A function value: the call names a function, defined or not at a point.
+    builder.function(FunctionDescriptor {
         name: NAME.into(),
         decorations: Decorations::default(),
         arity: Some(2),
-        properties: FunctionProperties::default(),
+        properties: FunctionProperties {
+            definedness: Definedness::WithArguments,
+            ..FunctionProperties::default()
+        },
         construct: Some(construct),
         facts: Some(facts),
     })?;
-    // A function value: the call names a function, defined or not at a point.
-    let container = builder.property_key(verin_core_functions::DEFINED_WITH_ARGUMENTS);
-    builder.function_property(id, container, PropertyValue::Flag(true))
+    Ok(())
 }
 
 /// The registered identifier.

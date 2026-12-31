@@ -117,7 +117,11 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
                 descriptor.construct = Some(power::construct);
                 descriptor.facts = Some(facts::compute);
             }
-            Hold | Tuple | ForAll | Exists => descriptor.properties.holds_arguments = true,
+            Tuple => {
+                descriptor.properties.holds_arguments = true;
+                descriptor.properties.definedness = Definedness::WithArguments;
+            }
+            Hold | ForAll | Exists => descriptor.properties.holds_arguments = true,
             Infinity | NegativeInfinity | ComplexInfinity => {
                 descriptor.facts = Some(infinite::facts);
             }
@@ -129,8 +133,6 @@ pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> 
             builder.function_property(function.id(), key, PropertyValue::Flag(true))?;
         }
     }
-    let container = builder.property_key(DEFINED_WITH_ARGUMENTS);
-    builder.function_property(Tuple.id(), container, PropertyValue::Flag(true))?;
     builder.keep_definedness(guards::keep_definedness)?;
     factorial::register(builder)?;
     piecewise::register(builder)?;

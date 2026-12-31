@@ -4,8 +4,8 @@
 //! error.
 
 use verin_kernel::{
-    BuiltinFunction, Construction, Ctx, Decorations, DomainFact, Error, ErrorKind, Expr, FactBits,
-    Facts, FunctionDescriptor, FunctionProperties, NodeView, PropertyValue, RegistrationError,
+    BuiltinFunction, Construction, Ctx, Decorations, Definedness, DomainFact, Error, ErrorKind,
+    Expr, FactBits, Facts, FunctionDescriptor, FunctionProperties, NodeView, RegistrationError,
     RegistryBuilder, RuleOutcome, StandardDomain,
 };
 
@@ -14,16 +14,18 @@ use crate::standard::REAL;
 pub(crate) const NAME: &str = "Interval";
 
 pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
-    let id = builder.function(FunctionDescriptor {
+    builder.function(FunctionDescriptor {
         name: NAME.into(),
         decorations: Decorations::default(),
         arity: Some(4),
-        properties: FunctionProperties::default(),
+        properties: FunctionProperties {
+            definedness: Definedness::WithArguments,
+            ..FunctionProperties::default()
+        },
         construct: Some(construct),
         facts: None,
     })?;
-    let container = builder.property_key(verin_core_functions::DEFINED_WITH_ARGUMENTS);
-    builder.function_property(id, container, PropertyValue::Flag(true))
+    Ok(())
 }
 
 /// Checks that both end flags are `true` or `false`.

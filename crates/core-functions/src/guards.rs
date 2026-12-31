@@ -2,8 +2,8 @@ use crate::buffer::Buffer;
 use crate::facts;
 use verin_arithmetic::Integer;
 use verin_kernel::{
-    BuiltinFunction, Construction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdSet,
-    NodeView, PropertyKey, PropertyValue, StandardDomain, Value,
+    BuiltinFunction, Construction, Ctx, Definedness, Error, ErrorKind, Expr, FactBits, FunctionId,
+    IdSet, NodeView, PropertyKey, PropertyValue, StandardDomain, Value,
 };
 
 pub fn require_nonzero(construction: &mut Construction<'_, '_>, base: Expr) -> Result<(), Error> {
@@ -335,7 +335,6 @@ fn domain(
     let mut total_key = None;
     let mut total_on_reals_key = None;
     let mut constant_key = None;
-    let mut container_key = None;
     while let Some(expression) = pending.pop() {
         let partial = may_be_undefined(ctx, expression)?;
         if prune && !partial {
@@ -443,12 +442,12 @@ fn domain(
                             .standard
                             .contains(StandardDomain::COMPLEXES)
                     {
-                        if has_domain_property(
-                            ctx,
-                            function,
-                            crate::DEFINED_WITH_ARGUMENTS,
-                            &mut container_key,
-                        ) {
+                        let container = ctx.registry().function_descriptor(function).is_some_and(
+                            |descriptor| {
+                                descriptor.properties.definedness == Definedness::WithArguments
+                            },
+                        );
+                        if container {
                             applications = true;
                             pending.extend_from_slice(arguments);
                             continue;

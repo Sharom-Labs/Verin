@@ -116,8 +116,8 @@ pub enum Definedness {
     /// Everywhere, for finite arguments (`sin`). Set by the property
     /// [`TOTAL`](crate::TOTAL).
     Total,
-    /// Everywhere (a tuple, a set). Set by the property
-    /// [`DEFINED_WITH_ARGUMENTS`](crate::DEFINED_WITH_ARGUMENTS).
+    /// Everywhere (a tuple, a set). Rows of a static catalogue set it with
+    /// the property [`DEFINED_WITH_ARGUMENTS`](crate::DEFINED_WITH_ARGUMENTS).
     WithArguments,
     /// The function's facts rule sets the bit itself, as for powers.
     ByFacts,
@@ -131,8 +131,9 @@ pub enum Definedness {
 /// needs nothing beyond `x`'s own definedness.
 pub const TOTAL: &str = "total";
 
-/// The property of a container (a tuple, a set, a vector): defined, though
-/// not a number, wherever its arguments are.
+/// The property of a container (a tuple, a set, a vector) in a static
+/// catalogue: defined, though not a number, wherever its arguments are.
+/// Registered functions set [`Definedness::WithArguments`] themselves.
 pub const DEFINED_WITH_ARGUMENTS: &str = "defined_with_arguments";
 
 impl Definedness {
