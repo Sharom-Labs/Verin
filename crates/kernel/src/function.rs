@@ -77,7 +77,8 @@ pub enum Commutativity {
 /// hold it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Identity {
-    Integer(i64),
+    /// 32 bits, so that [`FunctionProperties`] stays small.
+    Integer(i32),
     /// A nullary built-in, such as `True` for `And`.
     Constant(BuiltinFunction),
 }
@@ -173,6 +174,10 @@ pub struct FunctionProperties {
     /// Where a call is defined.
     pub definedness: Definedness,
 }
+
+// Every registry holds these for hundreds of functions, next to 128-bit
+// hashes: one word more costs each of them sixteen bytes.
+const _: () = assert!(size_of::<FunctionProperties>() <= 24);
 
 impl FunctionProperties {
     /// Whether a changed outcome is compared with the arguments: where

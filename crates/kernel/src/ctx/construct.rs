@@ -177,7 +177,7 @@ impl<'w> Ctx<'w> {
                 Some(IdentityValue::Expr(self.construct(builtin.id(), &[])?))
             }
             Some(Identity::Integer(value)) if !properties.holds_arguments => {
-                Some(IdentityValue::Integer(value))
+                Some(IdentityValue::Integer(value.into()))
             }
             _ => None,
         };
