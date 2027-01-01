@@ -127,9 +127,7 @@ impl<'w> Fold<'_, 'w> {
                 .ctx
                 .registry()
                 .function_descriptor(function)
-                .is_some_and(|d| {
-                    !d.properties.holds_arguments && !d.properties.keeps_argument_guards
-                })
+                .is_some_and(|d| d.properties.strict())
     }
 
     fn expand(&mut self, root: Expr, split: Option<&'w [Expr]>) -> Result<(), Error> {

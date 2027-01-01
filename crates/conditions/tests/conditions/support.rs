@@ -10,13 +10,14 @@ pub fn registry() -> Arc<Registry> {
     verin_sets::register(&mut builder).unwrap();
     verin_conditions::register(&mut builder).unwrap();
     // Calls that bind symbols, as calculus and solving register them.
-    for (name, binding) in [
-        ("limit", SymbolBinding::Second { fewest: 3, most: 4 }),
-        ("integral", SymbolBinding::Antiderivative),
-        ("solve", SymbolBinding::SecondTuple),
+    for (name, binding, keeps_argument_guards) in [
+        ("limit", SymbolBinding::Second { fewest: 3, most: 4 }, true),
+        ("integral", SymbolBinding::Antiderivative, true),
+        ("solve", SymbolBinding::SecondTuple, true),
+        ("any_root", SymbolBinding::SecondTuple, false),
     ] {
         let properties = FunctionProperties {
-            keeps_argument_guards: true,
+            keeps_argument_guards,
             binds_symbols: Some(binding),
             ..FunctionProperties::default()
         };

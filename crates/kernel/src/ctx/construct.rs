@@ -3,9 +3,10 @@ use crate::handles::Handles;
 use crate::node::Node;
 use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
-    BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Definedness, Error,
-    ErrorKind, Expr, FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties,
-    GuardRewriteHead, Identity, NodeKind, NodeView, PropertyValue, RuleOutcome, StandardDomain,
+    ArgumentScope, BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx,
+    Definedness, Error, ErrorKind, Expr, FactBits, Facts, FunctionDescriptor, FunctionId,
+    FunctionProperties, GuardRewriteHead, Identity, NodeKind, NodeView, PropertyValue, RuleOutcome,
+    StandardDomain, SymbolScope,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -387,6 +388,12 @@ impl<'w> Ctx<'w> {
             }
             return Ok(kept);
         }
+        let binds = properties.binds_symbols.is_some()
+            || function == BuiltinFunction::ForAll.id()
+            || function == BuiltinFunction::Exists.id();
+        if binds && let Some(scope) = self.symbol_scope(function, arguments)? {
+            return self.gather_bound(arguments, scope, properties.holds_arguments, guards);
+        }
         if properties.holds_arguments {
             let mut held = Handles::with_capacity(arguments.len());
             for &argument in arguments {
@@ -444,6 +451,68 @@ impl<'w> Ctx<'w> {
             *run = None;
         }
         Ok(flat)
+    }
+
+    /// The arguments of a call that binds symbols. A condition on a bound
+    /// symbol stays on its argument: outside it would be about another
+    /// symbol of that name. The other conditions go to `guards`.
+    #[cold]
+    #[inline(never)]
+    fn gather_bound(
+        &self,
+        arguments: &[Expr],
+        scope: SymbolScope<'_>,
+        held: bool,
+        guards: &mut Handles,
+    ) -> Result<Handles, Error> {
+        let mut kept = Handles::with_capacity(arguments.len());
+        for (index, &argument) in arguments.iter().enumerate() {
+            let mut value = argument;
+            let mut inside = Vec::new();
+            loop {
+                let record = self.record_of(value)?;
+                match &record.node {
+                    Node::Guarded {
+                        value: inner,
+                        conditions,
+                    } => {
+                        for &condition in conditions.iter() {
+                            if scope.argument(index) != ArgumentScope::Outside
+                                && self.mentions_bound(condition, scope)?
+                            {
+                                inside.push(condition);
+                            } else {
+                                guards.push(condition);
+                            }
+                        }
+                        value = *inner;
+                    }
+                    Node::Call { arguments, .. }
+                        if !held
+                            && record.facts.bits.contains(FactBits::PRESENTATION)
+                            && !arguments.is_empty() =>
+                    {
+                        value = arguments[0];
+                    }
+                    _ => break,
+                }
+            }
+            kept.push(if inside.is_empty() {
+                value
+            } else {
+                self.guarded(value, &inside)?
+            });
+        }
+        Ok(kept)
+    }
+
+    fn mentions_bound(&self, e: Expr, scope: SymbolScope<'_>) -> Result<bool, Error> {
+        for &symbol in scope.bound() {
+            if self.has_free_symbol(e, symbol)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Sorts commuting arguments by [`compare`](Self::compare), in place.
