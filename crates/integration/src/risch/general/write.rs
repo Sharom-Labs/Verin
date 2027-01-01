@@ -81,10 +81,15 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
     /// The expression and what it needs of the letters, for an integrand
     /// `f`. Where a denominator of `f` vanishes as a whole, there is nothing
     /// to integrate, so that is no condition.
-    pub(super) fn integral(self, answer: &Answer, f: &F) -> Outcome<Integral> {
+    pub(super) fn integral(
+        self,
+        answer: &Answer,
+        f: &F,
+        tower: &Tower<'_, K<'_, '_>>,
+    ) -> Outcome<Integral> {
         let value = self.answer(answer)?;
         let conditions = if self.letters.any() {
-            self.conditions(answer, f)?
+            self.conditions(answer, f, tower)?
         } else {
             Vec::new()
         };
@@ -97,19 +102,34 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
 
     /// The answer is an identity of rational functions in the letters, the
     /// variable, and the generators. It survives every value of the letters
-    /// at which no denominator becomes the zero polynomial.
-    fn conditions(&self, answer: &Answer, f: &F) -> Outcome<Vec<Multi>> {
+    /// at which no denominator becomes the zero polynomial, or vanishes
+    /// because the generators are no longer independent.
+    fn conditions(
+        &self,
+        answer: &Answer,
+        f: &F,
+        tower: &Tower<'_, K<'_, '_>>,
+    ) -> Outcome<Vec<Multi>> {
         let k = self.k;
         let mut denominators = vec![answer.exact.denominator.clone()];
         for (_, c) in &answer.tangents {
             denominators.push(c.denominator.clone());
         }
-        for (_, term) in &answer.logarithms {
+        for (axis, term) in &answer.logarithms {
             for c in term.q.coefficients() {
                 denominators.push(c.denominator.clone());
             }
             for c in term.s.coefficients().iter().flat_map(|c| c.coefficients()) {
                 denominators.push(c.denominator.clone());
+            }
+            // The argument of a single logarithm must not vanish either.
+            if term.q.degree_or_zero() == 1 {
+                let mut argument = k.zero();
+                for c in term.s.coefficients().iter().rev() {
+                    let c = c.coefficient(k, 0);
+                    argument = k.add(&k.multiply(&argument, &k.parameter(*axis)?)?, &c)?;
+                }
+                denominators.push(argument.numerator);
             }
         }
         for term in &answer.functions {
@@ -118,6 +138,17 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
             }
             for divisor in term.divisors(k)? {
                 denominators.push(divisor.numerator.clone());
+            }
+        }
+        if tower
+            .generators
+            .iter()
+            .any(|g| self.letters.mentions_letter(std::slice::from_ref(&g.rate)))
+        {
+            for denominator in &denominators {
+                if !self.stays_nonzero(denominator, f, tower)? {
+                    return Err(Stop::Unsupported);
+                }
             }
         }
         let undefined = self.letters.zeros(k, &f.denominator)?;
@@ -138,6 +169,40 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
             }
         }
         Ok(conditions)
+    }
+
+    /// At special values of the letters a generator can become algebraic,
+    /// such as `exp(a x)` at `a = 0`, and a polynomial in it can vanish
+    /// though its coefficients don't. That does no harm if each factor with
+    /// a generator is an exponential, or divides the denominator of `f`:
+    /// then `f` is undefined there too.
+    fn stays_nonzero(
+        &self,
+        denominator: &Multi,
+        f: &F,
+        tower: &Tower<'_, K<'_, '_>>,
+    ) -> Outcome<bool> {
+        let run = self.k.ctx.run();
+        let factorization = denominator.factor(run).map_err(crate::polynomial_error)?;
+        for (factor, _) in &factorization.factors {
+            let used: Vec<usize> = (1..tower.generators.len())
+                .filter(|&axis| factor.terms().iter().any(|(m, _)| m.exponents()[axis] > 0))
+                .collect();
+            let exponential = matches!(used.as_slice(), &[axis]
+                if factor.terms().len() == 1
+                    && tower.generators[axis].kind == Kind::Exponential);
+            if used.is_empty() || exponential {
+                continue;
+            }
+            let shared = factor
+                .gcd(&f.denominator, run)
+                .map_err(crate::polynomial_error)?
+                .0;
+            if shared.total_degree() == Some(0) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn answer(&self, answer: &Answer) -> Outcome<Expr> {

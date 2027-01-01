@@ -305,7 +305,13 @@ fn letters_give_conditions_on_an_answer() {
 fn letters_with_other_functions() {
     with_plain_ctx(|ctx| {
         declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
-        for (input, conditions) in [("exp(-a*x^2)", 1), ("1/(log(x)+a)", 0)] {
+        // Ei(a*x) is undefined at a = 0, where exp(a*x)/x is 1/x.
+        for (input, conditions) in [
+            ("exp(-a*x^2)", 1),
+            ("1/(log(x)+a)", 0),
+            ("exp(a*x)/x", 1),
+            ("cos(a*x)/x", 1),
+        ] {
             let answer = over_tower(ctx, input)?;
             let TowerIntegral::NotElementary {
                 other: Some((value, nonzero)),
@@ -317,6 +323,20 @@ fn letters_with_other_functions() {
             assert_eq!(nonzero.len(), conditions, "{input}");
             check_derivative(ctx, input, value, &[("a", "3/2")])?;
         }
+        Ok(())
+    });
+}
+
+/// At `a = 0` the integrand is 0, but `exp(a*x) - 1` vanishes, and the monic
+/// argument of the logarithm is `exp(x^2) + 1/(exp(a*x) - 1)`.
+#[test]
+#[ignore = "slow: letters in the coefficients"]
+fn no_answer_loses_a_value_where_a_generator_is_constant() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let input = "((a+2*x)*exp(a*x)-2*x)*exp(x^2)/((exp(a*x)-1)*exp(x^2)+1)";
+        let answer = over_tower(ctx, input)?;
+        assert!(matches!(answer, TowerIntegral::Undecided), "{answer:?}");
         Ok(())
     });
 }

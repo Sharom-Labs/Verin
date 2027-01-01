@@ -258,9 +258,18 @@ impl Term {
     }
 
     /// Elements whose being nonzero the term needs at special values of the
-    /// letters, besides its denominators.
+    /// letters, besides its denominators. `Ei` and `Ci` have a pole at 0:
+    /// `Ei(a x)` says nothing of `exp(a x)/x` at `a = 0`.
     pub(super) fn divisors(&self, k: &K<'_, '_>) -> Result<Vec<F>, Error> {
         Ok(match self {
+            Self::ExponentialIntegral { argument, .. }
+            | Self::Circular {
+                kind: Circular::Integral { argument },
+                ..
+            } => vec![argument.clone()],
+            Self::ConjugateIntegrals { minimal, phase, .. } => {
+                vec![evaluate(k, minimal, phase)?]
+            }
             Self::ErrorFunction { square, .. } => vec![square.clone()],
             Self::Dilogarithms { pole, factors, .. } => factors
                 .iter()

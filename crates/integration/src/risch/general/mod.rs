@@ -180,7 +180,7 @@ fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
     let reason = match reduce::integrate(tower, f, Allowed::Elementary) {
         Ok(answer) => {
             let writer = write::Writer::new(b, &k, &letters, &plan, reading.symbols)?;
-            return Ok(Found::Elementary(writer.integral(&answer, &reading.value)?));
+            return Ok(Found::Elementary(writer.integral(&answer, f, tower)?));
         }
         Err(Stop::NotElementary(reason)) => reason,
         Err(other) => return Err(other),
@@ -212,7 +212,7 @@ fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
         Err(other) => return Err(other),
     };
     let writer = write::Writer::new(b, &k, &letters, &plan, reading.symbols)?;
-    match writer.integral(&answer, &reading.value) {
+    match writer.integral(&answer, f, tower) {
         Ok(integral) => Ok(Found::Other(reason, Some(integral))),
         Err(Stop::Unsupported) => Ok(Found::Other(reason, None)),
         Err(other) => Err(other),

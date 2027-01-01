@@ -64,7 +64,7 @@ impl Letters {
     }
 
     /// Whether the components of an element mention a letter.
-    fn mentions_letter(&self, components: &[F]) -> bool {
+    pub(super) fn mentions_letter(&self, components: &[F]) -> bool {
         components.iter().any(|f| {
             [&f.numerator, &f.denominator].into_iter().any(|poly| {
                 poly.terms()
