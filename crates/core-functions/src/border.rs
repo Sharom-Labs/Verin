@@ -17,11 +17,13 @@
 //!
 //! What the types can't exclude: [`Input::redescribe`] replaces the
 //! recorded domain by an equal one that the caller vouches for (the
-//! generators of a fraction plus the polynomials that must not vanish). Each
-//! use gives its reason; searching for the name lists everything that has
-//! to be believed here. An operation registered without [`keeping`] is not
-//! covered, and neither is an answer that can't carry a condition (an
-//! integer, a truth value): see `docs/design/keeping-conditions.md`.
+//! generators of a fraction plus the polynomials that must not vanish), and
+//! [`Input::attach_showing`] believes that a result shows what it is said to
+//! show. Each use gives its reason; searching for the names, and for
+//! [`Input::bind`], lists everything that has to be believed here. An
+//! operation registered without [`keeping`] is not covered, and neither is an
+//! answer that can't carry a condition (an integer, a truth value): see
+//! `docs/design/keeping-conditions.md`.
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdSet, NodeView, Value};
 
@@ -45,6 +47,10 @@ pub struct Input<'a> {
     parts: Vec<Expr>,
     /// What must hold besides.
     conditions: Vec<Expr>,
+    /// Symbols that the operation binds.
+    bound: Vec<Expr>,
+    /// Values that must be defined unless the condition beside them holds.
+    unless: Vec<(Vec<Expr>, Expr)>,
 }
 
 /// A result that carries the conditions of the arguments it came from.
@@ -133,6 +139,8 @@ impl<'a> Input<'a> {
             opened: vec![false; arguments.len()],
             parts: Vec::new(),
             conditions: Vec::new(),
+            bound: Vec::new(),
+            unless: Vec::new(),
         }
     }
 
@@ -215,6 +223,39 @@ impl<'a> Input<'a> {
         self.conditions.extend(conditions);
     }
 
+    /// Names symbols that the operation binds, as the variable of a limit or
+    /// the index of a sum. A condition that mentions one says nothing about
+    /// the result and isn't attached: the method has to answer for it. The
+    /// conditions on the other symbols hold or fail for all values of these.
+    pub fn bind(&mut self, symbols: &[Expr]) {
+        self.bound.extend_from_slice(symbols);
+    }
+
+    /// The argument at `index` is evaluated only where `unless` is false, as
+    /// the terms of a sum over a range that may be empty: each of its
+    /// conditions `c` becomes `unless ∨ c`. To be called instead of
+    /// [`open`](Self::open).
+    pub fn needed_unless(
+        &mut self,
+        ctx: &Ctx<'_>,
+        index: usize,
+        unless: Expr,
+    ) -> Result<(), Error> {
+        let Some(argument) = self.arguments.get(index) else {
+            return Ok(());
+        };
+        if std::mem::replace(&mut self.opened[index], true) {
+            return Ok(());
+        }
+        let mut values = Vec::new();
+        expressions(argument, &mut values);
+        for value in &mut values {
+            *value = ctx.force_bounded(*value)?;
+        }
+        self.unless.push((values, unless));
+        Ok(())
+    }
+
     /// Every condition of the arguments that `shown` doesn't say itself;
     /// with nothing shown, all of them. For a method that must split cases
     /// or publish a partial answer before the result is known.
@@ -222,7 +263,11 @@ impl<'a> Input<'a> {
         self.open_rest(ctx)?;
         let source = entries(ctx, &self.parts)?;
         let mut conditions = self.conditions.clone();
-        if source.parts.is_empty() && source.conditions.is_empty() && conditions.is_empty() {
+        if source.parts.is_empty()
+            && source.conditions.is_empty()
+            && conditions.is_empty()
+            && self.unless.is_empty()
+        {
             return Ok(conditions);
         }
         conditions.extend(source.conditions);
@@ -231,13 +276,57 @@ impl<'a> Input<'a> {
             conditions.extend(generator_guards(ctx, &source.parts, &shown.parts)?);
         }
         conditions.retain(|condition| !shown.conditions.contains(condition));
-        Ok(conditions)
+        for (values, unless) in &self.unless {
+            let needed = entries(ctx, values)?;
+            let mut missing = needed.conditions;
+            if !needed.parts.is_empty() {
+                missing.extend(generator_guards(ctx, &needed.parts, &shown.parts)?);
+            }
+            for condition in missing {
+                // Before the disjunction: `unless` may be about the range.
+                if !shown.conditions.contains(&condition) && !self.is_bound(ctx, condition)? {
+                    conditions
+                        .push(ctx.construct_builtin(BuiltinFunction::Or, &[*unless, condition])?);
+                }
+            }
+        }
+        let mut kept = Vec::with_capacity(conditions.len());
+        for condition in conditions {
+            if !self.is_bound(ctx, condition)? {
+                kept.push(condition);
+            }
+        }
+        Ok(kept)
+    }
+
+    fn is_bound(&self, ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+        for &symbol in &self.bound {
+            if ctx.has_free_symbol(condition, symbol)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The result `value`, defined only where all arguments are and the
     /// required conditions hold.
     pub fn attach(mut self, ctx: &Ctx<'_>, value: Expr) -> Result<Answer, Error> {
-        let value = self.with_conditions(ctx, value)?;
+        let value = self.with_conditions(ctx, value, &[value])?;
+        Ok(Answer(Value::Expr(value)))
+    }
+
+    /// As [`attach`](Self::attach), for a result whose head isn't read: the
+    /// caller vouches that `value` is undefined wherever one of `shown` is.
+    /// An unevaluated limit shows its expression so. `reason` says why.
+    pub fn attach_showing(
+        mut self,
+        ctx: &Ctx<'_>,
+        value: Expr,
+        shown: &[Expr],
+        reason: &'static str,
+    ) -> Result<Answer, Error> {
+        debug_assert!(!reason.is_empty(), "say why the result shows this");
+        let value = self.with_conditions(ctx, value, shown)?;
         Ok(Answer(Value::Expr(value)))
     }
 
@@ -246,13 +335,18 @@ impl<'a> Input<'a> {
     pub fn attach_all(mut self, ctx: &Ctx<'_>, values: &[Expr]) -> Result<Answer, Error> {
         let mut items = Vec::with_capacity(values.len());
         for &value in values {
-            items.push(Value::Expr(self.with_conditions(ctx, value)?));
+            items.push(Value::Expr(self.with_conditions(ctx, value, &[value])?));
         }
         Ok(Answer(Value::List(items)))
     }
 
-    fn with_conditions(&mut self, ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
-        let conditions = self.conditions_beyond(ctx, &[value])?;
+    fn with_conditions(
+        &mut self,
+        ctx: &Ctx<'_>,
+        value: Expr,
+        shown: &[Expr],
+    ) -> Result<Expr, Error> {
+        let conditions = self.conditions_beyond(ctx, shown)?;
         if conditions.is_empty() {
             return Ok(value);
         }
@@ -269,7 +363,7 @@ impl<'a> Input<'a> {
             let mut found = Vec::new();
             expressions(&self.arguments[index], &mut found);
             for e in found {
-                let (value, conditions) = split(ctx, ctx.force(e)?)?;
+                let (value, conditions) = split(ctx, ctx.force_bounded(e)?)?;
                 self.parts.push(value);
                 self.conditions.extend_from_slice(&conditions);
             }
@@ -336,6 +430,10 @@ fn entries(ctx: &Ctx<'_>, values: &[Expr]) -> Result<Entries, Error> {
                 found.conditions.extend_from_slice(conditions);
                 pending.push(value);
             }
+            // A constant such as `∞` or `ℕ`, which a range or a limit names:
+            // arithmetic with it may be undefined, but it is not. A user's
+            // function without arguments is no `Call`.
+            NodeView::Call { arguments: [], .. } => {}
             _ => found.parts.push(e),
         }
     }

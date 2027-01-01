@@ -57,7 +57,7 @@ pub use table::{TableParts, table_parts};
 pub use variable::sequence_spelling;
 pub use variable::{PatternVariableOptions, pattern_variable, pattern_variables};
 #[doc(hidden)]
-pub use verin_core_functions::condition_is_total;
+pub use verin_core_functions::{border, condition_is_total};
 
 /// The operations this crate implements, for registries built in tests.
 pub const OPERATION_NAMES: &[&str] = operations::NAMES;

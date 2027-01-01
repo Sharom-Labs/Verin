@@ -375,3 +375,30 @@ fn continuing_simplify_uses_the_already_justified_form() {
         Ok(())
     });
 }
+
+/// A sum over an infinite range states only the conditions that it needs,
+/// not that `∞` or `ℕ` exists.
+#[test]
+fn an_infinite_sum_states_no_condition_on_its_range() {
+    with_ctx(|ctx| {
+        let sum = |term: &str, over: &str| -> Result<String, Error> {
+            let arguments = [term, "k", over].map(|e| ctx.parse(e, Default::default()));
+            let arguments = arguments
+                .into_iter()
+                .map(|e| e.map(Value::Expr))
+                .collect::<Result<Vec<_>, _>>()?;
+            match ctx.call_named("sum", &arguments)? {
+                Value::Expr(sum) => ctx.to_text(ctx.force(sum)?, Default::default()),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(sum("1/(k*(k + 1))", "(1, infinity)")?, "1");
+        assert_eq!(sum("x^k/factorial(k)", "(0, infinity)")?, "exp(x)");
+        assert_eq!(sum("(1/2)^k", "Naturals")?, "2");
+        assert_eq!(
+            sum("x^k", "(1, infinity)")?,
+            "x/(-x + 1)  (|x| < 1, -x + 1 ≠ 0)"
+        );
+        Ok(())
+    });
+}
