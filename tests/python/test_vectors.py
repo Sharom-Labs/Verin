@@ -74,7 +74,7 @@ def test_invalid_vector_and_point_operations_do_not_fall_back_to_scalar_algebra(
 
 
 def test_vector_symbol_components_are_derived_and_follow_substitution():
-    from verin import Expression, Reals
+    from verin import Expression, Rational, Reals
 
     u = Symbol("domain_vector_u", domain=Reals**3)
     assert type(u) is Symbol
@@ -82,6 +82,9 @@ def test_vector_symbol_components_are_derived_and_follow_substitution():
     assert u.components()[1] == u[1]
     assert Expression.parse(str(u[1])) == u[1]
     assert str(u[1]) == "domain_vector_u[1]"
+    root = u[1] ** Rational(1, 2)
+    assert str(root) == "√domain_vector_u[1]"
+    assert Expression.parse(str(root)) == root
     assert u[1].substitute({u: Vector(2, 5, 9)}) == Integer(5)
     assert u.dot(Vector(1, 0, 0)) == u[0]
 
