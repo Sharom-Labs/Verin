@@ -1,11 +1,9 @@
 //! One root, `yⁿ = f(x)`: the curve's integral basis is known.
 
-use verin_arithmetic::Rational;
-
 use super::{BasisInMonomials, Model, Preparation, coordinate};
 use crate::derivation::OrdinaryDerivation;
 use crate::error::{Error, Result};
-use crate::field::{Field, RationalField};
+use crate::field::Field;
 use crate::fraction::Fraction;
 use crate::function_field::{Element, FunctionField};
 use crate::outcome::IncompleteReason;
@@ -13,19 +11,19 @@ use crate::polynomial::{self, Polynomial};
 use crate::superelliptic::{Superelliptic, greatest_common_divisor};
 
 /// The equation and the coefficients of the `zʲ`, in one coordinate.
-struct Differential {
-    curve: Superelliptic<Rational>,
-    coefficients: Vec<Fraction<Rational>>,
+struct Differential<E> {
+    curve: Superelliptic<E>,
+    coefficients: Vec<Fraction<E>>,
 }
 
 /// `Σ integrand[j] yʲ dx`, not zero, where `integrand[0]` is: that is the
 /// trace.
-pub(super) fn prepare<'r>(
-    k: RationalField<'r>,
+pub(super) fn prepare<K: Field>(
+    k: &K,
     degree: usize,
-    f: &Fraction<Rational>,
-    integrand: &[Fraction<Rational>],
-) -> Result<Preparation<'r>> {
+    f: &Fraction<K::Element>,
+    integrand: &[Fraction<K::Element>],
+) -> Result<Preparation<K>> {
     // Only powers of w = y^step occur, and w^(degree/step) = f.
     let step = integrand
         .iter()
@@ -36,21 +34,21 @@ pub(super) fn prepare<'r>(
     // With f = P/Q: (Q w)ⁿ = P Q^(n−1) = c Π gᵢ^i, and z = Q w / s with
     // s = Π gᵢ^⌊i/n⌋ leaves the exponents i mod n.
     let (top, bottom) = (f.numerator(), f.denominator());
-    let radicand = polynomial::multiply(&k, top, &polynomial::power(&k, bottom, n - 1)?)?;
-    let mut extracted = Polynomial::one(&k);
-    let mut by_exponent = vec![Polynomial::one(&k); n];
-    for (index, g) in polynomial::square_free(&k, &radicand)?.iter().enumerate() {
+    let radicand = polynomial::multiply(k, top, &polynomial::power(k, bottom, n - 1)?)?;
+    let mut extracted = Polynomial::one(k);
+    let mut by_exponent = vec![Polynomial::one(k); n];
+    for (index, g) in polynomial::square_free(k, &radicand)?.iter().enumerate() {
         let multiplicity = index + 1;
-        let outside = polynomial::power(&k, g, multiplicity / n)?;
-        extracted = polynomial::multiply(&k, &extracted, &outside)?;
+        let outside = polynomial::power(k, g, multiplicity / n)?;
+        extracted = polynomial::multiply(k, &extracted, &outside)?;
         let exponent = multiplicity % n;
         if exponent != 0 {
-            by_exponent[exponent] = polynomial::multiply(&k, &by_exponent[exponent], g)?;
+            by_exponent[exponent] = polynomial::multiply(k, &by_exponent[exponent], g)?;
         }
     }
     let curve = Superelliptic {
         degree: n,
-        constant: radicand.leading_coefficient(&k),
+        constant: radicand.leading_coefficient(k),
         factors: nonconstant(by_exponent),
     };
     let common = curve.common_exponent();
@@ -60,27 +58,27 @@ pub(super) fn prepare<'r>(
         ));
     }
     // w = (s/Q) z.
-    let from_z = Fraction::new(&k, extracted, bottom.clone())?;
-    let mut coefficients = vec![Fraction::zero(&k); n];
+    let from_z = Fraction::new(k, extracted, bottom.clone())?;
+    let mut coefficients = vec![Fraction::zero(k); n];
     for (j, slot) in coefficients.iter_mut().enumerate().skip(1) {
         if let Some(c) = integrand.get(step * j) {
-            *slot = c.multiply(&from_z.power(j, &k)?, &k)?;
+            *slot = c.multiply(&from_z.power(j, k)?, k)?;
         }
     }
-    let to_z = from_z.inverse(&k)?;
+    let to_z = from_z.inverse(k)?;
     let original = Differential {
         curve,
         coefficients,
     };
     if original.curve.radicand_degree() % n == 0 {
-        let (field, derivatives) = original.curve.function_field(&k, &OrdinaryDerivation)?;
-        let element = original.element(&k, &field)?;
+        let (field, derivatives) = original.curve.function_field(k, &OrdinaryDerivation)?;
+        let element = original.element(k, &field)?;
         // dx has a double pole at each unramified place at infinity.
         if field
             .degree_at_infinity(&element)
             .is_none_or(|order| order <= -2)
         {
-            let basis = basis_in_powers(&k, &original.curve, &to_z, None)?;
+            let basis = basis_in_powers(k, &original.curve, &to_z, None)?;
             return Ok(Preparation::Ready(Box::new(Model {
                 field,
                 derivatives,
@@ -90,17 +88,17 @@ pub(super) fn prepare<'r>(
             })));
         }
     }
-    let center = original.regular_point(&k)?;
-    let moved = original.moved(&k, &center)?;
-    let (field, derivatives) = moved.curve.function_field(&k, &OrdinaryDerivation)?;
-    let element = moved.element(&k, &field)?;
+    let center = original.regular_point(k)?;
+    let moved = original.moved(k, &center)?;
+    let (field, derivatives) = moved.curve.function_field(k, &OrdinaryDerivation)?;
+    let element = moved.element(k, &field)?;
     if field
         .degree_at_infinity(&element)
         .is_some_and(|order| order > -2)
     {
         return Err(Error::Internal("a regular point became a pole"));
     }
-    let basis = basis_in_powers(&k, &moved.curve, &to_z, Some((&center, original.twist())))?;
+    let basis = basis_in_powers(k, &moved.curve, &to_z, Some((&center, original.twist())))?;
     Ok(Preparation::Ready(Box::new(Model {
         field,
         derivatives,
@@ -111,7 +109,7 @@ pub(super) fn prepare<'r>(
 }
 
 /// `bⱼ = basis[j] · y^(step · j)`.
-fn in_monomials(basis: Vec<Fraction<Rational>>, step: usize, degree: usize) -> BasisInMonomials {
+fn in_monomials<E>(basis: Vec<Fraction<E>>, step: usize, degree: usize) -> BasisInMonomials<E> {
     BasisInMonomials {
         entries: basis
             .into_iter()
@@ -122,7 +120,9 @@ fn in_monomials(basis: Vec<Fraction<Rational>>, step: usize, degree: usize) -> B
     }
 }
 
-fn nonconstant(by_exponent: Vec<Polynomial<Rational>>) -> Vec<(usize, Polynomial<Rational>)> {
+fn nonconstant<E: Clone + PartialEq + std::fmt::Debug>(
+    by_exponent: Vec<Polynomial<E>>,
+) -> Vec<(usize, Polynomial<E>)> {
     by_exponent
         .into_iter()
         .enumerate()
@@ -130,7 +130,7 @@ fn nonconstant(by_exponent: Vec<Polynomial<Rational>>) -> Vec<(usize, Polynomial
         .collect()
 }
 
-impl Differential {
+impl<E: Clone + PartialEq + std::fmt::Debug> Differential<E> {
     /// `e` with `z t^e` integral and infinity unramified: `⌈deg f / n⌉`.
     fn twist(&self) -> usize {
         self.curve.radicand_degree().div_ceil(self.curve.degree)
@@ -138,11 +138,11 @@ impl Differential {
 
     /// The differential's coordinates in the integral basis:
     /// `zʲ = bⱼ Π g_r^⌊r j/n⌋`.
-    fn element<'r>(
+    fn element<K: Field<Element = E>>(
         &self,
-        k: &RationalField<'r>,
-        field: &FunctionField<RationalField<'r>>,
-    ) -> Result<Element<Rational>> {
+        k: &K,
+        field: &FunctionField<K>,
+    ) -> Result<Element<E>> {
         let mut sum = field.element(field.zero_coordinates(), Polynomial::one(k))?;
         for (j, c) in self.coefficients.iter().enumerate() {
             if c.is_zero() {
@@ -158,14 +158,14 @@ impl Differential {
 
     /// The first of 0, 1, −1, 2, … that is neither a branch point nor a pole
     /// of a coefficient. There are finitely many of those.
-    fn regular_point(&self, k: &RationalField<'_>) -> Result<Rational> {
+    fn regular_point<K: Field<Element = E>>(&self, k: &K) -> Result<E> {
         let mut candidate = 0;
         loop {
             k.run().check()?;
             let point = k.integer(candidate)?;
             let mut regular = true;
             for (_, g) in &self.curve.factors {
-                regular &= !polynomial::evaluate(k, g, &point)?.is_zero();
+                regular &= !k.is_zero(&polynomial::evaluate(k, g, &point)?);
             }
             for c in &self.coefficients {
                 regular &= coordinate::is_regular_at(k, c, &point)?;
@@ -180,7 +180,7 @@ impl Differential {
     /// The same differential for `t = 1/(x − a)` and the new root `z t^e`:
     /// `g(a + 1/t) = t^(−deg g) ĝ(t)` with `deg ĝ = deg g`, as `g(a) ≠ 0`,
     /// so the new radicand is `c Π ĝ_r^r · t^(n e − deg f)`, of degree `n e`.
-    fn moved(&self, k: &RationalField<'_>, a: &Rational) -> Result<Differential> {
+    fn moved<K: Field<Element = E>>(&self, k: &K, a: &E) -> Result<Differential<E>> {
         let n = self.curve.degree;
         let mut constant = self.curve.constant.clone();
         let mut by_exponent = vec![Polynomial::one(k); n];
@@ -195,7 +195,7 @@ impl Differential {
         // Below n, and ĝ(0) is the leading coefficient 1 of g: no factor t
         // yet.
         let exponent = n * twist - self.curve.radicand_degree();
-        let t = Polynomial::monomial(k, Rational::ONE, 1);
+        let t = Polynomial::monomial(k, k.one(), 1);
         if exponent != 0 {
             by_exponent[exponent] = polynomial::multiply(k, &by_exponent[exponent], &t)?;
         }
@@ -238,14 +238,14 @@ fn cleared<K: Field>(
 
 /// The factors of the basis in the powers of the root:
 /// `bⱼ = (z t^e)ʲ / Π ĝ_r^⌊r j/n⌋` with `z = to_z · w`.
-fn basis_in_powers(
-    k: &RationalField<'_>,
-    curve: &Superelliptic<Rational>,
-    to_z: &Fraction<Rational>,
-    center: Option<(&Rational, usize)>,
-) -> Result<Vec<Fraction<Rational>>> {
+fn basis_in_powers<K: Field>(
+    k: &K,
+    curve: &Superelliptic<K::Element>,
+    to_z: &Fraction<K::Element>,
+    center: Option<(&K::Element, usize)>,
+) -> Result<Vec<Fraction<K::Element>>> {
     let point = center.map(|(a, _)| a);
-    let twist = Polynomial::monomial(k, Rational::ONE, center.map_or(0, |(_, e)| e));
+    let twist = Polynomial::monomial(k, k.one(), center.map_or(0, |(_, e)| e));
     let root = to_z.multiply(&coordinate::in_original(k, &twist, point)?, k)?;
     let mut basis = Vec::with_capacity(curve.degree);
     for j in 0..curve.degree {

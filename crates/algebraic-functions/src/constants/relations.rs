@@ -4,18 +4,14 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
 use crate::error::{Error, Result};
-
-/// `vectors[i] = Σ multiplicities[i][j] · basis[j]`, the `basis` linearly
-/// independent over ℚ.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IntegerRelations {
-    pub basis: Vec<Vec<Rational>>,
-    pub multiplicities: Vec<Vec<Integer>>,
-}
+use crate::field::IntegerRelations;
 
 /// For vectors of one length. The basis comes from the echelon form of the
 /// vectors scaled to integers, changed so that the multiplicities are small.
-pub fn integer_relations(vectors: &[Vec<Rational>], run: &Run) -> Result<IntegerRelations> {
+pub fn integer_relations(
+    vectors: &[Vec<Rational>],
+    run: &Run,
+) -> Result<IntegerRelations<Rational>> {
     let length = vectors.first().map_or(0, Vec::len);
     if vectors.iter().any(|v| v.len() != length) {
         return Err(Error::InvalidInput("vectors have different lengths"));

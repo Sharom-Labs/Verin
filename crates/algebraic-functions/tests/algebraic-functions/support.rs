@@ -89,10 +89,13 @@ pub fn two_roots(
 }
 
 /// Integrates with the default limits, and checks an elementary answer.
-pub fn integral<'r>(k: RationalField<'r>, integrand: &AlgebraicIntegrand) -> Integral<'r> {
-    let found = integrate(k, integrand, &Limits::default()).unwrap();
+pub fn integral<'r>(
+    k: RationalField<'r>,
+    integrand: &AlgebraicIntegrand,
+) -> Integral<RationalField<'r>> {
+    let found = integrate(&k, integrand, &Limits::default()).unwrap();
     if let Integral::Elementary(answer) = &found {
-        assert!(verify(k, integrand, answer).unwrap());
+        assert!(verify(&k, integrand, answer).unwrap());
     }
     found
 }

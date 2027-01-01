@@ -6,14 +6,19 @@
 //! of principal powers. Roots of different radicands stay different
 //! functions, whatever relations they have: nothing is split or merged, so
 //! the reading needs no condition.
+//!
+//! Parts free of the variable that are not arithmetic of numbers are letters:
+//! symbols, `√2`, `π`, `sin(a)`. An identity between independent letters holds
+//! for any values of them, so this is right for integrals. A proof that there
+//! is none needs letters that are independent, which only symbols are.
 
 use verin_algebraic_functions::{
-    Algebra, AlgebraicIntegrand, Extension, Fraction, MonomialCoordinates, Polynomial,
-    RationalField,
+    Algebra, AlgebraicIntegrand, Extension, Field, Fraction, MonomialCoordinates, Polynomial,
 };
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, IdMap, IdSet, NodeView, Rational};
 
 use super::checked;
+use super::constants::Constants;
 use crate::dependence::Dependence;
 
 /// Larger exponents are left alone: they would be expanded.
@@ -24,65 +29,78 @@ pub(super) struct Root {
     pub(super) index: usize,
 }
 
-pub(super) struct Reading {
+/// The functions and constants that occur in an expression.
+pub(super) struct Survey {
     /// In an order in which each radicand has only earlier roots.
     pub(super) roots: Vec<Root>,
-    pub(super) integrand: AlgebraicIntegrand,
+    /// The letters, in canonical order.
+    pub(super) letters: Vec<Expr>,
 }
 
-pub(super) enum Outcome {
-    Read(Reading),
-    /// The functions have this degree over ℚ(x), above the limit.
-    TooLarge(usize),
-    NotAlgebraic,
+impl Survey {
+    /// The degree of the functions over the rational functions.
+    pub(super) fn degree(&self) -> usize {
+        self.roots
+            .iter()
+            .fold(1_usize, |degree, root| degree.saturating_mul(root.index))
+    }
+
+    /// Whether the letters are all symbols.
+    pub(super) fn has_independent_letters(&self, ctx: &Ctx<'_>) -> Result<bool, Error> {
+        for &letter in &self.letters {
+            if !matches!(ctx.view(letter)?, NodeView::Symbol(_)) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
 }
 
-pub(super) fn read(
-    ctx: &Ctx<'_>,
-    k: &RationalField<'_>,
-    variable: Expr,
-    e: Expr,
-    largest_degree: usize,
-) -> Result<Outcome, Error> {
+/// `None` when `e` is not an algebraic function of the variable.
+pub(super) fn survey(ctx: &Ctx<'_>, variable: Expr, e: Expr) -> Result<Option<Survey>, Error> {
     let mut collector = Collector {
         ctx,
         dependence: Dependence::new(variable),
         seen: IdSet::default(),
         roots: Vec::new(),
+        letters: Vec::new(),
     };
     if !collector.collect(e)? {
-        return Ok(Outcome::NotAlgebraic);
+        return Ok(None);
     }
-    let roots = collector.roots;
-    let degree = roots
-        .iter()
-        .fold(1_usize, |degree, root| degree.saturating_mul(root.index));
-    if degree > largest_degree {
-        return Ok(Outcome::TooLarge(degree));
-    }
-    let mut extensions = Vec::with_capacity(roots.len());
-    for (position, root) in roots.iter().enumerate() {
+    let mut letters = collector.letters;
+    letters.sort_by(|a, b| ctx.compare(*a, *b));
+    Ok(Some(Survey {
+        roots: collector.roots,
+        letters,
+    }))
+}
+
+/// `None` when a part divides by zero or by a zero divisor.
+pub(super) fn read<K: Constants>(
+    ctx: &Ctx<'_>,
+    k: &K,
+    variable: Expr,
+    survey: &Survey,
+    e: Expr,
+) -> Result<Option<AlgebraicIntegrand<K::Element>>, Error> {
+    let mut extensions = Vec::with_capacity(survey.roots.len());
+    for (position, root) in survey.roots.iter().enumerate() {
         let algebra = checked(Algebra::new(k, &extensions))?;
-        let reader = Reader::new(ctx, k, variable, &roots[..position], &algebra);
+        let reader = Reader::new(ctx, k, variable, survey, position, &algebra);
         let Some(radicand) = reader.read(root.base)? else {
-            return Ok(Outcome::NotAlgebraic);
+            return Ok(None);
         };
         if checked(algebra.inverse(k, &radicand))?.is_none() {
-            return Ok(Outcome::NotAlgebraic);
+            return Ok(None);
         }
         extensions.push(Extension::root(k, root.index, radicand));
     }
     let algebra = checked(Algebra::new(k, &extensions))?;
-    let reader = Reader::new(ctx, k, variable, &roots, &algebra);
-    let Some(coefficients) = reader.read(e)? else {
-        return Ok(Outcome::NotAlgebraic);
-    };
-    Ok(Outcome::Read(Reading {
-        roots,
-        integrand: AlgebraicIntegrand {
-            extensions,
-            coefficients,
-        },
+    let reader = Reader::new(ctx, k, variable, survey, survey.roots.len(), &algebra);
+    Ok(reader.read(e)?.map(|coefficients| AlgebraicIntegrand {
+        extensions,
+        coefficients,
     }))
 }
 
@@ -104,6 +122,7 @@ struct Collector<'c, 'w> {
     dependence: Dependence,
     seen: IdSet<Expr>,
     roots: Vec<Root>,
+    letters: Vec<Expr>,
 }
 
 impl Collector<'_, '_> {
@@ -133,18 +152,19 @@ impl Collector<'_, '_> {
                 function,
                 arguments: &[base, exponent],
             } if function == B::Power.id() => {
+                let free = !self.dependence.mentions(self.ctx, e)?;
                 let Some((_, denominator)) = small_exponent(self.ctx, exponent)? else {
-                    return Ok(false);
+                    return Ok(free && self.add_letter(e));
                 };
+                // The root of a constant is a constant.
+                if denominator != 1 && free {
+                    return Ok(self.add_letter(e));
+                }
                 if !self.collect(base)? {
                     return Ok(false);
                 }
                 if denominator == 1 {
                     return Ok(true);
-                }
-                // The root of a number is a constant outside ℚ.
-                if !self.dependence.mentions(self.ctx, base)? {
-                    return Ok(false);
                 }
                 match self.roots.iter_mut().find(|root| root.base == base) {
                     Some(root) => root.index = least_common_multiple(root.index, denominator),
@@ -155,8 +175,14 @@ impl Collector<'_, '_> {
                 }
                 Ok(true)
             }
-            _ => Ok(false),
+            _ => Ok(!self.dependence.mentions(self.ctx, e)? && self.add_letter(e)),
         }
+    }
+
+    /// Each part is seen once, so there are no repetitions.
+    fn add_letter(&mut self, e: Expr) -> bool {
+        self.letters.push(e);
+        true
     }
 }
 
@@ -168,36 +194,40 @@ fn least_common_multiple(a: usize, b: usize) -> usize {
     (a / common).saturating_mul(b)
 }
 
-type Coordinates = MonomialCoordinates<Rational>;
+type Coordinates<K> = MonomialCoordinates<<K as Field>::Element>;
 
-struct Reader<'a, 'c, 'w, 'r> {
+struct Reader<'a, 'c, 'w, K: Constants> {
     ctx: &'c Ctx<'w>,
-    k: &'a RationalField<'r>,
+    k: &'a K,
     variable: Expr,
+    letters: &'a [Expr],
     roots: &'a [Root],
-    algebra: &'a Algebra<Rational>,
-    memo: std::cell::RefCell<IdMap<Expr, Coordinates>>,
+    algebra: &'a Algebra<K::Element>,
+    memo: std::cell::RefCell<IdMap<Expr, Coordinates<K>>>,
 }
 
-impl<'a, 'c, 'w, 'r> Reader<'a, 'c, 'w, 'r> {
+impl<'a, 'c, 'w, K: Constants> Reader<'a, 'c, 'w, K> {
+    /// `algebra` has the first `count` roots.
     fn new(
         ctx: &'c Ctx<'w>,
-        k: &'a RationalField<'r>,
+        k: &'a K,
         variable: Expr,
-        roots: &'a [Root],
-        algebra: &'a Algebra<Rational>,
+        survey: &'a Survey,
+        count: usize,
+        algebra: &'a Algebra<K::Element>,
     ) -> Self {
         Reader {
             ctx,
             k,
             variable,
-            roots,
+            letters: &survey.letters,
+            roots: &survey.roots[..count],
             algebra,
             memo: Default::default(),
         }
     }
 
-    fn polynomial(&self, coefficients: Vec<Rational>) -> Coordinates {
+    fn polynomial(&self, coefficients: Vec<K::Element>) -> Coordinates<K> {
         let mut coordinates = self.algebra.zero(self.k);
         coordinates[0] = Fraction::from_polynomial(self.k, Polynomial::new(self.k, coefficients));
         coordinates
@@ -205,17 +235,21 @@ impl<'a, 'c, 'w, 'r> Reader<'a, 'c, 'w, 'r> {
 
     /// The coordinates of `e`; `None` for a division by zero or by a zero
     /// divisor.
-    fn read(&self, e: Expr) -> Result<Option<Coordinates>, Error> {
+    fn read(&self, e: Expr) -> Result<Option<Coordinates<K>>, Error> {
         if let Some(known) = self.memo.borrow().get(&e) {
             return Ok(Some(known.clone()));
         }
         self.ctx.check()?;
+        if let Some(index) = self.letters.iter().position(|letter| *letter == e) {
+            return Ok(Some(self.polynomial(vec![self.k.letter_at(index)?])));
+        }
         let result = match self.ctx.view(e)? {
-            _ if e == self.variable => self.polynomial(vec![Rational::ZERO, Rational::ONE]),
+            _ if e == self.variable => self.polynomial(vec![self.k.zero(), self.k.one()]),
             NodeView::Integer(value) => {
-                self.polynomial(vec![Rational::from_integer(value.clone())])
+                let value = Rational::from_integer(value.clone());
+                self.polynomial(vec![self.k.constant(&value)])
             }
-            NodeView::Rational(value) => self.polynomial(vec![value.clone()]),
+            NodeView::Rational(value) => self.polynomial(vec![self.k.constant(value)]),
             NodeView::Call {
                 function,
                 arguments,
@@ -286,7 +320,7 @@ impl<'a, 'c, 'w, 'r> Reader<'a, 'c, 'w, 'r> {
         Err(crate::internal("a root was not collected"))
     }
 
-    fn power(&self, value: Coordinates, exponent: i64) -> Result<Option<Coordinates>, Error> {
+    fn power(&self, value: Coordinates<K>, exponent: i64) -> Result<Option<Coordinates<K>>, Error> {
         let mut square = if exponent < 0 {
             match checked(self.algebra.inverse(self.k, &value))? {
                 Some(inverse) => inverse,

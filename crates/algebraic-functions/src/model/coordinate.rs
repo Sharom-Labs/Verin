@@ -1,9 +1,7 @@
 //! The change of coordinate `x = a + 1/t`.
 
-use verin_arithmetic::Rational;
-
 use crate::error::Result;
-use crate::field::{Field, RationalField};
+use crate::field::Field;
 use crate::fraction::Fraction;
 use crate::polynomial::{self, Polynomial};
 
@@ -63,10 +61,10 @@ pub(super) fn next_candidate(candidate: i64) -> i64 {
 }
 
 /// Whether `c` has no pole at `point`.
-pub(super) fn is_regular_at(
-    k: &RationalField<'_>,
-    c: &Fraction<Rational>,
-    point: &Rational,
+pub(super) fn is_regular_at<K: Field>(
+    k: &K,
+    c: &Fraction<K::Element>,
+    point: &K::Element,
 ) -> Result<bool> {
-    Ok(!polynomial::evaluate(k, c.denominator(), point)?.is_zero())
+    Ok(!k.is_zero(&polynomial::evaluate(k, c.denominator(), point)?))
 }

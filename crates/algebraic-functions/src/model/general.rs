@@ -5,14 +5,12 @@
 //! No primitive element is needed: the integral closure is computed from any
 //! order, and the monomials in the given functions, scaled, span one.
 
-use verin_arithmetic::Rational;
-
 use super::coordinate::{in_new, in_original, is_regular_at, next_candidate};
 use super::{AlgebraicIntegrand, BasisInMonomials, Model, Preparation};
 use crate::algebra::{Algebra, Extension, over_common_denominator};
 use crate::derivation::BasisDerivatives;
 use crate::error::{Error, Result};
-use crate::field::{Field, RationalField};
+use crate::field::Field;
 use crate::fraction::Fraction;
 use crate::function_field::FunctionField;
 use crate::integral_basis::{self, Basis};
@@ -21,21 +19,21 @@ use crate::linear;
 use crate::outcome::IncompleteReason;
 use crate::polynomial::{self, Polynomial};
 
-type Rationals = Vec<Fraction<Rational>>;
+type Rationals<E> = Vec<Fraction<E>>;
 
-pub(super) fn prepare<'r>(
-    k: RationalField<'r>,
-    integrand: &AlgebraicIntegrand,
-) -> Result<Preparation<'r>> {
-    let original = Algebra::new(&k, &integrand.extensions)?;
-    let scaling = clearing_factors(&k, &integrand.extensions)?;
-    let plane = first_regular(&k, integrand, &scaling, original.dimension())?;
+pub(super) fn prepare<K: Field>(
+    k: &K,
+    integrand: &AlgebraicIntegrand<K::Element>,
+) -> Result<Preparation<K>> {
+    let original = Algebra::new(k, &integrand.extensions)?;
+    let scaling = clearing_factors(k, &integrand.extensions)?;
+    let plane = first_regular(k, integrand, &scaling, original.dimension())?;
     let Plane { center, order, .. } = &plane;
     let basis = integral_basis::integral_closure(order)?;
     // At infinity the monomials times t^(−shift) are an integral basis, as
     // the discriminant does not vanish there. So the degree of an element is
     // max (deg coordinate + shift), and a basis reduced for it is normal.
-    let mut reduced = lattice::reduce_at_infinity(&k, basis.columns, order.infinity_degrees())?;
+    let mut reduced = lattice::reduce_at_infinity(k, basis.columns, order.infinity_degrees())?;
     reduced.sort_by_key(|element| element.degree);
     let below = basis.denominator.degree_or_zero() as i64;
     let degrees: Vec<i64> = reduced
@@ -57,30 +55,29 @@ pub(super) fn prepare<'r>(
         denominator: basis.denominator,
     };
     let field = integral_basis::rebased(order, &basis, degrees)?;
-    let coordinates = ToBasis::new(&k, &basis)?;
-    let derivatives = basis_derivatives(&k, &plane.algebra, &basis, &coordinates)?;
+    let coordinates = ToBasis::new(k, &basis)?;
+    let derivatives = basis_derivatives(k, &plane.algebra, &basis, &coordinates)?;
     // Σ c e dx = −Σ c e dt/t².
-    let t = Polynomial::monomial(&k, Rational::ONE, 1);
+    let t = Polynomial::monomial(k, k.one(), 1);
     let differential = Fraction::new(
-        &k,
-        Polynomial::constant(&k, k.integer(-1)?),
-        polynomial::multiply(&k, &t, &t)?,
+        k,
+        Polynomial::constant(k, k.integer(-1)?),
+        polynomial::multiply(k, &t, &t)?,
     )?;
-    let mut in_plane: Rationals = Vec::with_capacity(original.dimension());
+    let mut in_plane: Rationals<K::Element> = Vec::with_capacity(original.dimension());
     for (index, c) in integrand.coefficients.iter().enumerate() {
         if c.is_zero() {
-            in_plane.push(Fraction::zero(&k));
+            in_plane.push(Fraction::zero(k));
             continue;
         }
-        let scale = monomial(&k, &plane.scaling, &integrand.extensions, index)?;
+        let scale = monomial(k, &plane.scaling, &integrand.extensions, index)?;
         in_plane.push(
-            in_new(&k, c, center)?
-                .multiply(&differential, &k)?
-                .multiply(&scale.inverse(&k)?, &k)?,
+            in_new(k, c, center)?
+                .multiply(&differential, k)?
+                .multiply(&scale.inverse(k)?, k)?,
         );
     }
-    let (numerators, denominator) =
-        over_common_denominator(&k, &coordinates.apply(&k, &in_plane)?)?;
+    let (numerators, denominator) = over_common_denominator(k, &coordinates.apply(k, &in_plane)?)?;
     let element = field.element(numerators, denominator)?;
     if field
         .degree_at_infinity(&element)
@@ -88,7 +85,7 @@ pub(super) fn prepare<'r>(
     {
         return Err(Error::Internal("a regular point became a pole"));
     }
-    let entries = in_monomials(&k, &plane, &integrand.extensions, &basis)?;
+    let entries = in_monomials(k, &plane, &integrand.extensions, &basis)?;
     Ok(Preparation::Ready(Box::new(Model {
         field,
         derivatives,
@@ -103,12 +100,12 @@ pub(super) fn prepare<'r>(
 
 /// The value at the monomial `index` of the multiplicative map that takes
 /// the functions to `values`.
-fn monomial(
-    k: &RationalField<'_>,
-    values: &[Fraction<Rational>],
-    extensions: &[Extension<Rational>],
+fn monomial<K: Field>(
+    k: &K,
+    values: &[Fraction<K::Element>],
+    extensions: &[Extension<K::Element>],
     mut index: usize,
-) -> Result<Fraction<Rational>> {
+) -> Result<Fraction<K::Element>> {
     let mut product = Fraction::from_polynomial(k, Polynomial::one(k));
     for (value, extension) in values.iter().zip(extensions) {
         let power = value.power(index % extension.degree, k)?;
@@ -120,11 +117,11 @@ fn monomial(
 
 /// Polynomials `dᵢ` for which the `dᵢ yᵢ` satisfy monic equations with
 /// polynomial coefficients over the monomials of the ones before.
-fn clearing_factors(
-    k: &RationalField<'_>,
-    extensions: &[Extension<Rational>],
-) -> Result<Rationals> {
-    let mut factors: Rationals = Vec::with_capacity(extensions.len());
+fn clearing_factors<K: Field>(
+    k: &K,
+    extensions: &[Extension<K::Element>],
+) -> Result<Rationals<K::Element>> {
+    let mut factors: Rationals<K::Element> = Vec::with_capacity(extensions.len());
     for extension in extensions {
         let below = extension.power.len() / extension.degree;
         let mut common = Polynomial::one(k);
@@ -144,28 +141,28 @@ fn clearing_factors(
 }
 
 /// The functions `Yᵢ = λᵢ yᵢ` in the coordinate `t = 1/(x − a)`.
-struct Plane<'r> {
-    center: Rational,
+struct Plane<K: Field> {
+    center: K::Element,
     /// The `λᵢ`, as functions of `t`: `dᵢ(a + 1/t) t^(eᵢ)`.
-    scaling: Rationals,
+    scaling: Rationals<K::Element>,
     /// The same as functions of `x`.
-    original_scaling: Rationals,
-    algebra: Algebra<Rational>,
+    original_scaling: Rationals<K::Element>,
+    algebra: Algebra<K::Element>,
     /// The monomials in the `Yᵢ`, with `Σ eᵢ · exponent` as degrees at
     /// infinity.
-    order: FunctionField<RationalField<'r>>,
+    order: FunctionField<K>,
 }
 
 /// The plane model at the first center that is no pole of a coefficient and
 /// over which the scaled monomials are an integral basis. All but finitely
 /// many points are: the algebra's discriminant is not zero, as its
 /// equations have no repeated roots.
-fn first_regular<'r>(
-    k: &RationalField<'r>,
-    integrand: &AlgebraicIntegrand,
-    clearing: &[Fraction<Rational>],
+fn first_regular<K: Field>(
+    k: &K,
+    integrand: &AlgebraicIntegrand<K::Element>,
+    clearing: &[Fraction<K::Element>],
     dimension: usize,
-) -> Result<Plane<'r>> {
+) -> Result<Plane<K>> {
     let mut candidate = 0;
     loop {
         k.run().check()?;
@@ -173,7 +170,7 @@ fn first_regular<'r>(
         candidate = next_candidate(candidate);
         let mut regular = true;
         for d in clearing {
-            regular &= !polynomial::evaluate(k, d.numerator(), &center)?.is_zero();
+            regular &= !k.is_zero(&polynomial::evaluate(k, d.numerator(), &center)?);
         }
         for c in &integrand.coefficients {
             regular &= is_regular_at(k, c, &center)?;
@@ -192,15 +189,15 @@ fn first_regular<'r>(
     }
 }
 
-fn plane_at<'r>(
-    k: &RationalField<'r>,
-    extensions: &[Extension<Rational>],
-    clearing: &[Fraction<Rational>],
-    center: Rational,
+fn plane_at<K: Field>(
+    k: &K,
+    extensions: &[Extension<K::Element>],
+    clearing: &[Fraction<K::Element>],
+    center: K::Element,
     dimension: usize,
-) -> Result<Plane<'r>> {
-    let mut scaling: Rationals = Vec::with_capacity(extensions.len());
-    let mut original_scaling: Rationals = Vec::with_capacity(extensions.len());
+) -> Result<Plane<K>> {
+    let mut scaling: Rationals<K::Element> = Vec::with_capacity(extensions.len());
+    let mut original_scaling: Rationals<K::Element> = Vec::with_capacity(extensions.len());
     let mut twists: Vec<usize> = Vec::with_capacity(extensions.len());
     let mut scaled = Vec::with_capacity(extensions.len());
     for (extension, d) in extensions.iter().zip(clearing) {
@@ -221,7 +218,7 @@ fn plane_at<'r>(
         }
         let mut power = Vec::with_capacity(entries.len());
         for (index, entry) in entries.iter().enumerate() {
-            let raised = Polynomial::monomial(k, Rational::ONE, twist * (n - index / below));
+            let raised = Polynomial::monomial(k, k.one(), twist * (n - index / below));
             let entry = entry.multiply(&Fraction::from_polynomial(k, raised), k)?;
             if !entry.denominator().is_constant() {
                 return Err(Error::Internal("a scaled equation is not integral"));
@@ -229,7 +226,7 @@ fn plane_at<'r>(
             power.push(entry);
         }
         scaled.push(Extension { degree: n, power });
-        let raised = Polynomial::monomial(k, Rational::ONE, twist);
+        let raised = Polynomial::monomial(k, k.one(), twist);
         scaling.push(base.multiply(&Fraction::from_polynomial(k, raised.clone()), k)?);
         original_scaling.push(d.multiply(&in_original(k, &raised, Some(&center))?, k)?);
         twists.push(twist);
@@ -258,19 +255,19 @@ fn plane_at<'r>(
         scaling,
         original_scaling,
         algebra,
-        order: FunctionField::new(*k, products, shifts)?,
+        order: FunctionField::new(k.clone(), products, shifts)?,
     })
 }
 
 /// From coordinates in the monomials to coordinates in a basis.
-struct ToBasis {
-    inverse: linear::Inverse<Rational>,
+struct ToBasis<E> {
+    inverse: linear::Inverse<E>,
     /// The basis' denominator.
-    denominator: Polynomial<Rational>,
+    denominator: Polynomial<E>,
 }
 
-impl ToBasis {
-    fn new(k: &RationalField<'_>, basis: &Basis<Rational>) -> Result<Self> {
+impl<E: Clone + PartialEq + std::fmt::Debug> ToBasis<E> {
+    fn new<K: Field<Element = E>>(k: &K, basis: &Basis<E>) -> Result<Self> {
         Ok(ToBasis {
             inverse: linear::inverse(k, &linear::transpose(&basis.columns))?
                 .ok_or(Error::Internal("a basis is linearly dependent"))?,
@@ -278,7 +275,7 @@ impl ToBasis {
         })
     }
 
-    fn apply(&self, k: &RationalField<'_>, values: &[Fraction<Rational>]) -> Result<Rationals> {
+    fn apply<K: Field<Element = E>>(&self, k: &K, values: &[Fraction<E>]) -> Result<Rationals<E>> {
         let (numerators, common) = over_common_denominator(k, values)?;
         let below = polynomial::multiply(k, &self.inverse.determinant, &common)?;
         let image = integral_basis::apply(k, &self.inverse.columns, &numerators)?;
@@ -292,23 +289,23 @@ impl ToBasis {
 }
 
 /// The basis element in the monomials, with fractions as coefficients.
-fn with_denominator(
-    k: &RationalField<'_>,
-    basis: &Basis<Rational>,
-    column: &[Polynomial<Rational>],
-) -> Result<Rationals> {
+fn with_denominator<K: Field>(
+    k: &K,
+    basis: &Basis<K::Element>,
+    column: &[Polynomial<K::Element>],
+) -> Result<Rationals<K::Element>> {
     column
         .iter()
         .map(|entry| Fraction::new(k, entry.clone(), basis.denominator.clone()))
         .collect()
 }
 
-fn basis_derivatives(
-    k: &RationalField<'_>,
-    algebra: &Algebra<Rational>,
-    basis: &Basis<Rational>,
-    coordinates: &ToBasis,
-) -> Result<BasisDerivatives<Rational>> {
+fn basis_derivatives<K: Field>(
+    k: &K,
+    algebra: &Algebra<K::Element>,
+    basis: &Basis<K::Element>,
+    coordinates: &ToBasis<K::Element>,
+) -> Result<BasisDerivatives<K::Element>> {
     let mut all = Vec::with_capacity(basis.columns.len() * basis.columns.len());
     for column in &basis.columns {
         let derivative = algebra.derivative(k, &with_denominator(k, basis, column)?)?;
@@ -325,12 +322,13 @@ fn basis_derivatives(
 }
 
 /// The basis in the input's monomials, in the input's coordinate.
-fn in_monomials(
-    k: &RationalField<'_>,
-    plane: &Plane<'_>,
-    extensions: &[Extension<Rational>],
-    basis: &Basis<Rational>,
-) -> Result<Vec<Vec<(usize, Fraction<Rational>)>>> {
+#[allow(clippy::type_complexity)]
+fn in_monomials<K: Field>(
+    k: &K,
+    plane: &Plane<K>,
+    extensions: &[Extension<K::Element>],
+    basis: &Basis<K::Element>,
+) -> Result<Vec<Vec<(usize, Fraction<K::Element>)>>> {
     let center = Some(&plane.center);
     let below = in_original(k, &basis.denominator, center)?.inverse(k)?;
     let mut result = Vec::with_capacity(basis.columns.len());

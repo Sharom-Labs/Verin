@@ -35,7 +35,7 @@ use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 /// the open choices in docs/design/algebraic-integration.md.
 #[doc(hidden)]
 pub use algebraic_function::{
-    AlgebraicAnswer, IncompleteReason, Limits, Obstruction, integrate_algebraic_function,
+    AlgebraicAnswer, IncompleteReason, Limits, Obstruction, Scope, integrate_algebraic_function,
 };
 #[doc(hidden)]
 pub use definite::integrate_on_closed_path;

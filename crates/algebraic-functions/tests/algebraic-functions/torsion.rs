@@ -1,11 +1,11 @@
 //! Orders of divisor classes, and the reductions that find them.
 
 use verin_algebraic_functions::torsion::{
-    DivisorPair, GoodReductions, Torsion, order_modulo, torsion,
+    Construction, DivisorPair, GoodReductions, Torsion, order_modulo, torsion,
 };
 use verin_algebraic_functions::{
-    FunctionField, IncompleteReason, Limits, NumberField, OrderModulo, Polynomial, RationalField,
-    TorsionEvidence,
+    FunctionField, IncompleteReason, Limits, NumberField, OrderModulo, Place, Polynomial,
+    RationalField, TorsionEvidence,
 };
 use verin_arithmetic::Rational;
 use verin_execution::Run;
@@ -16,7 +16,7 @@ type Extended<'r> = FunctionField<NumberField<'r>>;
 
 /// The curve over ℚ as a number field, from its multiplication table.
 fn extended<'r>(field: &Curve<'r>) -> Extended<'r> {
-    let constants = NumberField::rational(*field.constants());
+    let constants = NumberField::trivial(*field.constants());
     let size = field.degree();
     let product = |i, j| {
         field
@@ -53,9 +53,23 @@ fn opposite_points(field: &Curve<'_>, a: i64, b: i64) -> DivisorPair<Polynomial<
     }
 }
 
-fn decide(field: &Curve<'_>, a: i64, b: i64) -> Torsion {
+fn decide(field: &Curve<'_>, a: i64, b: i64, construction: Construction) -> Torsion<Rational> {
     let divisor = opposite_points(field, a, b);
-    torsion(field, &extended(field), &divisor, &Limits::default()).unwrap()
+    torsion(
+        field,
+        &extended(field),
+        &divisor,
+        construction,
+        &Limits::default(),
+    )
+    .unwrap()
+}
+
+fn at(prime: u64) -> Place {
+    Place {
+        prime,
+        letters: Vec::new(),
+    }
 }
 
 #[test]
@@ -69,11 +83,22 @@ fn known_orders_of_differences_of_points() {
         (1, &[1, 0, 1, 0, 1][..], 0, 1, 2),
     ] {
         let (field, _) = curve(&k, &equation(&k, 2, constant, &[(1, factor)]));
-        let Torsion::Principal { order, function } = decide(&field, a, b) else {
-            panic!("the divisor is torsion");
-        };
-        assert_eq!(order, expected);
-        assert!(!function.is_zero());
+        let mut functions = Vec::new();
+        for construction in [Construction::Modular, Construction::Exact] {
+            let Torsion::Principal { order, function } = decide(&field, a, b, construction) else {
+                panic!("the divisor is torsion");
+            };
+            assert_eq!(order, expected);
+            functions.push(function);
+        }
+        // Both ways find the same function up to a constant.
+        let extended = extended(&field);
+        let quotient = extended
+            .multiply(&functions[0], &extended.inverse(&functions[1]).unwrap())
+            .unwrap();
+        assert!(quotient.denominator().is_constant());
+        assert!(quotient.numerators()[0].is_constant());
+        assert!(quotient.numerators()[1..].iter().all(Polynomial::is_zero));
     }
 }
 
@@ -83,14 +108,17 @@ fn a_point_of_infinite_order_is_proved_not_torsion() {
     let k = RationalField::new(&run);
     // z² = x⁴ + x + 1: order 7 modulo 3, and above 7 modulo 5 (it is 9).
     let (field, _) = curve(&k, &equation(&k, 2, 1, &[(1, &[1, 1, 0, 0, 1])]));
-    let Torsion::NotTorsion(evidence) = decide(&field, 0, 1) else {
+    let Torsion::NotTorsion(evidence) = decide(&field, 0, 1, Construction::Modular) else {
         panic!("the divisor is not torsion");
     };
     assert_eq!(
         evidence,
         TorsionEvidence::DifferentOrders {
-            first: OrderModulo { prime: 3, order: 7 },
-            second_prime: 5,
+            first: OrderModulo {
+                place: at(3),
+                order: 7
+            },
+            second: at(5),
             second_order: None,
         }
     );
@@ -106,10 +134,17 @@ fn a_limit_on_the_order_is_no_statement_about_the_class() {
         ..Limits::default()
     };
     let divisor = opposite_points(&field, 0, 1);
-    let found = torsion(&field, &extended(&field), &divisor, &limits).unwrap();
+    let found = torsion(
+        &field,
+        &extended(&field),
+        &divisor,
+        Construction::Modular,
+        &limits,
+    )
+    .unwrap();
     assert!(matches!(
         found,
-        Torsion::Incomplete(IncompleteReason::TorsionOrder { prime: 3, limit: 3 })
+        Torsion::Incomplete(IncompleteReason::TorsionOrder { place, limit: 3 }) if place == at(3)
     ));
 }
 
@@ -119,17 +154,17 @@ fn reductions_keep_the_genus_and_bound_the_order() {
     let k = RationalField::new(&run);
     let (field, _) = curve(&k, &equation(&k, 2, 1, &[(1, &[1, 1, 0, 0, 1])]));
     let divisor = opposite_points(&field, 0, 1);
-    let constants = NumberField::rational(k);
+    let constants = NumberField::trivial(k);
     for reduced in GoodReductions::new(&field, &constants, 30).unwrap() {
         let reduced = reduced.unwrap();
         // The discriminant of x⁴ + x + 1 is 229.
-        assert!(![2, 229].contains(&reduced.prime));
+        assert!(![2, 229].contains(&reduced.place.prime));
         assert_eq!(reduced.curve.genus().unwrap(), field.genus().unwrap());
         let pair = reduced.divisor(&divisor).unwrap().unwrap();
         assert_eq!(pair.zeros.degree(), 1);
         // Hasse: at most p + 1 + 2 √p points.
-        let root = (reduced.prime as f64).sqrt();
-        let most = (reduced.prime as f64 + 1.0 + 2.0 * root) as usize;
+        let root = (reduced.place.prime as f64).sqrt();
+        let most = (reduced.place.prime as f64 + 1.0 + 2.0 * root) as usize;
         let order = order_modulo(&reduced.curve, &pair, most).unwrap();
         assert!(order.is_some());
     }
@@ -141,17 +176,17 @@ fn a_prime_of_bad_reduction_is_left_out() {
     let k = RationalField::new(&run);
     // x² + 5 is a square modulo 5.
     let (field, _) = curve(&k, &equation(&k, 2, 1, &[(1, &[5, 0, 1])]));
-    let constants = NumberField::rational(k);
+    let constants = NumberField::trivial(k);
     let primes: Vec<u64> = GoodReductions::new(&field, &constants, 13)
         .unwrap()
-        .map(|reduced| reduced.unwrap().prime)
+        .map(|reduced| reduced.unwrap().place.prime)
         .collect();
     assert_eq!(primes, vec![3, 7, 11, 13]);
     // Over ℚ(i) only the primes 1 modulo 4 have an ideal of degree 1.
     let gaussian = NumberField::new(k, &p(&k, &[1, 0, 1])).unwrap();
     let primes: Vec<u64> = GoodReductions::new(&field, &gaussian, 40)
         .unwrap()
-        .map(|reduced| reduced.unwrap().prime)
+        .map(|reduced| reduced.unwrap().place.prime)
         .collect();
     assert_eq!(primes, vec![13, 17, 29, 37]);
 }

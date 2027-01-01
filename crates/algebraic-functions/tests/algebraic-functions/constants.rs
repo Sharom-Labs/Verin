@@ -24,7 +24,7 @@ fn elements_of_a_number_field_have_inverses() {
 fn the_rationals_are_a_number_field_of_degree_one() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
-    let field = NumberField::rational(k);
+    let field = NumberField::trivial(k);
     assert_eq!(field.degree(), 1);
     assert!(field.generator().unwrap().is_zero());
     let third = field.embed(&rational(1, 3, &k));
@@ -71,7 +71,7 @@ fn a_splitting_field_contains_every_root() {
         let polynomials = polynomials
             .iter()
             .flat_map(|whole| {
-                let rationals = NumberField::rational(k);
+                let rationals = NumberField::trivial(k);
                 factor_over(&rationals, &rationals.embed_polynomial(whole)).unwrap()
             })
             .map(|factor| {
@@ -79,7 +79,7 @@ fn a_splitting_field_contains_every_root() {
                 Polynomial::new(&k, constants.map(|c| c.coefficient(&k, 0)).collect())
             })
             .collect::<Vec<_>>();
-        let Ok(splitting) = splitting_field(k, &polynomials, 8).unwrap() else {
+        let Ok(splitting) = splitting_field(&k, &polynomials, 8).unwrap() else {
             panic!("the field is within the limit");
         };
         assert_eq!(splitting.field.degree(), degree);
@@ -98,7 +98,7 @@ fn a_splitting_field_contains_every_root() {
 fn a_splitting_field_above_the_limit_is_reported() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
-    let found = splitting_field(k, &[p(&k, &[-2, 0, 0, 1])], 5).unwrap();
+    let found = splitting_field(&k, &[p(&k, &[-2, 0, 0, 1])], 5).unwrap();
     assert_eq!(found.err(), Some(6));
 }
 

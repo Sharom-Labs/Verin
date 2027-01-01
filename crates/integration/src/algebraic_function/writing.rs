@@ -1,42 +1,48 @@
 //! An integral of an algebraic function as an expression with principal
 //! roots, and the conditions of its logarithms.
 //!
-//! Along a real variable, with real constants or an imaginary quadratic
-//! field of them, the logarithms are written in real form. That form needs
-//! real roots, so it is guarded by `radicand > 0` for every root.
-//! Otherwise the logarithms are complex and principal. The guards of the
-//! derivative (branch cuts, zeros of denominators) are added by the caller.
+//! Along a real variable and with real letters, the logarithms are written
+//! in real form when their constants are real, or when there are no letters
+//! and the constants have a real form. That form needs real roots, so it is
+//! guarded by `radicand > 0` for every root. Otherwise the logarithms are
+//! complex and principal. The guards of the derivative (branch cuts, zeros
+//! of denominators) are added by the caller.
 
 use verin_algebraic_functions::{
-    ElementaryIntegral, Fraction, NumberField, Polynomial, RationalField, real_logarithms,
+    AlgebraicExtension, ElementaryIntegral, Field, Fraction, NumberField, Polynomial,
+    RationalField, RealLogarithms,
 };
 use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, Rational};
 
 use super::checked;
-use super::reading::Reading;
+use super::constants::Constants;
+use super::reading::Survey;
 use crate::build::Builder;
 use crate::dependence::Dependence;
 use crate::operation::Integrator;
 
-/// `None` when the part without roots has no expression.
-pub(super) fn expression(
+/// `None` when the part without roots has no expression. `real_form` is
+/// that of the logarithms, if they have one.
+pub(super) fn expression<K: Constants>(
     integrator: &Integrator<'_, '_>,
-    k: &RationalField<'_>,
-    reading: &Reading,
-    integral: &ElementaryIntegral<'_>,
+    k: &K,
+    survey: &Survey,
+    integral: &ElementaryIntegral<K>,
+    real_form: Option<&RealLogarithms<'_>>,
 ) -> Result<Option<Expr>, Error> {
     let ctx = integrator.ctx;
-    let builder = integrator.builder(Vec::new())?;
+    let builder = integrator.builder(survey.letters.clone())?;
     let writer = Writer {
-        monomials: monomials(&builder, reading)?,
+        monomials: monomials(&builder, survey)?,
         builder: &builder,
     };
-    let over_rationals = |c: &Rational| builder.rational(c);
-    let mut terms = vec![writer.element(&integral.algebraic, &over_rationals)?];
+    let over_base = |c: &K::Element| k.expression(&builder, c);
+    let mut terms = vec![writer.element(&integral.algebraic, &over_base)?];
     if !integral.rational.is_zero() {
-        let rest = writer.fraction(&integral.rational, &over_rationals)?;
+        let rest = writer.fraction(&integral.rational, &over_base)?;
         let dependence = Dependence::new(builder.variable);
-        let Some(value) = integrator.rational(rest, &dependence, Vec::new(), 1, false)? else {
+        let letters = survey.letters.clone();
+        let Some(value) = integrator.rational(rest, &dependence, letters, 1, false)? else {
             return Ok(None);
         };
         terms.push(value);
@@ -44,65 +50,44 @@ pub(super) fn expression(
     if integral.logarithms.is_empty() {
         return builder.add(&terms).map(Some);
     }
-    let in_real_form = if builder.real {
-        checked(real_logarithms(k, &reading.integrand, integral))?
-    } else {
-        None
-    };
-    let real = if let Some(form) = in_real_form {
-        let scale = builder.square_root(builder.rational(&form.radicand)?)?;
-        for (coefficient, argument) in &form.logarithms {
-            let argument = writer.element(argument, &over_rationals)?;
-            terms.push(builder.multiply(&[
-                builder.rational(coefficient)?,
-                builder.logarithm(argument, true)?,
-            ])?);
+    let real = match real_form.filter(|_| builder.real) {
+        Some(form) => {
+            writer.real_form(form, &mut terms)?;
+            true
         }
-        for term in &form.arctangents {
-            let ratio = builder.divide(
-                writer.element(&term.numerator, &over_rationals)?,
-                writer.element(&term.denominator, &over_rationals)?,
-            )?;
-            let argument = builder.multiply(&[scale, ratio])?;
-            terms.push(builder.multiply(&[
-                builder.rational(&term.coefficient)?,
-                scale,
-                builder.function("arctan", argument)?,
-            ])?);
-        }
-        true
-    } else {
-        let (generator, all_real) = generator(&builder, k, &integral.constants)?;
-        let real = builder.real && all_real;
-        let constant = |c: &Polynomial<Rational>| {
-            let mut coefficients = Vec::with_capacity(c.coefficients().len());
-            for entry in c.coefficients() {
-                coefficients.push(builder.rational(entry)?);
+        None => {
+            let (generator, all_real) = generator(&builder, k, &integral.constants)?;
+            let real = builder.real && all_real;
+            let constant = |c: &Polynomial<K::Element>| {
+                let mut coefficients = Vec::with_capacity(c.coefficients().len());
+                for entry in c.coefficients() {
+                    coefficients.push(k.expression(&builder, entry)?);
+                }
+                builder.polynomial_at(&coefficients, generator)
+            };
+            for term in &integral.logarithms {
+                let argument = writer.element(&term.argument, &constant)?;
+                terms.push(builder.multiply(&[
+                    constant(&term.coefficient)?,
+                    builder.logarithm(argument, real)?,
+                ])?);
             }
-            builder.polynomial_at(&coefficients, generator)
-        };
-        for term in &integral.logarithms {
-            let argument = writer.element(&term.argument, &constant)?;
-            terms.push(builder.multiply(&[
-                constant(&term.coefficient)?,
-                builder.logarithm(argument, real)?,
-            ])?);
+            real
         }
-        real
     };
     let sum = builder.add(&terms)?;
     if !real {
         return Ok(Some(sum));
     }
-    let mut conditions = Vec::with_capacity(reading.roots.len());
-    for root in &reading.roots {
+    let mut conditions = Vec::with_capacity(survey.roots.len());
+    for root in &survey.roots {
         conditions.push(ctx.construct_builtin(B::Greater, &[root.base, builder.integer(0)?])?);
     }
     ctx.guarded(sum, &conditions).map(Some)
 }
 
 /// The products of principal powers that the coordinates belong to.
-fn monomials(builder: &Builder<'_, '_>, reading: &Reading) -> Result<Vec<Expr>, Error> {
+fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, Error> {
     let count: usize = reading.roots.iter().map(|root| root.index).product();
     let mut result = Vec::with_capacity(count);
     for monomial in 0..count {
@@ -126,53 +111,62 @@ fn monomials(builder: &Builder<'_, '_>, reading: &Reading) -> Result<Vec<Expr>, 
     Ok(result)
 }
 
-/// A root of the modulus of the constants, and whether it is real. The
-/// constants are a splitting field, so then all of its roots are.
-fn generator(
+/// A root of the modulus of the constants, and whether it is known to be
+/// real. The constants are a splitting field, so without letters all roots
+/// are real if one is. With letters a root of degree above 1 depends on
+/// their signs, and nothing is claimed.
+fn generator<K: Constants>(
     builder: &Builder<'_, '_>,
-    k: &RationalField<'_>,
-    constants: &NumberField<'_>,
+    k: &K,
+    constants: &AlgebraicExtension<K>,
 ) -> Result<(Expr, bool), Error> {
-    let ctx = builder.ctx;
     let modulus = constants.modulus();
-    let coefficients = modulus.coefficients();
+    let half = k.constant(&Rational::new(
+        Integer::ONE,
+        Integer::from_i64(2),
+        builder.ctx.run(),
+    )?);
     match constants.degree() {
-        1 => Ok((builder.rational(&modulus.coefficient(k, 0).negate())?, true)),
+        1 => {
+            let value = checked(k.negate(&modulus.coefficient(k, 0)))?;
+            Ok((k.expression(builder, &value)?, true))
+        }
         2 => {
             // s² + p s + q: −p/2 + √(p²/4 − q).
-            let run = ctx.run();
-            let half = Rational::new(Integer::ONE, Integer::from_i64(2), run)?;
-            let center = coefficients[1].multiply(&half, run)?.negate();
-            let radicand = center
-                .multiply(&center, run)?
-                .subtract(&coefficients[0], run)?;
-            let root = builder.square_root(builder.rational(&radicand)?)?;
-            let value = builder.add(&[builder.rational(&center)?, root])?;
-            Ok((value, radicand.signum() > 0))
+            let center = checked(k.multiply(&modulus.coefficient(k, 1), &half))?;
+            let radicand = checked(k.multiply(&center, &center))?;
+            let radicand = checked(k.subtract(&radicand, &modulus.coefficient(k, 0)))?;
+            let root = builder.square_root(k.expression(builder, &radicand)?)?;
+            let center = checked(k.negate(&center))?;
+            let value = builder.add(&[k.expression(builder, &center)?, root])?;
+            Ok((value, k.is_positive(&radicand)))
         }
         _ => {
-            let function = ctx
-                .registry()
-                .function("root")
-                .ok_or_else(|| crate::internal("the root function is not registered"))?;
-            let mut body = Vec::with_capacity(coefficients.len());
-            for c in coefficients {
-                body.push(builder.rational(c)?);
-            }
-            let slot = ctx.slot(0)?;
-            let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
-            // Real roots come first in the order of `root`.
-            let value = ctx.construct(function, &[lambda, builder.integer(0)?])?;
-            let (_, primitive) = verin_polynomials::RationalPolynomial::new(coefficients.to_vec())
-                .content_and_primitive_part(ctx.run())
-                .map_err(crate::polynomial_error)?;
-            let real = primitive
-                .real_root_count(None, None, ctx.run())
-                .map_err(crate::polynomial_error)?
-                .ok_or_else(|| crate::internal("unbounded Sturm count has no endpoints"))?;
-            Ok((value, real > 0))
+            let value = first_root(builder, k, modulus)?;
+            Ok((value, k.has_real_root(modulus)?))
         }
     }
+}
+
+/// The first root of a polynomial; real roots come first in the order of
+/// `root`.
+fn first_root<K: Constants>(
+    builder: &Builder<'_, '_>,
+    k: &K,
+    p: &Polynomial<K::Element>,
+) -> Result<Expr, Error> {
+    let ctx = builder.ctx;
+    let function = ctx
+        .registry()
+        .function("root")
+        .ok_or_else(|| crate::internal("the root function is not registered"))?;
+    let mut body = Vec::with_capacity(p.coefficients().len());
+    for c in p.coefficients() {
+        body.push(k.expression(builder, c)?);
+    }
+    let slot = ctx.slot(0)?;
+    let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
+    ctx.construct(function, &[lambda, builder.integer(0)?])
 }
 
 struct Writer<'b, 'c, 'w> {
@@ -181,6 +175,42 @@ struct Writer<'b, 'c, 'w> {
 }
 
 impl Writer<'_, '_, '_> {
+    /// The logarithms and arctangents over the real field.
+    fn real_form(&self, form: &RealLogarithms<'_>, terms: &mut Vec<Expr>) -> Result<(), Error> {
+        let builder = self.builder;
+        let reals: &NumberField<'_> = &form.reals;
+        let k: &RationalField<'_> = reals.base();
+        // Any real root will do, and the field has one.
+        let (generator, _) = generator(builder, k, reals)?;
+        let constant = |c: &Polynomial<Rational>| {
+            let mut coefficients = Vec::with_capacity(c.coefficients().len());
+            for entry in c.coefficients() {
+                coefficients.push(builder.rational(entry)?);
+            }
+            builder.polynomial_at(&coefficients, generator)
+        };
+        let scale = builder.square_root(constant(&form.radicand)?)?;
+        for (coefficient, argument) in &form.logarithms {
+            let argument = self.element(argument, &constant)?;
+            terms.push(
+                builder.multiply(&[constant(coefficient)?, builder.logarithm(argument, true)?])?,
+            );
+        }
+        for term in &form.arctangents {
+            let ratio = builder.divide(
+                self.element(&term.numerator, &constant)?,
+                self.element(&term.denominator, &constant)?,
+            )?;
+            let argument = builder.multiply(&[scale, ratio])?;
+            terms.push(builder.multiply(&[
+                constant(&term.coefficient)?,
+                scale,
+                builder.function("arctan", argument)?,
+            ])?);
+        }
+        Ok(())
+    }
+
     fn element<E: Clone + PartialEq + std::fmt::Debug>(
         &self,
         coordinates: &[Fraction<E>],

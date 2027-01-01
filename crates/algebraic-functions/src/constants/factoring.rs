@@ -1,47 +1,30 @@
-//! Factoring over a number field by norms (Trager 1976).
-
-use verin_arithmetic::Rational;
-use verin_polynomials::RationalPolynomial;
+//! Factoring over an algebraic extension by norms (Trager 1976). The base
+//! has characteristic zero, which is all that the argument uses.
 
 use crate::error::{Error, Result};
-use crate::field::{Field, NumberField, RationalField};
+use crate::field::{AlgebraicExtension, BaseField, Field};
 use crate::polynomial::{self, Polynomial};
 
-/// A polynomial over a number field.
-pub(super) type Over = Polynomial<Polynomial<Rational>>;
+/// A polynomial over an extension of the field with elements `E`.
+pub(super) type Over<E> = Polynomial<Polynomial<E>>;
 
-/// `g(z − c s)` with a square-free norm over ℚ, and that norm.
-pub(super) struct Shifted {
+/// `g(z − c s)` with a square-free norm over the base, and that norm.
+pub(super) struct Shifted<E> {
     pub(super) shift: i64,
-    pub(super) polynomial: Over,
-    pub(super) norm: Polynomial<Rational>,
-}
-
-/// The distinct monic irreducible factors of positive degree of a nonzero
-/// polynomial over ℚ.
-pub(crate) fn factor_over_rationals(
-    k: &RationalField<'_>,
-    p: &Polynomial<Rational>,
-) -> Result<Vec<Polynomial<Rational>>> {
-    if p.is_zero() {
-        return Err(Error::InvalidInput("zero has no factorization"));
-    }
-    let found = RationalPolynomial::new(p.coefficients().to_vec()).factor(k.run())?;
-    Ok(found
-        .factors
-        .iter()
-        .filter(|(factor, _)| factor.degree().unwrap_or(0) > 0)
-        .map(|(factor, _)| Polynomial::new(k, factor.coefficients().to_vec()))
-        .collect())
+    pub(super) polynomial: Over<E>,
+    pub(super) norm: Polynomial<E>,
 }
 
 /// The monic irreducible factors over `field` of a square-free polynomial.
 ///
 /// For `h(z) = g(z − c s)` with a square-free norm `N`, the irreducible
 /// factors of `h` are the `gcd(h, Nᵢ)` for the irreducible factors `Nᵢ` of
-/// `N` over ℚ, one for each. Only finitely many `c` give a norm with a
+/// `N` over the base, one for each. Only finitely many `c` give a norm with a
 /// repeated factor.
-pub fn factor_over(field: &NumberField<'_>, g: &Over) -> Result<Vec<Over>> {
+pub fn factor_over<K: BaseField>(
+    field: &AlgebraicExtension<K>,
+    g: &Over<K::Element>,
+) -> Result<Vec<Over<K::Element>>> {
     if g.is_constant() {
         return Ok(Vec::new());
     }
@@ -49,7 +32,7 @@ pub fn factor_over(field: &NumberField<'_>, g: &Over) -> Result<Vec<Over>> {
         return Ok(vec![polynomial::monic(field, g)?]);
     }
     let shifted = with_square_free_norm(field, g)?;
-    let norms = factor_over_rationals(field.rationals(), &shifted.norm)?;
+    let norms = field.base().factor(&shifted.norm)?;
     if norms.len() == 1 {
         return Ok(vec![polynomial::monic(field, g)?]);
     }
@@ -63,8 +46,11 @@ pub fn factor_over(field: &NumberField<'_>, g: &Over) -> Result<Vec<Over>> {
 
 /// The first shift `c = 0, 1, …` with a square-free norm, for a square-free
 /// `g` of positive degree.
-pub(super) fn with_square_free_norm(field: &NumberField<'_>, g: &Over) -> Result<Shifted> {
-    let k = field.rationals();
+pub(super) fn with_square_free_norm<K: BaseField>(
+    field: &AlgebraicExtension<K>,
+    g: &Over<K::Element>,
+) -> Result<Shifted<K::Element>> {
+    let k = field.base();
     let mut c = 0;
     loop {
         k.run().check()?;
@@ -83,7 +69,11 @@ pub(super) fn with_square_free_norm(field: &NumberField<'_>, g: &Over) -> Result
 }
 
 /// `g(z − c s)`, `s` the generator of the field.
-fn shift(field: &NumberField<'_>, g: &Over, c: i64) -> Result<Over> {
+fn shift<K: BaseField>(
+    field: &AlgebraicExtension<K>,
+    g: &Over<K::Element>,
+    c: i64,
+) -> Result<Over<K::Element>> {
     if c == 0 {
         return Ok(g.clone());
     }
@@ -91,10 +81,13 @@ fn shift(field: &NumberField<'_>, g: &Over, c: i64) -> Result<Over> {
     polynomial::compose(field, g, &Polynomial::new(field, vec![step, field.one()]))
 }
 
-/// The norm over ℚ of a polynomial over the field, by interpolation: the
-/// norm of an element `a(s)` is `res(q, a)` for the monic modulus `q`.
-fn norm(field: &NumberField<'_>, g: &Over) -> Result<Polynomial<Rational>> {
-    let k = field.rationals();
+/// The norm over the base of a polynomial over the field, by
+/// interpolation.
+fn norm<K: BaseField>(
+    field: &AlgebraicExtension<K>,
+    g: &Over<K::Element>,
+) -> Result<Polynomial<K::Element>> {
+    let k = field.base();
     let degree = field.degree() * g.degree_or_zero();
     let mut points = Vec::with_capacity(degree + 1);
     let mut values = Vec::with_capacity(degree + 1);
@@ -102,7 +95,7 @@ fn norm(field: &NumberField<'_>, g: &Over) -> Result<Polynomial<Rational>> {
         let point =
             k.integer(i64::try_from(index).map_err(|_| Error::Internal("a degree overflowed"))?)?;
         let value = polynomial::evaluate(field, g, &field.embed(&point))?;
-        values.push(polynomial::resultant(k, field.modulus(), &value)?);
+        values.push(field.norm(&value)?);
         points.push(point);
     }
     polynomial::interpolate(k, &points, &values)

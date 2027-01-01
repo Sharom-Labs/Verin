@@ -93,14 +93,14 @@ fn the_same_integrand_with_another_constant_is_not_elementary() {
     let found = integral(k, &over_root(&k, &[0, 1], &[1], &[-72, -96, 10, 0, 1]));
     let Integral::NotElementary(Obstruction::NotTorsion(TorsionEvidence::DifferentOrders {
         first,
-        second_prime,
+        second,
         second_order,
     })) = found
     else {
         panic!("the divisor is not torsion");
     };
-    assert_eq!((first.prime, first.order), (7, 3));
-    assert_eq!((second_prime, second_order), (11, None));
+    assert_eq!((first.place.prime, first.order), (7, 3));
+    assert_eq!((second.prime, second_order), (11, None));
 }
 
 #[test]
@@ -189,9 +189,9 @@ fn a_changed_answer_fails_the_check() {
     };
     let coefficient = &mut found.logarithms[0].coefficient;
     *coefficient = polynomial::scale(&k, coefficient, &rational(2, 1, &k)).unwrap();
-    assert!(!verify(k, &integrand, &found).unwrap());
+    assert!(!verify(&k, &integrand, &found).unwrap());
     found.logarithms.clear();
-    assert!(!verify(k, &integrand, &found).unwrap());
+    assert!(!verify(&k, &integrand, &found).unwrap());
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn what_is_not_decided_has_a_reason() {
         ..Limits::default()
     };
     assert!(matches!(
-        integrate(k, &integrand, &limits).unwrap(),
+        integrate(&k, &integrand, &limits).unwrap(),
         Integral::Incomplete(IncompleteReason::ResidueFieldDegree {
             needed: 2,
             limit: 1

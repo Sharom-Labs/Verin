@@ -1,4 +1,4 @@
-//! Reductions of a curve at primes where they are provably good.
+//! Reductions of a curve at places where they are provably good.
 //!
 //! Let `R` be the local ring of `L` at a prime ideal over `p`, and let `Δ`
 //! be the discriminant of the integral basis. The conditions are:
@@ -22,37 +22,56 @@
 //! fiber is geometrically connected; so it is a smooth curve of the same
 //! genus: good reduction.
 //!
+//! **Letters.** Over `ℚ(a, b, …)` a place is a prime `p` with an integer for
+//! each letter. Take for `R` the local ring of `ℤ[a, b, …]` at the maximal
+//! ideal `(p, a − a₀, b − b₀, …)`, or an unramified extension of it for `L`.
+//! It is regular, the conditions are the same, and so is their use: the
+//! curve over `R` is smooth. Setting `b = b₀`, `a = a₀` and then reducing
+//! modulo `p` are reductions of smooth curves one after the other. The
+//! first ones have residue fields of characteristic zero, where reduction
+//! is injective on all torsion (Serre and Tate 1968, section 1, lemma 2:
+//! torsion of order prime to the residue characteristic), and the last one
+//! is the case above.
+//!
 //! An ideal of `O` reduces through its Hermite form `H`. If `H` has
 //! coefficients in `R`, then, the diagonal being monic, `M / H` is free over
 //! `R`. So the `R[x]`-span of `H` is the intersection of the ideal with `M`,
 //! and its reduction is the ideal of the reduced divisor, of the same degree.
 
-use verin_arithmetic::Rational;
-
 use super::DivisorPair;
+use crate::constants::modular_roots;
 use crate::error::{Error, Result};
-use crate::field::{NumberField, PrimeField, RationalField};
+use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
 use crate::function_field::{FunctionField, map_polynomial};
+use crate::outcome::Place;
 use crate::polynomial::{self, Polynomial};
 
-/// A curve modulo a prime ideal of degree 1 with good reduction.
-pub struct ReducedCurve<'r> {
-    pub prime: u64,
-    pub curve: FunctionField<PrimeField<'r>>,
+/// With letters, this many points are tried for each prime.
+const POINTS: u64 = 3;
+
+/// A curve at a place of degree 1 with good reduction.
+pub struct ReducedCurve<'a, K> {
+    pub place: Place,
+    pub curve: FunctionField<PrimeField<'a>>,
+    base: &'a K,
     /// The image of the generator of the constants.
     generator: u64,
 }
 
-impl ReducedCurve<'_> {
+impl<K: BaseField> ReducedCurve<'_, K> {
+    pub(super) fn generator(&self) -> u64 {
+        self.generator
+    }
+
     /// The reduced divisor; `None` when a coefficient is not integral.
     pub fn divisor(
         &self,
-        divisor: &DivisorPair<Polynomial<Rational>>,
+        divisor: &DivisorPair<Polynomial<K::Element>>,
     ) -> Result<Option<DivisorPair<u64>>> {
         let constants = self.curve.constants();
-        let image = |value: &Polynomial<Rational>| -> Result<Option<u64>> {
-            let reduced = map_polynomial(constants, value, &|c: &Rational| constants.reduce(c))?;
-            reduced
+        let of_base = |c: &K::Element| self.base.image(c, constants, &self.place.letters);
+        let image = |value: &Polynomial<K::Element>| -> Result<Option<u64>> {
+            map_polynomial(constants, value, &of_base)?
                 .map(|p| polynomial::evaluate(constants, &p, &self.generator))
                 .transpose()
         };
@@ -64,21 +83,23 @@ impl ReducedCurve<'_> {
     }
 }
 
-/// The reductions at the primes up to a limit, smallest first. Primes that
+/// The reductions at the primes up to a limit, smallest first. Places that
 /// fail a condition are left out.
-pub struct GoodReductions<'a, 'r> {
-    curve: &'a FunctionField<RationalField<'r>>,
-    constants: &'a NumberField<'r>,
-    discriminant: Polynomial<Rational>,
-    branch_points: Polynomial<Rational>,
+pub struct GoodReductions<'a, K: BaseField> {
+    curve: &'a FunctionField<K>,
+    constants: &'a AlgebraicExtension<K>,
+    discriminant: Polynomial<K::Element>,
+    branch_points: Polynomial<K::Element>,
     next: u64,
+    /// The number of points tried for the prime `next`.
+    points: u64,
     limit: u64,
 }
 
-impl<'a, 'r> GoodReductions<'a, 'r> {
+impl<'a, K: BaseField> GoodReductions<'a, K> {
     pub fn new(
-        curve: &'a FunctionField<RationalField<'r>>,
-        constants: &'a NumberField<'r>,
+        curve: &'a FunctionField<K>,
+        constants: &'a AlgebraicExtension<K>,
         limit: u64,
     ) -> Result<Self> {
         let discriminant = curve.discriminant()?;
@@ -91,50 +112,71 @@ impl<'a, 'r> GoodReductions<'a, 'r> {
             curve,
             constants,
             next: (curve.degree() as u64 + 1).max(3),
+            points: 0,
             limit,
         })
     }
 
-    /// The reduction at one prime, if it meets the conditions.
-    fn at(&self, prime: u64) -> Result<Option<ReducedCurve<'r>>> {
-        let field = PrimeField::new(self.curve.constants().shared_run(), prime)?;
-        let image = |value: &Rational| field.reduce(value);
+    /// The reductions at the places of `L` above one place of the base
+    /// that have degree 1; empty if a condition fails. There are
+    /// `[L : K]` of them exactly when the place splits completely.
+    pub(super) fn above(&self, place: &Place) -> Result<Vec<ReducedCurve<'a, K>>> {
+        let base = self.curve.constants();
+        let field = PrimeField::new(base.run(), place.prime)?;
+        let image = |value: &K::Element| base.image(value, &field, &place.letters);
         let Some(discriminant) = map_polynomial(&field, &self.discriminant, &image)? else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         if discriminant.degree() != self.discriminant.degree() {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         let Some(branch_points) = map_polynomial(&field, &self.branch_points, &image)? else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         if !is_square_free(&field, &branch_points)? {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         let Some(modulus) = map_polynomial(&field, self.constants.modulus(), &image)? else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         if !is_square_free(&field, &modulus)? {
-            return Ok(None);
+            return Ok(Vec::new());
         }
-        let mut generator = None;
-        for candidate in 0..prime {
-            if polynomial::evaluate(&field, &modulus, &candidate)? == 0 {
-                generator = Some(candidate);
-                break;
+        let Some(curve) = self.curve.with_constants(&field, &image)? else {
+            return Ok(Vec::new());
+        };
+        Ok(modular_roots(&field, &modulus)?
+            .into_iter()
+            .map(|generator| ReducedCurve {
+                place: place.clone(),
+                curve: curve.clone(),
+                base,
+                generator,
+            })
+            .collect())
+    }
+
+    /// The next place to try; `None` above the limit.
+    fn next_place(&mut self) -> Option<Place> {
+        let letters = self.curve.constants().letters() as u64;
+        while self.next <= self.limit {
+            let prime = self.next;
+            let tried = self.points;
+            if letters > 0 && tried + 1 < POINTS.min(prime) {
+                self.points += 1;
+            } else {
+                self.points = 0;
+                self.next += 1;
+            }
+            if is_prime(prime) {
+                // Any points will do; these differ for different letters.
+                let letters = (0..letters)
+                    .map(|index| ((tried + 2) * (index + 1) + index * index) % prime)
+                    .collect();
+                return Some(Place { prime, letters });
             }
         }
-        let Some(generator) = generator else {
-            return Ok(None);
-        };
-        Ok(self
-            .curve
-            .with_constants(&field, &image)?
-            .map(|curve| ReducedCurve {
-                prime,
-                curve,
-                generator,
-            }))
+        None
     }
 }
 
@@ -148,7 +190,7 @@ fn is_square_free(field: &PrimeField<'_>, p: &Polynomial<u64>) -> Result<bool> {
     Ok(common.is_constant())
 }
 
-fn is_prime(value: u64) -> bool {
+pub(super) fn is_prime(value: u64) -> bool {
     let mut divisor = 2;
     while divisor * divisor <= value {
         if value % divisor == 0 {
@@ -159,19 +201,17 @@ fn is_prime(value: u64) -> bool {
     value >= 2
 }
 
-impl<'r> Iterator for GoodReductions<'_, 'r> {
-    type Item = Result<ReducedCurve<'r>>;
+impl<'a, K: BaseField> Iterator for GoodReductions<'a, K> {
+    type Item = Result<ReducedCurve<'a, K>>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.next <= self.limit {
-            let candidate = self.next;
-            self.next += 1;
-            if !is_prime(candidate) {
-                continue;
-            }
-            match self.at(candidate) {
-                Ok(Some(found)) => return Some(Ok(found)),
-                Ok(None) => {}
+        while let Some(place) = self.next_place() {
+            match self.above(&place) {
+                Ok(found) => {
+                    if let Some(first) = found.into_iter().next() {
+                        return Some(Ok(first));
+                    }
+                }
                 Err(error) => return Some(Err(error)),
             }
         }

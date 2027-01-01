@@ -1,32 +1,55 @@
 use verin_algebraic_functions::{
-    Algebra, AlgebraicIntegrand, Field, Fraction, Integral, RationalField, real_logarithms,
+    Algebra, AlgebraicIntegrand, Extension, Field, Fraction, Integral, NumberField, Polynomial,
+    RationalField, RealLogarithms, real_logarithms,
 };
 use verin_arithmetic::Rational;
 use verin_execution::Run;
 
 use crate::support::{integral, over_root, q, rational};
 
-/// Checks that the derivative of the real form is the integrand.
+type Number = Polynomial<Rational>;
+
+/// Checks that the derivative of the real form is the integrand, over the
+/// real field.
 ///
 /// With `w = √d`, `(w arctan(w B/A))′ = d (B′ A − B A′)/(A² + d B²)`.
-fn check(k: RationalField<'_>, integrand: &AlgebraicIntegrand) {
+fn check<'r>(k: RationalField<'r>, integrand: &AlgebraicIntegrand) -> RealLogarithms<'r> {
     let Integral::Elementary(found) = integral(k, integrand) else {
         panic!("the integral is elementary");
     };
     let real = real_logarithms(&k, integrand, &found).unwrap().unwrap();
-    let algebra = Algebra::new(&k, &integrand.extensions).unwrap();
+    let l: &NumberField<'_> = &real.reals;
+    let embed = |values: &[Fraction<Rational>]| -> Vec<Fraction<Number>> {
+        values
+            .iter()
+            .map(|c| l.embed_fraction(c).unwrap())
+            .collect()
+    };
+    let extensions: Vec<Extension<Number>> = integrand
+        .extensions
+        .iter()
+        .map(|extension| Extension {
+            degree: extension.degree,
+            power: embed(&extension.power),
+        })
+        .collect();
+    let algebra = Algebra::new(l, &extensions).unwrap();
     let multiply =
-        |a: &[Fraction<Rational>], b: &[Fraction<Rational>]| algebra.multiply(&k, a, b).unwrap();
-    let derive = |a: &[Fraction<Rational>]| algebra.derivative(&k, a).unwrap();
-    let add = |sum: &mut Vec<Fraction<Rational>>, factor: &Rational, a: &[Fraction<Rational>]| {
+        |a: &[Fraction<Number>], b: &[Fraction<Number>]| algebra.multiply(l, a, b).unwrap();
+    let derive = |a: &[Fraction<Number>]| algebra.derivative(l, a).unwrap();
+    let add = |sum: &mut Vec<Fraction<Number>>, factor: &Number, a: &[Fraction<Number>]| {
         for (slot, value) in sum.iter_mut().zip(a) {
-            *slot = slot.add(&value.scale(factor, &k).unwrap(), &k).unwrap();
+            *slot = slot.add(&value.scale(factor, l).unwrap(), l).unwrap();
         }
     };
-    let mut sum = derive(&found.algebraic);
-    sum[0] = sum[0].add(&found.rational, &k).unwrap();
+    let mut sum = derive(&embed(&found.algebraic));
+    add(
+        &mut sum,
+        &l.one(),
+        &embed(std::slice::from_ref(&found.rational)),
+    );
     for (coefficient, argument) in &real.logarithms {
-        let inverse = algebra.inverse(&k, argument).unwrap().unwrap();
+        let inverse = algebra.inverse(l, argument).unwrap().unwrap();
         add(
             &mut sum,
             coefficient,
@@ -38,12 +61,21 @@ fn check(k: RationalField<'_>, integrand: &AlgebraicIntegrand) {
         let mut below = multiply(a, a);
         add(&mut below, &real.radicand, &multiply(b, b));
         let mut above = multiply(&derive(b), a);
-        add(&mut above, &rational(-1, 1, &k), &multiply(b, &derive(a)));
-        let inverse = algebra.inverse(&k, &below).unwrap().unwrap();
-        let factor = k.multiply(&term.coefficient, &real.radicand).unwrap();
+        let minus_one = l.embed(&rational(-1, 1, &k));
+        add(&mut above, &minus_one, &multiply(b, &derive(a)));
+        let inverse = algebra.inverse(l, &below).unwrap().unwrap();
+        let factor = l.multiply(&term.coefficient, &real.radicand).unwrap();
         add(&mut sum, &factor, &multiply(&above, &inverse));
     }
-    assert_eq!(sum, integrand.coefficients);
+    assert_eq!(sum, embed(&integrand.coefficients));
+    real
+}
+
+/// `1/((x − 1) x^(1/n))`, whose residues are the `n`-th roots of unity.
+fn with_roots_of_unity(k: &RationalField<'_>, n: usize) -> AlgebraicIntegrand {
+    let mut coefficients = vec![Fraction::zero(k); n - 1];
+    coefficients.push(q(k, &[1], &[0, -1, 1]));
+    AlgebraicIntegrand::with_root(k, n, q(k, &[0, 1], &[1]), coefficients).unwrap()
 }
 
 #[test]
@@ -57,16 +89,19 @@ fn an_inverse_sine_is_an_arctangent() {
 fn a_cube_root_gives_a_logarithm_and_an_arctangent() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
-    // 1/((x − 1) x^(1/3)): the residues are the cube roots of unity.
-    let zero = Fraction::zero(&k);
-    let integrand = AlgebraicIntegrand::with_root(
-        &k,
-        3,
-        q(&k, &[0, 1], &[1]),
-        vec![zero.clone(), zero, q(&k, &[1], &[0, -1, 1])],
-    )
-    .unwrap();
-    check(k, &integrand);
+    let real = check(k, &with_roots_of_unity(&k, 3));
+    assert_eq!(real.reals.degree(), 1);
+}
+
+#[test]
+fn fifth_roots_of_unity_have_a_real_form_over_a_quadratic_field() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // The fifth roots of unity have degree 4, and their real field is
+    // generated by the square root of 5.
+    let real = check(k, &with_roots_of_unity(&k, 5));
+    assert_eq!(real.reals.degree(), 2);
+    assert!(!real.arctangents.is_empty());
 }
 
 #[test]

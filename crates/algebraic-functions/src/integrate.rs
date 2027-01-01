@@ -1,12 +1,12 @@
 //! The integral of an algebraic function: each step with what it proves.
 
-use verin_arithmetic::{Integer, Rational};
+use verin_arithmetic::Integer;
 
 use crate::certificate;
-use crate::constants::{Splitting, factor_over_rationals, integer_relations, splitting_field};
+use crate::constants::{Splitting, splitting_field};
 use crate::derivation::{BasisDerivatives, OrdinaryDerivation};
 use crate::error::{Error, Result};
-use crate::field::{Field, NumberField, RationalField};
+use crate::field::{AlgebraicExtension, BaseField, Field};
 use crate::fraction::Fraction;
 use crate::function_field::{Element, FunctionField};
 use crate::hermite;
@@ -17,19 +17,19 @@ use crate::outcome::{
 };
 use crate::polynomial::{self, Polynomial};
 use crate::residues::{self, PolesByFactor};
-use crate::torsion::{DivisorPair, Torsion, torsion};
+use crate::torsion::{Construction, DivisorPair, Torsion, torsion};
 
-/// An element of a number field and a polynomial over one.
-type Algebraic = Polynomial<Rational>;
-
-/// Integrates an algebraic function with coefficients in ℚ.
+/// Integrates an algebraic function with coefficients in the base: ℚ, or
+/// `ℚ(a, b, …)` with letters that are independent of each other and of the
+/// variable. What the answer says about values of the letters is another
+/// question: see [`crate::parametric`].
 ///
 /// An elementary answer has passed [`verify`](crate::verify).
-pub fn integrate<'r>(
-    k: RationalField<'r>,
-    integrand: &AlgebraicIntegrand,
+pub fn integrate<K: BaseField>(
+    k: &K,
+    integrand: &AlgebraicIntegrand<K::Element>,
     limits: &Limits,
-) -> Result<Integral<'r>> {
+) -> Result<Integral<K>> {
     let needed = integrand.dimension()?;
     if needed > limits.field_degree {
         return Ok(Integral::Incomplete(IncompleteReason::FieldDegree {
@@ -37,15 +37,15 @@ pub fn integrate<'r>(
             limit: limits.field_degree,
         }));
     }
-    let (rational, rest) = integrand.without_trace(&k)?;
+    let (rational, rest) = integrand.without_trace(k)?;
     let model = match Model::prepare(k, &rest)? {
         Preparation::Zero => None,
         Preparation::Ready(model) => Some(model),
         Preparation::Incomplete(reason) => return Ok(Integral::Incomplete(reason)),
     };
     let mut answer = ElementaryIntegral {
-        constants: NumberField::rational(k),
-        algebraic: vec![Fraction::zero(&k); needed],
+        constants: AlgebraicExtension::trivial(k.clone()),
+        algebraic: vec![Fraction::zero(k); needed],
         rational,
         logarithms: Vec::new(),
     };
@@ -79,19 +79,19 @@ pub fn integrate<'r>(
 }
 
 /// A coefficient, the order of its divisor class, and a function.
-type Logarithm = (Algebraic, usize, Element<Algebraic>);
+type Logarithm<E> = (Polynomial<E>, usize, Element<Polynomial<E>>);
 
-enum Found<'r> {
+enum Found<K: Field> {
     Integral {
-        rational: Element<Rational>,
-        constants: NumberField<'r>,
-        logarithms: Vec<Logarithm>,
+        rational: Element<K::Element>,
+        constants: AlgebraicExtension<K>,
+        logarithms: Vec<Logarithm<K::Element>>,
     },
     Obstruction(Obstruction),
     Incomplete(IncompleteReason),
 }
 
-fn on_curve<'r>(model: &Model<'r>, limits: &Limits) -> Result<Found<'r>> {
+fn on_curve<K: BaseField>(model: &Model<K>, limits: &Limits) -> Result<Found<K>> {
     let field = &model.field;
     let k = field.constants();
     if field.constant_field_degree() != 1 {
@@ -121,13 +121,13 @@ fn on_curve<'r>(model: &Model<'r>, limits: &Limits) -> Result<Found<'r>> {
         logarithms,
     };
     if rest.is_zero() {
-        return Ok(found(NumberField::rational(*k), Vec::new()));
+        return Ok(found(AlgebraicExtension::trivial(k.clone()), Vec::new()));
     }
     let poles = match poles_by_factor(field, &rest, limits)? {
         Ok(poles) => poles,
         Err(reason) => return Ok(Found::Incomplete(reason)),
     };
-    let mut residue_factors: Vec<Algebraic> = Vec::new();
+    let mut residue_factors: Vec<Polynomial<K::Element>> = Vec::new();
     for factor in poles.iter().flat_map(|found| &found.residues) {
         if !residue_factors.contains(factor) {
             residue_factors.push(factor.clone());
@@ -138,7 +138,7 @@ fn on_curve<'r>(model: &Model<'r>, limits: &Limits) -> Result<Found<'r>> {
         // derivative of something elementary only if it is zero.
         return Ok(Found::Obstruction(Obstruction::FirstKind));
     }
-    let splitting = match splitting_field(*k, &residue_factors, limits.residue_field_degree)? {
+    let splitting = match splitting_field(k, &residue_factors, limits.residue_field_degree)? {
         Ok(splitting) => splitting,
         Err(needed) => {
             return Ok(Found::Incomplete(IncompleteReason::ResidueFieldDegree {
@@ -148,39 +148,50 @@ fn on_curve<'r>(model: &Model<'r>, limits: &Limits) -> Result<Found<'r>> {
         }
     };
     let extended = Extended::new(model, &rest, splitting.field.clone())?;
-    let logarithms = match logarithms(
-        model,
-        &extended,
-        &poles,
-        &residue_factors,
-        &splitting,
-        limits,
-    )? {
-        Logarithms::Found(logarithms) => logarithms,
-        Logarithms::Obstruction(obstruction) => return Ok(Found::Obstruction(obstruction)),
-        Logarithms::Incomplete(reason) => return Ok(Found::Incomplete(reason)),
+    let residues = Residues {
+        poles: &poles,
+        factors: &residue_factors,
+        splitting: &splitting,
     };
-    // All divisors are torsion, so an elementary integral would have exactly
-    // these logarithms, and what they leave has no poles.
-    if !extended.without(&logarithms)?.is_zero() {
-        return Ok(Found::Obstruction(Obstruction::FirstKind));
+    for construction in [Construction::Modular, Construction::Exact] {
+        let logarithms = match logarithms(model, &extended, &residues, construction, limits)? {
+            Logarithms::Found(logarithms) => logarithms,
+            Logarithms::Obstruction(obstruction) => return Ok(Found::Obstruction(obstruction)),
+            Logarithms::Incomplete(reason) => return Ok(Found::Incomplete(reason)),
+        };
+        let left = extended.without(&logarithms)?;
+        if left.is_zero() {
+            return Ok(found(splitting.field, logarithms));
+        }
+        // The residues of what is left are `Σ βⱼ (Dⱼ − (uⱼ)/mⱼ)`, and the
+        // `βⱼ` are linearly independent over ℚ. So it has no poles exactly
+        // when every uⱼ has the divisor `mⱼ Dⱼ`, which proves the functions
+        // that came from images modulo primes. Then an elementary integral
+        // would have exactly these logarithms, and a differential without
+        // poles is the derivative of something elementary only if it is
+        // zero.
+        if residues::is_without_poles(&extended.field, &left)? {
+            return Ok(Found::Obstruction(Obstruction::FirstKind));
+        }
     }
-    Ok(found(splitting.field, logarithms))
+    Err(Error::Internal(
+        "a function does not have the divisor it was made for",
+    ))
 }
 
 /// The residue values above each irreducible factor of the denominator
 /// that has a nonzero one.
-fn poles_by_factor(
-    field: &FunctionField<RationalField<'_>>,
-    rest: &Element<Rational>,
+fn poles_by_factor<K: BaseField>(
+    field: &FunctionField<K>,
+    rest: &Element<K::Element>,
     limits: &Limits,
-) -> Result<std::result::Result<Vec<PolesByFactor>, IncompleteReason>> {
+) -> Result<std::result::Result<Vec<PolesByFactor<K::Element>>, IncompleteReason>> {
     let k = field.constants();
     let mut result = Vec::new();
     if rest.denominator().is_constant() {
         return Ok(Ok(result));
     }
-    for support in factor_over_rationals(k, rest.denominator())? {
+    for support in k.factor(rest.denominator())? {
         let needed = field.degree() * support.degree_or_zero();
         if needed > limits.pole_dimension {
             return Ok(Err(IncompleteReason::PoleDimension {
@@ -202,21 +213,30 @@ fn poles_by_factor(
 
 /// The curve, its derivation, and the differential with simple poles over
 /// the field of the residues.
-struct Extended<'r> {
-    field: FunctionField<NumberField<'r>>,
-    derivatives: BasisDerivatives<Algebraic>,
-    differential: Element<Algebraic>,
+struct Extended<K: Field> {
+    field: FunctionField<AlgebraicExtension<K>>,
+    derivatives: BasisDerivatives<Polynomial<K::Element>>,
+    differential: Element<Polynomial<K::Element>>,
 }
 
-impl<'r> Extended<'r> {
+/// The residues of the differential: where they are, their irreducible
+/// polynomials, and a field that contains them.
+struct Residues<'a, K: Field> {
+    poles: &'a [PolesByFactor<K::Element>],
+    factors: &'a [Polynomial<K::Element>],
+    splitting: &'a Splitting<K>,
+}
+
+impl<K: BaseField> Extended<K> {
     fn new(
-        model: &Model<'r>,
-        rest: &Element<Rational>,
-        constants: NumberField<'r>,
+        model: &Model<K>,
+        rest: &Element<K::Element>,
+        constants: AlgebraicExtension<K>,
     ) -> Result<Self> {
         const MISSING: Error = Error::Internal("an embedding of constants is undefined");
-        let image =
-            |value: &Rational| -> Result<Option<Algebraic>> { Ok(Some(constants.embed(value))) };
+        let image = |value: &K::Element| -> Result<Option<Polynomial<K::Element>>> {
+            Ok(Some(constants.embed(value)))
+        };
         let field = model
             .field
             .with_constants(&constants, &image)?
@@ -240,7 +260,10 @@ impl<'r> Extended<'r> {
     }
 
     /// The differential minus `Σ coefficient · du/u`.
-    fn without(&self, logarithms: &[Logarithm]) -> Result<Element<Algebraic>> {
+    fn without(
+        &self,
+        logarithms: &[Logarithm<K::Element>],
+    ) -> Result<Element<Polynomial<K::Element>>> {
         let mut rest = self.differential.clone();
         for (coefficient, _, function) in logarithms {
             let derivative = self.field.logarithmic_derivative(
@@ -255,8 +278,8 @@ impl<'r> Extended<'r> {
     }
 }
 
-enum Logarithms {
-    Found(Vec<Logarithm>),
+enum Logarithms<E> {
+    Found(Vec<Logarithm<E>>),
     Obstruction(Obstruction),
     Incomplete(IncompleteReason),
 }
@@ -270,26 +293,33 @@ enum Logarithms {
 /// up to factors in ℚ, and then comparing residues gives the divisors.
 /// Conversely `mⱼ Dⱼ = (uⱼ)` gives `Σ (βⱼ/mⱼ) log uⱼ` the residues of the
 /// differential.
-fn logarithms<'r>(
-    model: &Model<'r>,
-    extended: &Extended<'r>,
-    poles: &[PolesByFactor],
-    residue_factors: &[Algebraic],
-    splitting: &Splitting<'r>,
+fn logarithms<K: BaseField>(
+    model: &Model<K>,
+    extended: &Extended<K>,
+    residues: &Residues<'_, K>,
+    construction: Construction,
     limits: &Limits,
-) -> Result<Logarithms> {
+) -> Result<Logarithms<K::Element>> {
     let field = &extended.field;
     let constants = field.constants();
-    let k = constants.rationals();
+    let k = constants.base();
     let mut values = Vec::new();
     let mut divisors = Vec::new();
-    for (factor, roots) in residue_factors.iter().zip(&splitting.roots) {
+    for (factor, roots) in residues.factors.iter().zip(&residues.splitting.roots) {
         for root in roots {
             let mut divisor = field.unit_ideal();
-            for part in poles.iter().filter(|part| part.residues.contains(factor)) {
+            for part in residues
+                .poles
+                .iter()
+                .filter(|part| part.residues.contains(factor))
+            {
                 let support = constants.embed_polynomial(&part.support);
-                let above =
-                    residues::residue_divisor(field, &extended.differential, &support, root)?;
+                let above = crate::residues::residue_divisor(
+                    field,
+                    &extended.differential,
+                    &support,
+                    root,
+                )?;
                 divisor = field.multiply_ideals(&divisor, &above)?;
             }
             divisors.push(divisor);
@@ -300,7 +330,7 @@ fn logarithms<'r>(
             );
         }
     }
-    let relations = integer_relations(&values, k.run())?;
+    let relations = k.integer_relations(&values)?;
     let mut logarithms = Vec::with_capacity(relations.basis.len());
     for (index, basis) in relations.basis.iter().enumerate() {
         let multiplicities: Vec<&Integer> = relations
@@ -312,7 +342,7 @@ fn logarithms<'r>(
             Ok(pair) => pair,
             Err(reason) => return Ok(Logarithms::Incomplete(reason)),
         };
-        match torsion(&model.field, field, &pair, limits)? {
+        match torsion(&model.field, field, &pair, construction, limits)? {
             Torsion::Principal { order, function } => {
                 let order_value = k.integer(
                     i64::try_from(order).map_err(|_| Error::Internal("an order overflowed"))?,
@@ -335,12 +365,12 @@ fn logarithms<'r>(
 
 /// `Σ multiplicities[i] · divisors[i]` as the difference of its positive
 /// and its negative part.
-fn divisor_pair(
-    field: &FunctionField<NumberField<'_>>,
-    divisors: &[Ideal<Algebraic>],
+fn divisor_pair<L: Field>(
+    field: &FunctionField<L>,
+    divisors: &[Ideal<L::Element>],
     multiplicities: &[&Integer],
     limits: &Limits,
-) -> Result<std::result::Result<DivisorPair<Algebraic>, IncompleteReason>> {
+) -> Result<std::result::Result<DivisorPair<L::Element>, IncompleteReason>> {
     let mut exponents = Vec::with_capacity(divisors.len());
     let mut needed: usize = 0;
     for (divisor, multiplicity) in divisors.iter().zip(multiplicities) {

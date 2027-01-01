@@ -12,7 +12,7 @@ use verin_arithmetic::Rational;
 use crate::algebra::{Algebra, Extension, MonomialCoordinates};
 use crate::derivation::BasisDerivatives;
 use crate::error::{Error, Result};
-use crate::field::{Field, NumberField, RationalField};
+use crate::field::{AlgebraicExtension, Field};
 use crate::fraction::Fraction;
 use crate::function_field::{Element, FunctionField};
 use crate::outcome::IncompleteReason;
@@ -22,20 +22,20 @@ use crate::polynomial::Polynomial;
 /// monomials of the algebra that `extensions` define; see
 /// [`Algebra`](crate::Algebra).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AlgebraicIntegrand {
-    pub extensions: Vec<Extension<Rational>>,
+pub struct AlgebraicIntegrand<E = Rational> {
+    pub extensions: Vec<Extension<E>>,
     /// One for each monomial.
-    pub coefficients: MonomialCoordinates<Rational>,
+    pub coefficients: MonomialCoordinates<E>,
 }
 
-impl AlgebraicIntegrand {
+impl<E: Clone + PartialEq + std::fmt::Debug> AlgebraicIntegrand<E> {
     /// `Σ coefficients[j] yʲ dx` with `y^degree = radicand`; missing
     /// coefficients are zero.
-    pub fn with_root(
-        k: &RationalField<'_>,
+    pub fn with_root<K: Field<Element = E>>(
+        k: &K,
         degree: usize,
-        radicand: Fraction<Rational>,
-        mut coefficients: Vec<Fraction<Rational>>,
+        radicand: Fraction<E>,
+        mut coefficients: Vec<Fraction<E>>,
     ) -> Result<Self> {
         if coefficients.len() > degree {
             return Err(Error::InvalidInput(
@@ -66,16 +66,16 @@ impl AlgebraicIntegrand {
         Ok(dimension)
     }
 
-    /// The integrand as a rational function, its trace over ℚ(x) divided by
+    /// The integrand as a rational function, its trace over K(x) divided by
     /// the degree, and a rest of trace zero.
     ///
     /// The integral of the first is always elementary, so this changes
     /// nothing about the second; and the rest has the fewest residues: those
     /// over one point add up to zero.
-    pub(crate) fn without_trace(
+    pub(crate) fn without_trace<K: Field<Element = E>>(
         &self,
-        k: &RationalField<'_>,
-    ) -> Result<(Fraction<Rational>, AlgebraicIntegrand)> {
+        k: &K,
+    ) -> Result<(Fraction<E>, AlgebraicIntegrand<E>)> {
         let trace = if self.as_root().is_some() {
             self.coefficients[0].clone()
         } else {
@@ -91,7 +91,7 @@ impl AlgebraicIntegrand {
     }
 
     /// Degree and radicand, if there is one function and it is a root.
-    fn as_root(&self) -> Option<(usize, &Fraction<Rational>)> {
+    fn as_root(&self) -> Option<(usize, &Fraction<E>)> {
         let [extension] = self.extensions.as_slice() else {
             return None;
         };
@@ -103,36 +103,36 @@ impl AlgebraicIntegrand {
 
 /// The differential on its curve. With a `center` `a` the curve's
 /// coordinate is `t = 1/(x − a)`; without one it is `x`.
-pub(crate) struct Model<'r> {
-    pub(crate) field: FunctionField<RationalField<'r>>,
-    pub(crate) derivatives: BasisDerivatives<Rational>,
+pub(crate) struct Model<K: Field> {
+    pub(crate) field: FunctionField<K>,
+    pub(crate) derivatives: BasisDerivatives<K::Element>,
     /// The differential divided by `dt` or `dx`.
-    pub(crate) integrand: Element<Rational>,
-    pub(crate) center: Option<Rational>,
-    basis: BasisInMonomials,
+    pub(crate) integrand: Element<K::Element>,
+    pub(crate) center: Option<K::Element>,
+    basis: BasisInMonomials<K::Element>,
 }
 
 /// The basis in the input's monomials, with coefficients in `x`.
-struct BasisInMonomials {
+struct BasisInMonomials<E> {
     /// `bⱼ` is the sum of `coefficient · monomial` over `entries[j]`.
-    entries: Vec<Vec<(usize, Fraction<Rational>)>>,
+    entries: Vec<Vec<(usize, Fraction<E>)>>,
     /// The number of monomials.
     dimension: usize,
 }
 
-pub(crate) enum Preparation<'r> {
+pub(crate) enum Preparation<K: Field> {
     /// The integrand is zero.
     Zero,
-    Ready(Box<Model<'r>>),
+    Ready(Box<Model<K>>),
     Incomplete(IncompleteReason),
 }
 
-impl<'r> Model<'r> {
+impl<K: Field> Model<K> {
     /// The model of an integrand of trace zero.
     pub(crate) fn prepare(
-        k: RationalField<'r>,
-        integrand: &AlgebraicIntegrand,
-    ) -> Result<Preparation<'r>> {
+        k: &K,
+        integrand: &AlgebraicIntegrand<K::Element>,
+    ) -> Result<Preparation<K>> {
         integrand.dimension()?;
         if integrand.coefficients.iter().all(Fraction::is_zero) {
             return Ok(Preparation::Zero);
@@ -147,34 +147,34 @@ impl<'r> Model<'r> {
     /// the constants, in `x`.
     pub(crate) fn in_monomials(
         &self,
-        constants: &NumberField<'r>,
-        element: &Element<Polynomial<Rational>>,
-    ) -> Result<MonomialCoordinates<Polynomial<Rational>>> {
+        constants: &AlgebraicExtension<K>,
+        element: &Element<Polynomial<K::Element>>,
+    ) -> Result<MonomialCoordinates<Polynomial<K::Element>>> {
         let center = self.center.as_ref().map(|a| constants.embed(a));
         self.basis.expand(constants, element, center.as_ref(), |c| {
             constants.embed_fraction(c)
         })
     }
 
-    /// The same over ℚ.
+    /// The same over the base.
     pub(crate) fn rational_in_monomials(
         &self,
-        element: &Element<Rational>,
-    ) -> Result<MonomialCoordinates<Rational>> {
+        element: &Element<K::Element>,
+    ) -> Result<MonomialCoordinates<K::Element>> {
         let k = self.field.constants();
         self.basis
             .expand(k, element, self.center.as_ref(), |c| Ok(c.clone()))
     }
 }
 
-impl BasisInMonomials {
-    fn expand<K: Field>(
+impl<E: Clone + PartialEq + std::fmt::Debug> BasisInMonomials<E> {
+    fn expand<L: Field>(
         &self,
-        k: &K,
-        element: &Element<K::Element>,
-        center: Option<&K::Element>,
-        embed: impl Fn(&Fraction<Rational>) -> Result<Fraction<K::Element>>,
-    ) -> Result<MonomialCoordinates<K::Element>> {
+        k: &L,
+        element: &Element<L::Element>,
+        center: Option<&L::Element>,
+        embed: impl Fn(&Fraction<E>) -> Result<Fraction<L::Element>>,
+    ) -> Result<MonomialCoordinates<L::Element>> {
         let below = coordinate::in_original(k, element.denominator(), center)?.inverse(k)?;
         let mut result = vec![Fraction::zero(k); self.dimension];
         for (entry, basis) in element.numerators().iter().zip(&self.entries) {

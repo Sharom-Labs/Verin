@@ -33,7 +33,22 @@ impl<'r> PrimeField<'r> {
         self.prime
     }
 
-    fn reduce_integer(&self, value: &Integer) -> Result<u64> {
+    /// `a^exponent` for a residue `a`.
+    pub(crate) fn power(&self, a: u64, exponent: u64) -> u64 {
+        let mut result = 1;
+        let mut square = a;
+        let mut remaining = exponent;
+        while remaining > 0 {
+            if remaining % 2 == 1 {
+                result = result * square % self.prime;
+            }
+            square = square * square % self.prime;
+            remaining /= 2;
+        }
+        result
+    }
+
+    pub(crate) fn reduce_integer(&self, value: &Integer) -> Result<u64> {
         let (_, remainder) = value.divide_floor(&Integer::from_u64(self.prime), self.run)?;
         remainder
             .to_i64()
@@ -101,16 +116,6 @@ impl Field for PrimeField<'_> {
         if *a == 0 {
             return Err(Error::NotInvertible);
         }
-        let mut result = 1;
-        let mut square = *a;
-        let mut remaining = self.prime - 2;
-        while remaining > 0 {
-            if remaining % 2 == 1 {
-                result = result * square % self.prime;
-            }
-            square = square * square % self.prime;
-            remaining /= 2;
-        }
-        Ok(result)
+        Ok(self.power(*a, self.prime - 2))
     }
 }

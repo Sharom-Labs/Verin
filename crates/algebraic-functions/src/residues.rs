@@ -8,11 +8,8 @@
 //! residue divisor of the differential is `Σ ρ δ_ρ`: the indices never have
 //! to be computed.
 
-use verin_arithmetic::Rational;
-
-use crate::constants::factor_over_rationals;
 use crate::error::Result;
-use crate::field::{Field, RationalField};
+use crate::field::{BaseField, Field};
 use crate::function_field::{Element, FunctionField};
 use crate::ideal::Ideal;
 use crate::lattice::{self, Coordinates};
@@ -125,20 +122,47 @@ pub fn residue_divisor<K: Field>(
     field.ideal_modulo(support, &[power])
 }
 
-/// A factor of `D` over ℚ, and the nonzero residue values above it as
-/// irreducible polynomials over ℚ.
-pub(crate) struct PolesByFactor {
-    pub(crate) support: Polynomial<Rational>,
-    pub(crate) residues: Vec<Polynomial<Rational>>,
+/// An irreducible factor of `D`, and the irreducible polynomials of the
+/// nonzero residue values above it.
+pub(crate) struct PolesByFactor<E> {
+    pub(crate) support: Polynomial<E>,
+    pub(crate) residues: Vec<Polynomial<E>>,
 }
 
 /// The irreducible polynomials of the nonzero roots of `p`, which is not
 /// zero.
-pub(crate) fn nonzero_factors(
-    k: &RationalField<'_>,
-    p: &Polynomial<Rational>,
-) -> Result<Vec<Polynomial<Rational>>> {
-    let mut factors = factor_over_rationals(k, p)?;
-    factors.retain(|factor| !factor.coefficient(k, 0).is_zero());
+pub(crate) fn nonzero_factors<K: BaseField>(
+    k: &K,
+    p: &Polynomial<K::Element>,
+) -> Result<Vec<Polynomial<K::Element>>> {
+    let mut factors = k.factor(p)?;
+    factors.retain(|factor| !k.is_zero(&factor.coefficient(k, 0)));
     Ok(factors)
+}
+
+/// Whether the differential has no pole at all: all residues at finite
+/// places are zero, its denominator is square-free, and it is regular at
+/// infinity, which is unramified.
+pub fn is_without_poles<K: Field>(
+    field: &FunctionField<K>,
+    differential: &Element<K::Element>,
+) -> Result<bool> {
+    let k = field.constants();
+    if field
+        .degree_at_infinity(differential)
+        .is_some_and(|order| order > -2)
+    {
+        return Ok(false);
+    }
+    if differential.denominator().is_constant() {
+        return Ok(true);
+    }
+    let support = polynomial::square_free_part(k, differential.denominator())?;
+    if support.degree() != differential.denominator().degree() {
+        return Ok(false);
+    }
+    // All values are zero exactly when `H/D'` is nilpotent modulo `D`.
+    let found = poles(field, differential, support)?.minimal_polynomial;
+    let lower = found.degree_or_zero();
+    Ok((0..lower).all(|power| k.is_zero(&found.coefficient(k, power))))
 }

@@ -4,9 +4,11 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::RationalPolynomial;
 
-use super::Field;
-use crate::error::Result;
+use super::{BaseField, Field, IntegerRelations, PrimeField};
+use crate::constants;
+use crate::error::{Error, Result};
 use crate::polynomial::Polynomial;
+use crate::torsion::rational_reconstruction;
 
 #[derive(Clone, Copy)]
 pub struct RationalField<'r> {
@@ -16,11 +18,6 @@ pub struct RationalField<'r> {
 impl<'r> RationalField<'r> {
     pub fn new(run: &'r Run) -> Self {
         RationalField { run }
-    }
-
-    /// The run, for as long as the caller holds it.
-    pub(crate) fn shared_run(&self) -> &'r Run {
-        self.run
     }
 }
 
@@ -82,5 +79,38 @@ impl Field for RationalField<'_> {
         let (common, _, _) = a.gcd(&b, self.run)?;
         let common = common.make_monic(self.run)?;
         Ok(Some(Polynomial::new(self, common.coefficients().to_vec())))
+    }
+}
+
+impl BaseField for RationalField<'_> {
+    fn factor(&self, p: &Polynomial<Rational>) -> Result<Vec<Polynomial<Rational>>> {
+        if p.is_zero() {
+            return Err(Error::InvalidInput("zero has no factorization"));
+        }
+        let found = RationalPolynomial::new(p.coefficients().to_vec()).factor(self.run)?;
+        Ok(found
+            .factors
+            .iter()
+            .filter(|(factor, _)| factor.degree().unwrap_or(0) > 0)
+            .map(|(factor, _)| Polynomial::new(self, factor.coefficients().to_vec()))
+            .collect())
+    }
+
+    fn integer_relations(&self, vectors: &[Vec<Rational>]) -> Result<IntegerRelations<Rational>> {
+        constants::integer_relations(vectors, self.run)
+    }
+
+    fn letters(&self) -> usize {
+        0
+    }
+
+    fn image(&self, a: &Rational, field: &PrimeField<'_>, _values: &[u64]) -> Result<Option<u64>> {
+        field.reduce(a)
+    }
+
+    fn reconstruct(&self, residue: &Integer, modulus: &Integer) -> Result<Option<Rational>> {
+        rational_reconstruction(residue, modulus, self.run)?
+            .map(|(above, below)| Ok(Rational::new(above, below, self.run)?))
+            .transpose()
     }
 }

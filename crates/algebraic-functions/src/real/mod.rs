@@ -1,0 +1,149 @@
+//! Real forms of the logarithms of an integral.
+//!
+//! The constants are a splitting field `L` of polynomials over ℚ, so its
+//! embeddings are all real or all not. With real ones each logarithm has a
+//! real coefficient and, where the algebraic functions are real, a real
+//! argument. This module treats the other case, where `L = F(δ)` for a
+//! field `F` with a real embedding and `δ² = −d` with `d > 0`.
+
+mod conjugation;
+
+use verin_arithmetic::Rational;
+
+use crate::algebra::{Algebra, MonomialCoordinates};
+use crate::error::Result;
+use crate::field::{Field, NumberField, RationalField};
+use crate::fraction::Fraction;
+use crate::model::AlgebraicIntegrand;
+use crate::outcome::ElementaryIntegral;
+use crate::polynomial::{self, Polynomial};
+
+use conjugation::Conjugation;
+
+/// An element of a number field.
+type Number = Polynomial<Rational>;
+
+/// `Σ coefficient · log argument + Σ coefficient · √d · arctan(√d · numerator
+/// / denominator)`, all over the field `reals`.
+///
+/// Its generator may be **any real root** of its modulus: the derivative is
+/// the integrand for each, and `d` is positive for each. A root that is not
+/// real won't do.
+#[derive(Clone)]
+pub struct RealLogarithms<'r> {
+    pub reals: NumberField<'r>,
+    /// `d`.
+    pub radicand: Number,
+    /// The arguments are sums of squares: not negative where the algebraic
+    /// functions are real.
+    pub logarithms: Vec<(Number, MonomialCoordinates<Number>)>,
+    pub arctangents: Vec<Arctangent>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Arctangent {
+    pub coefficient: Number,
+    pub numerator: MonomialCoordinates<Number>,
+    /// Not zero as an element. Where it vanishes as a function the
+    /// arctangent jumps.
+    pub denominator: MonomialCoordinates<Number>,
+}
+
+/// The real part of the logarithms, when their constants are a normal field
+/// without real embeddings, and `None` otherwise.
+///
+/// With `w = √d`, `δ = i w`, `u = A + i w B`, and `c = α + i w γ` the real
+/// part of `c log u` is `(α/2) log(A² + d B²) − γ w arctan(w B/A)` up to a
+/// constant where `A ≠ 0`. The derivative of this is `(c u′/u + its
+/// conjugate)/2` as an identity of the algebra, and the integrand is equal to
+/// its conjugate.
+pub fn real_logarithms<'r>(
+    k: &RationalField<'r>,
+    integrand: &AlgebraicIntegrand,
+    integral: &ElementaryIntegral<RationalField<'r>>,
+) -> Result<Option<RealLogarithms<'r>>> {
+    let Some(conjugation) = Conjugation::new(&integral.constants)? else {
+        return Ok(None);
+    };
+    let reals = conjugation.fixed.clone();
+    let radicand = conjugation.radicand()?;
+    let algebra = Algebra::new(k, &integrand.extensions)?
+        .with_constants::<NumberField<'r>>(&|c: &Fraction<Rational>| reals.embed_fraction(c))?;
+    let half = k.inverse(&k.integer(2)?)?;
+    let mut logarithms = Vec::new();
+    let mut arctangents = Vec::new();
+    for term in &integral.logarithms {
+        let (alpha, gamma) = conjugation.parts(&term.coefficient)?;
+        let mut real = Vec::with_capacity(term.argument.len());
+        let mut imaginary = Vec::with_capacity(term.argument.len());
+        for c in &term.argument {
+            let (a, b) = fraction_parts(&integral.constants, &conjugation, c)?;
+            real.push(a);
+            imaginary.push(b);
+        }
+        if !alpha.is_zero() {
+            let mut norm = algebra.multiply(&reals, &real, &real)?;
+            let square = algebra.multiply(&reals, &imaginary, &imaginary)?;
+            for (slot, c) in norm.iter_mut().zip(&square) {
+                *slot = slot.add(&c.scale(&radicand, &reals)?, &reals)?;
+            }
+            logarithms.push((polynomial::scale(k, &alpha, &half)?, norm));
+        }
+        // A constant argument of u contributes a constant.
+        let vanishes = |values: &[Fraction<Number>]| values.iter().all(Fraction::is_zero);
+        if !gamma.is_zero() && !vanishes(&real) && !vanishes(&imaginary) {
+            arctangents.push(Arctangent {
+                coefficient: reals.negate(&gamma)?,
+                numerator: imaginary,
+                denominator: real,
+            });
+        }
+    }
+    Ok(Some(RealLogarithms {
+        reals,
+        radicand,
+        logarithms,
+        arctangents,
+    }))
+}
+
+/// `(A, B)` with `c = A + δ B`, through the conjugate of the denominator.
+fn fraction_parts(
+    constants: &NumberField<'_>,
+    conjugation: &Conjugation<'_, '_>,
+    c: &Fraction<Number>,
+) -> Result<(Fraction<Number>, Fraction<Number>)> {
+    let mut conjugate = Vec::with_capacity(c.denominator().coefficients().len());
+    for value in c.denominator().coefficients() {
+        conjugate.push(conjugation.conjugate(value)?);
+    }
+    let conjugate = Polynomial::new(constants, conjugate);
+    let above = polynomial::multiply(constants, c.numerator(), &conjugate)?;
+    let below = polynomial::multiply(constants, c.denominator(), &conjugate)?;
+    let (real, imaginary) = polynomial_parts(conjugation, &above)?;
+    // The product with its conjugate has no imaginary part.
+    let (below, _) = polynomial_parts(conjugation, &below)?;
+    let reals = &conjugation.fixed;
+    Ok((
+        Fraction::new(reals, real, below.clone())?,
+        Fraction::new(reals, imaginary, below)?,
+    ))
+}
+
+fn polynomial_parts(
+    conjugation: &Conjugation<'_, '_>,
+    p: &Polynomial<Number>,
+) -> Result<(Polynomial<Number>, Polynomial<Number>)> {
+    let mut real = Vec::with_capacity(p.coefficients().len());
+    let mut imaginary = Vec::with_capacity(p.coefficients().len());
+    for c in p.coefficients() {
+        let (a, b) = conjugation.parts(c)?;
+        real.push(a);
+        imaginary.push(b);
+    }
+    let reals = &conjugation.fixed;
+    Ok((
+        Polynomial::new(reals, real),
+        Polynomial::new(reals, imaginary),
+    ))
+}

@@ -29,16 +29,20 @@ mod riemann_roch;
 mod superelliptic;
 
 pub mod hermite;
+pub mod parametric;
 pub mod polynomial;
 pub mod residues;
 pub mod torsion;
 
 pub use algebra::{Algebra, Extension, MonomialCoordinates};
 pub use certificate::verify;
-pub use constants::{IntegerRelations, Splitting, factor_over, integer_relations, splitting_field};
+pub use constants::{Splitting, factor_over, integer_relations, splitting_field};
 pub use derivation::{BasisDerivatives, Derivation, OrdinaryDerivation};
 pub use error::{Error, Result};
-pub use field::{Field, NumberField, PrimeField, RationalField};
+pub use field::{
+    AlgebraicExtension, BaseField, Field, IntegerRelations, NumberField, ParameterField,
+    ParameterFraction, PrimeField, RationalField,
+};
 pub use fraction::Fraction;
 pub use function_field::{Element, FunctionField};
 pub use ideal::Ideal;
@@ -47,7 +51,7 @@ pub use lattice::Coordinates;
 pub use model::AlgebraicIntegrand;
 pub use outcome::{
     ElementaryIntegral, IncompleteReason, Integral, Limits, LogarithmTerm, Obstruction,
-    OrderModulo, TorsionEvidence,
+    OrderModulo, Place, TorsionEvidence,
 };
 pub use polynomial::Polynomial;
 pub use real::{Arctangent, RealLogarithms, real_logarithms};
