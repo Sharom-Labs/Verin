@@ -118,6 +118,14 @@ impl Search<'_> {
             candidate
         };
         let primitive = candidate.primitive_part(run)?;
+        // A short lift may be narrower than the leading coefficient, whose
+        // centered residue is then negative. The bounds of later lifts need
+        // a positive leading coefficient on both sides of the split.
+        let primitive = if primitive.leading_coefficient().is_negative() {
+            primitive.negate()
+        } else {
+            primitive
+        };
         match self.remaining.divide_exact(&primitive, run) {
             Err(PolynomialError::NotDivisible) => return Ok(None),
             Err(failure) => return Err(failure),
