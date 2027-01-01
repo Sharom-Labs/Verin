@@ -18,8 +18,8 @@ use crate::primes::previous_prime;
 use crate::{Monomial, MultivariateIntegerPolynomial as Polynomial, PolynomialError};
 
 /// Smaller degrees in the main variable stay with the subresultant
-/// sequence, whose coefficients have little room to grow (to be measured).
-const MINIMUM_DEGREE: usize = 3;
+/// sequence, whose coefficients have little room to grow.
+const MINIMUM_DEGREE: usize = 2;
 
 /// Most coefficients of the resultant within the degree bounds.
 const MAXIMUM_GRID: usize = 1 << 18;
@@ -53,6 +53,10 @@ pub(super) fn resultant(
     if m.min(n) < MINIMUM_DEGREE || m.max(n) > MAXIMUM_GRID {
         return Ok(None);
     }
+    let terms: usize = a.iter().chain(b).map(|c| c.terms().len()).sum();
+    if !is_dense_enough(m, n, terms, 1) {
+        return Ok(None);
+    }
     let template = &a[0];
     let Some(parameters) = parameters(a, b) else {
         return Ok(None);
@@ -66,11 +70,7 @@ pub(super) fn resultant(
     let Some(grid) = grid.filter(|_| parameters.len() >= 2) else {
         return Ok(None);
     };
-    // With few terms, the sequence stays sparse while the grid doesn't. A
-    // determinant of order m + n with two terms an entry can fill about
-    // 2^(m + n) places (to be measured).
-    let terms: usize = a.iter().chain(b).map(|c| c.terms().len()).sum();
-    if terms < 2 * (m + n + 2) || grid > 1 << (m + n + 6).min(18) {
+    if !is_dense_enough(m, n, terms, grid) {
         return Ok(None);
     }
     let bits = bound_bits(a, b, run)?;
@@ -137,6 +137,19 @@ pub(super) fn resultant(
         terms.push((Monomial::from_slice(&exponents), value));
     }
     Polynomial::new(template.variable_count(), template.order(), terms).map(Some)
+}
+
+/// With few terms a coefficient, the sequence stays sparse while the grid
+/// doesn't. The limits come from instruction counts for two and three
+/// parameters of degree up to 5.
+fn is_dense_enough(m: usize, n: usize, terms: usize, grid: usize) -> bool {
+    let coefficients = m + n + 2;
+    if m.min(n) == 2 {
+        return m.max(n) >= 6 && terms >= 5 * coefficients;
+    }
+    // A determinant of order m + n with two terms an entry can fill about
+    // 2^(m + n) places.
+    terms >= 3 * coefficients || (terms >= 2 * coefficients && grid <= 1 << (m + n + 6).min(18))
 }
 
 /// The parameters with their bounds, or `None` when a bound overflows or
@@ -218,12 +231,15 @@ fn image(
         .map(Some)
 }
 
+/// The nodes with the coefficients of their Lagrange polynomials.
+type Basis = (Vec<u64>, Vec<Vec<u64>>);
+
 struct Evaluation<'a> {
     field: Modulus,
     parameters: &'a [Parameter],
     /// For each parameter the last nodes used with their Lagrange basis;
     /// nearly every image uses the same ones.
-    bases: Vec<Option<(Vec<u64>, Vec<Vec<u64>>)>>,
+    bases: Vec<Option<Basis>>,
 }
 
 impl Evaluation<'_> {

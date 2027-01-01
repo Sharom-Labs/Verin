@@ -23,8 +23,9 @@ including in characteristic two. Intersect the possible subset degrees of up
 to three images; stop early if no proper degree survives. Otherwise choose the
 image with fewest factors (first on ties) to limit the search.
 
-For layers with many modular leaves, try bounded van Hoeij-style
-recombination before the full subset search. Newton sums of the lifted
+For monic layers with many modular leaves, try bounded van Hoeij-style
+recombination before the full subset search; for other leading coefficients,
+only when the search of small subsets has left many. Newton sums of the lifted
 leaves, scaled by powers of the leading coefficient, give additive
 coordinates for every possible factor. A bound on
 root magnitudes bounds the true sums, so rounding scaled sums modulo a
@@ -178,7 +179,4 @@ evidence of the image: a proper factor of a primitive `G` with
 `lc_x(G)(a) ≠ 0` would split `G(x, a)`). Only the univariate evidence's own
 claims remain unchecked, as in one variable.
 
-The sparse Diophantine solver and the incremental Hensel error are written
-but not compiled yet; see [polynomial
-arithmetic](polynomial-arithmetic.md#sparse-lifting). Not yet: early factor
-detection.
+Not yet: early factor detection.

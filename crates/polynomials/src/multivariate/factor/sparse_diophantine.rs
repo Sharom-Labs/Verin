@@ -19,8 +19,8 @@ use crate::multivariate::sparse_interpolation::{
 };
 use crate::{ModularPolynomial, PolynomialError};
 
-/// Guessed monomials for one power of `x` beyond which the quadratic
-/// interpolation is not tried (to be measured).
+/// Guessed monomials for one power of `x` beyond which the interpolation,
+/// quadratic in their number, is not tried.
 const MAXIMUM_TERMS: usize = 4096;
 
 /// The exponent vectors guessed for one `σ_i`, without repetition.

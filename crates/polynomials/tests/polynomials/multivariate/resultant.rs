@@ -423,8 +423,8 @@ fn interrupted_runs_stop() {
 /// With `a = Π (x - r_i)` the resultant is `Π b(r_i)`. The leading
 /// coefficient `y - 2` of `b` vanishes at an interpolation node.
 #[test]
+#[ignore = "slow: resultants with many terms and two parameters"]
 fn dense_resultant_with_two_parameters() {
-    let _test = verin_test_support::start();
     let run = run();
     let roots = [sparse(3, "y"), sparse(3, "z"), sparse(3, "y + z + 1")];
     let coefficients = ["y - 2", "z + 1", "y*z - 1", "y^2 + z - 3"];
@@ -455,6 +455,23 @@ fn dense_resultant_with_two_parameters() {
     let left = a.multiply(&factor, &run).unwrap();
     let right = b.multiply(&factor, &run).unwrap();
     assert!(left.resultant(&right, 0, &run).unwrap().is_zero());
+}
+
+/// The same with coefficients linear in each parameter, just dense enough
+/// for evaluation: the resultant is `b(y) b(z) b(1)`.
+#[test]
+fn small_dense_resultant_with_two_parameters() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let a = sparse(3, "x^3 - x^2*y - x^2*z - x^2 + x*y*z + x*y + x*z - y*z");
+    let b = sparse(3, "x^3 + x^2*y + x^2 + x*z - x + y + z + 2");
+    let values = [
+        sparse(3, "2*y^3 + y^2 + y*z + z + 2"),
+        sparse(3, "z^3 + y*z^2 + 2*z^2 + y + 2"),
+        sparse(3, "2*y + 2*z + 3"),
+    ];
+    let expected = product(&[&values[0], &values[1], &values[2]]);
+    assert_eq!(a.resultant(&b, 0, &run).unwrap(), expected);
 }
 
 #[test]

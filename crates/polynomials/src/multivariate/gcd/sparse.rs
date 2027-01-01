@@ -43,8 +43,8 @@ type Image = (
 const MAXIMUM_TERMS: usize = 2048;
 
 /// Unknowns of one power from which the quadratic solver replaces
-/// elimination (to be measured).
-const POWER_SUM_WIDTH: usize = 8;
+/// elimination, which is as fast only for a single one.
+const POWER_SUM_WIDTH: usize = 2;
 
 /// Points tried beyond the count the unknowns need.
 const EXTRA_POINTS: usize = 4;

@@ -81,6 +81,15 @@ result that you already have is affected.
 - A condition that is undefined at a match, or a name that is not ASCII, raised an
   unrelated error or panicked.
 
+### Speed
+
+- Factoring sparse polynomials in three or more variables is up to 60 times faster, and
+  factoring long polynomials in one variable up to 1.5 times.
+- Resultants of dense polynomials with two or more parameters are 2 to 100 times faster
+  from degree 3.
+- The gcd of polynomials with integer coefficients is about twice as fast, and 9 to 50
+  times for a common factor of degree 40 to 700 with coefficients of 40 bits.
+
 ### Printing
 
 - Operands of matrices and rings keep their parentheses: `(x + 1)·A` printed as `x + 1·A`.

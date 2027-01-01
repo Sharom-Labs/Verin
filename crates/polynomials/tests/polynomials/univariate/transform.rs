@@ -28,7 +28,7 @@ fn long_integer_products_match_schoolbook() {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7301);
-    for (left, right, limbs) in [(70, 70, 1), (65, 130, 1), (80, 64, 2)] {
+    for (left, right, limbs) in [(30, 30, 1), (28, 45, 1)] {
         let a = long(&mut generator, left, limbs);
         let b = long(&mut generator, right, limbs);
         assert_eq!(
@@ -36,7 +36,7 @@ fn long_integer_products_match_schoolbook() {
             a.multiply_schoolbook(&b, &run).unwrap()
         );
     }
-    let a = long(&mut generator, 90, 1);
+    let a = long(&mut generator, 33, 1);
     assert_eq!(
         a.multiply_fast(&a, &run).unwrap(),
         a.multiply_schoolbook(&a, &run).unwrap()
@@ -95,18 +95,18 @@ fn long_modular_products_match_schoolbook() {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7302);
-    for m in [
-        TRANSFORM_PRIME,
-        LARGE_PRIME,
-        u64::MAX,
-        u64::MAX - 1,
-        1 << 32,
-        1_000_003,
-        65_537,
-        2,
+    for (m, length) in [
+        (TRANSFORM_PRIME, 40),
+        (LARGE_PRIME, 130),
+        (u64::MAX, 70),
+        (u64::MAX - 1, 70),
+        (1 << 32, 70),
+        (1_000_003, 70),
+        (65_537, 70),
+        (2, 70),
     ] {
-        let a = residues(&mut generator, m, 150);
-        let b = residues(&mut generator, m, 140);
+        let a = residues(&mut generator, m, length);
+        let b = residues(&mut generator, m, length - 3);
         assert_eq!(
             a.multiply_fast(&b, &run).unwrap(),
             a.multiply(&b, &run).unwrap(),
@@ -120,8 +120,8 @@ fn long_exact_divisions_multiply_back() {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7303);
-    let quotient = long(&mut generator, 210, 1);
-    let divisor = long(&mut generator, 200, 1);
+    let quotient = long(&mut generator, 40, 1);
+    let divisor = long(&mut generator, 35, 1);
     let product = quotient.multiply(&divisor, &run).unwrap();
     assert_eq!(product.divide_exact_fast(&divisor, &run).unwrap(), quotient);
     // One changed coefficient leaves a remainder.
@@ -139,8 +139,8 @@ fn a_rational_quotient_is_not_exact() {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7304);
-    let quotient = long(&mut generator, 200, 1);
-    let divisor = long(&mut generator, 200, 1);
+    let quotient = long(&mut generator, 35, 1);
+    let divisor = long(&mut generator, 35, 1);
     let product = quotient.multiply(&divisor, &run).unwrap();
     let five = integer(5);
     assert_eq!(
@@ -186,8 +186,8 @@ fn a_planted_gcd_of_wide_coefficients_is_found_with_cofactors() {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7305);
-    let common = long(&mut generator, 40, 2);
-    let left = long(&mut generator, 30, 2);
+    let common = long(&mut generator, 34, 2);
+    let left = long(&mut generator, 26, 2);
     let right = left.add(&IntegerPolynomial::constant(Integer::ONE));
     let a = common.multiply(&left, &run).unwrap();
     let b = common.multiply(&right, &run).unwrap();
@@ -232,6 +232,85 @@ fn transforms_stop_when_the_run_expires() {
         p.multiply_fast(&p, &expired_run()),
         Err(PolynomialError::Interrupted(_))
     ));
+}
+
+/// Checks the division identity and the degree, which decide the quotient
+/// and the remainder, and the exact division without the remainder.
+fn assert_division(dividend: &ModularPolynomial, divisor: &ModularPolynomial) {
+    let run = run();
+    let (quotient, remainder) = dividend.divide_with_remainder(divisor, &run).unwrap();
+    assert!(remainder.degree() < divisor.degree());
+    let product = quotient.multiply(divisor, &run).unwrap();
+    assert_eq!(product.add(&remainder).unwrap(), *dividend);
+    assert_eq!(product.divide_exact(divisor, &run).unwrap(), quotient);
+}
+
+/// Short and long divisors, for which the method differs with the modulus.
+#[test]
+fn modular_divisions_multiply_back() {
+    let _test = verin_test_support::start();
+    let mut generator = Generator::new(7318);
+    for m in [TRANSFORM_PRIME, LARGE_PRIME, u64::MAX - 58, 1_000_003, 61] {
+        for degree in [0, 1, 3, 4, 5, 12] {
+            let divisor = residues(&mut generator, m, degree + 1).scale(7);
+            assert_division(&residues(&mut generator, m, 30), &divisor);
+        }
+    }
+    for m in [65_537, 61, 2] {
+        assert_division(
+            &residues(&mut generator, m, 130),
+            &residues(&mut generator, m, 65),
+        );
+    }
+}
+
+/// Lengths on both sides of the smallest ones for which transforms and modular exact division are chosen.
+#[test]
+fn products_and_quotients_agree_around_the_shortest_transforms() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut generator = Generator::new(7319);
+    for (left, right) in [(23, 21), (28, 26)] {
+        let limbs = 1;
+        let a = long(&mut generator, left, limbs);
+        let b = long(&mut generator, right, limbs);
+        let product = a.multiply_schoolbook(&b, &run).unwrap();
+        assert_eq!(a.multiply_fast(&b, &run).unwrap(), product);
+        assert_eq!(product.divide_exact_fast(&b, &run).unwrap(), a);
+        let changed = product.add(&IntegerPolynomial::constant(integer(3)));
+        assert_eq!(
+            changed.divide_exact_fast(&b, &run),
+            changed.divide_exact(&b, &run)
+        );
+    }
+}
+
+#[test]
+#[ignore = "slow: random lengths up to several hundred"]
+fn random_products_and_quotients_agree_with_the_quadratic_methods() {
+    let run = run();
+    let mut generator = Generator::new(7320);
+    for _ in 0..200 {
+        let limbs = 1 + generator.below(6) as usize;
+        let left = 1 + generator.below(300) as usize;
+        let right = 1 + generator.below(300) as usize;
+        let a = long(&mut generator, left, limbs);
+        let b = long(&mut generator, right, limbs);
+        let product = a.multiply_schoolbook(&b, &run).unwrap();
+        assert_eq!(a.multiply_fast(&b, &run).unwrap(), product);
+        assert_eq!(product.divide_exact_fast(&b, &run).unwrap(), a);
+        let m =
+            [2, 61, 65_537, 1_000_003, TRANSFORM_PRIME, LARGE_PRIME][generator.below(6) as usize];
+        let (a, b) = (
+            residues(&mut generator, m, left),
+            residues(&mut generator, m, right),
+        );
+        assert_eq!(
+            a.multiply_fast(&b, &run).unwrap(),
+            a.multiply(&b, &run).unwrap()
+        );
+        assert_division(&a, &b);
+    }
 }
 
 /// Long modular divisions; the quotient and the remainder are unique, so

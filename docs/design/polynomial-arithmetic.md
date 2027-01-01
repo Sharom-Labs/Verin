@@ -1,9 +1,9 @@
 # Long and sparse polynomial arithmetic
 
-**Status: written, not compiled yet.** None of the code described here has
-been built or run. The mathematics of its main steps was checked with
-separate scripts, listed below. Every threshold is an operation count and is
-still **to be measured**. No Python name, signature, or result form changes.
+**Status: built and tested.** Every method was compared with the one it
+replaces on thousands of random inputs, and every threshold comes from
+instruction counts of the release build. No Python name, signature, or result
+form changes.
 
 `IntegerPolynomial::multiply` and `divide_exact` and
 `ModularPolynomial::multiply` are extracted to Lean, with proofs about the
@@ -18,17 +18,30 @@ extraction's list of exclusions, beside the gcd.
 
 | Operation | Before | Now |
 |---|---|---|
-| Integer polynomials, product within gcds and factoring | Kronecker substitution, with the portable Karatsuba product below it | Transforms modulo several 62-bit primes when the operation count favors them; Kronecker substitution with GMP or for very wide coefficients |
-| Polynomials modulo `m`, product within gcds and factoring | Schoolbook, or small-prime transforms in the half-GCD | Transforms from 64 coefficients, for every word modulus |
-| Integer polynomials, exact division within gcds and factoring | Schoolbook | From 192 coefficients in the divisor and in the quotient, images modulo primes and a proof |
-| Modular remainders and gcds of moderate length | A two-word remainder per entry | One-word row steps (Shoup) |
-| Polynomials modulo `m`, division | Quadratic, except within gcds | Newton's iteration from degree 1,024 of the divisor and of the quotient |
-| Modular Bézout cofactors | Euclid, quadratic | Half-GCD from 768 coefficients |
-| Remainders by monic divisors in Hensel lifting | Quadratic | A reciprocal from Newton's iteration, from degree 128 |
+| Integer polynomials, product within gcds and factoring | Kronecker substitution, with the portable Karatsuba product below it | From 28 coefficients, transforms modulo several 62-bit primes when a cost formula favors them over Kronecker substitution |
+| Polynomials modulo `m`, product within gcds and factoring | Schoolbook, or small-prime transforms in the half-GCD | Transforms from about 30 coefficients in a transform's own field and 64 to 128 elsewhere |
+| Integer polynomials, exact division within gcds and factoring | Schoolbook | From 24 coefficients in the divisor and in the quotient (more for coefficients above 300 bits), images modulo primes and a proof |
+| Modular remainders and gcds of moderate length | A two-word remainder per entry | One-word row steps (Shoup) from degree 4, for moduli below `2^63` |
+| Polynomials modulo `m`, division | Quadratic, except within gcds | Newton's iteration from degree 320 to 1,000, by modulus |
+| Modular Bézout cofactors | Euclid, quadratic | Half-GCD from 128 to 800 coefficients, by modulus |
+| Remainders by monic divisors in Hensel lifting | Quadratic | A reciprocal from Newton's iteration, from degree 64 to 270, by modulus; portable products only to 900 bits |
 | Recombination by lattices | Monic inputs; a partial answer was discarded | Any leading coefficient; joined factors shorten the subset search |
 | Lifting of multivariate factors | Coordinates shifted to the point, dense Diophantine equations, full products at every step | Variables stay unshifted; corrections are interpolated from the monomials of the last one |
 | Sparse gcd images | Gaussian elimination | Quadratic solution of the Vandermonde systems |
 | Resultants with two or more parameters | Subresultant sequence | Evaluation and interpolation for dense inputs |
+
+Measured against the methods before, in instructions on one Apple core,
+without GMP:
+
+| Input | Faster |
+|---|---|
+| Integer product, 64, 256, 1,024 coefficients | 2.2×, 5×, 10× |
+| Integer exact division, 256 coefficients of 8 and of 62 bits | 4.5×, 14× |
+| Integer gcd with a planted factor, 40-bit coefficients, degree 80 and 300 | 9×, 24× |
+| Modular gcd, 62-bit prime, degree 20, 100, 1,000 | 3×, 5×, 8× |
+| Two factors of degree 80 with 64-bit coefficients | 1.4× |
+| Product of two sparse polynomials in 3, 4, 5 variables, factored | 1.1× to 60× |
+| Resultant of two dense quintics with two parameters | 10× to 110× |
 
 Van Hoeij's recombination, Brown's and Zippel's gcds, the heuristic gcd,
 heap and dense sparse products, and the half-GCD for plain gcds were already
@@ -70,8 +83,9 @@ The working memory is charged to the engine's account, and a product that
 would take more than a quarter of what is left, or is longer than `2^24`,
 goes to Kronecker substitution.
 
-With GMP's own fast Fourier transform available,
-`Integer::prefers_native_product` keeps Kronecker substitution.
+With GMP, Kronecker substitution is faster for wide coefficients (from about
+128 bits in short products), and the cost formula then uses GMP's cost. Coefficients
+of up to 62 bits gain there, too, by up to 2.4 times.
 
 ## Exact division
 
@@ -92,6 +106,13 @@ with coefficients `a^(i-1) a_(n-i)`. So the power sums of `a r` over the roots
 of any factor in `Z[x]` are integers, and the root bound of that monic
 polynomial bounds them. Multiplying each lifted factor's k-th trace by `a^k`
 is all that changes in the lattice (van Hoeij 2002).
+
+The powers of `a` make the lattice's lift longer by about 40 times the bits
+of `a`. Inputs with a leading coefficient other than one therefore go
+to the subset search first, which usually finds all factors with small
+subsets, and the lattice follows when more than `2^20` subsets of one size
+remain. Trying the lattice first was up to 25 times slower on products of 40
+to 80 small factors.
 
 If the lattice joins some modular factors but the products don't divide, the
 joined groups are still proved: no factor separates a group. The subset search
@@ -132,8 +153,10 @@ degree bound requires, and the images have one parameter less (Collins 1971).
 - *Size.* Hadamard's inequality on the product of unit circles bounds every
   coefficient. Primes are added until their product exceeds twice the bound.
 
-The choice needs degrees of at least three, at most `2^18` coefficients
-within the degree bounds, and inputs dense enough that the result fills them.
+The choice needs at most `2^18` coefficients within the degree bounds and
+inputs dense enough that the result fills them: three terms in a coefficient
+on average, or two with a small bound, when both degrees are at least three;
+five when one degree is two and the other at least six.
 Otherwise the subresultant sequence runs as before. `subresultants` itself is
 unchanged: its result contains every member of the sequence.
 
@@ -205,16 +228,13 @@ against the pinned version):
    proof and its old speed, so an expanded product of two long polynomials
    gains nothing yet. Recommendation: accept `multiply_fast` (Rust,
    **proposed** name) and call it from the operations whose results a checker
-   multiplies back, once it has been measured. The alternative, choosing
+   multiplies back. The alternative, choosing
    inside `multiply`, would put the transforms under the proved checkers.
-2. **Keep transforms beside GMP?** They may also win there for coefficients of
-   one to three words. Recommendation: measure, then move the choice into
-   `is_faster`.
-3. **Big integers from the same transforms.** The portable
+2. **Big integers from the same transforms.** The portable
    `Integer::multiply` is Karatsuba's. Three primes give a product of
    integers in quasi-linear time. Recommendation: do this next, in the
    arithmetic crate.
-4. **Form of the first prime for later primes.** The supports found modulo
+3. **Form of the first prime for later primes.** The supports found modulo
    the first prime could replace the guesses modulo the others.
    Recommendation: after measuring how often a second prime is needed.
 

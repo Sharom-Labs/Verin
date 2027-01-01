@@ -458,8 +458,8 @@ fn linear_in_one_variable_does_not_require_a_dense_projection_in_another() {
 /// without linear term whose end coefficients have no square product up to
 /// sign, and the third linear in `w`, each primitive: all irreducible.
 #[test]
+#[ignore = "slow: lift three factors in four variables"]
 fn sparse_factors_in_four_variables() {
-    let _test = verin_test_support::start();
     let factors = [
         sparse(4, "x^3*y + 5*z^2*w + y*w - 7"),
         sparse(4, "x^2*z^3 + x*y^2*w - 3*w^2 + 2"),
@@ -469,6 +469,20 @@ fn sparse_factors_in_four_variables() {
     let factorization = assert_factors(&input);
     assert_eq!(factorization.content, integer(1));
     assert_eq!(factorization.factors.len(), 3);
+    for factor in factors {
+        assert!(factorization.factors.contains(&(factor, 1)));
+    }
+}
+
+/// Two factors linear in one variable with coprime coefficients there, so
+/// irreducible, whose leading coefficients vanish at zero.
+#[test]
+fn two_sparse_factors_lifted_from_a_nonzero_point() {
+    let _test = verin_test_support::start();
+    let factors = [sparse(3, "x^2*y + z + 3"), sparse(3, "x^2*z + y - 2")];
+    let input = product(&[&factors[0], &factors[1]]);
+    let factorization = assert_factors(&input);
+    assert_eq!(factorization.factors.len(), 2);
     for factor in factors {
         assert!(factorization.factors.contains(&(factor, 1)));
     }

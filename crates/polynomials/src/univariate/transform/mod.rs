@@ -29,7 +29,8 @@ const MINIMUM_LENGTH: usize = 28;
 const MAXIMUM_SIZE: usize = 1 << 24;
 
 /// Total transform length from which the primes' images are taken in
-/// parallel when the run has threads (to be measured).
+/// parallel when the run has threads; starting one costs as much as a
+/// shorter transform.
 const PARALLEL_LENGTH: usize = 1 << 15;
 
 /// Coefficients between two cancellation checks.
