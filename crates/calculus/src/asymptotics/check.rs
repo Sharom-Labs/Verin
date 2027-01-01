@@ -231,24 +231,36 @@ impl Reader<'_, '_> {
     }
 
     fn product(&mut self, a: &Sum, b: &Sum) -> Result<Sum, Halt> {
+        self.product_above(a, b, None)
+    }
+
+    /// The product, where terms up to `floor` are not needed.
+    fn product_above(&mut self, a: &Sum, b: &Sum, floor: Option<&Exponents>) -> Result<Sum, Halt> {
         let (Some(top_a), Some(top_b)) = (a.top(), b.top()) else {
             return Ok(Sum::default());
         };
-        self.charge(a.terms.len() * b.terms.len())?;
-        let mut cuts = Vec::new();
+        self.charge(a.terms.len())?;
+        let mut cuts = Vec::from_iter(floor.cloned());
         if let Some(cut) = &a.cut {
             cuts.push(self.add_exponents(cut, top_b)?);
         }
         if let Some(cut) = &b.cut {
             cuts.push(self.add_exponents(cut, top_a)?);
         }
-        let mut terms = Vec::with_capacity(a.terms.len() * b.terms.len());
+        let cut = cuts.into_iter().max();
+        let mut terms = Vec::new();
         for (ma, ca) in &a.terms {
             for (mb, cb) in &b.terms {
-                terms.push((self.add_exponents(ma, mb)?, self.ctx.multiply(*ca, *cb)?));
+                let monomial = self.add_exponents(ma, mb)?;
+                // The next ones are smaller still.
+                if cut.as_ref().is_some_and(|cut| monomial <= *cut) {
+                    break;
+                }
+                self.charge(1)?;
+                terms.push((monomial, self.ctx.multiply(*ca, *cb)?));
             }
         }
-        self.normalized(terms, cuts.into_iter().max())
+        self.normalized(terms, cut)
     }
 
     fn times(&mut self, a: &Sum, monomial: &Exponents, c: Expr) -> Result<Sum, Halt> {
@@ -288,9 +300,13 @@ impl Reader<'_, '_> {
             if coefficient.is_zero() {
                 return self.sum(&parts);
             }
-            power = self.product(&power, v)?;
+            // The remainder of `v` is one of the sum, too.
+            power = self.product_above(&power, v, v.cut.as_ref())?;
             if power.top().is_none() {
                 return self.sum(&parts);
+            }
+            if power.terms.is_empty() {
+                break;
             }
         }
         // The powers left out are O of the next one.
