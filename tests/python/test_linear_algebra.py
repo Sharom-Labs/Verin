@@ -665,6 +665,14 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert p.rank() == Integer(2)
 
 
+def test_membership_in_the_eigenspace_of_zero_keeps_the_vector_conditions():
+    x = Symbol("eigenspace_membership_x")
+    spaces = Matrix([[0, 0], [0, 1]]).eigenvectors()
+    (kernel,) = [space for space in spaces if space.eigenvalue == Integer(0)]
+    for vector, expected in ((Vector(1 / x, 0), True), (Vector(0, 1 / x), False)):
+        assert kernel.contains(vector).substitute({x: 2}).always() is expected
+
+
 def test_symbolic_eigenvalues_keep_order_and_algebraic_multiplicity():
     from verin import Reals
 

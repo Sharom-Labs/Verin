@@ -917,6 +917,8 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 "scalar-vector product did not return an expression",
             ));
         };
+        let (right, product_guards) = split_guards(ctx, right)?;
+        vector_guards.extend(product_guards);
         matrix::read_dense(ctx, "contains", right)?.entries
     } else {
         vec![ctx.integer(Integer::ZERO)?; left.rows]
