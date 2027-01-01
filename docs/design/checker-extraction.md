@@ -250,6 +250,13 @@ anyway.
   The reflexive shortcut requires a witness that the common expression
   is defined at some point; otherwise the checker does not prove it by
   reflexivity.
+  Lean's acceptance needs the same. An equation of partial values is stated
+  as `(L ↔ R) ∧ (L → left = right)`, which also holds if `L` and `R` are
+  false, and an implication holds if its premise is. The claim is raised to
+  `LeanCertified` only with a sample point that satisfies the premise and
+  the declared domains, and at which a side has a value (or has no
+  condition). If no such point is found, the claim keeps its lower level;
+  it is not refuted.
 
 ## What changes for `verin_proved`
 

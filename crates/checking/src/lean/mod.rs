@@ -176,7 +176,7 @@ pub(crate) fn theorem(
         let &[input, result] = certificate.payload.as_slice() else {
             return Err(unsupported("its payload is not [input, result]"));
         };
-        return whole(identity_claim(ctx, input, result)?);
+        return identity_claim(ctx, input, result);
     }
     if !kind(REWRITE_CHAIN) {
         return Err(unsupported("this certificate kind has no Lean replay"));
@@ -190,7 +190,36 @@ pub(crate) fn theorem(
     let steps = rewrite_chain_steps(ctx, certificate)?;
     // `chain_payload` requires the identity to be the claim.
     let (identity, _) = chain_payload(ctx, certificate)?;
-    whole(equation_claim(ctx, certificate.claim, identity, &steps)?)
+    equation_claim(ctx, certificate.claim, identity, &steps)
+}
+
+/// What an equation of two partial values covers. It holds for any two
+/// values where a premise or a declared domain fails, and where neither side
+/// is defined. So a point is required at which the premise and the domains
+/// hold and a side has a value: the theorem's equality of the domains gives
+/// the other side one too. A side without a condition has a value everywhere.
+fn equation_coverage(
+    ctx: &Ctx<'_>,
+    premise: Option<Expr>,
+    sides: [(Expr, &statement::Side); 2],
+) -> Result<Coverage, Error> {
+    let both = sides.map(|(e, _)| e);
+    let candidates = if sides.iter().any(|(_, side)| side.defined.is_empty()) {
+        &[]
+    } else {
+        &both[..]
+    };
+    Ok(
+        if crate::checkers::witness::has_witness(ctx, premise, both, candidates)? {
+            Coverage::Whole
+        } else {
+            Coverage::Partial(
+                "no point was found that satisfies the premises and declared domains \
+                 and where the two sides have a value; the theorem also holds if there is none"
+                    .into(),
+            )
+        },
+    )
 }
 
 /// The binders for the variables met, and their domains' hypotheses.
@@ -220,7 +249,11 @@ fn imports(uses_power_defined: bool, rules: bool) -> Vec<String> {
 }
 
 /// `input` and `result` are equal partial values.
-fn identity_claim(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<LeanClaim, Error> {
+fn identity_claim(
+    ctx: &Ctx<'_>,
+    input: Expr,
+    result: Expr,
+) -> Result<(LeanClaim, Coverage), Error> {
     let mut terms = Terms::new(ctx);
     let left = terms.side(input)?;
     let right = terms.side(result)?;
@@ -261,11 +294,13 @@ fn identity_claim(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<LeanClaim,
         format!("({l} ↔ {r}) ∧ ({premises}{equation})")
     };
     proof.push_str(&format!("  {}\n", identity_tactic()));
-    Ok(LeanClaim {
+    let coverage = equation_coverage(ctx, None, [(input, &left), (result, &right)])?;
+    let claim = LeanClaim {
         imports: imports(left.uses_power_defined || right.uses_power_defined, false),
         statement: format!("{}:\n    {proposition}", binders(ctx, &terms)?),
         proof,
-    })
+    };
+    Ok((claim, coverage))
 }
 
 /// A claim `G ⊢ [P →] left = right`, optionally with the rewrite steps
@@ -275,15 +310,21 @@ fn equation_claim(
     claim: Expr,
     identity: Option<[Expr; 2]>,
     steps: &[verin_kernel::ConstructionStep],
-) -> Result<LeanClaim, Error> {
+) -> Result<(LeanClaim, Coverage), Error> {
     let mut terms = Terms::new(ctx);
     let (left, right, hypotheses) = if let Some([left, right]) = identity {
         (left, right, Vec::new())
     } else {
         equation_parts(ctx, &mut terms, claim)?
     };
+    let sides = [left, right];
     let left = terms.side(left)?;
     let right = terms.side(right)?;
+    let coverage = equation_coverage(
+        ctx,
+        premise_and_body(ctx, claim)?.0,
+        [(sides[0], &left), (sides[1], &right)],
+    )?;
     let equation = format!("{} = {}", left.term, right.term);
 
     let mut lemmas = Vec::new();
@@ -358,29 +399,35 @@ fn equation_claim(
         statement.push_str(&format!("\n    ({name} : {hypothesis}) "));
     }
     statement.push_str(&format!(":\n    {proposition}"));
-    Ok(LeanClaim {
+    let claim = LeanClaim {
         imports: imports(
             left.uses_power_defined || right.uses_power_defined,
             !steps.is_empty(),
         ),
         statement,
         proof,
-    })
+    };
+    Ok((claim, coverage))
 }
 
 /// Only an explicit implication introduces a premise.
-fn equation_parts(
-    ctx: &Ctx<'_>,
-    terms: &mut Terms<'_, '_>,
-    claim: Expr,
-) -> Result<(Expr, Expr, Vec<String>), Error> {
-    let (premise, equation) = match ctx.view(claim)? {
+fn premise_and_body(ctx: &Ctx<'_>, claim: Expr) -> Result<(Option<Expr>, Expr), Error> {
+    Ok(match ctx.view(claim)? {
         NodeView::Call {
             function,
             arguments: &[premise, body],
         } if function == BuiltinFunction::Implies.id() => (Some(premise), body),
         _ => (None, claim),
-    };
+    })
+}
+
+/// The sides of a claimed equation, and its premise as a hypothesis.
+fn equation_parts(
+    ctx: &Ctx<'_>,
+    terms: &mut Terms<'_, '_>,
+    claim: Expr,
+) -> Result<(Expr, Expr, Vec<String>), Error> {
+    let (premise, equation) = premise_and_body(ctx, claim)?;
     let NodeView::Call {
         function,
         arguments: &[left, right],
