@@ -40,6 +40,7 @@ mod pairs;
 mod parameters;
 mod reduction;
 mod shape;
+mod signature;
 mod sparse;
 mod work;
 

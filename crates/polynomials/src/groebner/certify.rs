@@ -39,11 +39,12 @@
 
 use crate::{MonomialOrder, PolynomialError};
 
+use super::buchberger::interreduce;
 use super::coefficients::Coefficients;
 use super::graded::plain;
 use super::pairs::{Pair, update};
 use super::reduction::{Divisor, Divisors, Element, reduce};
-use super::sparse::{Sparse, combine, divides, quotient_into};
+use super::sparse::{Sparse, combine, divides, mask, quotient_into};
 
 /// Tests 1 and 2 of the theorem, exactly. The polynomials are homogeneous,
 /// and their terms decrease in `order`. The caller is responsible for 3.
@@ -158,6 +159,16 @@ pub(super) fn dehomogenized<R: Coefficients>(
         }
         elements.push(plain(result));
     }
+    reduced(ring, order, elements)
+}
+
+/// The reduced basis from any basis without zeros, by decreasing leading
+/// monomial.
+pub(super) fn reduced<R: Coefficients>(
+    ring: &R,
+    order: MonomialOrder,
+    mut elements: Vec<Element<R::Value>>,
+) -> Result<Vec<Sparse<R::Value>>, PolynomialError> {
     // By increasing degree, a divisor comes before its proper multiples.
     elements.sort_by_key(|element| element.polynomial.leading()[0]);
     let mut minimal: Vec<Divisor> = Vec::new();
@@ -170,10 +181,10 @@ pub(super) fn dehomogenized<R: Coefficients>(
         if !redundant {
             minimal.push(Divisor {
                 element: index,
-                mask: super::sparse::mask(lead),
+                mask: mask(lead),
             });
         }
     }
-    let reduced = super::buchberger::interreduce(ring, order, &elements, &minimal)?;
+    let reduced = interreduce(ring, order, &elements, &minimal)?;
     Ok(reduced.into_iter().map(|g| g.polynomial).collect())
 }
