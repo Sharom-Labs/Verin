@@ -57,11 +57,8 @@ Weispfenning, *Gröbner Bases*, algorithm UPDATE: the chain criterion on new
 pairs, Buchberger's product criterion, and the removal of old pairs whose
 lcm the new leading monomial divides strictly on both sides; basis elements
 whose leading monomial a new one divides leave the basis), then
-interreduction to the reduced basis. F4 was not done in this pass: it needs a
-symbolic preprocessing step and a sparse linear algebra kernel over ℚ and
-ℤ/p, which is several times the code; Buchberger already beats symrs on every
-SymPy workload. F4 (or F5-style signatures) is the next step for larger
-systems.
+interreduction to the reduced basis. Larger systems use [F4](#f4) as well;
+what follows describes Buchberger's algorithm.
 
 - **Pair selection.** Fraction-free computations in a graded order still
   take the lowest total degree first; within a degree they prefer the lowest
@@ -83,7 +80,8 @@ systems.
   reducer by estimating both cross-products: its leading coefficient scales
   the current row, and the current coefficient scales the reducer. The
   original divisor order breaks ties and is unchanged for field reductions.
-- **Modulo a prime** the same code runs over `u64` residues (a field).
+- **Modulo a prime** the same code runs over `u64` residues (a field) where F4
+  does not answer.
 - **Cofactors** (`groebner_basis_with_cofactors`, used while recording) run
   over the rationals and carry, for every element, its expression in the
   inputs through each S-polynomial, reduction, and normalization. They can be
@@ -95,13 +93,120 @@ systems.
   tests. One generic implementation over a small coefficient trait (integers
   fraction-free, rationals, residues), monomorphized in the crate; not an
   Aeneas target (results are checked instead).
-- **Multi-modular acceleration was not done.** Reconstructing a basis from
-  bases modulo several primes needs a proof that the result generates the
-  same ideal: checking Buchberger's criterion and that the inputs reduce to
-  zero shows `⟨F⟩ ⊆ ⟨G⟩` and that `G` is a Gröbner basis, but `⟨G⟩ ⊆ ⟨F⟩`
-  needs cofactors or a theorem only known for homogeneous ideals (Arnold
-  2003; Idrees, Pfister, and Steidel 2011 verify with a final test that is
-  itself probabilistic for non-homogeneous input). Open question below.
+
+### F4
+
+F4 (Faugère 1999) reduces all critical pairs of the least degree at once. The
+multiples of basis elements that this needs (found by symbolic preprocessing)
+are the rows of one sparse matrix, and the new rows of its reduced echelon
+form are the new basis elements. In the lexicographic order a step takes the
+pairs with the least lcm instead, since one degree has far too many. The
+pairs are those that the Gebauer–Möller criteria leave. The reduced basis is
+unique, so no result depends on the algorithm.
+
+- **Modulo a prime** F4 does all the work, for every order and every prime
+  below `2^64`. Rows are reduced in a dense vector of accumulators below
+  `p^2`, so there is one division by `p` per column and not one per product.
+  Monomials are packed into 64-bit words with a guard bit per exponent, in
+  fields of 8, 16, or 32 bits; the computation starts again with wider fields
+  when a guard bit is hit. Beyond 31 bits, and for a single polynomial,
+  Buchberger's algorithm answers.
+- **Over the rationals** the generators are made homogeneous with a last
+  variable `t`. The first prime, just below `2^32`, records its matrices and
+  which rows gave something. Further primes, four at a time, repeat only
+  those rows. The Chinese remainder theorem and rational reconstruction give
+  a candidate, and the candidate is *proved*:
+  - For each generator and each S-polynomial `r` that the criteria leave there
+    is an equation `D r = Σ x_k u_k + Σ y_j h_j` over the integers, where the
+    `u_k` and `h_j` are multiples of candidate elements. It is known modulo
+    primes whose product exceeds every coefficient that either side can have,
+    so it holds.
+  - These are standard representations, so the candidate `H` is a Gröbner
+    basis of an ideal that contains the generators. The matrix of the `y_j`
+    is invertible, so the `h_j` lie in the ideal of the generators. This last
+    inclusion is what Buchberger's criterion alone does not show.
+  - In a degree where the leading monomials of `H` leave as few monomials as
+    generic forms of the generators' degrees do (Fröberg 1985), the rows that
+    gave nothing need no equation.
+  - Setting `t = 1` and a last reduction, with equations of the same kind,
+    give the reduced basis of the given ideal.
+
+  An unlucky prime can therefore cost time but not correctness: the proof
+  rejects the candidate, and another first prime is taken. The full argument
+  is in the module `f4/rational/proof.rs`.
+- **Both algorithms take turns over the rationals.** F4 needs primes for
+  every bit of the basis and of the factors in its proof. With long
+  coefficients it can take hundreds of times as long as Buchberger's
+  algorithm (measured with an earlier implementation, on three quadrics with
+  coefficients of 1,300 bits); with short ones it is often far faster. The
+  length is not known in
+  advance, and a fixed budget for one algorithm is wrong for some systems. So
+  Buchberger's algorithm starts alone with a small head start, and then the
+  two alternate, each pausing when it has done as much work as the other,
+  until one has the basis. The cost is about twice that of the faster one at
+  most, plus the head start. Buchberger's algorithm pauses inside a reduction
+  and goes on from there, so nothing is computed twice. Work is counted, not
+  timed: the turns are the same on every machine and every run, and the
+  result does not depend on them at all.
+- **Order of the attempts** over the rationals. The special methods come
+  first, as before: modular matrix batches with an exact certificate (graded
+  reverse lexicographic order, 6 to 11 variables), elimination for graphs,
+  bivariate systems, and order conversion. The turns replace the fraction-free
+  computation that came last, and the one that supplies a graded basis for
+  order conversion.
+- **Interruption.** Every row operation charges its work to one counter,
+  which checks the run about every 65,000 units (near 0.1 ms). Limits and
+  cancellation reach both algorithms.
+
+### Cofactors from F4
+
+`groebner_basis_with_cofactors` is unchanged: Buchberger's algorithm over the
+rationals. F4 computes what cofactors need, and there are three ways to keep
+it.
+
+1. **Expand the equations of the proof.** For the rows that gave the `h_j`,
+   the equations are a square linear system. Inverting the matrix of the `y_j`
+   writes each `h_j` as a rational combination of multiples of generators and
+   of elements of lower degree. Substituting degree by degree and setting
+   `t = 1` gives the cofactors in the generators. All numbers are exact and
+   already bounded. The new work is the inverse of one matrix per degree and
+   the expansion, whose result can be much larger than the basis, as it is
+   now.
+2. **Keep the equations as they are.** A certificate lists the intermediate
+   elements with one identity each, over earlier elements, instead of
+   expanded cofactors. Its size is near that of the computation. A checker and
+   Lean then verify a chain of short identities, and the inclusion
+   `⟨G⟩ ⊆ ⟨F⟩` follows by induction. This needs a new certificate payload
+   and a small Lean theorem.
+3. **Lift the cofactors themselves.** Each modular row carries its expression
+   in the generators, and the Chinese remainder theorem reconstructs these as
+   well. This needs no inverse, but every prime pays for the long rows, and
+   cofactors often have longer coefficients than the basis.
+
+In each case the check is the one that exists: multiply back. Cofactors are
+not unique, so recorded payloads would change although the basis does not.
+
+### Open choices
+
+Nothing here is decided.
+
+1. **Cofactors from F4:** which of the three ways above, if any, and whether
+   the recorded cofactors may change when the algorithm does.
+2. **Modular cofactors:** certificates modulo `p` have none today. F4 could
+   give them cheaply; is a certificate for modular bases wanted?
+3. **The two matrix methods.** Modular matrix batches (6 to 11 variables,
+   graded reverse lexicographic order) certify by exact reduction and the
+   Hilbert function, F4 by modular equations with bounds. Keep both, or let
+   one take over once they have been measured against each other?
+4. **Weights of the work counter.** The head start and the cost of a big
+   integer operation relative to a modular one are estimates. They need a
+   measurement; they affect speed only.
+5. **Threads.** The modular images of different primes are independent, and
+   the two algorithms could run on two threads instead of in turns. Both
+   change how much processor time a call uses.
+6. **The comparison hook.** `groebner_basis_by`, with `GroebnerAlgorithm`,
+   runs one algorithm alone for tests and measurements. It is hidden from the
+   documentation of the internal crate. Keep it there?
 
 ## Certification
 
@@ -187,6 +292,5 @@ instructions around the call, median of 5 fresh processes (run
 | cyclic 4 (grlex) | 1.05 M | 14.6 M | 13.9× |
 
 Czichowski in graded order is the closest: large coefficients, where big
-integer products in the fraction-free reduction dominate. Multi-modular
-reconstruction (once its verification question is settled) or F4 would be
-the way past it.
+integer products in the fraction-free reduction dominate. These numbers are
+from before F4, which has not been measured yet.
