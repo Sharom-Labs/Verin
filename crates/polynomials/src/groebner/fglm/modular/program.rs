@@ -15,6 +15,7 @@ use super::super::super::lifting::word::Field;
 use super::super::super::reduction::Element;
 use super::super::super::sparse::{divides, product_into, quotient_into};
 use super::super::{DEPTH_LIMIT, NORMAL_FORM_LIMIT};
+use super::sparse::{self, Column};
 
 #[derive(Clone, Copy)]
 enum Target {
@@ -93,9 +94,9 @@ impl Program {
         }))
     }
 
-    /// The solutions modulo the prime of `K c = t^D` and `K a_i = x_i`,
-    /// `K` the Krylov matrix of `1, t, …, t^{D-1}`, in the lift's row
-    /// order; `None` when `K` is singular at this prime.
+    /// The coordinates modulo the prime of `t^D` and of each `x_i` for the
+    /// basis `1, t, …, t^{D-1}`, in the lift's row order; `None` when these
+    /// powers are dependent at this prime.
     pub(super) fn image(
         &self,
         source: &[Element<Integer>],
@@ -141,118 +142,19 @@ impl Program {
                 *o = field.reduce_wide(a);
             }
         }
-        let column = |target: Target, out: &mut Vec<u64>| {
-            out.clear();
+        let column = |&target: &Target| -> Column {
             match target {
-                Target::Standard(k) => {
-                    out.resize(d, 0);
-                    out[k] = 1;
+                Target::Standard(k) => vec![(k, 1)],
+                Target::Node(m) => {
+                    let entries = values[m * d..(m + 1) * d].iter().copied().enumerate();
+                    entries.filter(|(_, value)| *value != 0).collect()
                 }
-                Target::Node(m) => out.extend_from_slice(&values[m * d..(m + 1) * d]),
             }
         };
-        // Rows are the coordinates; columns t^0..t^{D-1}, then the right
-        // sides t^D and x_1..x_{n-1}.
-        let extra = 1 + self.variables.len();
-        let columns = d + extra;
-        let mut matrix = vec![0u64; d * columns];
-        let mut power = vec![0u64; d];
-        power[self.unit] = 1;
-        let mut next = vec![0u128; d];
-        for k in 0..=d {
-            run.check()?;
-            for (r, &v) in power.iter().enumerate() {
-                matrix[r * columns + k] = v;
-            }
-            if k == d {
-                break;
-            }
-            next.fill(0);
-            for (j, &v) in power.iter().enumerate() {
-                if v == 0 {
-                    continue;
-                }
-                match self.multiply[j] {
-                    Target::Standard(i) => next[i] += u128::from(v),
-                    Target::Node(m) => {
-                        let column = &values[m * d..(m + 1) * d];
-                        for (out, &c) in next.iter_mut().zip(column) {
-                            *out += u128::from(c * v);
-                        }
-                    }
-                }
-            }
-            for (o, &a) in power.iter_mut().zip(&next) {
-                *o = field.reduce_wide(a);
-            }
-        }
-        let mut buffer = Vec::with_capacity(d);
-        for (i, &target) in self.variables.iter().enumerate() {
-            column(target, &mut buffer);
-            for (r, &v) in buffer.iter().enumerate() {
-                matrix[r * columns + d + 1 + i] = v;
-            }
-        }
-        if !solve(&mut matrix, d, columns, modulus, run)? {
-            return Ok(None);
-        }
-        // After elimination row r holds x_r for every right side.
-        let mut image = Vec::with_capacity(extra * d);
-        for side in 0..extra {
-            for r in 0..d {
-                image.push(matrix[r * columns + d + side]);
-            }
-        }
-        Ok(Some(image))
+        let multiply: Vec<Column> = self.multiply.iter().map(column).collect();
+        let variables: Vec<Column> = self.variables.iter().map(column).collect();
+        sparse::image(&multiply, &variables, self.unit, modulus, run)
     }
-}
-
-/// Gauss–Jordan elimination of the first `d` columns in place; `false`
-/// when they are singular.
-fn solve(
-    matrix: &mut [u64],
-    d: usize,
-    columns: usize,
-    modulus: Modulus,
-    run: &Run,
-) -> Result<bool, PolynomialError> {
-    let p = modulus.value();
-    let field = Field::new(p);
-    for k in 0..d {
-        run.check()?;
-        let Some(pivot) = (k..d).find(|&r| matrix[r * columns + k] != 0) else {
-            return Ok(false);
-        };
-        if pivot != k {
-            for c in k..columns {
-                matrix.swap(pivot * columns + c, k * columns + c);
-            }
-        }
-        let inverse = modulus
-            .inverse(matrix[k * columns + k])
-            .expect("nonzero pivot");
-        for c in k..columns {
-            let at = k * columns + c;
-            matrix[at] = modulus.multiply(matrix[at], inverse);
-        }
-        let (before, rest) = matrix.split_at_mut(k * columns);
-        let (row, after) = rest.split_at_mut(columns);
-        let row = &row[k..];
-        for other in before
-            .chunks_exact_mut(columns)
-            .chain(after.chunks_exact_mut(columns))
-        {
-            let factor = other[k];
-            if factor == 0 {
-                continue;
-            }
-            let factor = p - factor;
-            for (out, &v) in other[k..].iter_mut().zip(row) {
-                *out = field.reduce(*out + factor * v);
-            }
-        }
-    }
-    Ok(true)
 }
 
 struct Builder<'a> {

@@ -58,7 +58,11 @@ theorem band_add {l h a b} (ha : Band l h a) (hb : Band l h b) (cap : h-l ≤ li
     · exact .inr (.inl zb)
     have := ha.range za; have := hb.range zb
     left; simp only [close,widen_exp]; omega
-  simp only [dyadic.Dyadic.add,of_eq,bind_ok,dyadic.scaled.Scaled.into_dyadic]
+  unfold dyadic.Dyadic.add
+  apply spec_bind (far (ha.bd cap) (hb.bd cap)); rintro (_|_) -
+  swap
+  · simp
+  simp only [Bool.false_eq_true,ite_false,of_eq,bind_ok,dyadic.scaled.Scaled.into_dyadic]
   apply spec_bind (add_or_zero _ _ (ha.bd cap).light (hb.bd cap).light (by simpa [endpointBudget] using safe))
   intro z hz
   apply spec_mono (normalize _ hz.good hz.cap _ (by have := hz.safe; omega))

@@ -133,9 +133,22 @@ const ROWS: &[Row] = &[
 #[test]
 fn hyperbolic_real_points() {
     with_ctx(|ctx| {
-        for bits in [61, 64] {
-            check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], bits);
-        }
+        check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], 61);
+        Ok(())
+    })
+}
+
+#[test]
+fn hyperbolic_real_points_at_a_whole_word() {
+    with_ctx(|ctx| {
+        check_some(ctx, ROWS, &[0, 1, 2, 5, 6, 9, 10], 64);
+        Ok(())
+    })
+}
+
+#[test]
+fn closed_hyperbolic_values_at_real_points() {
+    with_ctx(|ctx| {
         for &(name, argument, _, value, _) in ROWS.iter().filter(|row| row.2 == "0") {
             let function = ctx.registry().function(name).unwrap();
             let source = ctx.construct(function, &[ctx.rational(decimal(argument))?])?;

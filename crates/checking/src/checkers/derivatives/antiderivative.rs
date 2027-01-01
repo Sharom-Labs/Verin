@@ -31,6 +31,9 @@ pub(crate) const CHECKS: super::super::Checks = super::super::Checks {
     )],
 };
 
+/// Products of terms in the exact comparison of a candidate: about 10 ms.
+const MOST_CANDIDATE_WORK: f64 = 1e6;
+
 pub(crate) fn check_integrate(
     ctx: &Ctx<'_>,
     inputs: &[Value],
@@ -46,7 +49,11 @@ pub(crate) fn check_integrate(
     else {
         return Ok(EvidenceLevel::Unsupported);
     };
-    check(ctx, *integrand, *variable, *result, || {
+    // A search that tries a candidate marks the call: it needs an answer soon,
+    // and the exact comparison of a large one can take minutes.
+    let candidate = matches!(inputs.get(4), Some(Value::Text(mark)) if &**mark == "candidate");
+    let most_work = candidate.then_some(MOST_CANDIDATE_WORK);
+    check(ctx, *integrand, *variable, *result, most_work, || {
         super::statement(ctx, inputs, output)
     })
 }
@@ -61,7 +68,7 @@ pub(crate) fn check_antiderivative_payload(
     else {
         return Ok(EvidenceLevel::Failed);
     };
-    check(ctx, integrand, variable, result, || Ok(statement))
+    check(ctx, integrand, variable, result, None, || Ok(statement))
 }
 
 fn check(
@@ -69,6 +76,7 @@ fn check(
     integrand: Expr,
     variable: Expr,
     result: Expr,
+    most_work: Option<f64>,
     statement: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<EvidenceLevel, Error> {
     if !matches!(
@@ -87,12 +95,13 @@ fn check(
     {
         return Ok(EvidenceLevel::Unsupported);
     }
-    if super::derivative::exact(
+    if super::derivative::exact_within(
         super::ExactClaim::Primitive,
         ctx,
         result,
         variable,
         integrand,
+        most_work,
     )? {
         return Ok(EvidenceLevel::VerinProved);
     }

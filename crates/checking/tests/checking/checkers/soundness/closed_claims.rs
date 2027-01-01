@@ -322,8 +322,8 @@ fn a_false_rational_root_is_refuted() {
 }
 
 #[test]
-fn the_conjugate_of_a_root_is_refuted() {
-    check_chosen(roots, true, Some(&[9]));
+fn a_complex_root_for_a_real_one_is_refuted() {
+    check_chosen(roots, true, Some(&[8]));
 }
 
 #[test]

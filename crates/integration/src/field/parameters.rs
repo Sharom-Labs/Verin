@@ -11,7 +11,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use verin_kernel::{Ctx, Error, Integer, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Integer, Rational};
 use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
 
 use super::Field;
@@ -31,6 +31,10 @@ pub(crate) struct ParameterField<'c, 'w> {
     /// Irreducible-or-not polynomials that must not vanish, without
     /// repeats; constants are never kept.
     pub(crate) conditions: RefCell<Vec<Polynomial>>,
+    /// The work that is left, in rough units of one term of one word.
+    /// Counted instead of timed, so that an answer doesn't depend on the
+    /// machine. Unlimited by default.
+    pub(crate) allowance: Cell<u64>,
 }
 
 pub(super) const ORDER: MonomialOrder = MonomialOrder::Lexicographic;
@@ -42,7 +46,43 @@ impl<'c, 'w> ParameterField<'c, 'w> {
             count,
             recording: Cell::new(false),
             conditions: RefCell::new(Vec::new()),
+            allowance: Cell::new(u64::MAX),
         }
+    }
+
+    /// Takes work off the allowance. `SolutionNotFound` when it is used up.
+    fn spend(&self, cost: u64) -> Result<(), Error> {
+        let left = self.allowance.get();
+        if cost > left {
+            return Err(Error::new(
+                ErrorKind::SolutionNotFound,
+                "the allowance of this method is used up",
+            ));
+        }
+        self.allowance.set(left - cost);
+        Ok(())
+    }
+
+    /// The cost of a product or a pseudo-division.
+    pub(super) fn spend_product(&self, a: &Polynomial, b: &Polynomial) -> Result<(), Error> {
+        if self.allowance.get() == u64::MAX {
+            return Ok(());
+        }
+        let steps = (a.terms().len() as u64).saturating_mul(b.terms().len() as u64);
+        self.spend(steps.saturating_mul(1 + bits(a).max(bits(b)) / 64))
+    }
+
+    /// The gcd and both cofactors. Its cost grows with the integers that
+    /// polynomials become at a large point, not only with their terms.
+    pub(super) fn gcd(&self, a: &Polynomial, b: &Polynomial) -> Result<[Polynomial; 3], Error> {
+        if self.allowance.get() != u64::MAX {
+            let size =
+                (8 + bits(a).max(bits(b))).saturating_mul(degree_box(a).max(degree_box(b))) / 64;
+            let terms = (a.terms().len() + b.terms().len()) as u64;
+            self.spend((size.saturating_mul(size) / 64).saturating_add(terms))?;
+        }
+        let (g, a, b) = a.gcd(b, self.ctx.run()).map_err(polynomial_error)?;
+        Ok([g, a, b])
     }
 
     fn polynomial_constant(&self, value: Integer) -> Polynomial {
@@ -102,7 +142,6 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                 denominator: self.polynomial_constant(Integer::ONE),
             });
         }
-        let run = self.ctx.run();
         let (mut numerator, mut denominator) =
             match (numerator.terms().len(), denominator.terms().len()) {
                 // Only a term can be common when one side is a term: the
@@ -118,8 +157,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                     return Ok(self.one());
                 }
                 _ => {
-                    let (_, numerator, denominator) =
-                        numerator.gcd(&denominator, run).map_err(polynomial_error)?;
+                    let [_, numerator, denominator] = self.gcd(&numerator, &denominator)?;
                     (numerator, denominator)
                 }
             };
@@ -152,8 +190,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                 self.divide_terms(q, &common)?,
             ]);
         }
-        let (g, p, q) = p.gcd(q, self.ctx.run()).map_err(polynomial_error)?;
-        Ok([g, p, q])
+        self.gcd(p, q)
     }
 
     /// A fraction already in lowest terms, with the sign moved so the
@@ -200,7 +237,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         Polynomial::new(self.count, ORDER, terms).map_err(polynomial_error)
     }
 
-    pub(super) fn record(&self, polynomial: &Polynomial) {
+    pub(crate) fn record(&self, polynomial: &Polynomial) {
         if !self.recording.get() || constant_value(polynomial).is_some() {
             return;
         }
@@ -217,6 +254,29 @@ impl<'c, 'w> ParameterField<'c, 'w> {
             conditions.push(normalized);
         }
     }
+}
+
+/// The length of the first or last coefficient, as a sample.
+fn bits(p: &Polynomial) -> u64 {
+    [p.terms().first(), p.terms().last()]
+        .into_iter()
+        .flatten()
+        .map(|(_, c)| c.bit_length())
+        .max()
+        .unwrap_or(0)
+}
+
+/// The number of monomials with no larger exponent in any variable.
+fn degree_box(p: &Polynomial) -> u64 {
+    let mut degrees = vec![0u32; p.variable_count()];
+    for (monomial, _) in p.terms() {
+        for (degree, &power) in degrees.iter_mut().zip(monomial.exponents()) {
+            *degree = (*degree).max(power);
+        }
+    }
+    degrees
+        .iter()
+        .fold(1, |n: u64, &degree| n.saturating_mul(u64::from(degree) + 1))
 }
 
 /// The greatest common term of `a` and `b`, one of which is a term: the
@@ -356,6 +416,7 @@ impl Field for ParameterField<'_, '_> {
             return Ok(self.zero());
         }
         let run = self.ctx.run();
+        self.spend_product(&a.numerator, &b.numerator)?;
         // Unit denominators leave no factors to cancel.
         if polynomial_is_one(&a.denominator) && polynomial_is_one(&b.denominator) {
             let numerator = a

@@ -42,12 +42,10 @@ pub(super) fn resultant(
     }
     let mut variable = None;
     let mut degrees = [0; 2];
-    let mut squared_norms = [Integer::ZERO, Integer::ZERO];
     for (i, f) in [a, b].into_iter().enumerate() {
         for coefficient in f {
             run.check()?;
-            let mut norm = Integer::ZERO;
-            for (term, value) in coefficient.terms() {
+            for (term, _) in coefficient.terms() {
                 for (index, &power) in term.exponents().iter().enumerate() {
                     if power == 0 {
                         continue;
@@ -57,9 +55,7 @@ pub(super) fn resultant(
                     }
                     degrees[i] = degrees[i].max(power as usize);
                 }
-                norm = norm.add(&value.abs());
             }
-            squared_norms[i] = squared_norms[i].add(&norm.multiply(&norm, run)?);
         }
     }
     if variable.is_none() && largest < 32 {
@@ -72,11 +68,7 @@ pub(super) fn resultant(
     else {
         return Ok(None);
     };
-    let bits = squared_norms[0]
-        .bit_length()
-        .saturating_mul(n as u64)
-        .saturating_add(squared_norms[1].bit_length().saturating_mul(m as u64))
-        .div_ceil(2);
+    let bits = bound_bits(a, b, run)?;
     if bits > MAX_BOUND_BITS {
         return Ok(None);
     }
@@ -133,6 +125,30 @@ pub(super) fn resultant(
         template.order(),
         terms,
     )))
+}
+
+/// Every integer coefficient of the resultant is at most two to this
+/// power in absolute value, by Hadamard's inequality (see above; the
+/// argument holds for several parameters on the product of unit circles).
+pub(super) fn bound_bits(
+    a: &[Polynomial],
+    b: &[Polynomial],
+    run: &Run,
+) -> Result<u64, PolynomialError> {
+    let mut bits = 0u64;
+    for (f, rows) in [(a, b.len() - 1), (b, a.len() - 1)] {
+        let mut squared_norm = Integer::ZERO;
+        for coefficient in f {
+            run.check()?;
+            let mut norm = Integer::ZERO;
+            for (_, value) in coefficient.terms() {
+                norm = norm.add(&value.abs());
+            }
+            squared_norm = squared_norm.add(&norm.multiply(&norm, run)?);
+        }
+        bits = bits.saturating_add(squared_norm.bit_length().saturating_mul(rows as u64));
+    }
+    Ok(bits.div_ceil(2))
 }
 
 fn image(
@@ -229,7 +245,7 @@ fn image(
 }
 
 #[inline]
-fn mul(prime: u64, left: u64, right: u64) -> u64 {
+pub(super) fn mul(prime: u64, left: u64, right: u64) -> u64 {
     left * right % prime
 }
 
@@ -263,7 +279,7 @@ impl Scale {
 
 /// Euclidean resultant recurrence in the prime field. Both inputs are
 /// nonzero. Reuse the two buffers and discard the quotient at every step.
-fn field_resultant(
+pub(super) fn field_resultant(
     a: &mut Vec<u64>,
     b: &mut Vec<u64>,
     field: Modulus,

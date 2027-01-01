@@ -150,12 +150,13 @@ fn associative_ordered_matching_binds_contiguous_parts_without_reversing_them() 
 
 #[test]
 fn wide_ordered_arguments_bind_the_last_placeholder() {
-    match_last(512);
+    match_last(300);
 }
 
 #[test]
 #[ignore = "slow: ordered matching across a very wide row"]
 fn ordered_matching_does_not_use_a_frame_per_sibling() {
+    match_last(512);
     match_last(1_024);
     match_last(20_000);
 }

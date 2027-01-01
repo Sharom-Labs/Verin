@@ -188,10 +188,10 @@ where
     R: Send,
     F: for<'w> FnOnce(&Ctx<'w>) -> Result<R, Error> + Send,
 {
+    STATE.with(|state| interrupts::enter(py, state))?;
     let (outcome, raised) = py.detach(move || {
         STATE.with(|state| {
             callbacks::scope(state, || {
-                interrupts::enter(state);
                 let sender = state.test_interrupt.take();
                 let outcome = match sender {
                     Some(sender) => interrupts::send_test_interrupt(sender)
@@ -206,8 +206,9 @@ where
     if let Some(exception) = raised.and_then(|raised| raised.into_exception(py)) {
         return Err(exception);
     }
-    let outcome = outcome?;
-    finish(py, outcome, workspace)
+    let result = finish(py, outcome?, workspace)?;
+    interrupts::ended(py)?;
+    Ok(result)
 }
 
 /// Like [`run`], but keeps the GIL: for the fixed operator fast paths,

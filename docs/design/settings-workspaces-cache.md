@@ -69,6 +69,9 @@ Ctrl-C: a watcher thread reads Python's signal wakeup descriptor and cancels the
 thread's released engine call, which raises `Cancelled` (also a `KeyboardInterrupt`);
 Python's own handler still runs. Operator fast paths keep the GIL and see Ctrl-C on return.
 A call made by a callback belongs to the call that runs the callback: Ctrl-C stops both.
+A Ctrl-C that Python has handled stops no later call: the main thread also reads the
+descriptor, after a callback and before a call (at most every 20 µs, since a look costs
+about a third of a microsecond), and whoever reads a signal acts on it under the GIL.
 
 ## The disk cache
 

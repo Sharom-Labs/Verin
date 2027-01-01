@@ -12,6 +12,7 @@ use pyo3::prelude::*;
 use verin::{Ctx, Error, Interrupt, InterruptKind};
 
 use crate::classes::Described;
+use crate::interrupts;
 use crate::thread::{STATE, ThreadState};
 use crate::workspaces::Workspace;
 
@@ -47,16 +48,22 @@ impl Raised {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()?;
-        if !exception
-            .get_type(py)
-            .is(py.get_type::<PyKeyboardInterrupt>())
-        {
-            return Some(exception);
-        }
-        let interrupt = crate::errors::to_python(py, cancelled());
-        interrupt.set_cause(py, Some(exception));
-        Some(interrupt)
+        Some(as_cancelled(py, exception))
     }
+}
+
+/// A plain `KeyboardInterrupt` as the cause of a `Cancelled`; any other
+/// exception as it is.
+pub(crate) fn as_cancelled(py: Python<'_>, exception: PyErr) -> PyErr {
+    if !exception
+        .get_type(py)
+        .is(py.get_type::<PyKeyboardInterrupt>())
+    {
+        return exception;
+    }
+    let interrupt = crate::errors::to_python(py, cancelled());
+    interrupt.set_cause(py, Some(exception));
+    interrupt
 }
 
 fn cancelled() -> Error {
@@ -90,6 +97,9 @@ pub(crate) fn function<T>(
                     .wrap(py, workspace.clone())
                     .and_then(|e| callable.bind(py).call1((e,)))
                     .and_then(|output| read(ctx, &output));
+                if let Err(exception) = interrupts::after_callback(py) {
+                    return Err(raised.keep(exception));
+                }
                 answer.unwrap_or_else(|exception| Err(raised.keep(exception)))
             })
         })

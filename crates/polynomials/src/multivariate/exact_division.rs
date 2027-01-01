@@ -16,6 +16,7 @@ use std::collections::BinaryHeap;
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
+use super::variables::degrees;
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::PolynomialError;
 
@@ -69,6 +70,25 @@ pub(crate) fn divide_exactly(
     }
 }
 
+/// [`divide_exactly`] for a guessed divisor: also `None` when the quotient
+/// grows too long to decide. The caller may only conclude that the guess is
+/// not confirmed.
+pub(crate) fn confirm_division(
+    dividend: &MultivariateIntegerPolynomial,
+    divisor: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
+    match divide_exactly(dividend, divisor, run) {
+        Err(PolynomialError::Undecided) => Ok(None),
+        result => result,
+    }
+}
+
+/// Quotient terms from which the degrees are compared as well, unless the
+/// dividend is longer: most quotients are shorter than their dividends, and
+/// finding the degrees takes up to a twentieth of such a division.
+const TERMS_BEFORE_DEGREES: usize = 16;
+
 fn divide_heap(
     dividend: &MultivariateIntegerPolynomial,
     divisor: &MultivariateIntegerPolynomial,
@@ -85,6 +105,7 @@ fn divide_heap(
         return Err(PolynomialError::DivisionByZero);
     };
     run.check()?;
+    let mut room = None;
     let mut quotient: Vec<(Monomial, Integer)> = Vec::new();
     let mut heap: BinaryHeap<Pending> = BinaryHeap::new();
     let mut next = 0;
@@ -136,6 +157,13 @@ fn divide_heap(
         let Some(quotient_monomial) = monomial.divide(leading_monomial) else {
             return Ok(None);
         };
+        if quotient.len() >= dividend_terms.len().max(TERMS_BEFORE_DEGREES) {
+            let room = room.get_or_insert_with(|| quotient_degrees(dividend, divisor));
+            let fits = |(exponent, room): (&u32, &u32)| exponent <= room;
+            if !quotient_monomial.exponents().iter().zip(&*room).all(fits) {
+                return Ok(None);
+            }
+        }
         let (quotient_coefficient, rest) = coefficient.divide_floor(leading_coefficient, run)?;
         if !rest.is_zero() {
             return Ok(None);
@@ -161,6 +189,21 @@ fn divide_heap(
         order,
         quotient,
     )))
+}
+
+/// Degrees in each variable add up in a product, so a quotient term beyond
+/// the difference of the degrees proves the division inexact. (Where the
+/// divisor has the larger degree there is no quotient at all, and any term
+/// with that variable may be refused.)
+fn quotient_degrees(
+    dividend: &MultivariateIntegerPolynomial,
+    divisor: &MultivariateIntegerPolynomial,
+) -> Vec<u32> {
+    degrees(dividend)
+        .iter()
+        .zip(&degrees(divisor))
+        .map(|(have, need)| have.saturating_sub(*need))
+        .collect()
 }
 
 /// Queues `quotient[quotient_index] * divisor[divisor_index]` when that

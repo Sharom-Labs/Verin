@@ -39,7 +39,7 @@ mod digits;
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
-use crate::multivariate::exact_division::divide_exactly;
+use crate::multivariate::exact_division::confirm_division;
 use crate::multivariate::variables::{divide_coefficients, height, leading_coefficient, scale};
 use crate::{MultivariateIntegerPolynomial, PolynomialError};
 use digits::{evaluate, interpolate};
@@ -132,22 +132,22 @@ fn recover(
     let gcd = interpolate(gcd_image, variable, point, run)?;
     let spurious = gcd.content(run)?;
     let gcd = divide_coefficients(&gcd, &spurious, run)?;
-    if let Some(left) = divide_exactly(a, &gcd, run)?
-        && let Some(right) = divide_exactly(b, &gcd, run)?
+    if let Some(left) = confirm_division(a, &gcd, run)?
+        && let Some(right) = confirm_division(b, &gcd, run)?
     {
         return Ok(Some((gcd, left, right)));
     }
     let left = interpolate(left_image, variable, point, run)?;
     if !left.is_zero()
-        && let Some(gcd) = divide_exactly(a, &left, run)?
-        && let Some(right) = divide_exactly(b, &gcd, run)?
+        && let Some(gcd) = confirm_division(a, &left, run)?
+        && let Some(right) = confirm_division(b, &gcd, run)?
     {
         return Ok(Some((gcd, left, right)));
     }
     let right = interpolate(right_image, variable, point, run)?;
     if !right.is_zero()
-        && let Some(gcd) = divide_exactly(b, &right, run)?
-        && let Some(left) = divide_exactly(a, &gcd, run)?
+        && let Some(gcd) = confirm_division(b, &right, run)?
+        && let Some(left) = confirm_division(a, &gcd, run)?
     {
         return Ok(Some((gcd, left, right)));
     }

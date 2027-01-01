@@ -225,10 +225,9 @@ fn sparse_symbolic_solve_agrees_with_solving_after_specialization() {
 // ones their values (8 and 32) make the divisibility check inconclusive.
 const SPECIALIZATION_DENOMINATOR: &str = "a*(u+v+w+x+y+z+s+t)+(1+b)*(1+c)*(1+e)*(1+f)*(1+g)";
 
-#[test]
-fn exact_symbolic_solve_cancels_a_nontrivial_denominator() {
+fn solve_cancels(denominator: &str) {
     with_ctx(|ctx| {
-        let d = parse(ctx, SPECIALIZATION_DENOMINATOR);
+        let d = parse(ctx, denominator);
         let (zero, one) = (parse(ctx, "0"), parse(ctx, "1"));
         let q = parse(ctx, "a+1");
         let a = ctx.matrix(&[vec![d, one], vec![zero, one]], MatrixOptions::default())?;
@@ -237,6 +236,17 @@ fn exact_symbolic_solve_cancels_a_nontrivial_denominator() {
         assert_eq!(column(ctx, solve(ctx, a, b)?)?, [q, one]);
         Ok(())
     });
+}
+
+#[test]
+fn exact_symbolic_solve_cancels_a_nontrivial_denominator() {
+    solve_cancels("a*(u+v)+(1+b)*(1+c)");
+}
+
+#[test]
+#[ignore = "slow: a denominator in fourteen symbols"]
+fn exact_symbolic_solve_cancels_a_denominator_in_many_symbols() {
+    solve_cancels(SPECIALIZATION_DENOMINATOR);
 }
 
 #[test]

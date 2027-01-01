@@ -47,13 +47,18 @@ fn laurent_series_and_parameters_read_back() {
 }
 
 #[test]
-fn one_sided_series_read_back() {
+fn one_sided_series_of_roots_read_back() {
     use SeriesExpansionSide::{Left, Right};
     assert_expansions_read_back(&[
         ("sqrt(x)*(1 + x)", "0", "3/2", Right),
-        ("log(1 + x)", "0", "2", Left),
         ("sqrt(1 - x)", "1", "3/2", Left),
     ]);
+}
+
+#[test]
+fn a_one_sided_series_of_a_logarithm_reads_back() {
+    use SeriesExpansionSide::Left;
+    assert_expansions_read_back(&[("log(1 + x)", "0", "2", Left)]);
 }
 
 #[test]
