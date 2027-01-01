@@ -1,7 +1,7 @@
 //! Quantifier-free formulas: sign conditions on polynomials joined by "and"
 //! and "or". Negation is pushed to the sign conditions.
 
-use verin_arithmetic::Integer;
+use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
@@ -161,6 +161,26 @@ impl Formula {
                     part.collect_atoms(found);
                 }
             }
+        }
+    }
+
+    /// Whether the formula holds at a rational point, one value per variable.
+    pub fn holds_at(&self, point: &[Rational], run: &Run) -> Result<bool, PolynomialError> {
+        let value = self.truth(&mut |atom| {
+            let p = &atom.polynomial;
+            if p.variable_count() != point.len() {
+                return Err(Stop::Error(PolynomialError::DifferentRings));
+            }
+            let mut p = p.clone();
+            for (variable, coordinate) in point.iter().enumerate() {
+                p = polynomial::substitute_rational(&p, variable, coordinate, run)?;
+            }
+            Ok(polynomial::constant_value(&p).map(|constant| constant.signum()))
+        });
+        match value {
+            Ok(truth) => Ok(truth == Some(true)),
+            Err(Stop::Error(error)) => Err(error),
+            Err(Stop::Limit(_)) => Err(PolynomialError::Undecided),
         }
     }
 

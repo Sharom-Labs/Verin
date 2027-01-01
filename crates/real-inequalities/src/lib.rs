@@ -15,8 +15,8 @@
 //! | How small, how large? | [`optimize`] | a point, and a refutation of "beyond" |
 //! | Shadow of a polyhedron | [`project_linear`] | none |
 //!
-//! Conditions are [`Formula`]s in integer polynomials; the crate knows
-//! nothing about expressions. See docs/design/real-inequalities.md.
+//! Conditions are [`Formula`]s in integer polynomials; only
+//! [`read_condition`] knows expressions. See docs/design/real-inequalities.md.
 
 mod covering;
 mod decide;
@@ -29,6 +29,7 @@ mod optimum;
 mod order;
 mod point;
 mod polynomial;
+mod reading;
 mod reduction;
 mod sign_set;
 mod statement;
@@ -50,6 +51,7 @@ pub use linear::{
 pub use optimum::{BoundReason, Goal, Objective, OptimalValue, Optimum, beyond, optimize};
 pub use point::{AlgebraicCoordinate, Coordinate, Point};
 pub use polynomial::Polynomial;
+pub use reading::read_condition;
 pub use reduction::SolvedEquation;
 pub use sign_set::SignSet;
 pub use statement::Statement;
