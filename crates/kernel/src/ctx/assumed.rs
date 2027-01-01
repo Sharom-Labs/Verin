@@ -18,7 +18,7 @@ use std::borrow::Cow;
 use std::sync::{Arc, Mutex};
 
 use crate::node::Node;
-use crate::{Ctx, Error, Expr, Facts, IdMap};
+use crate::{Ctx, Error, Expr, Facts, IdMap, IdSet};
 
 /// The assumed facts in effect and the facts derived from them so far.
 pub(crate) struct AssumedScope {
@@ -62,6 +62,44 @@ impl<'w> Ctx<'w> {
             self.invocation,
         );
         inner.assumed = Some(scope);
+        body(&inner)
+    }
+
+    /// The expressions the facts in effect are about, in no order.
+    #[doc(hidden)]
+    pub fn assumed_expressions(&self) -> impl Iterator<Item = Expr> + '_ {
+        self.assumed
+            .iter()
+            .flat_map(|scope| scope.given.keys().copied())
+    }
+
+    /// Runs `body` without the assumed facts about `dropped`. What binds a
+    /// symbol uses it for the part the symbol is bound in: a fact about `x`
+    /// outside is not about the `x` inside.
+    #[doc(hidden)]
+    pub fn without_assumed_facts<R>(
+        &self,
+        dropped: &IdSet<Expr>,
+        body: impl FnOnce(&Ctx<'w>) -> R,
+    ) -> R {
+        let Some(scope) = &self.assumed else {
+            return body(self);
+        };
+        let given: IdMap<Expr, Facts> = scope
+            .given
+            .iter()
+            .filter(|(e, _)| !dropped.contains(e))
+            .map(|(e, facts)| (*e, facts.clone()))
+            .collect();
+        let mut inner = self.nested(
+            self.settings.clone(),
+            self.recorder.clone(),
+            self.invocation,
+        );
+        inner.assumed = Some(Arc::new(AssumedScope {
+            given,
+            derived: Mutex::new(IdMap::default()),
+        }));
         body(&inner)
     }
 
@@ -123,6 +161,9 @@ impl<'w> Ctx<'w> {
         }
         let record = self.record_of(e)?;
         let mut derived = match &record.node {
+            // What is assumed of a symbol says nothing about the one a call
+            // binds under the same name.
+            Node::Call { function, .. } if self.symbol_binding(*function).is_some() => None,
             Node::Call {
                 function,
                 arguments,
