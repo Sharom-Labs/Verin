@@ -129,13 +129,13 @@ pub(super) fn partition(
                     let mut divisor = IntegerPolynomial::constant(rest.leading_coefficient());
                     for &i in group {
                         divisor = super::lift::reduce(
-                            &divisor.multiply(&leaves[i], run)?,
+                            &divisor.multiply_fast(&leaves[i], run)?,
                             &modulus,
                             run,
                         )?;
                     }
                     let divisor = divisor.primitive_part(run)?;
-                    match rest.divide_exact(&divisor, run) {
+                    match rest.divide_exact_fast(&divisor, run) {
                         Ok(q) => rest = q,
                         Err(PolynomialError::NotDivisible) => break,
                         Err(error) => return Err(error),

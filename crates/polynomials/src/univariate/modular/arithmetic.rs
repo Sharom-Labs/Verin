@@ -3,9 +3,8 @@
 
 use verin_execution::Run;
 
-use super::{ModularPolynomial, fast, normalized_length};
+use super::{ModularPolynomial, normalized_length};
 use crate::PolynomialError;
-use crate::univariate::transform;
 
 /// Coefficient products between two cancellation checks.
 const PRODUCTS_PER_CHECK: usize = 1 << 16;
@@ -54,25 +53,9 @@ impl ModularPolynomial {
         ModularPolynomial::from_normalized(self.modulus, result)
     }
 
-    /// The product; long factors go through number-theoretic transforms.
+    /// The schoolbook product. Each output coefficient accumulates exact
+    /// 128-bit products and reduces only when the sum would overflow.
     pub fn multiply(
-        &self,
-        other: &ModularPolynomial,
-        run: &Run,
-    ) -> Result<ModularPolynomial, PolynomialError> {
-        self.check_modulus(other)?;
-        let shorter = self.coefficients.len().min(other.coefficients.len());
-        let longer = self.coefficients.len().max(other.coefficients.len());
-        if transform::prefers_residues(shorter, longer, self.modulus.value()) {
-            return fast::product(self, other, run);
-        }
-        self.multiply_schoolbook(other, run)
-    }
-
-    /// The product by the schoolbook method, always. Each output
-    /// coefficient accumulates exact 128-bit products and reduces only when
-    /// the sum would overflow.
-    pub fn multiply_schoolbook(
         &self,
         other: &ModularPolynomial,
         run: &Run,

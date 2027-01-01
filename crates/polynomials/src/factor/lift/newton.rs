@@ -37,13 +37,13 @@ pub(super) fn remainder(
         precision = length.min(2 * precision);
         // With s r = 1 + e, where e vanishes to the old precision,
         // s r (2 - s r) = 1 - e^2.
-        let product = low(&series, precision).multiply(&reciprocal, run)?;
+        let product = low(&series, precision).multiply_fast(&reciprocal, run)?;
         let product = reduce(&low(&product, precision), modulus, run)?;
-        let next = reciprocal.multiply(&two.subtract(&product), run)?;
+        let next = reciprocal.multiply_fast(&two.subtract(&product), run)?;
         reciprocal = reduce(&low(&next, precision), modulus, run)?;
     }
     let top = reduce(&reversed(dividend, length), modulus, run)?;
-    let quotient = low(&top.multiply(&reciprocal, run)?, length);
+    let quotient = low(&top.multiply_fast(&reciprocal, run)?, length);
     let quotient = reduce(&quotient, modulus, run)?;
     // Reverse at the full length: the quotient's reversal may end in zeros.
     let quotient = IntegerPolynomial::new(
@@ -52,7 +52,7 @@ pub(super) fn remainder(
             .map(|power| quotient.coefficient(power))
             .collect(),
     );
-    let multiple = low(&quotient.multiply(divisor, run)?, degree);
+    let multiple = low(&quotient.multiply_fast(divisor, run)?, degree);
     reduce(&low(dividend, degree).subtract(&multiple), modulus, run)
 }
 

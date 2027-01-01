@@ -3,17 +3,24 @@
 **Status: written, not compiled yet.** None of the code described here has
 been built or run. The mathematics of its main steps was checked with
 separate scripts, listed below. Every threshold is an operation count and is
-still **to be measured**. No Python name, signature, or result form changes:
-the algorithms sit behind the existing operations.
+still **to be measured**. No Python name, signature, or result form changes.
+
+`IntegerPolynomial::multiply` and `divide_exact` and
+`ModularPolynomial::multiply` are extracted to Lean, with proofs about the
+products there (the integer one below 16 coefficients), and the checker core
+calls the last. They are unchanged. The transforms and the
+modular exact division have separate entries, `multiply_fast` and
+`divide_exact_fast` (hidden from the documentation), which only searches call:
+gcds, divisions, lifting, and recombination. The two new modules are on the
+extraction's list of exclusions, beside the gcd.
 
 ## What changes
 
 | Operation | Before | Now |
 |---|---|---|
-| Integer polynomials, product | Kronecker substitution, with the portable Karatsuba product below it | Transforms modulo several 62-bit primes when the operation count favors them; Kronecker substitution with GMP or for very wide coefficients |
-| Polynomials modulo `m`, product | Schoolbook, always | Transforms from 64 coefficients, for every word modulus |
-| Integer polynomials, exact division | Schoolbook | From 192 coefficients in the divisor and in the quotient, images modulo primes and a proof |
-| Integer polynomials, value at an integer | Horner's rule | Horner's rule in blocks of 32, combined in pairs |
+| Integer polynomials, product within gcds and factoring | Kronecker substitution, with the portable Karatsuba product below it | Transforms modulo several 62-bit primes when the operation count favors them; Kronecker substitution with GMP or for very wide coefficients |
+| Polynomials modulo `m`, product within gcds and factoring | Schoolbook, or small-prime transforms in the half-GCD | Transforms from 64 coefficients, for every word modulus |
+| Integer polynomials, exact division within gcds and factoring | Schoolbook | From 192 coefficients in the divisor and in the quotient, images modulo primes and a proof |
 | Modular remainders and gcds of moderate length | A two-word remainder per entry | One-word row steps (Shoup) |
 | Polynomials modulo `m`, division | Quadratic, except within gcds | Newton's iteration from degree 1,024 of the divisor and of the quotient |
 | Modular Bézout cofactors | Euclid, quadratic | Half-GCD from 768 coefficients |
@@ -31,8 +38,9 @@ there and stay.
 
 All of these use operations that exist:
 
-- The product of two integer polynomials with 10,000 coefficients of one
-  word needs three primes and transforms of length `3 * 2^13`.
+- Inside a gcd or a factorization, the product of two integer polynomials
+  with 10,000 coefficients of one word needs three primes and transforms of
+  length `3 * 2^13`.
 - `(x^20 + y^20 + z^20 + w^20 + 1)` times a similar sparse polynomial,
   expanded and then factored: the lift solves each correction from as many
   univariate equations as the last correction's widest power of `x` has
@@ -187,9 +195,12 @@ against the pinned version):
 
 ## Open choices
 
-1. **`ModularPolynomial::multiply_schoolbook`** (Rust, **proposed**), the twin
-   of `IntegerPolynomial::multiply_schoolbook`, which tests and checkers need
-   now that `multiply` chooses. Recommendation: accept.
+1. **Which product do callers outside searches get?** `multiply` keeps its
+   proof and its old speed, so an expanded product of two long polynomials
+   gains nothing yet. Recommendation: accept `multiply_fast` (Rust,
+   **proposed** name) and call it from the operations whose results a checker
+   multiplies back, once it has been measured. The alternative, choosing
+   inside `multiply`, would put the transforms under the proved checkers.
 2. **Keep transforms beside GMP?** They may also win there for coefficients of
    one to three words. Recommendation: measure, then move the choice into
    `is_faster`.

@@ -112,7 +112,7 @@ impl Search<'_> {
             for &index in indices {
                 run.check()?;
                 candidate = lift::reduce(
-                    &candidate.multiply(&self.leaves[index], run)?,
+                    &candidate.multiply_fast(&self.leaves[index], run)?,
                     &self.modulus,
                     run,
                 )?;
@@ -120,7 +120,7 @@ impl Search<'_> {
             candidate
         };
         let primitive = candidate.primitive_part(run)?;
-        match self.remaining.divide_exact(&primitive, run) {
+        match self.remaining.divide_exact_fast(&primitive, run) {
             Err(PolynomialError::NotDivisible) => return Ok(None),
             Err(failure) => return Err(failure),
             Ok(quotient) => self.remaining = quotient,
@@ -699,7 +699,7 @@ fn merge_leaves(
         let mut product = leaves[group[0]].clone();
         for &index in &group[1..] {
             run.check()?;
-            product = lift::reduce(&product.multiply(&leaves[index], run)?, modulus, run)?;
+            product = lift::reduce(&product.multiply_fast(&leaves[index], run)?, modulus, run)?;
         }
         merged.push(product);
     }
@@ -733,7 +733,7 @@ fn finish_trial(
     let report_progress = progress.is_some();
     let mut report_left = |factor: &IntegerPolynomial, rest: &IntegerPolynomial| {
         if let Some(report) = progress.as_deref_mut() {
-            let remaining = rest.multiply(&right, run)?;
+            let remaining = rest.multiply_fast(&right, run)?;
             report(factor, &remaining)?;
         }
         Ok(())

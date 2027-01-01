@@ -4,6 +4,7 @@ mod arithmetic;
 mod content;
 mod division;
 mod evaluation;
+mod fast;
 mod gcd;
 mod kronecker;
 mod modular_division;

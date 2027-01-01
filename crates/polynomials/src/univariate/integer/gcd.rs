@@ -164,7 +164,7 @@ fn quotient(
     divisor: &IntegerPolynomial,
     run: &Run,
 ) -> Result<Option<IntegerPolynomial>, PolynomialError> {
-    match dividend.divide_exact(divisor, run) {
+    match dividend.divide_exact_fast(divisor, run) {
         Ok(quotient) => Ok(Some(quotient)),
         Err(PolynomialError::NotDivisible) => Ok(None),
         Err(error) => Err(error),

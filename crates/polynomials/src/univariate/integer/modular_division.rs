@@ -71,7 +71,7 @@ pub(super) fn divide_exact(
             continue;
         }
         if is_bounded(dividend, divisor, &image, &modulus)
-            || image.multiply(divisor, run)? == *dividend
+            || image.multiply_fast(divisor, run)? == *dividend
         {
             return Ok(Some(image));
         }

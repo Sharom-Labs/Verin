@@ -25,7 +25,7 @@ pub(super) fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
     if a.modulus().value() != crate::univariate::GCD_TRANSFORM_PRIME
         && a.coefficients().len().min(b.coefficients().len()) < 24
     {
-        return a.multiply_schoolbook(b, run);
+        return a.multiply(b, run);
     }
     if a.is_zero() || b.is_zero() {
         return Ok(Poly::zero(a.modulus()));
@@ -48,7 +48,7 @@ pub(super) fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
     }
     let left = a.to_symmetric_integer_polynomial();
     let right = b.to_symmetric_integer_polynomial();
-    let value = left.multiply(&right, run)?;
+    let value = left.multiply_fast(&right, run)?;
     Ok(Poly::from_integer_polynomial(&value, a.modulus()))
 }
 

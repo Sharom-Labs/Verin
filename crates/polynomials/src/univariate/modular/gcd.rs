@@ -4,6 +4,7 @@ use verin_execution::Run;
 
 use super::{ModularPolynomial, fast, word};
 use crate::PolynomialError;
+use crate::univariate::transform;
 
 // Inverse 0 is the sentinel for nonunits, including for composite moduli.
 const fn small_inverses() -> [[u8; 64]; 64] {
@@ -104,6 +105,24 @@ impl ModularPolynomial {
         let left = self.divide_exact_fast(&gcd, run)?;
         let right = other.divide_exact_fast(&gcd, run)?;
         Ok((gcd, left, right))
+    }
+
+    /// The product; long factors go through number-theoretic transforms.
+    /// [`Self::multiply`] is always the schoolbook product, which the
+    /// extracted checkers rely on.
+    #[doc(hidden)]
+    pub fn multiply_fast(
+        &self,
+        other: &ModularPolynomial,
+        run: &Run,
+    ) -> Result<ModularPolynomial, PolynomialError> {
+        self.check_modulus(other)?;
+        let shorter = self.coefficients.len().min(other.coefficients.len());
+        let longer = self.coefficients.len().max(other.coefficients.len());
+        if transform::prefers_residues(shorter, longer, self.modulus.value()) {
+            return fast::product(self, other, run);
+        }
+        self.multiply(other, run)
     }
 
     pub(crate) fn divide_exact_fast(

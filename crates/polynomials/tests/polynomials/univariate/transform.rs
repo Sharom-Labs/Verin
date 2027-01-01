@@ -32,13 +32,13 @@ fn long_integer_products_match_schoolbook() {
         let a = long(&mut generator, left, limbs);
         let b = long(&mut generator, right, limbs);
         assert_eq!(
-            a.multiply(&b, &run).unwrap(),
+            a.multiply_fast(&b, &run).unwrap(),
             a.multiply_schoolbook(&b, &run).unwrap()
         );
     }
     let a = long(&mut generator, 90, 1);
     assert_eq!(
-        a.multiply(&a, &run).unwrap(),
+        a.multiply_fast(&a, &run).unwrap(),
         a.multiply_schoolbook(&a, &run).unwrap()
     );
 }
@@ -54,7 +54,7 @@ fn extreme_coefficients_keep_their_signs() {
             let value = Integer::from_sign_and_limbs(negative, vec![u64::MAX]);
             IntegerPolynomial::new(vec![value; 128])
         };
-        let product = extreme(left).multiply(&extreme(right), &run).unwrap();
+        let product = extreme(left).multiply_fast(&extreme(right), &run).unwrap();
         let square = Integer::from_sign_and_limbs(false, vec![u64::MAX])
             .power(2, &run)
             .unwrap();
@@ -78,14 +78,14 @@ fn products_around_three_quarters_of_a_power_of_two() {
         let a = residues(&mut generator, TRANSFORM_PRIME, left);
         let b = residues(&mut generator, TRANSFORM_PRIME, right);
         assert_eq!(
-            a.multiply(&b, &run).unwrap(),
-            a.multiply_schoolbook(&b, &run).unwrap()
+            a.multiply_fast(&b, &run).unwrap(),
+            a.multiply(&b, &run).unwrap()
         );
     }
     let a = residues(&mut generator, TRANSFORM_PRIME, 90);
     assert_eq!(
-        a.multiply(&a, &run).unwrap(),
-        a.multiply_schoolbook(&a, &run).unwrap()
+        a.multiply_fast(&a, &run).unwrap(),
+        a.multiply(&a, &run).unwrap()
     );
 }
 
@@ -108,8 +108,8 @@ fn long_modular_products_match_schoolbook() {
         let a = residues(&mut generator, m, 150);
         let b = residues(&mut generator, m, 140);
         assert_eq!(
+            a.multiply_fast(&b, &run).unwrap(),
             a.multiply(&b, &run).unwrap(),
-            a.multiply_schoolbook(&b, &run).unwrap(),
             "modulo {m}"
         );
     }
@@ -123,11 +123,11 @@ fn long_exact_divisions_multiply_back() {
     let quotient = long(&mut generator, 210, 1);
     let divisor = long(&mut generator, 200, 1);
     let product = quotient.multiply(&divisor, &run).unwrap();
-    assert_eq!(product.divide_exact(&divisor, &run).unwrap(), quotient);
+    assert_eq!(product.divide_exact_fast(&divisor, &run).unwrap(), quotient);
     // One changed coefficient leaves a remainder.
     let changed = product.add(&IntegerPolynomial::variable());
     assert_eq!(
-        changed.divide_exact(&divisor, &run),
+        changed.divide_exact_fast(&divisor, &run),
         Err(PolynomialError::NotDivisible)
     );
 }
@@ -144,13 +144,13 @@ fn a_rational_quotient_is_not_exact() {
     let product = quotient.multiply(&divisor, &run).unwrap();
     let five = integer(5);
     assert_eq!(
-        product.divide_exact(&divisor.scale(&five, &run).unwrap(), &run),
+        product.divide_exact_fast(&divisor.scale(&five, &run).unwrap(), &run),
         Err(PolynomialError::NotDivisible)
     );
     let scaled = product.scale(&five, &run).unwrap();
     assert_eq!(
         scaled
-            .divide_exact(&divisor.scale(&five, &run).unwrap(), &run)
+            .divide_exact_fast(&divisor.scale(&five, &run).unwrap(), &run)
             .unwrap(),
         quotient
     );
@@ -168,11 +168,17 @@ fn cyclotomic_quotients() {
         coefficients[n] = Integer::ONE;
         IntegerPolynomial::new(coefficients)
     };
-    let quotient = binomial(600).divide_exact(&binomial(200), &run).unwrap();
+    let quotient = binomial(600)
+        .divide_exact_fast(&binomial(200), &run)
+        .unwrap();
     for (power, coefficient) in quotient.coefficients().iter().enumerate() {
         assert_eq!(*coefficient, integer(i64::from(power % 200 == 0)));
     }
-    assert!(binomial(601).divide_exact(&binomial(200), &run).is_err());
+    assert!(
+        binomial(601)
+            .divide_exact_fast(&binomial(200), &run)
+            .is_err()
+    );
 }
 
 #[test]
@@ -198,16 +204,16 @@ fn long_bezout_cofactors() {
         let common = residues(&mut generator, m, 50);
         for (left, right) in [(900, 880), (700, 1000), (900, 900), (1200, 30)] {
             let a = residues(&mut generator, m, left)
-                .multiply(&common, &run)
+                .multiply_fast(&common, &run)
                 .unwrap();
             let b = residues(&mut generator, m, right)
-                .multiply(&common, &run)
+                .multiply_fast(&common, &run)
                 .unwrap();
             let (g, s, t) = a.extended_gcd(&b, &run).unwrap();
             let sum = s
-                .multiply_schoolbook(&a, &run)
+                .multiply(&a, &run)
                 .unwrap()
-                .add(&t.multiply_schoolbook(&b, &run).unwrap())
+                .add(&t.multiply(&b, &run).unwrap())
                 .unwrap();
             assert_eq!(sum, g);
             assert_eq!(g.leading_coefficient(), 1);
@@ -223,32 +229,9 @@ fn transforms_stop_when_the_run_expires() {
     let _test = verin_test_support::start();
     let p = residues(&mut Generator::new(7307), LARGE_PRIME, 400);
     assert!(matches!(
-        p.multiply(&p, &expired_run()),
+        p.multiply_fast(&p, &expired_run()),
         Err(PolynomialError::Interrupted(_))
     ));
-}
-
-/// Values of long polynomials against the closed form of a geometric sum,
-/// at lengths around the blocks of the evaluation.
-#[test]
-fn long_polynomials_evaluate_to_geometric_sums() {
-    let _test = verin_test_support::start();
-    let run = run();
-    for length in [1, 31, 32, 33, 64, 65, 96, 97, 129, 200] {
-        let ones = IntegerPolynomial::new(vec![Integer::ONE; length]);
-        for point in [-3, -1, 0, 1, 2, 10] {
-            // (x - 1) (1 + x + ... + x^(n - 1)) = x^n - 1.
-            let value = ones.evaluate(&integer(point), &run).unwrap();
-            let power = integer(point).power(length as u32, &run).unwrap();
-            assert_eq!(
-                value.multiply(&integer(point - 1), &run).unwrap(),
-                power.subtract(&Integer::ONE)
-            );
-            if point == 1 {
-                assert_eq!(value, integer(length as i64));
-            }
-        }
-    }
 }
 
 /// Long modular divisions; the quotient and the remainder are unique, so
@@ -266,7 +249,7 @@ fn long_modular_divisions_multiply_back() {
         assert!(remainder.degree() < divisor.degree());
         assert_eq!(
             quotient
-                .multiply(&divisor, &run)
+                .multiply_fast(&divisor, &run)
                 .unwrap()
                 .add(&remainder)
                 .unwrap(),

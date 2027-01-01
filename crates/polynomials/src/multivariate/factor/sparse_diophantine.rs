@@ -108,7 +108,7 @@ impl SparseEquations {
                 .zip(&mut solutions)
             {
                 let (_, reduced) = right.divide_with_remainder(factor, run)?;
-                let product = reduced.multiply(inverse, run)?;
+                let product = reduced.multiply_fast(inverse, run)?;
                 let (_, remainder) = product.divide_with_remainder(factor, run)?;
                 solution.push(remainder);
             }
@@ -214,7 +214,7 @@ fn inverses_of_others(
         for (other_index, other) in factors.iter().enumerate() {
             if other_index != index {
                 let (_, other) = other.divide_with_remainder(factor, run)?;
-                let product = others.multiply(&other, run)?;
+                let product = others.multiply_fast(&other, run)?;
                 (_, others) = product.divide_with_remainder(factor, run)?;
             }
         }
