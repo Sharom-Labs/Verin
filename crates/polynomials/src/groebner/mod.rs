@@ -27,6 +27,7 @@ mod pairs;
 mod reduction;
 mod shape;
 mod sparse;
+mod work;
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
