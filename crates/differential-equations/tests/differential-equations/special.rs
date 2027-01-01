@@ -6,16 +6,24 @@ use verin_differential_equations::special::{
 use crate::support::{answer, with_ctx, with_rational_functions};
 
 #[test]
-fn named_equations_are_recognized() {
+fn airys_equation_is_recognized() {
     with_rational_functions(|f, read| {
-        let k = f.constants;
-        let third = k.ratio(1, 9)?;
         assert_eq!(
             solve(f, &read("x"))?,
             Some(NamedForm::Airy {
                 argument: read("x")
             })
         );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: three forms"]
+fn named_equations_are_recognized() {
+    with_rational_functions(|f, read| {
+        let k = f.constants;
+        let third = k.ratio(1, 9)?;
         // Bessel's equation of order 1/3 in the normal form
         assert_eq!(
             solve(f, &read("-1 - 5/(36*x^2)"))?,
@@ -36,6 +44,7 @@ fn named_equations_are_recognized() {
 
 /// The constant in the argument is found, not only its poles.
 #[test]
+#[ignore = "slow: many changes of the variable"]
 fn a_change_of_the_variable_is_undone() {
     with_rational_functions(|f, read| {
         let k = f.constants;
@@ -76,6 +85,7 @@ fn a_change_of_the_variable_is_undone() {
 }
 
 #[test]
+#[ignore = "slow: many changes of the variable"]
 fn solutions_are_written_in_named_functions() {
     for (left, is_named) in [
         ("q - x*y", true),

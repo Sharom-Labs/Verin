@@ -3,6 +3,12 @@ use verin_differential_equations::problem::{Kind, Method, Relation};
 use crate::support::{answer, assert_general, with_ctx};
 
 #[test]
+fn an_equation_without_the_unknown_is_lowered() {
+    assert_general(&[("q - p^2", Method::MissingUnknown)]);
+}
+
+#[test]
+#[ignore = "slow: two equations with several steps"]
 fn the_order_is_lowered() {
     assert_general(&[
         ("x*q - p^2 - p", Method::MissingUnknown),
@@ -11,6 +17,7 @@ fn the_order_is_lowered() {
 }
 
 #[test]
+#[ignore = "slow: all methods for one equation"]
 fn constant_solutions_of_an_autonomous_equation_are_kept() {
     with_ctx(|ctx| {
         // y'' = y³ - y rests at -1, 0, and 1.

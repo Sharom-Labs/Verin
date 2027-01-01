@@ -86,7 +86,15 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         a: &Polynomial,
         b: &Polynomial,
     ) -> Result<(Polynomial, Polynomial, Polynomial), Error> {
-        self.spend(modular_work(a).saturating_add(modular_work(b)))?;
+        // With three or more variables both large, the images at a grid of
+        // points cost most: 45 seconds for 3,846 and 1,716 terms.
+        let small = a.terms().len().min(b.terms().len()) as u64;
+        let grid = if self.count > 2 { small.pow(3) } else { 0 };
+        self.spend(
+            modular_work(a)
+                .saturating_add(modular_work(b))
+                .saturating_add(grid),
+        )?;
         a.gcd(b, self.ctx.run()).map_err(polynomial_error)
     }
 

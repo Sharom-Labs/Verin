@@ -177,9 +177,19 @@ fn first_order_statement(
     if build::mentions(ctx, lead, highest)? {
         return Ok(());
     }
+    let mut divisors = divisors.to_vec();
+    let mut guards = Vec::new();
+    let lead = build::unguard(ctx, lead, &mut guards)?;
+    let rest = build::unguard(ctx, rest, &mut guards)?;
+    for guard in guards {
+        match build::arguments_of(ctx, guard, F::NotEqual)? {
+            Some(&[a, b]) => divisors.push(build::subtract(ctx, a, b)?),
+            _ => return Ok(()),
+        }
+    }
     // `y` is the only parameter.
     let mut all = vec![lead, rest];
-    all.extend_from_slice(divisors);
+    all.extend_from_slice(&divisors);
     let Some(known) = reading::parameters(ctx, equation.x, &all)? else {
         return Ok(());
     };

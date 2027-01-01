@@ -10,6 +10,11 @@ use verin_differential_equations::problem::{
 use crate::engine::*;
 use crate::random::Random;
 
+#[path = "search.rs"]
+mod search;
+
+use search::{root, scanned, zero_of};
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Complex(pub f64, pub f64);
 
@@ -38,11 +43,12 @@ impl Complex {
     }
 
     pub fn divide(self, other: Self) -> Option<Self> {
-        let size = other.0 * other.0 + other.1 * other.1;
-        (size > 1e-280).then(|| {
+        let size = other.size();
+        (size > 1e-290).then(|| {
+            let (a, b) = (other.0 / size, other.1 / size);
             Complex(
-                (self.0 * other.0 + self.1 * other.1) / size,
-                (self.1 * other.0 - self.0 * other.1) / size,
+                (self.0 * a + self.1 * b) / size,
+                (self.1 * a - self.0 * b) / size,
             )
         })
     }
@@ -224,6 +230,7 @@ fn evaluate_part(ctx: &Ctx<'_>, e: Expr, at: &Point) -> Number {
     };
     let iz = z.turned();
     defined(match name.as_str() {
+        "exp" if z.0 < -300.0 => return Err(Missing::Unsupported("overflow".into())),
         "exp" => Some(z.exp()),
         "log" => z.log(),
         "cosh" => Some(z.cosh()),
@@ -558,6 +565,32 @@ fn assign(ctx: &Ctx<'_>, conditions: &[Expr], at: &mut Point) {
     }
 }
 
+/// Whether a residual comes from rounding: at points much closer than any
+/// scale of the solution it would stay the same otherwise.
+fn is_noise(
+    ctx: &Ctx<'_>,
+    equation: &Equation,
+    curves: &Curves<'_>,
+    at: &Point,
+    sum: Complex,
+) -> bool {
+    if !matches!(curves.family.relation, Relation::Explicit(_)) {
+        return false;
+    }
+    let x = at.get(equation.x).unwrap().0;
+    (1..=4).any(|step| {
+        let mut near = at.with(&[(equation.x, x * (1.0 + 3e-12 * f64::from(step)))]);
+        let Ok((_, jets)) = curves.jets(ctx, equation, &near) else {
+            return false;
+        };
+        for (symbol, value) in equation.jets.iter().zip(&jets) {
+            near.set(*symbol, *value);
+        }
+        residual(ctx, equation, &near)
+            .is_ok_and(|(other, _)| other.subtract(sum).size() > 0.1 * sum.size())
+    })
+}
+
 /// Returns false when nothing more can be learned.
 fn check_at(
     ctx: &Ctx<'_>,
@@ -610,6 +643,8 @@ fn check_at(
         return true;
     }
     match residual(ctx, equation, &full) {
+        Ok((sum, size)) if sum.size() > 1e-6 * size && is_noise(ctx, equation, curves, at, sum) => {
+        }
         Ok((sum, size)) if sum.size() > 1e-6 * size => report.bad.push(format!(
             "residual {sum:?} of size {size} at {}, jets {jets:?}",
             describe()
@@ -637,206 +672,6 @@ fn check_at(
         }
     }
     true
-}
-
-/// A common real zero of `functions` in `unknowns`, by Newton's method from
-/// random starts.
-pub fn zero_of(
-    functions: &dyn Fn(&Point) -> Option<Vec<f64>>,
-    unknowns: &[Expr],
-    at: &Point,
-    random: &mut Random,
-    starts: usize,
-) -> Option<Point> {
-    let n = unknowns.len();
-    for _ in 0..starts {
-        let mut point = at.clone();
-        // Starts of very different sizes.
-        let scale = [0.001, 0.1, 1.0, 1.0, 10.0, 200.0, 2000.0][random.below(7)];
-        for &unknown in unknowns {
-            point.set(unknown, Complex::real(scale * random.coordinate()));
-        }
-        let norm = |values: &[f64]| values.iter().map(|v| v * v).sum::<f64>();
-        let Some(mut values) = functions(&point) else {
-            continue;
-        };
-        for _ in 0..40 {
-            if norm(&values) < 1e-22 {
-                return Some(point);
-            }
-            let here: Vec<f64> = unknowns.iter().map(|u| point.get(*u).unwrap().0).collect();
-            // Gauss-Newton: (JᵀJ) d = -Jᵀ f
-            let mut columns = Vec::new();
-            for (unknown, value) in unknowns.iter().zip(&here) {
-                let h = 1e-6 * (1.0 + value.abs());
-                let column = functions(&point.with(&[(*unknown, value + h)])).map(|moved| {
-                    moved
-                        .iter()
-                        .zip(&values)
-                        .map(|(a, b)| (a - b) / h)
-                        .collect::<Vec<_>>()
-                });
-                columns.push(column);
-            }
-            let Some(columns) = columns.into_iter().collect::<Option<Vec<_>>>() else {
-                break;
-            };
-            let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
-            let mut matrix: Vec<Vec<f64>> = (0..n)
-                .map(|i| {
-                    let mut row: Vec<f64> = (0..n).map(|j| dot(&columns[i], &columns[j])).collect();
-                    row.push(-dot(&columns[i], &values));
-                    row
-                })
-                .collect();
-            let Some(step) = linear_solution(&mut matrix) else {
-                break;
-            };
-            let mut factor = 1.0;
-            let mut moved = None;
-            while factor > 1e-4 {
-                let next: Vec<(Expr, f64)> = unknowns
-                    .iter()
-                    .zip(here.iter().zip(&step))
-                    .map(|(u, (v, d))| (*u, v + factor * d))
-                    .collect();
-                let next = point.with(&next);
-                if let Some(found) = functions(&next)
-                    && norm(&found) < norm(&values)
-                {
-                    moved = Some((next, found));
-                    break;
-                }
-                factor /= 2.0;
-            }
-            match moved {
-                Some((next, found)) => (point, values) = (next, found),
-                None => break,
-            }
-        }
-        if norm(&values) < 1e-16 {
-            return Some(point);
-        }
-    }
-    None
-}
-
-fn linear_solution(rows: &mut [Vec<f64>]) -> Option<Vec<f64>> {
-    let n = rows.len();
-    for column in 0..n {
-        let pivot =
-            (column..n).max_by(|a, b| rows[*a][column].abs().total_cmp(&rows[*b][column].abs()))?;
-        rows.swap(column, pivot);
-        if rows[column][column].abs() < 1e-300 {
-            return None;
-        }
-        let first = rows[column].clone();
-        for row in rows.iter_mut().skip(column + 1) {
-            let factor = row[column] / first[column];
-            for (entry, other) in row.iter_mut().zip(&first) {
-                *entry -= factor * other;
-            }
-        }
-    }
-    let mut solution = vec![0.0; n];
-    for row in (0..n).rev() {
-        let known: f64 = (row + 1..n).map(|j| rows[row][j] * solution[j]).sum();
-        solution[row] = (rows[row][n] - known) / rows[row][row];
-    }
-    Some(solution)
-}
-
-fn root(
-    ctx: &Ctx<'_>,
-    zeros: &[Expr],
-    unknowns: &[Expr],
-    at: &Point,
-    random: &mut Random,
-    starts: usize,
-) -> Option<Point> {
-    let functions = |point: &Point| {
-        let mut values = Vec::new();
-        for zero in zeros {
-            let value = evaluate(ctx, *zero, point).ok()?;
-            values.push(value.0);
-            if value.1.abs() > 1e-9 {
-                return None;
-            }
-        }
-        Some(values)
-    };
-    zero_of(&functions, unknowns, at, random, starts)
-}
-
-/// A zero of all `functions` in one unknown, by bisection of the first one
-/// between powers of ten.
-fn scanned(
-    functions: &dyn Fn(&Point) -> Option<Vec<f64>>,
-    unknown: Expr,
-    at: &Point,
-) -> Option<Point> {
-    let value = |c: f64| functions(&at.with(&[(unknown, c)]));
-    let mut grid: Vec<f64> = (-28..=44).map(|k| 10f64.powf(k as f64 / 2.0)).collect();
-    grid = grid
-        .iter()
-        .rev()
-        .map(|c| -c)
-        .chain([0.0])
-        .chain(grid.iter().copied())
-        .collect();
-    let first = |c: f64| value(c).map(|values| values[0]);
-    let mut before: Option<(f64, Option<f64>)> = None;
-    for c in grid {
-        let here = (c, first(c));
-        let bracket = match before {
-            Some((low, Some(a))) if here.1.is_some_and(|b| (a > 0.0) != (b > 0.0)) => {
-                Some((low, c, a))
-            }
-            Some(before) => edge(&first, before, here),
-            None => None,
-        };
-        before = Some(here);
-        let Some((mut low, mut high, sign)) = bracket else {
-            continue;
-        };
-        for _ in 0..90 {
-            let middle = (low + high) / 2.0;
-            match first(middle) {
-                Some(value) if (value > 0.0) == (sign > 0.0) => low = middle,
-                _ => high = middle,
-            }
-        }
-        for c in [low, high] {
-            if value(c).is_some_and(|values| values.iter().all(|v| v.abs() < 1e-5)) {
-                return Some(at.with(&[(unknown, c)]));
-            }
-        }
-    }
-    None
-}
-
-/// Between a point where a function has a value and one where it has none:
-/// two points with values of different signs on the way to the edge, and
-/// the first value.
-fn edge(
-    function: &dyn Fn(f64) -> Option<f64>,
-    one: (f64, Option<f64>),
-    other: (f64, Option<f64>),
-) -> Option<(f64, f64, f64)> {
-    let (inside, sign, mut outside) = match (one, other) {
-        ((c, Some(value)), (d, None)) | ((d, None), (c, Some(value))) => (c, value, d),
-        _ => return None,
-    };
-    let mut last = inside;
-    for _ in 0..50 {
-        let middle = (last + outside) / 2.0;
-        match function(middle) {
-            None => outside = middle,
-            Some(value) if (value > 0.0) == (sign > 0.0) => last = middle,
-            Some(_) => return Some((last, middle, sign)),
-        }
-    }
-    None
 }
 
 /// Whether some family goes through the data: `x`, and `y` with all its

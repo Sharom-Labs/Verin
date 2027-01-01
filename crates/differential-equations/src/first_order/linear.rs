@@ -17,6 +17,7 @@ pub(super) fn integrating_exponential(
     a: Expr,
 ) -> Result<Expr, Error> {
     let ctx = solver.ctx;
+    let a = build::unguard(ctx, a, &mut Vec::new())?;
     if let Some(parameters) = reading::parameters(ctx, x, &[a])? {
         let k = ParameterField::new(ctx, parameters.expressions.len());
         let f = FunctionField::new(&k);

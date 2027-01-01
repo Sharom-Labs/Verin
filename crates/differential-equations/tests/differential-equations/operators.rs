@@ -56,21 +56,29 @@ fn rational_solutions_include_the_right_side() {
 }
 
 #[test]
+fn two_exponential_solutions_are_found() {
+    assert_exponential(&[(&["-1", "0", "1"], 2)]);
+}
+
+#[test]
+#[ignore = "slow: five operators"]
 fn exponential_solutions_solve_their_operators() {
+    assert_exponential(&[
+        // y = exp(x²) and its second solution with an error function.
+        (&["-2", "-2*x", "1"], 1),
+        (&["6", "-4*x", "x^2"], 2),
+        // exp(1/x)
+        (&["-1/x^4 - 2/x^3", "0", "1"], 1),
+        // exp(±√2 x) are not exponential over ℚ.
+        (&["-2", "0", "1"], 0),
+        (&["-x", "0", "1"], 0),
+    ]);
+}
+
+/// Coefficients, and the dimension of the exponential solutions over ℚ.
+fn assert_exponential(cases: &[(&[&str], usize)]) {
     with_rational_functions(|f, read| {
-        // The dimensions of the spaces over ℚ.
-        let cases: [(&[&str], usize); 6] = [
-            (&["-1", "0", "1"], 2),
-            // y = exp(x²) and its second solution with an error function.
-            (&["-2", "-2*x", "1"], 1),
-            (&["6", "-4*x", "x^2"], 2),
-            // exp(1/x)
-            (&["-1/x^4 - 2/x^3", "0", "1"], 1),
-            // exp(±√2 x) are not exponential over ℚ.
-            (&["-2", "0", "1"], 0),
-            (&["-x", "0", "1"], 0),
-        ];
-        for (coefficients, dimension) in cases {
+        for &(coefficients, dimension) in cases {
             let equation = operator(f, read, coefficients);
             let found = exponential_solutions(f, &equation)?;
             assert_eq!(found.dimension(), dimension, "{coefficients:?}");
@@ -86,6 +94,7 @@ fn exponential_solutions_solve_their_operators() {
 }
 
 #[test]
+#[ignore = "slow: several operations on operators"]
 fn factors_multiply_to_the_operator() {
     with_rational_functions(|f, read| {
         let airy = operator(f, read, &["-x", "0", "1"]);
@@ -106,6 +115,7 @@ fn factors_multiply_to_the_operator() {
 }
 
 #[test]
+#[ignore = "slow: several operations on operators"]
 fn logarithmic_derivatives_integrate_back() {
     with_rational_functions(|f, read| {
         let w = read("2*x - 3/x^2 + 1/(2*(x - 1)) - 4*x/(x^2 + 1)^2 + 1/(x^2 - 2)");

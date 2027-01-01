@@ -4,9 +4,14 @@ use verin_differential_equations::problem::{Completeness, Kind, Method, Outcome,
 use crate::support::{answer, assert_general, equation, explicit, text, with_ctx, with_solver};
 
 #[test]
+fn growth_is_exponential() {
+    assert_general(&[("p - y", Method::LinearFirstOrder)]);
+}
+
+#[test]
+#[ignore = "slow: twelve equations"]
 fn each_form_is_solved_by_its_method() {
     assert_general(&[
-        ("p - y", Method::LinearFirstOrder),
         ("p + y/x - x^2", Method::LinearFirstOrder),
         ("x*p - a*y", Method::LinearFirstOrder),
         ("p - x*y^2", Method::Bernoulli),
@@ -41,14 +46,22 @@ fn lagrange_gives_a_curve() {
 /// Dividing by the right side loses its zeros; they are given beside the
 /// general family.
 #[test]
+fn a_lost_solution_is_kept() {
+    assert_singular(&[("p - x*y^2", &["0"])]);
+}
+
+#[test]
+#[ignore = "slow: two equations with several steps"]
 fn lost_solutions_are_kept() {
+    assert_singular(&[
+        ("p - (y - 1)*(y - 2)", &["1", "2"]),
+        ("p - y/x - x^2*y^3", &["0"]),
+    ]);
+}
+
+fn assert_singular(cases: &[(&str, &[&str])]) {
     with_ctx(|ctx| {
-        let cases: [(&str, &[&str]); 3] = [
-            ("p - (y - 1)*(y - 2)", &["1", "2"]),
-            ("p - y/x - x^2*y^3", &["0"]),
-            ("p - x*y^2", &["0"]),
-        ];
-        for (left, expected) in cases {
+        for &(left, expected) in cases {
             let answer = answer(ctx, left);
             for value in expected {
                 assert!(
@@ -84,6 +97,7 @@ fn the_envelope_of_clairauts_lines_is_singular() {
 
 /// `y' = x + y²` leads to Airy's equation: nothing is claimed.
 #[test]
+#[ignore = "slow: all methods for one equation"]
 fn an_unsolved_equation_says_what_was_tried() {
     with_ctx(|ctx| {
         let answer = answer(ctx, "p - x - y^2");

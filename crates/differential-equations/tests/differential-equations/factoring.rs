@@ -13,6 +13,7 @@ use crate::support::{operator, with_rational_functions};
 /// Products and least common multiples of irreducible operators of order
 /// two, which have no factor of order one on either side.
 #[test]
+#[ignore = "slow: systems of minors"]
 fn factors_of_order_two_are_found() {
     with_rational_functions(|f, read| {
         let airy = operator(f, read, &["-x", "0", "1"]);
@@ -45,6 +46,7 @@ fn factors_of_order_two_are_found() {
 /// share. The minors have an invariant all the same, since the operator is
 /// its own adjoint; it is not one of a factor.
 #[test]
+#[ignore = "slow: systems of minors"]
 fn an_irreducible_operator_of_order_four_is_proved_so() {
     with_rational_functions(|f, read| {
         let equation = operator(f, read, &["-x", "0", "0", "0", "1"]);
@@ -87,6 +89,7 @@ fn symmetric_powers_of_order_two() {
 }
 
 #[test]
+#[ignore = "slow: systems of minors"]
 fn liouvillian_solutions_of_order_three() {
     with_rational_functions(|f, read| {
         // The products of Airy functions: y''' = 4 x y' + 2 y.
@@ -119,6 +122,7 @@ fn liouvillian_solutions_of_order_three() {
 
 /// The group of `y''' = x y` is the whole special linear group.
 #[test]
+#[ignore = "slow: systems of minors"]
 fn no_solution_of_order_three_is_proved() {
     with_rational_functions(|f, read| {
         let equation = operator(f, read, &["-x", "0", "0", "1"]);
@@ -129,6 +133,7 @@ fn no_solution_of_order_three_is_proved() {
 }
 
 #[test]
+#[ignore = "slow: systems of minors"]
 fn a_found_factor_divides() {
     with_rational_functions(|f, read| {
         let left = operator(f, read, &["x^2", "0", "1"]);

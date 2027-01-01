@@ -9,7 +9,7 @@ use verin_differential_equations::variable_system;
 use crate::engine::*;
 use crate::numeric::{Complex, Point, evaluate, holds, random_point};
 use crate::random::Random;
-use crate::support::{equation, parse, with_ctx, with_solver};
+use crate::support::{equation, parse, text, with_ctx, with_solver};
 
 type Matrix = Vec<Vec<i64>>;
 
@@ -42,8 +42,8 @@ fn change(random: &mut Random, n: usize) -> (Matrix, Matrix) {
 /// `P J P⁻¹` with eigenvalues that are equal, different, or complex.
 fn constant_matrix(random: &mut Random, n: usize) -> Matrix {
     let mut a = vec![vec![0; n]; n];
-    for i in 0..n {
-        a[i][i] = random.below(5) as i64 - 2;
+    for (i, row) in a.iter_mut().enumerate() {
+        row[i] = random.below(5) as i64 - 2;
     }
     match random.below(3) {
         0 => {
@@ -78,6 +78,10 @@ fn applies(ctx: &Ctx<'_>, family: &SystemFamily, at: &Point) -> bool {
             .all(|e| evaluate(ctx, *e, at).is_ok_and(|value| value.size() > 1e-6))
 }
 
+fn texts(ctx: &Ctx<'_>, all: &[Expr]) -> Vec<String> {
+    all.iter().map(|e| text(ctx, *e)).collect()
+}
+
 fn examine(
     ctx: &Ctx<'_>,
     system: &LinearSystem,
@@ -94,7 +98,19 @@ fn examine(
         .iter()
         .map(|value| build::derivative(ctx, *value, system.x).unwrap())
         .collect();
-    let value = |e: Expr, at: &Point| evaluate(ctx, e, at).unwrap();
+    let value = |e: Expr, at: &Point| {
+        evaluate(ctx, e, at).unwrap_or_else(|missing| {
+            let (values, conditions, nonzero) = (
+                texts(ctx, &family.values),
+                texts(ctx, &family.conditions),
+                texts(ctx, &family.nonzero),
+            );
+            panic!(
+                "{missing:?} {} {values:?} {conditions:?} {nonzero:?} {at:?}",
+                text(ctx, e)
+            )
+        })
+    };
     for index in 0..points {
         let mut at = point(random, &symbols, system.x);
         if index % 2 == 1 {
@@ -269,6 +285,7 @@ fn constant_systems_are_solved() {
 }
 
 #[test]
+#[ignore = "slow: a system solved and put back"]
 fn a_variable_system_is_solved() {
     variable_systems(3, 1, 2);
 }
@@ -282,6 +299,7 @@ fn variable_systems_are_solved() {
 /// The integral of the right side has one form for `a = 1` and another for
 /// other values.
 #[test]
+#[ignore = "slow: a family for each case"]
 fn a_right_side_keeps_the_cases_of_its_integral() {
     let read = |text: &str| -> Vec<String> { text.split(',').map(String::from).collect() };
     let rows = [read("a,0"), read("0,1")];

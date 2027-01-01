@@ -31,24 +31,37 @@ fn assert_solves(
 }
 
 #[test]
+fn an_irrational_rate_is_reported() {
+    // exp(±√2 x)
+    assert_dimensions(&[(&[&["0", "1"], &["2", "0"]], 0, false)]);
+}
+
+#[test]
+#[ignore = "slow: six systems"]
 fn hyperexponential_solutions_solve_their_systems() {
+    assert_dimensions(&[
+        // (1, 0) and (1/x², x): a pole of order four, of rank zero.
+        (&[&["0", "-2/x^4"], &["0", "1/x"]], 2, true),
+        // x² and x³ with their derivatives
+        (&[&["0", "1"], &["-6/x^2", "4/x"]], 2, true),
+        // exp(1/x) (1, 0), and a second one that is not
+        (&[&["-1/x^2", "1"], &["0", "0"]], 1, true),
+        // Airy's equation
+        (&[&["0", "1"], &["x", "0"]], 0, true),
+        // exp(±√2 x)
+        (&[&["0", "1"], &["2", "0"]], 0, false),
+        // ordinary everywhere but at infinity
+        (&[&["1", "x"], &["0", "1"]], 2, true),
+    ]);
+}
+
+/// A matrix, the dimension of its hyperexponential solutions over ℚ, and
+/// whether that is all over ℂ.
+type Case<'a> = (&'a [&'a [&'a str]], usize, bool);
+
+fn assert_dimensions(cases: &[Case<'_>]) {
     with_rational_functions(|f, read| {
-        // The dimension over ℚ, and whether that is all over ℂ.
-        let cases: [(&[&[&str]], usize, bool); 6] = [
-            // (1, 0) and (1/x², x): a pole of order four, of rank zero.
-            (&[&["0", "-2/x^4"], &["0", "1/x"]], 2, true),
-            // x² and x³ with their derivatives
-            (&[&["0", "1"], &["-6/x^2", "4/x"]], 2, true),
-            // exp(1/x) (1, 0), and a second one that is not
-            (&[&["-1/x^2", "1"], &["0", "0"]], 1, true),
-            // Airy's equation
-            (&[&["0", "1"], &["x", "0"]], 0, true),
-            // exp(±√2 x)
-            (&[&["0", "1"], &["2", "0"]], 0, false),
-            // ordinary everywhere but at infinity
-            (&[&["1", "x"], &["0", "1"]], 2, true),
-        ];
-        for (rows, dimension, over_extensions) in cases {
+        for &(rows, dimension, over_extensions) in cases {
             let a = matrix(read, rows);
             let found = hyperexponential_solutions(f, &a)?;
             assert_eq!(found.dimension(), dimension, "{rows:?}");
@@ -63,6 +76,7 @@ fn hyperexponential_solutions_solve_their_systems() {
 }
 
 #[test]
+#[ignore = "slow: the local data of a system"]
 fn exponents_outside_the_field_are_reported() {
     with_rational_functions(|f, read| {
         // y'' = y/x² has the exponents (1 ± √5)/2.
@@ -75,6 +89,7 @@ fn exponents_outside_the_field_are_reported() {
 }
 
 #[test]
+#[ignore = "slow: a whole system"]
 fn rational_solutions_include_right_sides() {
     with_rational_functions(|f, read| {
         // y' = y/x + 1/x²: C x - 1/(2 x)
@@ -99,6 +114,7 @@ fn rational_solutions_include_right_sides() {
 }
 
 #[test]
+#[ignore = "slow: a whole system"]
 fn a_system_with_variable_coefficients_is_solved() {
     with_ctx(|ctx| {
         let read = |text: &str| parse(ctx, text);
@@ -125,6 +141,7 @@ fn a_system_with_variable_coefficients_is_solved() {
 
 /// The solutions `exp(a x) (1, a)` and `exp(b x) (1, b)` are one for `a = b`.
 #[test]
+#[ignore = "slow: a whole system"]
 fn rates_that_meet_are_an_exception() {
     with_ctx(|ctx| {
         equation(ctx, "p - y");

@@ -130,6 +130,11 @@ opt-level = 2
 [profile.dev.package.verin-osr]
 opt-level = 2
 
+# Algebra over function fields, generic over the constants: unoptimized, it
+# costs most of the 1 ms of a test. Nothing links the crate yet.
+[profile.dev.package.verin-differential-equations]
+opt-level = 2
+
 # The generator's tests each generate whole sets of files (Rust, Python, and
 # C), which in an unoptimized build costs most of their 1 ms budget; the
 # crate is small and rarely rebuilt, so it builds optimized.

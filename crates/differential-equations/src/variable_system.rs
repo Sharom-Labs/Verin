@@ -12,16 +12,18 @@ use crate::rational_system::{
     HyperexponentialSpace, RationalMatrix, hyperexponential_solutions, rational_solutions,
 };
 use crate::reading::{self, Constant, Reader};
-use crate::system::{LinearSystem, SystemFamily, verify};
+use crate::system::{Families, LinearSystem, SystemFamily, verify, without_guards};
 
 type Entries = Vec<Expr>;
 
 /// The family of the hyperexponential solutions, general when there are as
-/// many as unknowns, once for each case of the parameters in the integrals. Every one of them passes [`verify`].
-pub fn solve(
-    solver: &Solver<'_, '_>,
-    system: &LinearSystem,
-) -> Result<Result<Vec<SystemFamily>, Outcome>, Error> {
+/// many as unknowns, once for each case of the parameters in the integrals.
+/// Every one of them passes [`verify`].
+pub fn solve(solver: &Solver<'_, '_>, system: &LinearSystem) -> Result<Families, Error> {
+    without_guards(solver, system, solve_plain)
+}
+
+fn solve_plain(solver: &Solver<'_, '_>, system: &LinearSystem) -> Result<Families, Error> {
     let ctx = solver.ctx;
     let n = system.matrix.len();
     if n == 0 || system.right.len() != n || system.matrix.iter().any(|row| row.len() != n) {

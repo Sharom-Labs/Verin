@@ -1,8 +1,8 @@
 # Ordinary differential equations
 
-Status: algorithms written in `crates/differential-equations`, not compiled or
-tested yet; **no interface is decided**. The crate has no operation and no
-declaration, and the `verin` crate does not link it. The questions at the end of
+Status: the crate `crates/differential-equations` is tested and internal; **no
+interface is decided**. It has no operation and no declaration, and the `verin`
+crate does not link it. Lean checks nothing here. The questions at the end of
 this page are open.
 
 ## What the crate does
@@ -21,8 +21,15 @@ An equation is an expression `F(x, y, y', …) = 0` in which symbols stand for
 The answer also says whether the families are all solutions. The claim holds on
 each interval where the listed expressions do not vanish and the formulas are
 defined, with constants of its own: `y = x |x|` solves `x y' = 2 y`, and `C x²`
-gives it on either side of zero. The answer also says which candidates the check could not
-decide, and what was tried with which result.
+gives it on either side of zero. The answer also says which candidates the check
+could not decide, and what was tried with which result.
+
+Parameters can need families of their own: `y' = a y (b - y)` has one formula for
+nonzero `a` and `b`, another for `b = 0`, and the constants for `a = 0`. `pieces`
+splits a piecewise formula into families, each with the condition of its piece,
+and puts `b = 0` into the formula and the equation. Where a piece has no value,
+as for `b = 0` in `(x + 3) y' = b (y + 1)²`, the answer lists `b` among the
+expressions that must not vanish.
 
 ## The check
 
@@ -43,8 +50,9 @@ exponentials of the terms of exponents, principal roots `t = b^(1/q)` with
 are written with exponentials. A square root whose radicand is a square of other
 parts is `±w`; the sign is taken from the facts and the conditions that already hold, and
 the signs of the others for which the residual vanishes become the condition.
-A zero is a proof. Anything else goes to `simplify` and `always`, and what
-remains undecided is reported as unproved, never as a solution.
+A zero is a proof by this check, not by Lean. Anything else goes to `simplify`
+and `always`, and what remains undecided is reported as unproved, never as a
+solution.
 
 `check::Statement` keeps the identity for a certificate: the parts, the
 relations of the roots, the sign choices, and the numerator and denominator. In
@@ -64,7 +72,7 @@ does not prove completeness, and neither would this certificate.
 | linear, with a right side | a rational solution, otherwise variation of parameters | `linear::variation` |
 | linear system, constant matrix | generalized eigenvectors over `ℚ(parameters)[t]/p(t)` | `constant_system`, `system` |
 | linear system, rational matrix | hyperexponential and rational solutions, without a cyclic vector | `rational_system`, `variable_system` |
-| order one | linear, separable, Bernoulli, homogeneous, shifted, `y' = g(y + k x)`, exact with integrating factors, Clairaut, Lagrange, Riccati by the linear equation, polynomial Lie point symmetries | `first_order` |
+| order one | linear, Bernoulli, separable, homogeneous, shifted, `y' = g(y + k x)`, exact with integrating factors, Clairaut, Lagrange, Riccati by the linear equation, polynomial Lie point symmetries; curves where the slopes meet or are undefined, tried as singular solutions | `first_order` |
 | order two and more, nonlinear | missing `y`, missing `x`, first integral, scaling | `higher_order` |
 | linear, near a point | Frobenius series, with logarithms; separate, never tried by itself | `series` |
 | linear, near any point | all formal solutions: exponential parts with fractional powers, and exponents | `formal` |
@@ -73,7 +81,8 @@ Initial and boundary values are a step of their own, `initial_data`. It solves
 for the constants, checks each result again in the equation and at the points,
 and says none, one, many, at least these, or not decided. "None" needs a
 complete answer. "One" needs a complete answer or the theorem of Picard and
-Lindelöf at the point. Conditions of a formula that fail at the point, or hold
+Lindelöf at the point, which is used only for functions known to have continuous
+derivatives, not for `abs` or `sign`. Conditions of a formula that fail at the point, or hold
 on one side of it only, do not exclude a solution: the count is then "at least"
 or "not decided".
 
@@ -102,8 +111,7 @@ matrix of their lowest terms is singular over `K(φ)`, a relation between the ro
 replaces one of them by a row of higher order. This elimination (Abramov) does
 what Moser's and Barkatou's reductions are used for, with one procedure for all
 slopes and without a change of basis. The determinant may have more roots than
-needed; that costs time and never loses a solution. In four random systems with
-known solutions, checked by a script, it had none too many.
+needed; that costs time and never loses a solution.
 
 A claim over the field of constants becomes one over every larger field only when
 all exponents are in the field and no conjugate points could differ. "Only zero
@@ -137,7 +145,7 @@ written for evaluation, in pieces, so that the general check cannot use them.
 In Lean the missing step is that theorem for each function, composed with
 `HasDerivAt.comp`.
 
-| Example | Solutions it should give (no run has confirmed them) |
+| Example | Solutions |
 | --- | --- |
 | `y'' = x y` | `Ai(x)`, `Bi(x)` |
 | `x² y'' + x y' + (x² - 1/9) y = 0` | `J(1/3, abs(x))`, `Y(1/3, abs(x))` |
@@ -185,8 +193,46 @@ M. A. Barkatou, *J. Symbolic Computation* 28 (1999), 547-567; M. Bronstein and
 S. Lafaille, ISSAC 2002, 23-28; M. van Hoeij and Q. Yuan, ISSAC 2010, 37-44. The
 modules name the theorems. No code of another system is followed.
 
+## Tests
+
+`tests/differential-equations` builds equations of each class from seeded random
+numbers, many of them from a solution that was chosen first. Every family is put
+back into its equation in floating point, apart from the exact check. An answer
+that claims to be complete must go through random data of the equation, also at
+small integers for the parameters, where formulas degenerate. Systems are built
+from a matrix with known solutions, and their columns must be independent
+wherever the conditions hold. Rectangles of existence, the long-time behavior,
+and the bounds of eigenvalues are compared with solutions by the method of Runge
+and Kutta. One equation of each class runs in the regular tier where it is cheap
+enough, and the others in the slow tier.
+
+## Limits of the work
+
+Every method counts what it does and gives up at a limit, so that an equation it
+does not solve ends after seconds at most, and the memory stays bounded:
+
+- `field::parameters` counts the products of machine words for products, common
+  divisors, and factorizations of polynomials in several variables. The cost of
+  a common divisor is estimated from the degrees and the numbers of terms, and
+  charged before the work. The estimate is no strict bound: it was fitted to the
+  divisors that the tests need.
+- `width` estimates the size of an expression over one denominator.
+  `simplify`, `factor`, and other operations are refused above the limit.
+- Parameters are varied for at most six functions: the determinants are
+  expanded by minors.
+
+A method that reaches a limit is listed among the attempts as "not found" or
+"not proved", and the answer claims no completeness.
+
 ## Known limits
 
+- Coefficients of linear equations of order two or more and of Riccati's
+  equation must be rational in `x`; `exp(x)` in them is not treated.
+- A characteristic polynomial, also that of Euler's equation, with an irreducible
+  factor of degree three or more, as for `y''' = 2 y`: the formula in its roots
+  is reported as unproved, because the check does not reduce such roots.
+- `y'² = x y` and other powers of `y'` whose right side is a product under a
+  root: only the singular solutions are found.
 - Factoring is bounded: a system of minors has at most 30 components and 800
   undetermined coefficients. Above that the result says "not decided".
 - An irreducible operator of order four or more gets no Liouvillian solutions
@@ -208,9 +254,7 @@ modules name the theorems. No code of another system is followed.
   `a = 3`, and such special values are not searched for. A complete answer
   lists the expressions in the parameters that must not vanish.
 - Real equations: a complete answer is claimed only when every real solution
-  has real constants in the formula. `C √x` for `2 x y' = y` and complex roots
-  of a characteristic factor of degree three or more, as for `y''' = 2 y`, do
-  not meet this.
+  has real constants in the formula. `C √x` for `2 x y' = y` does not meet this.
 - The symmetry search has `ξ` and `η` polynomial of total degree at most two.
 - A method that offers several branches of a root loses its completeness claim
   when one of them is not proved.

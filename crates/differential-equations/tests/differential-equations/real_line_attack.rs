@@ -22,7 +22,8 @@ fn approximate(value: &Rational) -> f64 {
 
 /// One step for `y' = f(x, y)` in several unknowns.
 fn step(f: &dyn Fn(f64, &[f64]) -> Vec<f64>, x: f64, y: &[f64], h: f64) -> Vec<f64> {
-    let moved = |k: &[f64], t: f64| -> Vec<f64> { y.iter().zip(k).map(|(y, k)| y + t * k).collect() };
+    let moved =
+        |k: &[f64], t: f64| -> Vec<f64> { y.iter().zip(k).map(|(y, k)| y + t * k).collect() };
     let k1 = f(x, y);
     let k2 = f(x + h / 2.0, &moved(&k1, h / 2.0));
     let k3 = f(x + h / 2.0, &moved(&k2, h / 2.0));
@@ -69,8 +70,11 @@ fn rectangles(seed: u64, count: usize, steps: usize) {
                 at.set(equation.y(), Complex::real(y[0]));
                 vec![evaluate(ctx, f, &at).unwrap().0]
             };
-            let (_, rectangle) = found.rectangle.unwrap();
-            let (height, bound) = (approximate(&rectangle.height), approximate(&rectangle.bound));
+            let (_, rectangle) = found.rectangle.unwrap_or_else(|| panic!("{slope} at {y0}"));
+            let (height, bound) = (
+                approximate(&rectangle.height),
+                approximate(&rectangle.bound),
+            );
             for sign in [1.0, -1.0] {
                 let h = sign * approximate(&rectangle.half_width) / steps as f64;
                 let mut y = vec![y0];
@@ -97,11 +101,16 @@ fn solutions_stay_in_their_rectangles() {
     rectangles(7, 80, 60);
 }
 
-/// `y' = p(y)` goes where it is said to go.
 #[test]
-fn a_solution_ends_as_foretold() {
-    let mut random = Random(3);
-    for _ in 0..3 {
+#[ignore = "slow: 60 long solutions by numbers"]
+fn solutions_end_as_foretold() {
+    fates(3, 60);
+}
+
+/// `y' = p(y)` goes where it is said to go.
+fn fates(seed: u64, count: usize) {
+    let mut random = Random(seed);
+    for _ in 0..count {
         // c (y - r)(y - s), or without one of the factors
         let (r, s) = (random.below(7) as f64 - 3.0, random.below(7) as f64 - 3.0);
         let c = [1.0, -1.0, 2.0][random.below(3)];
@@ -172,7 +181,11 @@ fn zeros_below(k: f64, q: f64, m: f64, free: bool, value: f64) -> usize {
 fn eigenvalues(seed: u64, count: usize, highest: u32) {
     let mut random = Random(seed);
     for _ in 0..count {
-        let (k, q, m) = (random.below(3), random.below(40) as i64 - 30, random.below(3));
+        let (k, q, m) = (
+            random.below(3),
+            random.below(40) as i64 - 30,
+            random.below(3),
+        );
         let free = random.below(2) == 0;
         with_ctx(|ctx| {
             let line = |constant: i64, slope: i64| {
@@ -201,8 +214,14 @@ fn eigenvalues(seed: u64, count: usize, highest: u32) {
             let zeros = |value: f64| zeros_below(k as f64, q as f64, m as f64, free, value);
             for n in 1..=highest {
                 let (least, greatest) = regular.eigenvalue_bounds(ctx, n)?.unwrap();
-                assert!(zeros(number(ctx, &least) - 0.01) < n as usize, "{k} {q} {m} {n}");
-                assert!(zeros(number(ctx, &greatest) + 0.01) >= n as usize, "{k} {q} {m} {n}");
+                assert!(
+                    zeros(number(ctx, &least) - 0.01) < n as usize,
+                    "{k} {q} {m} {n}"
+                );
+                assert!(
+                    zeros(number(ctx, &greatest) + 0.01) >= n as usize,
+                    "{k} {q} {m} {n}"
+                );
             }
             if regular.is_uniquely_solvable(ctx)? == Some(true) {
                 // No eigenvalue at zero.

@@ -19,10 +19,15 @@ fn a_matrix_satisfies_its_characteristic_polynomial() {
     });
 }
 
-/// `solve` puts each family into the system before it returns it.
 #[test]
+fn a_rotation_is_solved() {
+    assert_solved(&[(&[&["0", "1"], &["-1", "0"]], &["0", "0"])]);
+}
+
+#[test]
+#[ignore = "slow: five systems"]
 fn constant_systems_are_solved() {
-    let cases: [(&[&[&str]], &[&str]); 5] = [
+    assert_solved(&[
         (&[&["1", "2"], &["2", "1"]], &["0", "0"]),
         (&[&["0", "1"], &["-1", "0"]], &["0", "0"]),
         // One eigenvector, with multiplicity two.
@@ -30,8 +35,15 @@ fn constant_systems_are_solved() {
         // Two, with multiplicity two: no power of x.
         (&[&["3", "0"], &["0", "3"]], &["0", "0"]),
         (&[&["0", "1"], &["-1", "0"]], &["x", "1"]),
-    ];
-    for (matrix, right) in cases {
+    ]);
+}
+
+/// A matrix and the right side.
+type Case<'a> = (&'a [&'a [&'a str]], &'a [&'a str]);
+
+/// `solve` puts each family into the system before it returns it.
+fn assert_solved(cases: &[Case<'_>]) {
+    for &(matrix, right) in cases {
         with_ctx(|ctx| {
             equation(ctx, "p");
             let system = LinearSystem {

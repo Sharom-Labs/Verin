@@ -8,28 +8,40 @@ use crate::support::{operator, with_rational_functions};
 type Shape = (usize, u32, usize, usize);
 
 #[test]
+fn a_double_exponent_is_counted_twice() {
+    assert_shapes(&[(&["1/(4*x^2)", "0", "1"], false, &[(1, 1, 0, 2)])]);
+}
+
+#[test]
+#[ignore = "slow: eight equations"]
 fn formal_solutions_are_counted_with_their_conjugates() {
+    assert_shapes(&[
+        // Airy at infinity: exp(±(2/3) x^(3/2))
+        (&["-x", "0", "1"], true, &[(2, 2, 3, 1)]),
+        // exp(±√2 x), exp(±x)
+        (&["-2", "0", "1"], true, &[(2, 1, 1, 1)]),
+        (&["-1", "0", "1"], true, &[(1, 1, 1, 1), (1, 1, 1, 1)]),
+        // y⁗ = x y
+        (&["-x", "0", "0", "0", "1"], true, &[(4, 4, 5, 1)]),
+        // Euler: x² and x³, a double exponent, and (1 ± √5)/2
+        (
+            &["6/x^2", "-4/x", "1"],
+            false,
+            &[(1, 1, 0, 1), (1, 1, 0, 1)],
+        ),
+        (&["1/(4*x^2)", "0", "1"], false, &[(1, 1, 0, 2)]),
+        (&["-1/x^2", "0", "1"], false, &[(2, 1, 0, 1)]),
+        // x³ y' + 2 y = 0 after D: exp(1/x²) and a regular part
+        (&["0", "2/x^3", "1"], false, &[(1, 1, 0, 1), (1, 1, 2, 1)]),
+    ]);
+}
+
+/// The coefficients, whether the point is infinity, and the parts.
+type Case<'a> = (&'a [&'a str], bool, &'a [Shape]);
+
+fn assert_shapes(cases: &[Case<'_>]) {
     with_rational_functions(|f, read| {
-        let cases: [(&[&str], bool, &[Shape]); 8] = [
-            // Airy at infinity: exp(±(2/3) x^(3/2))
-            (&["-x", "0", "1"], true, &[(2, 2, 3, 1)]),
-            // exp(±√2 x), exp(±x)
-            (&["-2", "0", "1"], true, &[(2, 1, 1, 1)]),
-            (&["-1", "0", "1"], true, &[(1, 1, 1, 1), (1, 1, 1, 1)]),
-            // y⁗ = x y
-            (&["-x", "0", "0", "0", "1"], true, &[(4, 4, 5, 1)]),
-            // Euler: x² and x³, a double exponent, and (1 ± √5)/2
-            (
-                &["6/x^2", "-4/x", "1"],
-                false,
-                &[(1, 1, 0, 1), (1, 1, 0, 1)],
-            ),
-            (&["1/(4*x^2)", "0", "1"], false, &[(1, 1, 0, 2)]),
-            (&["-1/x^2", "0", "1"], false, &[(2, 1, 0, 1)]),
-            // x³ y' + 2 y = 0 after D: exp(1/x²) and a regular part
-            (&["0", "2/x^3", "1"], false, &[(1, 1, 0, 1), (1, 1, 2, 1)]),
-        ];
-        for (coefficients, at_infinity, expected) in cases {
+        for &(coefficients, at_infinity, expected) in cases {
             let equation = operator(f, read, coefficients);
             let place = if at_infinity {
                 Place::Infinity

@@ -35,12 +35,37 @@ pub struct SystemFamily {
     pub is_general: bool,
 }
 
-/// The general solution, in one family for each sign of a discriminant
-/// that is not known.
-pub fn solve(
+pub(crate) type Families = Result<Vec<SystemFamily>, Outcome>;
+
+/// Solves the system without the guards of its entries, which become
+/// conditions of the families.
+pub(crate) fn without_guards(
     solver: &Solver<'_, '_>,
     system: &LinearSystem,
-) -> Result<Result<Vec<SystemFamily>, Outcome>, Error> {
+    method: fn(&Solver<'_, '_>, &LinearSystem) -> Result<Families, Error>,
+) -> Result<Families, Error> {
+    let ctx = solver.ctx;
+    let mut guards = Vec::new();
+    let mut plain = system.clone();
+    for entry in plain.matrix.iter_mut().flatten().chain(&mut plain.right) {
+        *entry = build::unguard(ctx, *entry, &mut guards)?;
+    }
+    let mut found = method(solver, &plain)?;
+    for family in found.iter_mut().flatten() {
+        for &guard in &guards {
+            build::add_condition(ctx, &mut family.conditions, guard)?;
+        }
+    }
+    Ok(found)
+}
+
+/// The general solution, in one family for each sign of a discriminant
+/// that is not known.
+pub fn solve(solver: &Solver<'_, '_>, system: &LinearSystem) -> Result<Families, Error> {
+    without_guards(solver, system, solve_plain)
+}
+
+fn solve_plain(solver: &Solver<'_, '_>, system: &LinearSystem) -> Result<Families, Error> {
     let ctx = solver.ctx;
     let n = system.matrix.len();
     if n == 0 || system.right.len() != n || system.matrix.iter().any(|row| row.len() != n) {
@@ -253,6 +278,13 @@ pub fn verify(
     let mut known = Vec::new();
     for &condition in &family.conditions {
         known.extend(pieces::assignment(solver, condition)?);
+    }
+    let mut divisors = Vec::new();
+    for value in &family.values {
+        build::divisors(ctx, *value, &mut divisors)?;
+    }
+    for divisor in divisors {
+        build::add_nonzero(ctx, &mut family.nonzero, divisor)?;
     }
     for (index, value) in family.values.iter().enumerate() {
         let slope = build::derivative(ctx, *value, system.x)?;

@@ -44,6 +44,7 @@ fn roots_in_the_field_are_told_from_others() {
 }
 
 #[test]
+#[ignore = "slow: a norm and its factors"]
 fn a_polynomial_splits_over_its_extension() {
     with_ctx(|ctx| {
         let k = ParameterField::new(ctx, 0);

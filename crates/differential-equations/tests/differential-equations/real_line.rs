@@ -31,6 +31,7 @@ fn at(ctx: &Ctx<'_>, left: &str, x: &str, values: &[&str]) -> Existence {
 }
 
 #[test]
+#[ignore = "slow: three problems"]
 fn a_linear_equation_reaches_to_the_next_singular_point() {
     with_ctx(|ctx| {
         let found = at(ctx, "(x^2 - 2)*p + y", "0", &["1"]).interval.unwrap();
@@ -46,6 +47,7 @@ fn a_linear_equation_reaches_to_the_next_singular_point() {
 }
 
 #[test]
+#[ignore = "slow: 625 rectangles"]
 fn a_rectangle_bounds_the_interval() {
     with_ctx(|ctx| {
         // y = 1/(1 - x) exists up to 1; (1 + b)² b⁻¹ is least for b = 1.

@@ -27,6 +27,8 @@
 //! - [`real_line`]: statements without a solution: existence, uniqueness,
 //!   long-time behavior, and the eigenvalues of regular problems.
 
+#![doc(hidden)]
+
 pub mod build;
 pub mod check;
 pub mod constant_system;
@@ -72,9 +74,12 @@ pub(crate) fn is_undefined(error: &Error) -> bool {
 }
 
 /// Whether `error` only says that a method does not apply: everything but
-/// an interruption.
+/// an interruption and a fault of a program.
 pub(crate) fn is_recoverable(error: &Error) -> bool {
-    !matches!(error.kind, ErrorKind::Interrupted { .. })
+    !matches!(
+        error.kind,
+        ErrorKind::Interrupted { .. } | ErrorKind::Internal
+    )
 }
 
 pub(crate) fn polynomial_error(error: verin_polynomials::PolynomialError) -> Error {
