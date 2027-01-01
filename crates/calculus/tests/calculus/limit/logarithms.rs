@@ -22,9 +22,15 @@ fn quotients_of_logarithms_at_infinity() {
 fn quotients_of_logarithms_at_a_finite_point() {
     wrong(&[
         ("1/log(x)", "0", LimitSide::Right, "0"),
-        ("1/log(x)", "0", LimitSide::Left, "0"),
-        ("(x + 1)/log(x)", "0", LimitSide::Left, "0"),
         ("1/(x^(1/3)*log(x))", "0", LimitSide::Right, "-∞"),
         ("log(2*x)/log(x)", "0", LimitSide::Right, "1"),
+    ]);
+}
+
+#[test]
+fn quotients_of_logarithms_left_of_their_branch_point() {
+    wrong(&[
+        ("1/log(x)", "0", LimitSide::Left, "0"),
+        ("(x + 1)/log(x)", "0", LimitSide::Left, "0"),
     ]);
 }

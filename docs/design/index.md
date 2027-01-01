@@ -26,6 +26,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Series expansions](series.md) | `series_expansion`: Taylor, Laurent, and Puiseux series with big-O remainders, branch cuts, the `taylor_coefficients` checker (as built on the `series` branch, names partly approved) |
 | [Sums](sum.md) and [products](product.md) | Designed discrete operations; proved nonexistence returns `NoLimit`. |
 | [Limits](limits.md) | `limit`: continuity, leading terms of expansions, Gruntz's algorithm, parameter case splits, `NoLimit` values (approved 2026-12-18) |
+| [Asymptotic expansions](asymptotics.md) | Expansions in scales of exp-log functions, special functions at infinity, limits superior and inferior, limits in several variables, and integrals with a large parameter (proposed; used by `limit` only) |
 | [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
 | [Polynomial arithmetic](polynomial-arithmetic.md) | Products by transforms, modular exact division, lattice recombination with any leading coefficient, sparse Hensel lifting, resultants by evaluation: conditions, proofs, measurements, limits (built) |
 | [Cedar against Mathematica](mathematica-comparison.md) | How speed is compared with Mathematica (instructions in the kernel, checked answers), the sweeps and workload translations, results and status |

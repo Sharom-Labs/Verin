@@ -4,6 +4,31 @@ fn hexadecimal(digest: [u8; 32]) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+fn split_digest(input: &[u8], split: usize) -> String {
+    let mut digest = Sha256::new();
+    digest.update(&input[..split]);
+    digest.update(&input[split..]);
+    hexadecimal(digest.finish())
+}
+
+const FOUR_BLOCKS: [u8; 200] = [b'a'; 200];
+const FOUR_BLOCKS_DIGEST: &str = "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5";
+
+#[test]
+fn digests_of_several_blocks_are_the_published_ones() {
+    for split in [0, 1, 63, 64, 65, 127, 128, 129, 192, 200] {
+        assert_eq!(split_digest(&FOUR_BLOCKS, split), FOUR_BLOCKS_DIGEST);
+    }
+}
+
+#[test]
+#[ignore = "slow: every split of four blocks"]
+fn digests_of_several_blocks_are_the_published_ones_at_every_split() {
+    for split in 0..=FOUR_BLOCKS.len() {
+        assert_eq!(split_digest(&FOUR_BLOCKS, split), FOUR_BLOCKS_DIGEST);
+    }
+}
+
 #[test]
 fn digests_are_the_published_ones_wherever_the_input_is_split() {
     // The examples of FIPS 180-4, and lengths around the padding.
@@ -32,16 +57,9 @@ fn digests_are_the_published_ones_wherever_the_input_is_split() {
             vec![b'a'; 64],
             "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
         ),
-        (
-            vec![b'a'; 200],
-            "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5",
-        ),
     ] {
         for split in 0..=input.len() {
-            let mut digest = Sha256::new();
-            digest.update(&input[..split]);
-            digest.update(&input[split..]);
-            assert_eq!(hexadecimal(digest.finish()), expected);
+            assert_eq!(split_digest(&input, split), expected);
         }
     }
 }

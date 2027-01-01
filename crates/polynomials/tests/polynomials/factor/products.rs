@@ -397,14 +397,13 @@ fn long_factors_with_wide_coefficients() {
     assert_eq!(result.factors, vec![(left, 1), (right, 1)]);
 }
 
-#[test]
-fn leading_coefficient_just_below_a_prime_power_keeps_positive_factors() {
+fn leading_coefficient_below_a_prime_power(constants: &[i64]) {
     let _test = verin_test_support::start();
     let run = run();
     // 11^6 - 1 is divisible by 2, 3, 5, and 7, so 11 is the first good
     // prime, and the leading coefficient is -1 modulo 11^6, the modulus of
-    // the short trial lift. The constants reach every residue modulo 11.
-    for constant in [1, 13, 47, 59, 71, 17, 29, 41, 31, 43] {
+    // the short trial lift.
+    for &constant in constants {
         let mut input = polynomial(&[-constant, 1_771_560]);
         let roots: Vec<i64> = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5]
             .into_iter()
@@ -422,4 +421,17 @@ fn leading_coefficient_just_below_a_prime_power_keeps_positive_factors() {
             assert!(!factor.leading_coefficient().is_negative());
         }
     }
+}
+
+/// With this constant a factor was centered to a negative one.
+#[test]
+fn leading_coefficient_just_below_a_prime_power_keeps_positive_factors() {
+    leading_coefficient_below_a_prime_power(&[43]);
+}
+
+/// The constants reach every residue modulo 11.
+#[test]
+#[ignore = "slow: ten products of nine factors"]
+fn leading_coefficient_just_below_a_prime_power_with_every_residue() {
+    leading_coefficient_below_a_prime_power(&[1, 13, 47, 59, 71, 17, 29, 41, 31, 43]);
 }

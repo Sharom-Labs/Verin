@@ -11,7 +11,7 @@ use verin_rewriting::substitute_exact;
 
 use super::admissible::{self, Approach};
 use super::outcome::{Outcome, Stop};
-use super::{Answer as LimitAnswer, Problem, compute, conditions, heads, mentions};
+use super::{Answer as LimitAnswer, NO_THEOREM, Problem, compute, conditions, heads, mentions};
 use crate::series::point::{Point, Side};
 use crate::series::requirements::nonzero_argument;
 
@@ -97,6 +97,9 @@ fn limit(ctx: &Ctx<'_>, mut input: Input<'_>) -> Result<Answer, Error> {
         ));
     };
     if ctx.recording() {
+        if cites.contains(&NO_THEOREM) {
+            cites.clear();
+        }
         let mut theorems = Vec::new();
         for name in cites {
             crate::certificates::cite(&mut theorems, name);
@@ -203,7 +206,7 @@ fn decide(
                 Err(Stop::Error(error)) if super::outcome::is_fatal(&error) => return Err(error),
                 Err(Stop::NeedsSign(parameter)) if depth < SPLIT_DEPTH => {
                     cites.push("Verin.Rules.limitCases");
-                    return split(ctx, e, to, problem, parameter, depth, cites);
+                    return Ok(split(ctx, e, to, problem, parameter, depth, cites)?.0);
                 }
                 _ => {
                     let unevaluated = unevaluated(ctx, e, to, problem)?;
@@ -244,9 +247,20 @@ fn decide(
         Err(Stop::Undecided) => unevaluated(ctx, e, to, problem)?,
         Err(Stop::NeedsSign(parameter)) if depth < SPLIT_DEPTH => {
             cites.push("Verin.Rules.limitCases");
-            split(ctx, e, to, problem, parameter, depth, cites)?
+            split(ctx, e, to, problem, parameter, depth, cites)?.0
         }
-        Err(Stop::NeedsSign(_)) => unevaluated(ctx, e, to, problem)?,
+        Err(Stop::MayNeedSign(parameter)) if depth < SPLIT_DEPTH => {
+            let before = cites.len();
+            cites.push("Verin.Rules.limitCases");
+            let (cases, decides) = split(ctx, e, to, problem, parameter, depth, cites)?;
+            if decides {
+                cases
+            } else {
+                cites.truncate(before);
+                unevaluated(ctx, e, to, problem)?
+            }
+        }
+        Err(Stop::NeedsSign(_) | Stop::MayNeedSign(_)) => unevaluated(ctx, e, to, problem)?,
         Err(Stop::Error(error)) if super::outcome::is_fatal(&error) => return Err(error),
         Err(Stop::Error(_)) => unevaluated(ctx, e, to, problem)?,
     };
@@ -291,7 +305,8 @@ fn build(
 
 /// `Piecewise((L₊, a > 0), (L₀, a = 0), otherwise=L₋)`: each branch is the
 /// limit with `a` replaced by a positive symbol, `0`, and a negative
-/// symbol, then put back.
+/// symbol, then put back. Also whether one for a nonzero `a` is more than
+/// the unevaluated limit.
 fn split(
     ctx: &Ctx<'_>,
     e: Expr,
@@ -300,8 +315,9 @@ fn split(
     parameter: Expr,
     depth: u32,
     cites: &mut Vec<&'static str>,
-) -> Result<Expr, Error> {
+) -> Result<(Expr, bool), Error> {
     let zero = ctx.integer(Integer::ZERO)?;
+    let mut decides = false;
     let mut branches = Vec::with_capacity(6);
     for (index, (set, relation)) in [
         ("PositiveReals", BuiltinFunction::Greater),
@@ -356,6 +372,7 @@ fn split(
             }
             Err(error) => return Err(error),
         };
+        decides |= !set.is_empty() && !heads::is_unevaluated(ctx, value)?;
         let condition = ctx.construct_builtin(relation, &[parameter, zero])?;
         branches.push(value);
         branches.push(condition);
@@ -366,5 +383,6 @@ fn split(
         let last = branches.len() - 1;
         branches[last] = ctx.construct_builtin(BuiltinFunction::True, &[])?;
     }
-    ctx.construct_builtin(BuiltinFunction::Piecewise, &branches)
+    let cases = ctx.construct_builtin(BuiltinFunction::Piecewise, &branches)?;
+    Ok((cases, decides))
 }
