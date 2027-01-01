@@ -3,7 +3,7 @@
 //! decided gives no value (never a guess); a condition with an undefined
 //! side, or no condition holding, leaves the value undefined.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView, Truth};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, NodeView, Truth};
 
 use super::evaluate::{Evaluation, Evaluator};
 
@@ -17,17 +17,24 @@ pub(crate) enum Choice {
     Blocked(Evaluation),
 }
 
-impl Evaluator<'_, '_> {
+/// What reading a condition left to right found.
+pub(super) enum Reading {
+    /// Defined, with this truth value (perhaps unknown).
+    Defined(Truth),
+    Undefined,
+    /// Whether the condition is defined could not be decided.
+    Undecided,
+}
+
+impl<'w> Evaluator<'_, 'w> {
     /// The branch chosen at this point.
     pub(crate) fn choose(&mut self, arguments: &[Expr]) -> Result<Choice, Error> {
         for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
-            if self.has_undefined_side(pair[1])? {
-                return Ok(Choice::Undefined);
-            }
-            match self.truth(pair[1])? {
-                Truth::True => return Ok(Choice::Branch(2 * index)),
-                Truth::False => {}
-                Truth::Unknown | Truth::UnknownWith(_) => {
+            match self.read_condition(pair[1])? {
+                Reading::Defined(Truth::True) => return Ok(Choice::Branch(2 * index)),
+                Reading::Defined(Truth::False) => {}
+                Reading::Undefined => return Ok(Choice::Undefined),
+                Reading::Defined(_) | Reading::Undecided => {
                     return Ok(Choice::Blocked(match self.boxes_on() {
                         true => Evaluation::Undecided,
                         false => Evaluation::Unknown,
@@ -47,62 +54,121 @@ impl Evaluator<'_, '_> {
         })
     }
 
-    /// Whether `condition` is undefined here: a relation with an undefined
-    /// side, read through the connectives left to right (`c ∧ d` where `c`
-    /// is false does not ask `d`; `c ∨ d` where `c` is true neither; nor
-    /// `c ⇒ d` where `c` is false).
-    fn has_undefined_side(&mut self, condition: Expr) -> Result<bool, Error> {
-        let NodeView::Call {
-            function,
-            arguments,
-        } = self.ctx.view(condition)?
-        else {
-            return Ok(false);
+    /// Reads `condition` through the connectives left to right: `c ∧ d`
+    /// where `c` is false does not ask `d`; `c ∨ d` where `c` is true
+    /// neither; nor `c ⇒ d` where `c` is false. A relation with an undefined
+    /// side is undefined, and so is a condition whose own guard fails.
+    pub(super) fn read_condition(&mut self, condition: Expr) -> Result<Reading, Error> {
+        let (function, arguments) = match self.ctx.view(condition)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } => (function, arguments),
+            NodeView::Guarded { value, conditions } => {
+                return Ok(match self.all(conditions)? {
+                    Truth::True => self.read_condition(value)?,
+                    Truth::False => Reading::Undefined,
+                    Truth::Unknown | Truth::UnknownWith(_) => Reading::Undecided,
+                });
+            }
+            _ => return Ok(Reading::Undecided),
         };
-        // The truth value of a part that ends the reading.
-        let stops_at =
-            if function == BuiltinFunction::And.id() || function == BuiltinFunction::Implies.id() {
-                Some(Truth::False)
-            } else if function == BuiltinFunction::Or.id() {
-                Some(Truth::True)
-            } else if function == BuiltinFunction::Not.id() {
-                None
-            } else {
-                return self.relation_has_undefined_side(function, arguments);
+        let is = |b: BuiltinFunction| function == b.id();
+        if is(BuiltinFunction::And) || is(BuiltinFunction::Or) {
+            let (stop, mut result) = match is(BuiltinFunction::And) {
+                true => (Truth::False, Truth::True),
+                false => (Truth::True, Truth::False),
             };
-        let last = arguments.len().saturating_sub(1);
-        for (index, &part) in arguments.iter().enumerate() {
-            if self.has_undefined_side(part)? {
-                return Ok(true);
+            for &part in arguments {
+                match self.read_condition(part)? {
+                    Reading::Defined(Truth::Unknown | Truth::UnknownWith(_)) => {
+                        result = Truth::Unknown;
+                    }
+                    Reading::Defined(truth) if truth == stop => {
+                        return Ok(Reading::Defined(stop));
+                    }
+                    Reading::Defined(_) => {}
+                    // An earlier part may still decide before this one.
+                    Reading::Undefined if result == Truth::Unknown => {
+                        return Ok(Reading::Undecided);
+                    }
+                    other => return Ok(other),
+                }
             }
-            let Some(stop) = stops_at else { continue };
-            // `c ⇒ d` stops where `c` is false; only `c` is read for that.
-            if index < last
-                && (function != BuiltinFunction::Implies.id() || index == 0)
-                && self.truth(part)? == stop
-            {
-                return Ok(false);
-            }
+            return Ok(Reading::Defined(result));
         }
-        Ok(false)
+        match *arguments {
+            [part] if is(BuiltinFunction::Not) => Ok(match self.read_condition(part)? {
+                Reading::Defined(Truth::True) => Reading::Defined(Truth::False),
+                Reading::Defined(Truth::False) => Reading::Defined(Truth::True),
+                other => other,
+            }),
+            [left, right] if is(BuiltinFunction::Implies) => {
+                Ok(match self.read_condition(left)? {
+                    Reading::Defined(Truth::False) => Reading::Defined(Truth::True),
+                    Reading::Defined(Truth::True) => self.read_condition(right)?,
+                    Reading::Defined(_) => match self.read_condition(right)? {
+                        Reading::Defined(Truth::True) => Reading::Defined(Truth::True),
+                        Reading::Defined(_) => Reading::Defined(Truth::Unknown),
+                        Reading::Undefined | Reading::Undecided => Reading::Undecided,
+                    },
+                    other => other,
+                })
+            }
+            _ => self.read_relation(condition, function, arguments),
+        }
     }
 
-    /// Whether a side of a relation (or other condition call) is undefined.
-    fn relation_has_undefined_side(
+    /// Reads a relation (or other condition call).
+    fn read_relation(
         &mut self,
-        function: verin_kernel::FunctionId,
+        condition: Expr,
+        function: FunctionId,
         arguments: &[Expr],
-    ) -> Result<bool, Error> {
-        for &argument in arguments {
-            if self.value(argument)? == Evaluation::Undefined {
-                return Ok(true);
+    ) -> Result<Reading, Error> {
+        // The set of a membership is not a value, but the ends of an
+        // interval are.
+        let (sides, ends) = match *arguments {
+            [_, set] if function == BuiltinFunction::Element.id() => {
+                (&arguments[..1], self.interval_ends(set)?)
             }
-            if function == BuiltinFunction::Element.id() {
-                // The set is not a value.
-                break;
+            _ => (arguments, &[][..]),
+        };
+        let mut may_be_undefined = false;
+        for &side in sides.iter().chain(ends) {
+            match self.value(side)? {
+                Evaluation::Undefined => return Ok(Reading::Undefined),
+                Evaluation::Undecided | Evaluation::Unknown => {
+                    may_be_undefined |= self
+                        .ctx
+                        .stored_facts(side)?
+                        .bits
+                        .contains(FactBits::HAS_PARTIAL | FactBits::HAS_PENDING);
+                }
+                Evaluation::Value(_) | Evaluation::Approximate(_) => {}
             }
         }
-        Ok(false)
+        // Asked in any case: it notes what more precision could decide.
+        let truth = self.truth(condition)?;
+        Ok(match may_be_undefined {
+            true => Reading::Undecided,
+            false => Reading::Defined(truth),
+        })
+    }
+
+    /// The two ends of an interval; none for another set.
+    fn interval_ends(&self, set: Expr) -> Result<&'w [Expr], Error> {
+        Ok(match self.ctx.view(set)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if arguments.len() == 4
+                && Some(function) == self.ctx.registry().function("Interval") =>
+            {
+                &arguments[..2]
+            }
+            _ => &[],
+        })
     }
 }
 

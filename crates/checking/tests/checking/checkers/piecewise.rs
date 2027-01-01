@@ -74,6 +74,48 @@ fn a_claim_choosing_the_wrong_branch_is_refuted() {
 }
 
 #[test]
+fn a_later_test_whose_condition_fails_leaves_the_value_undefined() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (x, y) = (member(ctx, "x", "Reals"), member(ctx, "y", "Reals"));
+        let (one, two, three) = (int(ctx, 1), int(ctx, 2), int(ctx, 3));
+        let negative = relation(ctx, F::Less, x, int(ctx, 0));
+        let small = relation(ctx, F::Less, x, int(ctx, 100));
+        let positive = relation(ctx, F::Greater, y, int(ctx, 0));
+        let guarded = ctx.guarded(small, &[positive])?;
+        let both = ctx.construct_builtin(F::And, &[small, positive])?;
+        let with = |test| piecewise(ctx, &[one, negative, two, test, three, truth(ctx)]).unwrap();
+        // For `0 ≤ x < 100` and `y ≤ 0` the guarded test has no value, so
+        // the fallback is not reached.
+        let wrong = relation(ctx, F::Equal, with(both), with(guarded));
+        assert!(is_refuted(check_claim(ctx, wrong)));
+        let right = relation(ctx, F::Equal, with(guarded), with(small));
+        assert!(!is_refuted(check_claim(ctx, right)));
+        Ok(())
+    });
+}
+
+#[test]
+fn the_negation_of_an_undefined_condition_does_not_hold() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let pole = ctx.claim_call(F::Power, &[zero, int(ctx, -1)])?;
+        let undefined = ctx.claim_call(F::Greater, &[pole, zero])?;
+        for condition in [
+            ctx.claim_call(F::Not, &[undefined])?,
+            ctx.claim_call(F::Implies, &[undefined, truth(ctx)])?,
+            ctx.claim_call(F::Or, &[undefined, truth(ctx)])?,
+        ] {
+            let guarded = ctx.guarded(one, &[condition])?;
+            let claim = ctx.claim_call(F::Equal, &[one, guarded])?;
+            assert!(is_refuted(check_claim(ctx, claim)));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn interval_membership_checks_the_bounds_and_open_endpoints() {
     with_ctx(|ctx| {
         let one = int(ctx, 1);

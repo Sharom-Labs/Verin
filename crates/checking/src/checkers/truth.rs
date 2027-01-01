@@ -10,6 +10,8 @@ use super::boxes::ComplexBox;
 use super::compare::{Agreement, agreement, order, sign};
 use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
+use super::piecewise::Reading;
+use crate::core::closed::Exact;
 
 fn decided(holds: bool) -> Truth {
     if holds { Truth::True } else { Truth::False }
@@ -29,8 +31,8 @@ impl Evaluator<'_, '_> {
         Ok(result)
     }
 
-    /// Decides a condition at this point. A comparison with an undefined
-    /// side is false: it is not a statement about any value.
+    /// Decides a condition at this point. A condition that is undefined
+    /// here is false: it is not a statement about any value.
     pub(crate) fn truth(&mut self, condition: Expr) -> Result<Truth, Error> {
         let Some(known) = self.closed_guards else {
             return self.truth_uncached(condition);
@@ -51,7 +53,8 @@ impl Evaluator<'_, '_> {
     fn truth_uncached(&mut self, condition: Expr) -> Result<Truth, Error> {
         if self.closed_exact {
             return Ok(match super::closed::guard(self.ctx, condition)? {
-                crate::core::closed::Exact::Boolean(b) => decided(b),
+                Exact::Boolean(b) => decided(b),
+                Exact::Undefined => Truth::False,
                 _ => {
                     self.note_needed_boxes();
                     Truth::Unknown
@@ -81,32 +84,13 @@ impl Evaluator<'_, '_> {
         if is(BuiltinFunction::And) {
             return self.all(arguments);
         }
-        if is(BuiltinFunction::Or) {
-            let mut result = Truth::False;
-            for &argument in arguments {
-                match self.truth(argument)? {
-                    Truth::True => return Ok(Truth::True),
-                    Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
-                    Truth::False => {}
-                }
-            }
-            return Ok(result);
-        }
-        if is(BuiltinFunction::Not) && arguments.len() == 1 {
-            return Ok(match self.truth(arguments[0])? {
-                Truth::True => Truth::False,
-                Truth::False => Truth::True,
-                Truth::Unknown | Truth::UnknownWith(_) => Truth::Unknown,
-            });
-        }
-        if is(BuiltinFunction::Implies) && arguments.len() == 2 {
-            return Ok(match self.truth(arguments[0])? {
-                Truth::False => Truth::True,
-                Truth::True => self.truth(arguments[1])?,
-                Truth::Unknown | Truth::UnknownWith(_) => match self.truth(arguments[1])? {
-                    Truth::True => Truth::True,
-                    _ => Truth::Unknown,
-                },
+        if is(BuiltinFunction::Or) || is(BuiltinFunction::Not) || is(BuiltinFunction::Implies) {
+            // A part that is undefined must not count as a false one here:
+            // its negation would hold.
+            return Ok(match self.read_condition(condition)? {
+                Reading::Defined(truth) => truth,
+                Reading::Undefined => Truth::False,
+                Reading::Undecided => Truth::Unknown,
             });
         }
         if arguments.len() != 2 {
