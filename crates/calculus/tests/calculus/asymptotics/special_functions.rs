@@ -123,3 +123,27 @@ fn a_limit_with_a_parameter_that_may_vanish_needs_no_condition() {
         Ok(())
     });
 }
+
+/// The same inside an exponential and a sine.
+#[test]
+fn a_bounded_argument_with_a_parameter_needs_no_condition() {
+    with_ctx(|ctx| {
+        crate::support::declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        for input in ["exp(a/x) + 1/x", "cos(a/x) + 1/x"] {
+            let found = complete(expansion(ctx, input, Approach::Infinity, 1));
+            assert!(found.conditions.is_empty(), "{input}");
+        }
+        Ok(())
+    });
+}
+
+/// One call computes with atoms for the first and elements for the second.
+#[test]
+fn several_expansions_share_one_call() {
+    with_ctx(|ctx| {
+        for input in ["polygamma(x, 0)", "exp(x) + exp(x^2)"] {
+            complete(expansion(ctx, input, Approach::Infinity, 2));
+        }
+        Ok(())
+    });
+}

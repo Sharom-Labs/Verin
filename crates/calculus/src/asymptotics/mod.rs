@@ -347,19 +347,7 @@ pub(crate) fn limit_at_top(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<(Outcome, 
     let germ = engine.read(f, &mut IdMap::default())?;
     // Without an infinite term the limit is the coefficient of 1, whether or
     // not that is zero: no condition on it is needed.
-    let first = engine.flat(germ, 1, Coefficients::AsTheyAre);
-    if let Some(flat) = crate::limit::outcome::soften(first)? {
-        let limit = match flat.terms.first() {
-            Some(term) if term.monomial.growth() == 0 => Some(term.coefficient),
-            Some(term) if term.monomial.growth() < 0 => Some(constants::integer(ctx, 0)?),
-            None if flat.exact => Some(constants::integer(ctx, 0)?),
-            _ => None,
-        };
-        if let Some(limit) = limit {
-            return Ok((Outcome::Value(limit), engine.conditions));
-        }
-    }
-    let outcome = match engine.leading(germ)? {
+    let outcome = match engine.dominant(germ)? {
         None => Outcome::Value(constants::integer(ctx, 0)?),
         Some(term) => match term.monomial.growth() {
             0 => Outcome::Value(term.coefficient),

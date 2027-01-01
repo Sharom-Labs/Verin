@@ -232,7 +232,7 @@ impl Engine<'_, '_> {
     /// The limit of a real germ.
     pub(crate) fn tendency(&mut self, germ: Expr) -> Result<Tendency, Stop> {
         let ctx = self.ctx;
-        let Some(term) = self.leading(germ)? else {
+        let Some(term) = self.dominant(germ)? else {
             return Ok(Tendency::Finite(constants::integer(ctx, 0)?));
         };
         Ok(match term.monomial.growth() {
@@ -276,7 +276,7 @@ impl Engine<'_, '_> {
         let mut bounded = constants::unguarded(ctx, u)?;
         let mut factors = Vec::new();
         for _ in 0..LARGEST_PRODUCT {
-            let term = match self.leading(bounded)? {
+            let term = match self.dominant(bounded)? {
                 Some(term) if term.monomial.growth() > 0 => term,
                 _ => {
                     factors.push(constants::exponential(ctx, bounded)?);

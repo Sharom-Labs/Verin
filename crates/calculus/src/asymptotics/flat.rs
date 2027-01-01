@@ -6,7 +6,7 @@ use verin_kernel::{Expr, Rational};
 use super::constants::{self, Zero, whole};
 use super::engine::Engine;
 use super::scale::Monomial;
-use crate::limit::outcome::Stop;
+use crate::limit::outcome::{Stop, soften};
 use crate::series::requirements::not_zero;
 
 /// One term `coefficient·monomial`.
@@ -47,6 +47,22 @@ impl Engine<'_, '_> {
             .next())
     }
 
+    /// The term that decides the limit of `e`: proved nonzero only where it
+    /// tends to an infinity. A coefficient of a bounded term may vanish, and
+    /// the limit is the same, so nothing is asked of its parameters. `None`
+    /// for a germ that is exactly zero.
+    pub(crate) fn dominant(&mut self, e: Expr) -> Result<Option<Term>, Stop> {
+        if let Some(flat) = soften(self.flat(e, 1, Coefficients::AsTheyAre))? {
+            let exact = flat.exact;
+            match flat.terms.into_iter().next() {
+                Some(term) if term.monomial.growth() <= 0 => return Ok(Some(term)),
+                None if exact => return Ok(None),
+                _ => {}
+            }
+        }
+        self.leading(e)
+    }
+
     /// Whether `e` is nonzero near `+∞`; `false` only when it is zero.
     pub(crate) fn is_nonzero_germ(&mut self, e: Expr) -> Result<bool, Stop> {
         Ok(self.leading(e)?.is_some())
@@ -69,7 +85,12 @@ impl Engine<'_, '_> {
         let mut floor = whole(-2);
         let mut best = Flat::default();
         for window in 0..WINDOWS {
-            let level = self.expand(e, position, &floor)?;
+            let level = match self.expand(e, position, &floor) {
+                Ok(level) => level,
+                // A smaller window gave these already.
+                Err(Stop::Undecided) if !best.terms.is_empty() => return Ok(best),
+                Err(stop) => return Err(stop),
+            };
             let mut terms = Vec::new();
             for (exponent, coefficient) in &level.terms {
                 let inner = match self.flat(*coefficient, count - terms.len(), coefficients) {

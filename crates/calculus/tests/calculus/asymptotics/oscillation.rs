@@ -120,3 +120,15 @@ fn an_undecided_answer_gives_a_reason() {
         Ok(())
     });
 }
+
+/// `sin(x²)` at the integers is another question than along the reals.
+#[test]
+fn a_sequence_has_no_limit_points_from_the_function() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("n", "Integers")]);
+        let (e, n) = (parse(ctx, "sin(n^2)"), parse(ctx, "n"));
+        let answer = limit_points(ctx, e, n, Approach::Infinity)?;
+        assert!(matches!(answer, LimitPointsAnswer::Undecided { .. }));
+        Ok(())
+    });
+}

@@ -26,7 +26,7 @@ mod waves;
 
 use std::cmp::Ordering;
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, IdMap, NodeView};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, IdMap, NodeView, StandardDomain};
 use verin_rewriting::substitute_exact;
 
 use super::constants::{self, Zero, whole};
@@ -120,6 +120,16 @@ fn points_in_variable(
         return engine.undecided("the function is not defined along the path");
     };
     let found = points(engine, f)?;
+    // The values at the integers alone may have other limit points.
+    if found.witness.is_some()
+        && ctx
+            .facts(variable)?
+            .domain
+            .standard
+            .contains(StandardDomain::INTEGERS)
+    {
+        return engine.undecided("the limit points of a sequence");
+    }
     let to_x = inverse_path(ctx, approach, variable)?;
     in_variable(engine, found, y, to_x).map_err(Stop::from)
 }
@@ -185,7 +195,7 @@ fn points(engine: &mut Engine<'_, '_>, f: Expr) -> Result<LimitPoints, Stop> {
     let mut vanishing = true;
     for wave in &waves.waves {
         for amplitude in [wave.cosine, wave.sine] {
-            if let Some(term) = engine.leading(amplitude)? {
+            if let Some(term) = engine.dominant(amplitude)? {
                 vanishing &= term.monomial.growth() < 0;
                 if engine.scale.compare(&term.monomial, &largest) == Ordering::Greater {
                     largest = term.monomial;
@@ -277,7 +287,11 @@ fn angle(
     let mut dies = true;
     for (limit, amplitude) in limits.iter_mut().zip([wave.cosine, wave.sine]) {
         let scaled = ctx.multiply(amplitude, inverse)?;
-        if let Some(term) = engine.leading(scaled)?
+        // One that dies out asks nothing of its parameters.
+        if engine
+            .dominant(scaled)?
+            .is_some_and(|term| term.monomial.growth() >= 0)
+            && let Some(term) = engine.leading(scaled)?
             && term.monomial.growth() >= 0
         {
             // Bounded by the choice of the largest monomial, and proved
