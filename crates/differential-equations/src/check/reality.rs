@@ -15,12 +15,13 @@ pub(super) fn condition(
     e: Expr,
     variable: Expr,
     constants: &[Expr],
+    assumed: &[Expr],
 ) -> Result<Expr, Error> {
-    if build::is_real(ctx, e)? {
+    if build::is_real_where(ctx, e, assumed)? {
         return build::truth(ctx, true);
     }
     if let Some(&[base, exponent]) = build::arguments_of(ctx, e, F::Power)?
-        && build::is_real(ctx, base)?
+        && build::is_real_where(ctx, base, assumed)?
         && let Some(exponent) = build::rational_value(ctx, exponent)?
         && !exponent.is_integer()
     {
@@ -28,15 +29,20 @@ pub(super) fn condition(
         let allowed = build::nonnegative(ctx, base)?;
         return Ok(allowed);
     }
+    if let Some(&[argument]) = build::arguments_of(ctx, e, F::Log)?
+        && build::is_real_where(ctx, argument, assumed)?
+    {
+        return ctx.construct_builtin(F::Greater, &[argument, build::integer(ctx, 0)?]);
+    }
     if let Some(terms) = build::arguments_of(ctx, e, F::Add)? {
         let mut others = Vec::new();
         for &term in terms {
-            if !build::is_real(ctx, term)? {
+            if !build::is_real_where(ctx, term, assumed)? {
                 others.push(term);
             }
         }
         if let [only] = others.as_slice() {
-            return condition(ctx, *only, variable, constants);
+            return condition(ctx, *only, variable, constants, assumed);
         }
     }
     if let Some(factors) = build::arguments_of(ctx, e, F::Multiply)? {
@@ -52,13 +58,13 @@ pub(super) fn condition(
         if numbers > 0
             && let [only] = others.as_slice()
         {
-            return condition(ctx, *only, variable, constants);
+            return condition(ctx, *only, variable, constants, assumed);
         }
         let unit = build::imaginary_unit(ctx)?;
         if factors.contains(&unit) {
             let rest: Vec<Expr> = factors.iter().copied().filter(|f| *f != unit).collect();
             let rest = build::multiply(ctx, &rest)?;
-            if build::is_real(ctx, rest)? {
+            if build::is_real_where(ctx, rest, assumed)? {
                 let mut is_free = false;
                 for &constant in constants {
                     is_free = is_free || build::mentions(ctx, rest, constant)?;

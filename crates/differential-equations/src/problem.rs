@@ -6,6 +6,7 @@ use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, SymbolOptions, Truth}
 
 use crate::build;
 use crate::check::{self, Certificate, Verdict};
+use crate::pieces;
 use crate::reading::Constant;
 use crate::services::Services;
 use crate::special::NamedForm;
@@ -109,6 +110,8 @@ pub enum Method {
     Homogeneous,
     ShiftedHomogeneous,
     AffineArgument,
+    /// Where two values of `y'` are equal, or a factor without `y'` is zero.
+    Discriminant,
     Clairaut,
     Lagrange,
     Riccati,
@@ -135,6 +138,10 @@ pub struct Family {
     /// It solves the equation where all of these hold, on each connected
     /// part separately: the constants may differ from part to part.
     pub conditions: Vec<Expr>,
+    /// The conditions among them that tell it from the other cases of its
+    /// method, such as `a ≠ 0` beside `a = 0`. The cases together cover
+    /// every value of the parameters.
+    pub case: Vec<Expr>,
     pub kind: Kind,
     pub method: Method,
     /// What the check found; `None` before it.
@@ -147,6 +154,7 @@ impl Family {
             relation,
             constants: constants.to_vec(),
             conditions: Vec::new(),
+            case: Vec::new(),
             kind,
             method,
             certificate: None,
@@ -155,6 +163,13 @@ impl Family {
 
     pub fn explicit(value: Expr, constants: &[Expr], kind: Kind, method: Method) -> Self {
         Self::new(Relation::Explicit(value), constants, kind, method)
+    }
+
+    /// One case of a method that looks at all of them.
+    pub(crate) fn in_case(mut self, case: &[Expr]) -> Self {
+        self = self.with_conditions(case);
+        self.case.extend_from_slice(case);
+        self
     }
 
     pub fn with_conditions(mut self, conditions: &[Expr]) -> Self {
@@ -198,6 +213,23 @@ pub enum Completeness {
     Complete { nonzero: Vec<Expr> },
     /// Others may exist.
     NotProved,
+}
+
+impl Completeness {
+    /// Two parts of an answer together.
+    pub fn and(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Complete { mut nonzero }, Self::Complete { nonzero: others }) => {
+                for e in others {
+                    if !nonzero.contains(&e) {
+                        nonzero.push(e);
+                    }
+                }
+                Self::Complete { nonzero }
+            }
+            _ => Self::NotProved,
+        }
+    }
 }
 
 /// Solutions of a linear equation in functions with a name, on a region.
@@ -249,6 +281,45 @@ impl Answer {
         !self.families.is_empty()
     }
 
+    /// Adds a checked family, unless one is there that is the same up to
+    /// the names of the constants and has no condition that it lacks.
+    pub(crate) fn add(&mut self, ctx: &Ctx<'_>, family: Family) -> Result<(), Error> {
+        for known in &self.families {
+            if known.constants.len() != family.constants.len() {
+                continue;
+            }
+            let mut names: Vec<(Expr, Expr)> = Vec::new();
+            for (own, other) in family.constants.iter().zip(&known.constants) {
+                if own != other {
+                    names.push((*own, *other));
+                }
+            }
+            let renamed = |e: Expr| build::substitute(ctx, e, &names);
+            let mut same = true;
+            let pairs = pieces::formulas(family.relation)
+                .into_iter()
+                .zip(pieces::formulas(known.relation));
+            for (own, other) in pairs {
+                same = same && renamed(own)? == Some(other);
+            }
+            if !same
+                || std::mem::discriminant(&family.relation)
+                    != std::mem::discriminant(&known.relation)
+            {
+                continue;
+            }
+            let mut conditions = Vec::new();
+            for condition in &family.conditions {
+                conditions.extend(renamed(*condition)?);
+            }
+            if known.conditions.iter().all(|c| conditions.contains(c)) {
+                return Ok(());
+            }
+        }
+        self.families.push(family);
+        Ok(())
+    }
+
     pub fn has_general(&self) -> bool {
         self.families
             .iter()
@@ -294,6 +365,9 @@ pub struct Solver<'a, 'w> {
     /// How deep a method has called the solver again.
     pub depth: Cell<u32>,
 }
+
+/// The most candidates kept that the check could not decide.
+const UNPROVED: usize = 16;
 
 /// The most nested calls of the solver for a transformed equation.
 pub const DEPTH: u32 = 3;
@@ -378,20 +452,15 @@ impl<'a, 'w> Solver<'a, 'w> {
         };
         let (mut proved, mut all) = (false, true);
         let mut exceptions = Vec::new();
+        let mut cases = Vec::new();
         let mut outcome = Outcome::NotFound("no candidate");
-        for mut family in candidates.families {
+        for mut family in pieces::split(self, equation, candidates.families)? {
             match check::verify(self, equation, &family)? {
                 Verdict::Holds(certificate) => {
                     family.conditions.clone_from(&certificate.conditions);
                     family.certificate = Some(certificate);
-                    all &= self.add_exceptions(equation, &family, &mut exceptions)?;
-                    let known = answer
-                        .families
-                        .iter()
-                        .any(|other| other.relation == family.relation);
-                    if !known {
-                        answer.families.push(family);
-                    }
+                    all &= self.add_exceptions(equation, &family, &mut exceptions, &mut cases)?;
+                    answer.add(self.ctx, family)?;
                     proved = true;
                 }
                 Verdict::Fails => {
@@ -401,20 +470,25 @@ impl<'a, 'w> Solver<'a, 'w> {
                 Verdict::NotProved => {
                     all = false;
                     outcome = Outcome::NotProved;
-                    answer.unproved.push(family);
+                    if answer.unproved.len() < UNPROVED {
+                        answer.unproved.push(family);
+                    }
                 }
             }
         }
         if proved {
             outcome = Outcome::Solved;
-            if all && answer.completeness == Completeness::NotProved {
-                answer.completeness = candidates.completeness;
-                if let Completeness::Complete { nonzero } = &mut answer.completeness {
-                    for e in exceptions {
-                        if !nonzero.contains(&e) {
-                            nonzero.push(e);
-                        }
+            if all
+                && answer.completeness == Completeness::NotProved
+                && self.cases_cover_the_line(&cases)?
+            {
+                if let Completeness::Complete { nonzero } = candidates.completeness {
+                    for e in nonzero {
+                        build::add_nonzero(self.ctx, &mut exceptions, e)?;
                     }
+                    answer.completeness = Completeness::Complete {
+                        nonzero: exceptions,
+                    };
                 }
             }
         }
@@ -424,61 +498,97 @@ impl<'a, 'w> Solver<'a, 'w> {
 
     /// Adds what depends on parameters alone and must not vanish for the
     /// formula of `family` to exist, such as `a - 1` for `x/(a - 1)`: the
-    /// equation has other solutions there. Returns `false` when a condition
-    /// on the parameters is not of this form, or not the sign of something,
-    /// for which there are other cases.
+    /// equation has other solutions there. The signs of parameters that a
+    /// general family needs are a case in `cases`. Returns `false` when a
+    /// condition on the parameters is of another form.
     fn add_exceptions(
         &self,
         equation: &Equation,
         family: &Family,
         exceptions: &mut Vec<Expr>,
+        cases: &mut Vec<Vec<Expr>>,
     ) -> Result<bool, Error> {
         let ctx = self.ctx;
-        let mut moving = family.constants.clone();
-        moving.push(equation.x);
-        moving.extend(&equation.jets);
         let mut divisors = Vec::new();
         match family.relation {
             Relation::Explicit(e) | Relation::Implicit(e) => {
                 build::divisors(ctx, e, &mut divisors)?;
             }
-            Relation::Parametric { parameter, x, y } => {
-                moving.push(parameter);
+            Relation::Parametric { x, y, .. } => {
                 build::divisors(ctx, x, &mut divisors)?;
                 build::divisors(ctx, y, &mut divisors)?;
             }
         }
         let is_fixed = |e: Expr| -> Result<bool, Error> {
-            for &symbol in &moving {
-                if build::mentions(ctx, e, symbol)? {
+            for &constant in &family.constants {
+                if build::mentions(ctx, e, constant)? {
                     return Ok(false);
                 }
             }
-            Ok(true)
+            Ok(!pieces::moves(self, equation, family, e)?)
         };
         let mut all = true;
+        let mut signs = Vec::new();
         for &condition in &family.conditions {
-            if !is_fixed(condition)? {
+            // The other pieces have the other values of the parameters.
+            if family.case.contains(&condition) || !is_fixed(condition)? {
                 continue;
             }
             if let Some(&[a, b]) = build::arguments_of(ctx, condition, F::NotEqual)? {
                 divisors.push(build::subtract(ctx, a, b)?);
-            } else {
-                let mut is_sign = false;
-                for relation in [F::GreaterOrEqual, F::Greater, F::LessOrEqual, F::Less] {
-                    is_sign = is_sign || build::arguments_of(ctx, condition, relation)?.is_some();
+                continue;
+            }
+            // `difference ≥ 0` or `difference > 0`.
+            let mut sign = None;
+            for (relation, is_above, is_strict) in [
+                (F::GreaterOrEqual, true, false),
+                (F::Greater, true, true),
+                (F::LessOrEqual, false, false),
+                (F::Less, false, true),
+            ] {
+                if let Some(&[a, b]) = build::arguments_of(ctx, condition, relation)? {
+                    let (a, b) = if is_above { (a, b) } else { (b, a) };
+                    sign = Some((build::subtract(ctx, a, b)?, is_strict));
                 }
-                all &= is_sign;
+            }
+            match sign {
+                Some((difference, is_strict)) => {
+                    if is_strict {
+                        divisors.push(difference);
+                    }
+                    signs.push(difference);
+                }
+                None => all = false,
             }
         }
+        if family.kind == Kind::General {
+            cases.push(signs);
+        }
         for e in divisors {
-            if is_fixed(e)?
-                && !build::decide(ctx, build::nonzero(ctx, e)?)?.proved()
-                && !exceptions.contains(&e)
-            {
-                exceptions.push(e);
+            if is_fixed(e)? {
+                build::add_nonzero(ctx, exceptions, e)?;
             }
         }
         Ok(all)
+    }
+
+    /// Whether every value of the parameters is in one of the cases, each a
+    /// list of expressions that are not negative there: one case without a
+    /// condition, or two with opposite ones.
+    fn cases_cover_the_line(&self, cases: &[Vec<Expr>]) -> Result<bool, Error> {
+        if cases.is_empty() || cases.iter().any(Vec::is_empty) {
+            return Ok(true);
+        }
+        for (index, case) in cases.iter().enumerate() {
+            let &[sign] = case.as_slice() else { continue };
+            for other in &cases[index + 1..] {
+                if let &[other] = other.as_slice()
+                    && self.is_zero(build::add(self.ctx, &[sign, other])?)?
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 }

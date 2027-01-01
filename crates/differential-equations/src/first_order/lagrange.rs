@@ -3,6 +3,7 @@
 
 use verin_kernel::{Error, Expr};
 
+use crate::services::zeros;
 use super::{complete_if_real, linear, not_applicable};
 use crate::build;
 use crate::problem::{
@@ -155,7 +156,7 @@ fn lagrange(
     let real = equation.is_real(ctx)?;
     let mut families = Vec::new();
     let gap = build::subtract(ctx, p, a)?;
-    let lines = solver.services.solve(ctx, gap, p)?;
+    let lines = zeros(ctx, solver.services, gap, p)?;
     for root in &lines.values {
         let line = build::add(ctx, &[build::multiply(ctx, &[root.value, x])?, b])?;
         if let Some(value) = build::substitute(ctx, line, &[(p, root.value)])? {
@@ -179,7 +180,12 @@ fn lagrange(
         return not_applicable();
     };
     let along = linear::linear_solution(solver, parameter, scale, shift, constant)?;
-    let height = build::add(ctx, &[build::multiply(ctx, &[along, a])?, b])?;
+    // `0 · ∫…` would stay as it is.
+    let height = if build::is_zero(ctx, a)? {
+        b
+    } else {
+        build::add(ctx, &[build::multiply(ctx, &[along, a])?, b])?
+    };
     families.push(Family::new(
         Relation::Parametric {
             parameter,
@@ -192,7 +198,7 @@ fn lagrange(
     ));
     nonzero.push(gap);
     if lines.complete {
-        complete_if_real(solver, real, along, families, nonzero)
+        complete_if_real(solver, real, along, &[], families, nonzero)
     } else {
         Ok(Ok(Candidates::of(families)))
     }

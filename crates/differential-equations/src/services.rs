@@ -2,7 +2,7 @@
 //! unknown, and simplification. A trait, so that the tests can answer for
 //! them and the methods don't depend on how the areas are called.
 
-use verin_kernel::{Ctx, Error, Expr, Truth, Value};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Truth, Value};
 
 use crate::build;
 
@@ -21,6 +21,45 @@ pub struct Roots {
     pub complete: bool,
 }
 
+/// The zeros of `e` by its factors, which finds some where the whole is too
+/// much for `solve`.
+pub(crate) fn zeros(
+    ctx: &Ctx<'_>,
+    services: &dyn Services,
+    e: Expr,
+    unknown: Expr,
+) -> Result<Roots, Error> {
+    let mut found = Roots {
+        values: Vec::new(),
+        complete: true,
+    };
+    let mut ignored = Vec::new();
+    let whole = build::unguard(ctx, build::rewritten(ctx, "together", e)?, &mut ignored)?;
+    let whole = build::unguard(ctx, build::rewritten(ctx, "factor", whole)?, &mut ignored)?;
+    for factor in build::factors(ctx, whole)? {
+        let factor = match build::arguments_of(ctx, factor, BuiltinFunction::Power)? {
+            Some(&[base, exponent]) => match build::rational_value(ctx, exponent)? {
+                // A factor in the denominator is never zero.
+                Some(value) if value.signum() < 0 => continue,
+                Some(_) => base,
+                None => factor,
+            },
+            _ => factor,
+        };
+        if !build::mentions(ctx, factor, unknown)? {
+            continue;
+        }
+        let roots = services.solve(ctx, factor, unknown)?;
+        found.complete &= roots.complete;
+        for root in roots.values {
+            if !found.values.contains(&root) {
+                found.values.push(root);
+            }
+        }
+    }
+    Ok(found)
+}
+
 pub trait Services {
     /// An antiderivative of `integrand`, possibly with guards, possibly the
     /// unevaluated integral. Its derivative is `integrand` in either case.
@@ -36,6 +75,9 @@ pub trait Services {
     /// Whether `e` is zero wherever it is defined. `False` needs a point
     /// where it is not.
     fn is_zero(&self, ctx: &Ctx<'_>, e: Expr) -> Result<Truth, Error>;
+
+    /// Whether `condition` holds wherever it is defined.
+    fn always(&self, ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error>;
 }
 
 /// The areas registered with the workspace, through `ctx`.
@@ -83,7 +125,11 @@ impl Services for EngineServices {
             return Ok(Truth::True);
         }
         let claim = build::equal(ctx, value, build::integer(ctx, 0)?)?;
-        match ctx.call_named("always", &[Value::Expr(claim)]) {
+        self.always(ctx, claim)
+    }
+
+    fn always(&self, ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+        match ctx.call_named("always", &[Value::Expr(condition)]) {
             Ok(Value::Truth(truth)) => Ok(truth),
             Ok(Value::Bool(true)) => Ok(Truth::True),
             Ok(Value::Bool(false)) => Ok(Truth::False),

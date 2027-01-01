@@ -393,7 +393,7 @@ pub fn vanishing(ctx: &Ctx<'_>, e: Expr) -> Result<Vanishing, Error> {
 
 /// Whether `e` is zero, and where, at points that satisfy `assumed`.
 pub fn vanishing_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<Vanishing, Error> {
-    let mut atoms = Atoms::new(ctx)?;
+    let mut atoms = Atoms::assuming(ctx, assumed)?;
     atoms.collect(ctx, e)?;
     let k = ParameterField::new(ctx, atoms.atoms.len());
     let reader = AtomReader {

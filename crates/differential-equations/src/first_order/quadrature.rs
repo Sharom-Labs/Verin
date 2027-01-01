@@ -5,8 +5,9 @@ use verin_kernel::{BuiltinFunction as F, Error, Expr, Integer, Truth};
 
 use super::{Branch, found, not_applicable, not_found};
 use crate::build;
+use crate::pieces;
 use crate::problem::{Candidates, Equation, Family, Found, Kind, Method, Relation, Solver};
-use crate::services::Root;
+use crate::services::{Root, zeros};
 
 /// A change to a variable `w` with `dw/dx = rate(w) · time'(x)`.
 #[derive(Clone, Copy, Debug)]
@@ -38,9 +39,9 @@ pub fn solve_by_quadrature(
     let time = build::unguard(ctx, change.time, &mut ignored)?;
     // Whether no candidate was dropped and no antiderivative narrows the
     // real line.
-    let mut all = !real || build::keeps_real_solutions(ctx, time)?;
+    let mut all = !real || build::is_real_where(ctx, time, &[])?;
 
-    let at_rest = solver.services.solve(ctx, change.rate, change.w)?;
+    let at_rest = zeros(ctx, solver.services, change.rate, change.w)?;
     for Root { value, condition } in &at_rest.values {
         let y = build::substitute(ctx, change.backward, &[(change.w, *value)])?;
         if let Some(y) = y {
@@ -57,43 +58,58 @@ pub fn solve_by_quadrature(
     let elapsed = solver.services.integrate(ctx, integrand, change.w)?;
     let elapsed = build::unguard(ctx, elapsed, &mut ignored)?;
     let constant = solver.symbol(real)?;
+    // An integral with parameters can have cases.
+    let in_w = Equation {
+        x: change.w,
+        ..equation.clone()
+    };
+    for (elapsed, case) in pieces::cases(solver, &in_w, elapsed)? {
     let relation = match absorb_logarithms(solver, elapsed)? {
         // Σ nᵢ log|vᵢ| = m (time + C₁), so Π vᵢ^nᵢ = C exp(m time): one C
         // stands for exp(m C₁) and for both signs, and for zero too where
         // that is a solution.
-        Some((product, multiple)) => {
+        Some(Absorbed {
+            above,
+            below,
+            multiple,
+        }) => {
             let exponent = build::multiply(ctx, &[multiple, time])?;
-            let right =
-                build::multiply(ctx, &[constant, exponential_up_to_sign(solver, exponent)?])?;
-            build::subtract(ctx, product, right)?
+            let growth = exponential_up_to_sign(solver, exponent)?;
+            let right = build::multiply(ctx, &[constant, growth, below])?;
+            build::subtract(ctx, above, right)?
         }
         None => {
-            all = all && (!real || build::keeps_real_solutions(ctx, elapsed)?);
+            all = all && (!real || build::is_real_where(ctx, elapsed, &case)?);
             build::subtract(ctx, elapsed, build::add(ctx, &[time, constant])?)?
         }
     };
     let roots = solver.services.solve(ctx, relation, change.w)?;
-    for Root { value, condition } in &roots.values {
-        if let Some(y) = build::substitute(ctx, change.backward, &[(change.w, *value)])? {
-            families.push(
-                Family::explicit(y, &[constant], Kind::General, method)
-                    .with_conditions(&[*condition]),
-            );
-        } else {
-            all = false;
-        }
-    }
+    let (general, no_loss) = super::families_of_roots(
+        solver,
+        equation,
+        &roots.values,
+        constant,
+        method,
+        &|value| build::substitute(ctx, change.backward, &[(change.w, value)]),
+    )?;
+    all = all && no_loss;
+    families.extend(general.into_iter().map(|family| family.in_case(&case)));
     if !roots.complete || roots.values.is_empty() {
         let Some(implicit) = build::substitute(ctx, relation, &[(change.w, change.forward)])?
         else {
-            return not_found("the implicit solution is undefined");
+            all = false;
+            continue;
         };
-        families.push(Family::new(
-            Relation::Implicit(implicit),
-            &[constant],
-            Kind::General,
-            method,
-        ));
+        families.push(
+            Family::new(
+                Relation::Implicit(implicit),
+                &[constant],
+                Kind::General,
+                method,
+            )
+            .in_case(&case),
+        );
+    }
     }
     if families.is_empty() {
         return not_found("no solution of the separated equation");
@@ -159,9 +175,17 @@ fn exponential_up_to_sign(solver: &Solver<'_, '_>, e: Expr) -> Result<Expr, Erro
     build::multiply(ctx, &product)
 }
 
-/// For `e = (1/m) Σ nᵢ log(vᵢ)` or with `log|vᵢ|`, integers `nᵢ`: the
-/// product `Π vᵢ^nᵢ` and `m`.
-fn absorb_logarithms(solver: &Solver<'_, '_>, e: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+/// `(1/m) Σ nᵢ log(vᵢ)`, or with `log|vᵢ|`, for integers `nᵢ`.
+struct Absorbed {
+    /// The product of `vᵢ^nᵢ` with `nᵢ > 0`.
+    above: Expr,
+    /// The product of `vᵢ^(-nᵢ)` with `nᵢ < 0`.
+    below: Expr,
+    /// `m`.
+    multiple: Expr,
+}
+
+fn absorb_logarithms(solver: &Solver<'_, '_>, e: Expr) -> Result<Option<Absorbed>, Error> {
     let ctx = solver.ctx;
     let expanded = build::rewritten(ctx, "expand", e)?;
     let mut parts = Vec::new();
@@ -193,15 +217,22 @@ fn absorb_logarithms(solver: &Solver<'_, '_>, e: Expr) -> Result<Option<(Expr, E
         parts.push((argument, coefficient));
     }
     let scale = verin_kernel::Rational::from_integer(multiple.clone());
-    let mut product = Vec::with_capacity(parts.len());
+    let (mut above, mut below) = (Vec::new(), Vec::new());
     for (argument, coefficient) in parts {
         let power = coefficient.multiply(&scale, ctx.run())?;
-        product.push(ctx.power(argument, build::rational(ctx, &power)?)?);
+        let size = build::rational(ctx, &power.abs())?;
+        let factor = ctx.power(argument, size)?;
+        if power.signum() < 0 {
+            below.push(factor);
+        } else {
+            above.push(factor);
+        }
     }
-    Ok(Some((
-        build::multiply(ctx, &product)?,
-        ctx.integer(multiple)?,
-    )))
+    Ok(Some(Absorbed {
+        above: build::multiply(ctx, &above)?,
+        below: build::multiply(ctx, &below)?,
+        multiple: ctx.integer(multiple)?,
+    }))
 }
 
 /// `f = g(x) h(y)`, or `None`.

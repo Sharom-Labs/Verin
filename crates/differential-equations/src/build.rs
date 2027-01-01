@@ -1,7 +1,7 @@
 //! Building and reading expressions through `ctx`.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, Expr, IdSet, Integer, NodeView, Rational, StandardDomain,
+    BuiltinFunction as F, Ctx, Error, Expr, FactBits, IdSet, Integer, NodeView, Rational, StandardDomain,
     Value,
 };
 use verin_rewriting::Decision;
@@ -199,9 +199,22 @@ pub fn add_condition(
         }
         return Ok(());
     }
+    // A condition with guards holds where they and its claim hold.
+    if let NodeView::Guarded {
+        value,
+        conditions: guards,
+    } = ctx.view(condition)?
+    {
+        for part in guards.iter().chain([&value]) {
+            add_condition(ctx, conditions, *part)?;
+        }
+        return Ok(());
+    }
     // `v = v` is how a rule says that `v` must be defined: it stays.
-    let states_definedness =
-        matches!(arguments_of(ctx, condition, F::Equal)?, Some([a, b]) if a == b);
+    let states_definedness = match arguments_of(ctx, condition, F::Equal)? {
+        Some(&[a, b]) => a == b && ctx.facts(a)?.bits.contains(FactBits::HAS_PARTIAL),
+        _ => false,
+    };
     if (states_definedness || !decide(ctx, condition)?.proved()) && !conditions.contains(&condition)
     {
         conditions.push(condition);
@@ -279,6 +292,29 @@ pub fn substitute(
     }
 }
 
+/// `e` with every occurrence of `part` replaced; `None` where that is
+/// undefined everywhere.
+pub fn replace_part(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    part: Expr,
+    value: Expr,
+) -> Result<Option<Expr>, Error> {
+    match verin_rewriting::substitute_exact(ctx, e, &[(part, value)]) {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if crate::is_undefined(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// The parts of a conjunction, or `condition` alone.
+pub fn conjuncts(ctx: &Ctx<'_>, condition: Expr) -> Result<Vec<Expr>, Error> {
+    Ok(match arguments_of(ctx, condition, F::And)? {
+        Some(parts) => parts.to_vec(),
+        None => vec![condition],
+    })
+}
+
 /// Whether `part` is `e`, or one of the terms and factors `e` is built of.
 pub fn mentions_part(ctx: &Ctx<'_>, e: Expr, part: Expr) -> Result<bool, Error> {
     if e == part {
@@ -331,43 +367,224 @@ pub fn divisors(ctx: &Ctx<'_>, e: Expr, found: &mut Vec<Expr>) -> Result<(), Err
     Ok(())
 }
 
-/// Whether a formula made from antiderivatives keeps every real solution
-/// with real constants, as far as its form shows it: `log(x)` in place of
-/// `log|x|` gives none for `x < 0`.
-pub fn keeps_real_solutions(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+/// The factors that are all nonzero, and defined, exactly where `e` is
+/// nonzero and defined.
+pub fn split_product(ctx: &Ctx<'_>, e: Expr, parts: &mut Vec<Expr>) -> Result<(), Error> {
+    ctx.check()?;
+    if let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(e)?
+    {
+        if function == F::Multiply.id() {
+            for &factor in arguments {
+                split_product(ctx, factor, parts)?;
+            }
+            return Ok(());
+        }
+        // bʳ for a rational r ≠ 0 is zero, or has no value, only at b = 0.
+        if function == F::Magnitude.id()
+            || is_call(ctx, e, "sign")?
+            || function == F::Power.id() && rational_value(ctx, arguments[1])?.is_some()
+        {
+            return split_product(ctx, arguments[0], parts);
+        }
+    }
+    if !parts.contains(&e) {
+        parts.push(e);
+    }
+    Ok(())
+}
+
+/// Adds the factors of `e` that are not known to be nonzero to `found`.
+pub fn add_nonzero(ctx: &Ctx<'_>, found: &mut Vec<Expr>, e: Expr) -> Result<(), Error> {
+    let e = unguard(ctx, e, &mut Vec::new())?;
+    let mut parts = Vec::new();
+    split_product(ctx, e, &mut parts)?;
+    for part in parts {
+        if !decide(ctx, nonzero(ctx, part)?)?.proved() && !found.contains(&part) {
+            found.push(part);
+        }
+    }
+    Ok(())
+}
+
+/// The piecewise values in `e`, outside of one another.
+pub fn piecewise_parts(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    let mut seen = IdSet::default();
+    let (mut stack, mut found) = (vec![e], Vec::new());
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(e)? {
+            NodeView::Call { function, .. } if function == F::Piecewise.id() => found.push(e),
+            // The variable of an integral is bound in it.
+            NodeView::Call { arguments, .. } if !is_call(ctx, e, "integral")? => {
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, .. } => stack.push(value),
+            _ => {}
+        }
+    }
+    Ok(found)
+}
+
+/// A condition that holds exactly where `condition` has a truth value and
+/// does not hold.
+pub fn negation(ctx: &Ctx<'_>, condition: Expr) -> Result<Expr, Error> {
+    for (relation, opposite, needs_order) in [
+        (F::Equal, F::NotEqual, false),
+        (F::NotEqual, F::Equal, false),
+        (F::Greater, F::LessOrEqual, true),
+        (F::GreaterOrEqual, F::Less, true),
+        (F::Less, F::GreaterOrEqual, true),
+        (F::LessOrEqual, F::Greater, true),
+    ] {
+        if let Some(&[a, b]) = arguments_of(ctx, condition, relation)?
+            && (!needs_order || is_real(ctx, a)? && is_real(ctx, b)?)
+        {
+            return ctx.construct_builtin(opposite, &[a, b]);
+        }
+    }
+    for (connective, opposite) in [(F::And, F::Or), (F::Or, F::And)] {
+        if let Some(parts) = arguments_of(ctx, condition, connective)? {
+            let parts = parts
+                .iter()
+                .map(|part| negation(ctx, *part))
+                .collect::<Result<Vec<_>, _>>()?;
+            return ctx.construct_builtin(opposite, &parts);
+        }
+    }
+    ctx.construct_builtin(F::Not, &[condition])
+}
+
+/// `e` without a positive rational factor.
+fn without_scale(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let mut kept = Vec::new();
+    for factor in factors(ctx, e)? {
+        match rational_value(ctx, factor)? {
+            Some(value) if value.signum() > 0 => {}
+            Some(value) if value.signum() < 0 => kept.push(integer(ctx, -1)?),
+            _ => kept.push(factor),
+        }
+    }
+    multiply(ctx, &kept)
+}
+
+/// Whether a condition among `assumed` says `e > 0`, or `e ≥ 0` unless
+/// `strict`.
+fn is_assumed_positive(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    assumed: &[Expr],
+    strict: bool,
+) -> Result<bool, Error> {
+    let wanted = without_scale(ctx, e)?;
+    for &condition in assumed {
+        for (relation, is_above, is_strict) in [
+            (F::Greater, true, true),
+            (F::Less, false, true),
+            (F::GreaterOrEqual, true, false),
+            (F::LessOrEqual, false, false),
+        ] {
+            if strict && !is_strict {
+                continue;
+            }
+            if let Some(&[a, b]) = arguments_of(ctx, condition, relation)? {
+                let gap = if is_above {
+                    subtract(ctx, a, b)?
+                } else {
+                    subtract(ctx, b, a)?
+                };
+                if without_scale(ctx, gap)? == wanted {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Whether `e` is real wherever it has a value and the `assumed` conditions
+/// hold, as far as its form shows it. Of an unevaluated integral a real
+/// antiderivative is meant.
+///
+/// For a formula made from antiderivatives this says that real constants
+/// give every real solution: `log(x)` in place of `log|x|` gives none for
+/// `x < 0`, and `√x` is as bad.
+pub fn is_real_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<bool, Error> {
     ctx.check()?;
     if is_real(ctx, e)? {
         return Ok(true);
     }
     let parts = match ctx.view(e)? {
-        NodeView::Guarded { value, .. } => return keeps_real_solutions(ctx, value),
+        NodeView::Guarded { value, .. } => return is_real_where(ctx, value, assumed),
         NodeView::Call {
             function,
             arguments,
-        } if [F::Add, F::Multiply, F::Exp, F::Sin, F::Cos]
-            .iter()
-            .any(|builtin| function == builtin.id()) =>
-        {
-            arguments
+        } => {
+            let is = |builtin: F| function == builtin.id();
+            if is(F::Power) {
+                match rational_value(ctx, arguments[1])? {
+                    Some(n) if n.is_integer() => &arguments[..1],
+                    _ if is_assumed_positive(ctx, arguments[0], assumed, false)?
+                        || is_nonnegative(ctx, arguments[0])? =>
+                    {
+                        arguments
+                    }
+                    _ => return Ok(false),
+                }
+            } else if is(F::Log) {
+                if !is_assumed_positive(ctx, arguments[0], assumed, true)?
+                    && !is_nonnegative(ctx, arguments[0])?
+                {
+                    return Ok(false);
+                }
+                arguments
+            } else if [F::Add, F::Multiply, F::Exp, F::Sin, F::Cos, F::Tan]
+                .iter()
+                .any(|builtin| is(*builtin))
+                || ["sinh", "cosh", "tanh", "arctan", "conjugate"]
+                    .iter()
+                    .any(|name| is_call(ctx, e, name).unwrap_or(false))
+            {
+                arguments
+            } else if is_call(ctx, e, "integral")? {
+                &arguments[..1]
+            } else if is(F::Piecewise) {
+                let mut assumed = assumed.to_vec();
+                for &[value, condition] in arguments.as_chunks::<2>().0 {
+                    let mut own = assumed.clone();
+                    add_condition(ctx, &mut own, condition)?;
+                    if !is_real_where(ctx, value, &own)? {
+                        return Ok(false);
+                    }
+                    let other = negation(ctx, condition)?;
+                    add_condition(ctx, &mut assumed, other)?;
+                }
+                return Ok(true);
+            } else {
+                return Ok(false);
+            }
         }
-        // `√x` is as bad as `log(x)`: real constants give nothing real for
-        // `x < 0`.
-        NodeView::Call {
-            function,
-            arguments,
-        } if function == F::Power.id()
-            && rational_value(ctx, arguments[1])?.is_some_and(|value| value.is_integer()) =>
-        {
-            &arguments[..1]
-        }
-        // An unevaluated integral is real where its integrand is.
-        NodeView::Call { arguments, .. } if is_call(ctx, e, "integral")? => &arguments[..1],
         _ => return Ok(false),
     };
     for &part in parts {
-        if !keeps_real_solutions(ctx, part)? {
+        if !is_real_where(ctx, part, assumed)? {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+/// Whether the facts say `e ≥ 0` wherever `e` has a value.
+fn is_nonnegative(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    if !is_real(ctx, e)? {
+        return Ok(false);
+    }
+    let bound = nonnegative(ctx, e)?;
+    let holds = decide(ctx, bound)?.where_defined("only values of the expression are asked about");
+    Ok(holds == verin_kernel::Truth::True)
 }

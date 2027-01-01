@@ -16,6 +16,7 @@
 //! family solves the equation, not that there are no other solutions.
 
 pub mod atoms;
+mod conditions;
 pub mod identity;
 mod reality;
 mod waves;
@@ -23,6 +24,7 @@ mod waves;
 use verin_kernel::{Ctx, Error, Expr, Truth};
 
 use crate::build;
+use crate::pieces;
 use crate::problem::{Equation, Family, Relation, Solver};
 
 pub use identity::{Statement, Vanishing, vanishing, vanishing_where};
@@ -74,16 +76,28 @@ fn verify_relation(
 ) -> Result<Verdict, Error> {
     let ctx = solver.ctx;
     let mut conditions = Vec::new();
+    let mut own = equation.clone();
     for condition in &family.conditions {
         build::add_condition(ctx, &mut conditions, *condition)?;
+        // `a = 1` can be put into the equation, and then holds no more
+        // than that.
+        if let Some(value) = pieces::assignment(solver, *condition)?
+            && !pieces::moves(solver, equation, family, *condition)?
+        {
+            let Some(left) = build::substitute(ctx, own.left, &[value])? else {
+                return Ok(Verdict::Fails);
+            };
+            own.left = build::unguard(ctx, left, &mut own.conditions)?;
+        }
     }
+    let equation = &own;
     let order = equation.order();
     // The point of the jet space on the solution.
     let (x, mut values) = match family.relation {
         Relation::Explicit(value) => {
             let value = build::unguard(ctx, value, &mut conditions)?;
             if equation.is_real(ctx)? {
-                let real = reality::condition(ctx, value, equation.x, &family.constants)?;
+                let real = reality::condition(ctx, value, equation.x, &family.constants, &conditions)?;
                 build::add_condition(ctx, &mut conditions, real)?;
             }
             (equation.x, vec![value])
@@ -94,7 +108,7 @@ fn verify_relation(
             let y = build::unguard(ctx, y, &mut conditions)?;
             if equation.is_real(ctx)? {
                 for value in [x, y] {
-                    let real = reality::condition(ctx, value, parameter, &family.constants)?;
+                    let real = reality::condition(ctx, value, parameter, &family.constants, &conditions)?;
                     build::add_condition(ctx, &mut conditions, real)?;
                 }
             }
@@ -165,6 +179,13 @@ fn verify_relation(
             return Ok(Verdict::Fails);
         }
     }
+    let formulas = match family.relation {
+        Relation::Explicit(e) => vec![e],
+        // The slope must exist too: it is the derivative of the solution.
+        Relation::Implicit(e) => vec![e],
+        Relation::Parametric { x, y, .. } => vec![x, y],
+    };
+    let conditions = conditions::shortened(ctx, &conditions, &formulas)?;
     values.remove(0);
     Ok(Verdict::Holds(Box::new(Certificate {
         conditions,

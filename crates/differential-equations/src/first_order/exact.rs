@@ -3,13 +3,14 @@
 
 use verin_kernel::{BuiltinFunction as F, Error, Expr, Truth};
 
-use super::{Branch, complete_if_real, not_applicable, not_found};
+use super::{Branch, found, not_applicable, not_found};
 use crate::build;
-use crate::problem::{Family, Found, Kind, Method, Relation, Solver};
+use crate::pieces;
+use crate::problem::{Candidates, Family, Found, Kind, Method, Relation, Solver};
 
 /// The numerator and denominator of a product, by the signs of its
 /// exponents.
-fn over(solver: &Solver<'_, '_>, e: Expr) -> Result<(Expr, Expr), Error> {
+pub(super) fn over(solver: &Solver<'_, '_>, e: Expr) -> Result<(Expr, Expr), Error> {
     let ctx = solver.ctx;
     let (mut above, mut below) = (Vec::new(), Vec::new());
     for factor in build::factors(ctx, build::rewritten(ctx, "together", e)?)? {
@@ -66,25 +67,40 @@ pub(super) fn level_sets(
 ) -> Result<Found, Error> {
     let ctx = solver.ctx;
     let constant = solver.symbol(branch.real)?;
-    let relation = build::subtract(ctx, potential, constant)?;
-    let roots = solver.services.solve(ctx, relation, branch.y())?;
-    let mut families: Vec<Family> = roots
-        .values
-        .iter()
-        .map(|root| {
-            Family::explicit(root.value, &[constant], Kind::General, method)
-                .with_conditions(&[root.condition])
-        })
-        .collect();
-    if !roots.complete || families.is_empty() {
-        families.push(Family::new(
-            Relation::Implicit(relation),
-            &[constant],
-            Kind::General,
+    let (mut families, mut all) = (Vec::new(), true);
+    for (potential, case) in pieces::cases(solver, branch.equation, potential)? {
+        let relation = build::subtract(ctx, potential, constant)?;
+        let roots = solver.services.solve(ctx, relation, branch.y())?;
+        let (explicit, no_loss) = super::families_of_roots(
+            solver,
+            branch.equation,
+            &roots.values,
+            constant,
             method,
-        ));
+            &|value| Ok(Some(value)),
+        )?;
+        all = all
+            && no_loss
+            && (!branch.real || build::is_real_where(ctx, potential, &case)?);
+        let has_implicit = !roots.complete || explicit.is_empty();
+        families.extend(explicit.into_iter().map(|family| family.in_case(&case)));
+        if has_implicit {
+            families.push(
+                Family::new(
+                    Relation::Implicit(relation),
+                    &[constant],
+                    Kind::General,
+                    method,
+                )
+                .in_case(&case),
+            );
+        }
     }
-    complete_if_real(solver, branch.real, potential, families, nonzero)
+    found(if all {
+        Candidates::complete(families, nonzero)
+    } else {
+        Candidates::of(families)
+    })
 }
 
 /// `μ` for the pair, and whether it is not simply one.

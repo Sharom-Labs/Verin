@@ -16,7 +16,7 @@ use crate::build;
 use crate::field::{Field, FunctionField, ParameterField};
 use crate::polynomial::Polynomial;
 use crate::problem::{
-    Answer, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome, Solver,
+    Answer, Attempt, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome, Solver,
 };
 use crate::reading::{self, Constant, Reader};
 
@@ -65,6 +65,15 @@ pub fn coefficients(
     let Some(rest) = build::substitute(ctx, equation.left, &at_zero)? else {
         return Ok(None);
     };
+    // sign(y) has the derivative 0 wherever it has one.
+    let mut whole = vec![rest];
+    for (c, jet) in coefficients.iter().zip(&equation.jets) {
+        whole.push(build::multiply(ctx, &[*c, *jet])?);
+    }
+    let whole = build::add(ctx, &whole)?;
+    if !solver.is_zero(build::subtract(ctx, equation.left, whole)?)? {
+        return Ok(None);
+    }
     Ok(Some((coefficients, build::negate(ctx, rest)?)))
 }
 
@@ -107,31 +116,24 @@ pub fn solve(
     };
     // The cases cover the line together, so that the answer is complete
     // only when each of them was solved and proved.
-    let mut all = true;
-    let mut exceptions: Vec<Expr> = Vec::new();
+    let mut together = Candidates::complete(Vec::new(), Vec::new());
+    let mut method = Method::RationalCoefficients;
     for basis in found {
-        let method = basis.method;
-        let found = with_right_side(solver, equation, coefficients, right, basis, real)?;
-        answer.completeness = Completeness::NotProved;
-        solver.accept(equation, method, found, &mut answer)?;
-        match &answer.completeness {
-            Completeness::Complete { nonzero } => {
-                for e in nonzero {
-                    if !exceptions.contains(e) {
-                        exceptions.push(*e);
-                    }
-                }
+        method = basis.method;
+        match with_right_side(solver, equation, coefficients, right, basis, real)? {
+            Ok(mut own) => {
+                together.families.append(&mut own.families);
+                together.completeness = together.completeness.and(own.completeness);
             }
-            Completeness::NotProved => all = false,
+            Err(outcome) => {
+                together.completeness = Completeness::NotProved;
+                answer.attempts.push(Attempt { method, outcome });
+            }
         }
     }
-    answer.completeness = if all {
-        Completeness::Complete {
-            nonzero: exceptions,
-        }
-    } else {
-        Completeness::NotProved
-    };
+    if !together.families.is_empty() {
+        solver.accept(equation, method, Ok(together), &mut answer)?;
+    }
     Ok(answer)
 }
 
@@ -189,7 +191,7 @@ fn with_right_side(
     let family =
         Family::explicit(value, &constants, kind, basis.method).with_conditions(&basis.conditions);
     Ok(Ok(
-        if whole && (!real || build::keeps_real_solutions(ctx, value)?) {
+        if whole && (!real || build::is_real_where(ctx, value, &basis.conditions)?) {
             Candidates::complete(vec![family], basis.nonzero)
         } else {
             Candidates::of(vec![family])

@@ -51,6 +51,7 @@ pub mod system;
 pub mod third_order;
 pub mod variable_system;
 
+mod pieces;
 mod solve;
 
 pub use problem::{Answer, Equation, Family};

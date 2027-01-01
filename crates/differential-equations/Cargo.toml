@@ -11,6 +11,7 @@ description = "Internal part of Verin: algorithms for ordinary differential equa
 test = false
 
 [dependencies]
+verin-core-functions.workspace = true
 verin-kernel.workspace = true
 verin-number-theory.workspace = true
 verin-polynomials.workspace = true
@@ -23,7 +24,6 @@ verin-api = { path = "../api" }
 verin-calculus = { path = "../calculus" }
 verin-checking = { path = "../checking" }
 verin-conditions = { path = "../conditions" }
-verin-core-functions = { path = "../core-functions" }
 verin-elementary-functions = { path = "../elementary-functions" }
 verin-execution = { path = "../execution" }
 verin-incomplete = { path = "../incomplete" }

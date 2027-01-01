@@ -3,10 +3,10 @@
 
 use verin_kernel::Error;
 
-use super::{Branch, complete_if_real, not_applicable, not_found};
+use super::{Branch, found, not_applicable, not_found};
 use crate::build;
 use crate::linear;
-use crate::problem::{Family, Found, Kind, Method, Solver};
+use crate::problem::{Candidates, Family, Found, Kind, Method, Solver};
 
 pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Found, Error> {
     let ctx = solver.ctx;
@@ -40,14 +40,16 @@ pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fo
         let slope = build::negate(ctx, build::derivative(ctx, u, x)?)?;
         build::divide(ctx, slope, below)
     };
-    let mut functions = Vec::new();
+    let mut all = true;
     for basis in &bases {
         let [u, v] = basis.functions.as_slice() else {
             return not_found("the linear equation of order two was not solved");
         };
         // The solutions u : v of the plane of solutions, a projective line:
         // one affine constant, and the point it misses.
-        functions.extend([*u, *v]);
+        for function in [u, v] {
+            all = all && (!real || build::is_real_where(ctx, *function, &basis.conditions)?);
+        }
         let c = solver.symbol(real)?;
         let general = value(build::add(ctx, &[build::multiply(ctx, &[c, *u])?, *v])?)?;
         families.push(
@@ -64,6 +66,9 @@ pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fo
             }
         }
     }
-    let functions = build::add(ctx, &functions)?;
-    complete_if_real(solver, real, functions, families, nonzero)
+    found(if all {
+        Candidates::complete(families, nonzero)
+    } else {
+        Candidates::of(families)
+    })
 }

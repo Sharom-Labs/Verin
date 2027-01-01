@@ -4,6 +4,7 @@ use verin_kernel::{BuiltinFunction as F, Error, Expr, Rational};
 
 use super::{Branch, complete_if_real, not_applicable};
 use crate::build;
+use crate::check::{self, Verdict};
 use crate::field::{FunctionField, ParameterField};
 use crate::problem::{Equation, Family, Found, Kind, Method, Relation, Solver};
 use crate::reading::{self, Reader};
@@ -58,11 +59,16 @@ pub(super) fn linear(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fou
     let Some(b) = build::substitute(ctx, branch.slope, &[(y, zero)])? else {
         return not_applicable();
     };
+    // sign(y) has the derivative 0 wherever it has one.
+    let line = build::add(ctx, &[build::multiply(ctx, &[a, y])?, b])?;
+    if !solver.is_zero(build::subtract(ctx, branch.slope, line)?)? {
+        return not_applicable();
+    }
     let constant = solver.symbol(branch.real)?;
     let value = linear_solution(solver, x, a, b, constant)?;
     let family = Family::explicit(value, &[constant], Kind::General, Method::LinearFirstOrder);
     // (y/μ)' = b/μ is equivalent to the equation, so nothing is lost.
-    complete_if_real(solver, branch.real, value, vec![family], Vec::new())
+    complete_if_real(solver, branch.real, value, &[], vec![family], Vec::new())
 }
 
 /// `coefficient · yⁿ`.
@@ -80,10 +86,17 @@ fn powers_of(
 ) -> Result<Option<Vec<Term>>, Error> {
     let ctx = solver.ctx;
     let y = equation.y();
+    let (above, below) = super::exact::over(solver, e)?;
+    let mut shared = Vec::new();
+    for factor in build::factors(ctx, build::rewritten(ctx, "factor", below)?)? {
+        shared.push(build::power(ctx, factor, -1)?);
+    }
     let mut terms: Vec<Term> = Vec::new();
-    for term in build::terms(ctx, build::rewritten(ctx, "expand", e)?)? {
+    for term in build::terms(ctx, build::rewritten(ctx, "expand", above)?)? {
         let (mut coefficient, mut exponents) = (Vec::new(), Vec::new());
-        for factor in build::factors(ctx, term)? {
+        let mut factors = build::factors(ctx, term)?;
+        factors.extend_from_slice(&shared);
+        for factor in factors {
             if factor == y {
                 exponents.push(build::integer(ctx, 1)?);
             } else if !build::mentions(ctx, factor, y)? {
@@ -148,12 +161,7 @@ pub(super) fn bernoulli(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<
     )?;
     // y^(1 - n) = u(x) holds on every branch of the power.
     let relation = build::subtract(ctx, ctx.power(y, power)?, u)?;
-    let mut families = vec![Family::new(
-        Relation::Implicit(relation),
-        &[constant],
-        Kind::General,
-        Method::Bernoulli,
-    )];
+    let mut families = Vec::new();
     let inverse = ctx.power(power, build::integer(ctx, -1)?)?;
     let mut explicit = vec![ctx.power(u, inverse)?];
     let value = build::rational_value(ctx, power)?;
@@ -176,6 +184,23 @@ pub(super) fn bernoulli(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<
             Method::Bernoulli,
         ));
     }
+    // For other powers, or where the check fails, the relation itself.
+    let mut is_explicit = value.as_ref().is_some_and(|m| m.is_integer());
+    for family in &families {
+        is_explicit = is_explicit
+            && matches!(
+                check::verify(solver, branch.equation, family)?,
+                Verdict::Holds(_)
+            );
+    }
+    if !is_explicit {
+        families.push(Family::new(
+            Relation::Implicit(relation),
+            &[constant],
+            Kind::General,
+            Method::Bernoulli,
+        ));
+    }
     // Dividing by yⁿ loses y = 0, a solution where yⁿ is zero there. Others
     // can reach it where yⁿ has no bounded derivative, for 0 < n < 1.
     let exponent = build::rational_value(ctx, n)?;
@@ -193,5 +218,5 @@ pub(super) fn bernoulli(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<
             Method::Bernoulli,
         ));
     }
-    complete_if_real(solver, branch.real, u, families, nonzero)
+    complete_if_real(solver, branch.real, u, &[], families, nonzero)
 }

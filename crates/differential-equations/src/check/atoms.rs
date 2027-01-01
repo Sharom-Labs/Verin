@@ -8,6 +8,7 @@
 //! - `b^(p/q)` is the power `p` of the principal root `b^(1/q)`, which holds
 //!   for every `b ≠ 0`; the root satisfies `t^q = b`.
 //! - `|u|` of a real `u` is `(u²)^(1/2)`, and `sign(u) = |u|/u` for `u ≠ 0`.
+//! - The real part and the conjugate of a real `u` are `u`.
 //! - Anything else is opaque.
 //!
 //! So a rational function of the atoms that is zero modulo the relations of
@@ -40,6 +41,8 @@ pub struct Atoms {
     /// Nonvanishing that reading relied on beyond the expression's own
     /// definedness.
     pub conditions: Vec<Expr>,
+    /// What holds at every point of interest.
+    assumed: Vec<Expr>,
 }
 
 /// `coefficient · rest`.
@@ -104,7 +107,7 @@ enum Shape {
     Opaque,
 }
 
-fn shape(ctx: &Ctx<'_>, e: Expr) -> Result<Shape, Error> {
+fn shape(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<Shape, Error> {
     Ok(match ctx.view(e)? {
         NodeView::Integer(value) => Shape::Number(Rational::from_integer(value.clone())),
         NodeView::Rational(value) => Shape::Number(value.clone()),
@@ -138,13 +141,17 @@ fn shape(ctx: &Ctx<'_>, e: Expr) -> Result<Shape, Error> {
             } else if function == F::Sqrt.id() {
                 Shape::Power(argument, build::ratio(ctx, 1, 2)?)
             } else if function == F::Magnitude.id() {
-                if build::is_real(ctx, argument)? {
+                if build::is_real_where(ctx, argument, assumed)? {
                     Shape::Magnitude(argument)
                 } else {
                     Shape::Opaque
                 }
-            } else if build::is_call(ctx, e, "sign")? && build::is_real(ctx, argument)? {
+            } else if build::is_call(ctx, e, "sign")? && build::is_real_where(ctx, argument, assumed)? {
                 Shape::Sign(argument)
+            } else if (build::is_call(ctx, e, "real_part")? || build::is_call(ctx, e, "conjugate")?)
+                && build::is_real_where(ctx, argument, assumed)?
+            {
+                Shape::Guarded(argument, Vec::new())
             } else if build::is_call(ctx, e, "sinh")? {
                 Shape::HyperbolicSine(argument)
             } else if build::is_call(ctx, e, "cosh")? {
@@ -167,14 +174,22 @@ impl Atoms {
                 index: 2,
             }],
             conditions: Vec::new(),
+            assumed: Vec::new(),
         })
+    }
+
+    /// For points that satisfy the `assumed` conditions.
+    pub fn assuming(ctx: &Ctx<'_>, assumed: &[Expr]) -> Result<Self, Error> {
+        let mut atoms = Self::new(ctx)?;
+        atoms.assumed = assumed.to_vec();
+        Ok(atoms)
     }
 
     /// Adds the atoms of `e`. The atoms in the base of a root come before
     /// it.
     pub fn collect(&mut self, ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
         ctx.check()?;
-        match shape(ctx, e)? {
+        match shape(ctx, e, &self.assumed)? {
             Shape::Number(_) => {}
             Shape::Sum(parts) | Shape::Product(parts) => {
                 for part in parts {
@@ -369,7 +384,7 @@ impl AtomReader<'_, '_, '_> {
         let k = self.k;
         let ctx = k.ctx;
         k.check()?;
-        Ok(match shape(ctx, e)? {
+        Ok(match shape(ctx, e, &self.atoms.assumed)? {
             Shape::Number(value) => k.rational(&value),
             Shape::Sum(parts) => {
                 let mut sum = k.zero();

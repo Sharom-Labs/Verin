@@ -4,6 +4,7 @@ use verin_kernel::Error;
 
 use super::{Slope, explicit_values, integrate_slopes, lower};
 use crate::build;
+use crate::services::zeros;
 use crate::problem::{
     Candidates, Equation, Family, Found, Kind, Method, Outcome, Relation, Solver,
 };
@@ -89,7 +90,7 @@ pub(super) fn variable(solver: &Solver<'_, '_>, equation: &Equation) -> Result<F
                 Method::MissingVariable,
             ));
         } else if build::mentions(ctx, rest, y)? {
-            for root in solver.services.solve(ctx, rest, y)?.values {
+            for root in zeros(ctx, solver.services, rest, y)?.values {
                 families.push(
                     Family::explicit(root.value, &[], Kind::Particular, Method::MissingVariable)
                         .with_conditions(&[root.condition]),
