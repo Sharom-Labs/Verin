@@ -1,0 +1,58 @@
+# Changes
+
+What changed for users of Verin, newest first. Wrong answers and claims that
+counted as proved although they are false come first: check there whether a
+result that you already have is affected.
+
+## Unreleased
+
+### False claims that were accepted
+
+- A piecewise value whose later test is undefined took the next branch in the
+  exact check, and the negation of an undefined condition counted as true.
+- `discriminant(x + log(y), x)` was 1 without the condition `y ≠ 0`, and was
+  accepted as proved.
+- The algebra checker read infinities and matrices as commuting numbers, so
+  `(x + 1)*c - c = c*x` was proved also for a `c` that may be infinite.
+- A solution, limit, expansion, or antiderivative outside the domain declared for its
+  variable could be certified: `{0, 2}` for `x^2 = 2*x` with `x` in `Interval(0, 1)`.
+- A list of roots that lacked a root, or had a wrong multiplicity or index, counted as
+  numerically checked.
+- `(x^2 - 1)/(x - 1) = x + 1` without its condition passed the numerical check. Claims of
+  equal values are now also tried at their poles, where these are easy to find.
+- Two different claims could share the text under which Lean's verdict is stored.
+
+### Wrong answers corrected
+
+- Assuming `x > 0` simplified an integrand or the body of a limit as if the bound `x`
+  were positive, and a custom rule for `x` also rewrote bound symbols.
+- A condition on a bound symbol, such as `x ≠ 0` in a limit in `x`, moved outside the call
+  that binds it.
+- The remainder of a series could lack a logarithm: `log(x)` through `x^-1` had `O(1)`.
+- An equivalent was put into a power that varies: `(Gamma(x)/Stirling(x))^x` tends to
+  `exp(1/12)`, not to 1.
+- The order of matrix factors was lost when collecting terms and when contracting
+  conjugate waves: `A*B + A*C` became `(B + C)*A`.
+- Some elementary integrals with an exponent such as `(log(x)^2 + 1)/log(x)` were reported
+  as not elementary.
+- `degree(sin(x), x)` was 0. It now says that this is not a polynomial in `x`.
+- Conditions were lost where an echelon form, a positive matrix power, a resultant, or a
+  factorization cancels a part, and where a function ignores its argument.
+- A rule fired where its condition is undefined: `f(a) → g(a)` under `1/a = 1/a` rewrote
+  `f(x)` at 0, too.
+- Two deferred calls whose content hashes agree could share one result. A hash now
+  only says where to look, and contents decide.
+
+### Errors, endless loops, and memory
+
+- Modular gcds of high degree could run forever, and the heuristic gcd and resultants of
+  polynomials with huge exponents exhausted the memory.
+- Groebner bases in nine or more variables failed.
+- Integers beyond 4,300 digits return to Python, and printed Python code can hold them.
+- A condition that is undefined at a match, or a name that is not ASCII, raised an
+  unrelated error or panicked.
+
+### Printing
+
+- Operands of matrices and rings keep their parentheses: `(x + 1)·A` printed as `x + 1·A`.
+- The numbers in a LaTeX denominator are separated: `5·2^20000` read as a power of 52.
