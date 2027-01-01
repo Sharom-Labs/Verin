@@ -340,6 +340,48 @@ fn incomplete(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
     c.claim = ctx.construct_builtin(BuiltinFunction::Tuple, &c.payload)?;
     Ok(c)
 }
+/// `x^2 - 2x = 0` for `x` in `[0, 1]`, answered `{0, 2}`. Both solve the
+/// equation and there are no others, but 2 is not in the domain, which the
+/// Lean statement (a nonnegative real unknown) doesn't say.
+#[test]
+fn a_solution_outside_an_interval_is_not_raised_by_lean() {
+    with_ctx(|ctx| {
+        let no = ctx.construct_builtin(BuiltinFunction::False, &[])?;
+        let interval = ctx.construct(
+            ctx.registry().function("Interval").unwrap(),
+            &[int(ctx, 0), int(ctx, 1), no, no],
+        )?;
+        let x = ctx.symbol(
+            "inside",
+            SymbolOptions {
+                domain: Some(interval),
+                ..SymbolOptions::default()
+            },
+        )?;
+        let f = ctx.add(ctx.power(x, int(ctx, 2))?, ctx.multiply(int(ctx, -2), x)?)?;
+        let variables = ctx.claim_call(BuiltinFunction::Tuple, &[x])?;
+        let header = ctx.claim_call(BuiltinFunction::Tuple, &[f])?;
+        let members = ctx.construct(
+            ctx.registry().function("FiniteSet").unwrap(),
+            &[int(ctx, 0), int(ctx, 2)],
+        )?;
+        let result = ctx.construct(
+            ctx.registry().function("solution").unwrap(),
+            &[header, variables, members],
+        )?;
+        let payload = vec![f, variables, result];
+        let certificate = Certificate {
+            kind: ctx.registry().certificate_kind("solution_set").unwrap(),
+            claim: ctx.claim_call(BuiltinFunction::Tuple, &payload)?,
+            payload,
+            cites: Vec::new(),
+        };
+        let raised = super::raised_by_acceptance(ctx, &[certificate])?;
+        assert_eq!(raised.levels, [EvidenceLevel::Unsupported]);
+        assert!(raised.reasons[0].as_ref().unwrap().contains("domain"));
+        Ok(())
+    });
+}
 #[test]
 fn a_solution_set_proved_complete_in_lean_is_raised() {
     with_ctx(|ctx| {

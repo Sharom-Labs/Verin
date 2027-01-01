@@ -280,7 +280,8 @@ impl<'c, 'w> Terms<'c, 'w> {
         Ok(Condition::Compare(rel, self.tree(left)?, self.tree(right)?))
     }
 
-    fn domain(&self, expr: Expr) -> Result<Domain, Error> {
+    /// The standard set `expr` names; any other set has no Lean form.
+    pub(super) fn domain(&self, expr: Expr) -> Result<Domain, Error> {
         let NodeView::Call { function, .. } = self.ctx.view(expr)? else {
             return Err(unsupported(
                 "membership in a set that is not a standard set",
