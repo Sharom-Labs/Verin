@@ -64,7 +64,7 @@ layouts: `crates/format/src/expressions.rs`.
 |---|---|---|---|
 | `CERT` | 1 | one certificate: kind and payload version, claim, payload, cited theorems | `crates/format/src/certificate.rs` |
 | `STEP` | 1 | recorded steps: operation calls and constructions, with values, conditions, assumed facts, and cited theorems | `crates/format/src/steps.rs` |
-| `CACH` | 5 | one disk cache entry: checksum, key, build identity, then the operation's name, the settings that affect the result, its arguments, the result, and optionally the steps | `crates/storage/src/entry.rs` |
+| `CACH` | 5 | one disk cache entry: checksum, key, build identity, the call as bytes of its own (the operation's name, the settings that affect the result, and the arguments), then the result, and optionally the steps | `crates/storage/src/entry.rs` |
 | `WORK` | 3 | a save file: engine version, save date, published symbol registry, named items (values, lists, tuples, mappings), and optional `CACH` entries | `crates/storage/src/save/format.rs` |
 | `VALU` | 1 | one value, for the C API's `verin_value_serialize` (proposed) | `crates/c/src/exports/serialization.rs` |
 

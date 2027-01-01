@@ -15,7 +15,7 @@ use verin_kernel::{
 
 use crate::cache::{DiskCache, Opened, lock};
 use crate::entry::{
-    Outcome, StoredResult, WriteOutcome, read_body, result_settings, verify, write_entry,
+    Outcome, StoredResult, WriteOutcome, read_body, verify, write_call, write_entry,
 };
 use crate::hash::Hasher;
 use crate::identity::BuildIdentity;
@@ -89,17 +89,14 @@ fn decode(
     if entry.key != key || entry.identity != identity {
         return Ok(Found::Damaged);
     }
+    // Before the body is read: reading defines its symbols here.
+    match write_call(ctx, operation, arguments) {
+        Ok(call) if call == entry.call => {}
+        Err(error) if matches!(error.kind, ErrorKind::Interrupted { .. }) => return Err(error),
+        _ => return Ok(Found::Unusable),
+    }
     match read_body(ctx, entry.body) {
-        Ok(stored) => {
-            let same = stored.operation == ctx.registry().operation_name(operation)
-                && stored.settings == result_settings(ctx)
-                && stored.arguments == arguments;
-            Ok(if same {
-                Found::Answer(stored)
-            } else {
-                Found::Unusable
-            })
-        }
+        Ok(stored) => Ok(Found::Answer(stored)),
         // A cancellation while reading stops the call, as it would stop
         // the computation.
         Err(error) if matches!(error.kind, ErrorKind::Interrupted { .. }) => Err(error),

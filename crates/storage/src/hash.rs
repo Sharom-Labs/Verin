@@ -57,7 +57,8 @@ fn mix64(mut k: u64) -> u64 {
 }
 
 /// The checksum of `bytes`.
-pub(crate) fn checksum(bytes: &[u8]) -> u128 {
+#[doc(hidden)]
+pub fn checksum(bytes: &[u8]) -> u128 {
     let mut hasher = Hasher::new();
     hasher.bytes(bytes);
     hasher.finish()

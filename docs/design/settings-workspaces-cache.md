@@ -112,7 +112,9 @@ A call made by a callback belongs to the call that runs the callback: Ctrl-C sto
 - **Keys** are the kernel's `ctx.cache_key` (operation name, the arguments'
   content hashes, `Settings::result_key`) hashed with the engine build identity.
   A hit is also checked against the stored operation name, result settings, and
-  arguments, so a key collision is a miss, never a wrong answer (see
+  arguments, as bytes and before the entry's expressions are read (which
+  would define the symbols of another call here), so a key collision is a
+  miss, never a wrong answer (see
   [Hashes and collisions](#hashes-and-collisions)).
 - **Build identity:** 128 bits of SHA-256 over the entry format version, the engine version,
   the source stamp (`VERIN_SOURCE_STAMP`, compiled in: SHA-256 of every tracked
