@@ -4,18 +4,23 @@ Exact answers to polynomial inequalities over the real numbers: is there a solut
 always hold, for which parameters, how small and how large. The crate is
 `crates/real-inequalities`.
 
-**Status (2026-12-31): written, not compiled and not tested yet.** There is no public operation,
-and the `verin` crate does not link it. The main methods were tried in separate prototypes (see [Checks](#checks)).
-Every name on this page is **proposed**.
+**Status (2027-01-01): built and tested, not linked.** There is no public operation, and the
+`verin` crate does not depend on this one. How it was tested is under [Checks](#checks). Every name
+on this page is **proposed**.
 
 ## Rules
 
 - **Nothing runs unasked.** No construction, no condition, and no other operation calls this
   crate. `.always()` and `.sometimes()` keep their quick answers.
 - **Fixed limits.** Each search counts its steps (`Limits`) and stops at a fixed number, so the
-  answer doesn't depend on the machine. An answer is yes, no, or undecided with the limit reached.
+  answer doesn't depend on the machine. Arithmetic with polynomials is counted before it begins,
+  by an estimate from the sizes of its operands and result (`Limits::polynomial_work`, one unit is
+  about a nanosecond); that bounds the memory as well. An answer is yes, no, or undecided with the
+  limit reached.
 - **Checked answers.** A solution and a refutation are checked before they are returned; one that
-  fails gives "undecided" (`Limit::CertificateRejected`), never an answer.
+  fails gives "undecided" (`Limit::CertificateRejected`), never an answer. What the check is worth
+  differs, see [below](#which-claims-rest-on-what). Nothing here is checked by Lean yet, and
+  nothing is marked as proved.
 - **No floats.** Algebraic coordinates are exact.
 
 ## Interface of the engine
@@ -71,16 +76,21 @@ beyond". Linear problems use the simplex method and give multipliers.
 
 ## Which claims rest on what
 
-| Claim | Rests on | Checked by | For Lean |
-|---|---|---|---|
-| a solution | nothing else | signs at the point; one root per interval by Sturm's theorem | `intermediate_value_Ioo`, and `sturmDistinctRoots` in `lean/Verin/Rules/RootIsolation.lean` |
-| no solution, linear | nothing else | one sum of multiplied inequalities | what `linarith` checks: `add_pos_of_pos_of_nonneg`, `mul_nonneg`, `ring` |
-| a bound, linear | nothing else | the identity `f = m + Σ λᵢ gᵢ` | the same |
-| no solution, covering | McCallum 1998, Theorem 2 | a replay of the recorded values, without search | delineability, which Mathlib lacks |
-| no solution, substitution | the test points are enough | the substitution is repeated, and what is left is checked | for degree two: the quadratic formula and the sign rules, by cases |
-| no solution, decomposition | McCallum, Parusiński, and Păunescu 2019, Theorem 5.1 | **nothing**: `Verification::NotCheckable` | the same theorem |
-| an equivalent condition | steps 3 and 5 | nothing | |
-| a value is approached but not taken | step 5 (linear problems: density of a convex set in its closure) | that it is a bound is checked | |
+| Claim | Rests on | Checked by | Label | For Lean |
+|---|---|---|---|---|
+| a solution, rational | nothing else | the values are put in, by separate code | true or false | arithmetic |
+| a solution, algebraic | the greatest common divisors over the coordinates | signs at the point; one root per interval by Sturm's theorem | true or false | `intermediate_value_Ioo`, and `sturmDistinctRoots` in `lean/Verin/Rules/RootIsolation.lean` |
+| no solution, linear | nothing else | one sum of multiplied inequalities | `Valid` | what `linarith` checks: `add_pos_of_pos_of_nonneg`, `mul_nonneg`, `ring` |
+| the same after an equation was used | the substitution | the substitution is repeated | `Repeated` | the same |
+| a bound, linear | nothing else | the identity `f = m + Σ λᵢ gᵢ` | | the same |
+| no solution, covering | McCallum 1998, Theorem 2 | a replay of the recorded values, without search | `Repeated` | delineability, which Mathlib lacks |
+| no solution, substitution | the test points are enough | the substitution is repeated, and what is left is checked | `Repeated` | for degree two: the quadratic formula and the sign rules, by cases |
+| no solution, decomposition | McCallum, Parusiński, and Păunescu 2019, Theorem 5.1 | nothing | `NotCheckable` | the same theorem |
+| an equivalent condition | steps 3 and 5 | nothing | | |
+| a value is approached but not taken | step 5 (linear problems: density of a convex set in its closure) | that it is a bound is checked | | |
+
+`Repeated` means that the check uses the same resultants, factors, roots, and substitutions as the
+search. A fault in those would go unseen.
 
 McCallum's theorem asks for a constant *order* of the discriminant on the cell below, and the
 covering only records polynomials with constant *signs*. For irreducible factors the one gives the
@@ -148,31 +158,30 @@ refused, not answered over the reals.
 
 ## Checks
 
-- The sign rules for `u + v√c` were compared on 200,000 random cases, and the test points
-  (minus infinity, roots, and right after roots) on 60,000 random formulas of four conditions of
-  degree up to two with exact rational roots.
-- The covering search was written again with 40-digit numbers and run on about 1,100 random
-  systems of quadratics in two and three variables. Of the 321 it refuted, those with nothing but
-  inequalities were sampled at 1,500 points each, and no solution turned up. This tests the
-  method, not the crate's code.
-- The simplex method was transcribed to another language and run on 20,000 random systems in up to
-  four variables. Every point, every set of multipliers, every minimum, and every direction of
-  descent passed its check.
-- The exact coordinates, Lazard's lifting, and the solution formulas were transcribed too, and run
-  on 227 random formulas with one parameter and one quantified variable. The resulting condition
-  agreed with separate root isolation at all 25 parameter values tried for each.
-- A second, separate transcription covers the exact coordinates, Lazard's lifting, the added
-  derivatives, and the coverings:
-  - 97 random polynomials over two algebraic coordinates, many with repeated roots, had the roots
-    that a 50-digit computation gives.
-  - 153 random formulas with two parameters agreed with separate root isolation at all 1,071
-    parameter pairs tried. Two more, with known answers, needed the added derivatives and agreed
-    at 65 pairs.
-  - In 22 decompositions of space with factors that vanish on a line, the signs at every one of 175
-    grid points occurred among the cells visited, with the right truth value.
-  - In three variables, coverings and decompositions gave the same answer for about 90 random
-    formulas. Only 12 of these have no solution, and no grid point contradicted them.
-  - In four variables only three refutations were tried, all correct. A fourth system stopped at a
-    polynomial that vanishes on a line.
-- A transcription tests the method. Whether the crate's own code compiles and does the same is
-  open.
+The crate's own code was compared with other ways to decide the same question. All counts are for
+the state described here.
+
+- **Is there a solution?** 100,000 random formulas in one variable, 20,000 in two, 1,500 in three,
+  and 3,300 in three and four variables whose polynomials vanish on a line. Each was decided with up
+  to four selections of methods, which had to agree.
+- **Quantifier elimination:** 11,250 random formulas in two and three variables, compared at a grid
+  of parameters that includes the borders. On the line over each of them the truth was found separately, by
+  Sturm sequences, at every root and between the roots. 4 were undecided.
+- **Known solutions:** 7,000 systems built around an algebraic point.
+- **Equivalences:** 1,800 formulas that were renamed, negated, split into cases, multiplied by
+  positive polynomials, or given another variable.
+- **Intervals and extremes:** 6,000 and 1,500 random problems; 2 were undecided.
+- **Linear problems:** 4,000 systems in three and five variables; 6 projections were undecided.
+- **Another system:** a commercial computer algebra system confirmed 11,865 answers of all these kinds as
+  equivalent over the reals. It contradicted none, and gave no answer for 34.
+
+No wrong answer was found. One fault came up: the linear projection of an unsatisfiable formula was reported
+as "not linear". To see whether the comparisons would notice a fault, 26 faults were put into a copy
+of the crate one at a time, such as a missing resultant, a wrong strict bound, or a neglected
+sign. The tests in `tests/real-inequalities`, a compact form of the comparisons, notice 24 of them,
+most only in the slow tier. The other two led to no wrong answer in any comparison: one drops
+knowledge of a zero, so that the sign stays undecided, and one removes a stop that is more careful
+than three variables need.
+
+Trust is thinnest where the counts are small: four variables (300 formulas), and points with
+three algebraic coordinates over each other (a few tests).

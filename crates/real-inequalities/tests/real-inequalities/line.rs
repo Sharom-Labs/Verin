@@ -211,12 +211,20 @@ fn truth(formula: &Formula, signs: &mut impl Iterator<Item = i32>) -> bool {
         Formula::False => false,
         Formula::Atom(atom) => atom.signs().contains(signs.next().unwrap()),
         // Every part takes its signs, so none is skipped.
-        Formula::All(parts) => parts
-            .iter()
-            .fold(true, |all, part| truth(part, signs) && all),
-        Formula::Any(parts) => parts
-            .iter()
-            .fold(false, |any, part| truth(part, signs) || any),
+        Formula::All(parts) => {
+            let mut all = true;
+            for part in parts {
+                all &= truth(part, signs);
+            }
+            all
+        }
+        Formula::Any(parts) => {
+            let mut any = false;
+            for part in parts {
+                any |= truth(part, signs);
+            }
+            any
+        }
     }
 }
 
