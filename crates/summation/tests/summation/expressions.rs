@@ -236,3 +236,85 @@ fn a_value_exists_where_the_sum_does() {
         Ok(())
     });
 }
+
+/// `(√3 - √2)(√3 + √2) = 1`, which the formula for independent numbers
+/// does not know: it would divide by zero.
+#[test]
+fn numbers_with_a_relation_have_no_wrong_formula() {
+    with_ctx(|ctx| {
+        let n = parse(ctx, "n");
+        let text = "(sqrt(3) - sqrt(2))^n*(sqrt(3) + sqrt(2))^n";
+        assert_eq!(
+            indefinite_sum(ctx, parse(ctx, text), n, 0)?,
+            Indefinite::NoTelescoper { exhaustive: false }
+        );
+        assert_eq!(
+            method(ctx, text, 0)?,
+            Infinite::Undecided { converges: None }
+        );
+        Ok(())
+    });
+}
+
+/// It converges for every other `a`, and diverges for `a = 0`.
+#[test]
+fn convergence_for_most_parameters_is_not_claimed_for_all() {
+    with_ctx(|ctx| {
+        let options = SymbolOptions {
+            domain: Some(parse(ctx, "Integers")),
+            ..SymbolOptions::default()
+        };
+        let n = ctx.symbol("n", options)?;
+        let text = "(-1)^n*n*sum(1/i, i, (1, n))/((n + 5)*(a*n + 3))";
+        assert_eq!(
+            infinite_sum(ctx, parse(ctx, text), n, 2)?,
+            Infinite::Undecided { converges: None }
+        );
+        Ok(())
+    });
+}
+
+/// By Gauss's theorem, with `Γ(a + 1/2)` below the line: the sum is zero at
+/// its poles, and the quotient has no value there.
+#[test]
+fn the_poles_of_a_written_value_are_conditions() {
+    with_ctx(|ctx| {
+        let text = "factorial(2*n)/(factorial(n)^2*4^n*(n + a))";
+        let Infinite::Value(answer) = method(ctx, text, 0)? else {
+            panic!("no value");
+        };
+        let pole = Condition::NotNonpositiveInteger(parse(ctx, "(2*a + 1)/2"));
+        assert!(
+            answer.requirements.contains(&Requirement::Hypothesis(pole)),
+            "{answer:?}"
+        );
+        Ok(())
+    });
+}
+
+/// `1/(n + a)` is the quotient `(a)ₙ/(a+1)ₙ`, and Saalschütz's theorem for
+/// `a = -N` is about a series that ends, which this one never does.
+#[test]
+fn a_theorem_for_series_that_end_is_not_used_for_others() {
+    with_ctx(|ctx| {
+        let text = "factorial(2*n)^2/(factorial(n)^4*16^n*(n + a))";
+        assert_eq!(
+            method(ctx, text, 0)?,
+            Infinite::Undecided { converges: None }
+        );
+        Ok(())
+    });
+}
+
+/// More work than is allowed is no statement about the sum.
+#[test]
+fn the_work_limit_is_no_absence() {
+    with_ctx(|ctx| {
+        let n = parse(ctx, "n");
+        assert_eq!(
+            indefinite_sum(ctx, parse(ctx, "1/(n*(n + 1000000))"), n, 1)?,
+            Indefinite::NoTelescoper { exhaustive: false }
+        );
+        Ok(())
+    });
+}

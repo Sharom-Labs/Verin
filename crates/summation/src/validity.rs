@@ -49,13 +49,17 @@ pub fn split_content(
         if c.numerator.is_zero() {
             continue;
         }
+        k.spend_common(&below, &c.denominator)?;
         above = Some(match above {
-            Some(old) => old.gcd(&c.numerator, run).map_err(polynomial_error)?.0,
+            Some(old) => {
+                k.spend_common(&old, &c.numerator)?;
+                old.gcd(&c.numerator, run).map_err(polynomial_error)?.0
+            }
             None => c.numerator.clone(),
         });
         // The least common multiple of the denominators.
         let (_, _, rest) = below.gcd(&c.denominator, run).map_err(polynomial_error)?;
-        below = below.multiply(&rest, run).map_err(polynomial_error)?;
+        below = k.product(&below, &rest)?;
     }
     let Some(above) = above else {
         return Ok((k.one(), p.clone()));
@@ -93,6 +97,7 @@ impl Validity {
         if p.total_degree().unwrap_or(0) == 0 {
             return Ok(());
         }
+        k.spend_factoring(p)?;
         for (factor, _) in p.factor(k.ctx.run()).map_err(polynomial_error)?.factors {
             if factor.total_degree().unwrap_or(0) == 0 {
                 continue;

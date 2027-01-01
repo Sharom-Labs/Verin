@@ -12,6 +12,10 @@
 //! expanded, a partial fraction is added up again. The search is never
 //! repeated by the check, and nothing unchecked is returned.
 //!
+//! The work is counted (see [`field::WORK`]). [`sums`] and
+//! [`recurrence::initial_values::solve`] say where it is used up; the parts
+//! below them return an error, for which [`field::is_work_limit`] asks.
+//!
 //! Layers, from the bottom:
 //!
 //! - [`field`], [`polynomial`], [`linear_algebra`]: exact algebra over the
@@ -64,6 +68,8 @@ pub enum Limit {
     /// The answer holds for generic parameters; a special value can have
     /// more.
     Parameters,
+    /// The work for one problem was used up.
+    Work,
 }
 
 impl fmt::Display for Limit {
@@ -76,6 +82,7 @@ impl fmt::Display for Limit {
                 "a coefficient has irrational roots, and solutions that separate them were not tried"
             }
             Limit::Window => "a singular index is too far from the first one",
+            Limit::Work => "the work limit was reached",
             Limit::Parameters => "special values of the parameters can have further solutions",
         })
     }

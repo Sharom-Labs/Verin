@@ -322,10 +322,7 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
         let (k, ctx) = (self.f.constants, self.ctx());
         let mut factors = vec![self.constant(&value.scale)?];
         for (argument, above) in &value.gammas {
-            let pole = k
-                .rational_value(argument)
-                .is_some_and(|value| value.is_integer() && value.signum() <= 0);
-            if pole {
+            if is_pole(k, argument) {
                 if *above {
                     return Err(crate::internal("a value has a pole that was not excluded"));
                 }
@@ -369,15 +366,13 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
                 factors.push(self.constant(&product)?);
                 continue;
             }
-            // (b)_c = Γ(b+c)/Γ(b), or (-1)^c Γ(1-b)/Γ(1-b-c) where b is a
-            // number not above zero.
-            let reflected = k
-                .rational_value(base)
-                .is_some_and(|base| base.is_integer() && base.signum() <= 0);
-            if reflected && *above {
+            // (b)_c = Γ(b+c)/Γ(b), or (-1)^c Γ(1-b)/Γ(1-b-c) where b or b+c
+            // is a number that is a pole. For b+c ≤ 0 and an integer c ≥ 0
+            // no factor is zero.
+            if *above && is_pole(k, base) {
                 return Ok(None);
             }
-            let (top, bottom) = if reflected {
+            let (top, bottom) = if is_pole(k, base) || is_pole(k, &k.add(base, count)?) {
                 let top = k.subtract(&k.one(), base)?;
                 let bottom = k.subtract(&top, count)?;
                 factors.push(ctx.power(build::integer(ctx, -1)?, self.constant(count)?)?);
@@ -400,6 +395,47 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
             factors.push(build::exponential(ctx, self.constant(exponent)?)?);
         }
         Ok(Some(build::multiply(ctx, &factors)?))
+    }
+
+    /// Where the written value is defined: a gamma function has no value at
+    /// its poles, also below the line, where the theorem has the value zero.
+    /// Numbers were looked at when the value was written.
+    pub fn poles_of_value(
+        &self,
+        value: &Value<Constant>,
+    ) -> Result<Vec<Condition<Constant>>, Error> {
+        let k = self.f.constants;
+        // Then the value is zero, and nothing else of it is written.
+        if value
+            .gammas
+            .iter()
+            .any(|(a, above)| !above && is_pole(k, a))
+        {
+            return Ok(Vec::new());
+        }
+        let mut arguments: Vec<Constant> = value.gammas.iter().map(|(a, _)| a.clone()).collect();
+        for (base, count, _) in &value.pochhammers {
+            if k.integer_value(count)
+                .is_some_and(|count| (0..=STEPS).contains(&count))
+            {
+                continue;
+            }
+            let end = k.add(base, count)?;
+            if is_pole(k, base) || is_pole(k, &end) {
+                arguments.push(k.subtract(&k.one(), base)?);
+                arguments.push(k.subtract(&k.one(), &end)?);
+            } else {
+                arguments.extend([base.clone(), end]);
+            }
+        }
+        let mut found = Vec::new();
+        for argument in arguments {
+            let condition = Condition::NotNonpositiveInteger(argument.clone());
+            if k.rational_value(&argument).is_none() && !found.contains(&condition) {
+                found.push(condition);
+            }
+        }
+        Ok(found)
     }
 
     /// A hypothesis about constants as one about expressions.
@@ -580,6 +616,12 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
         let c = self.polynomial_at(c, root)?;
         Ok(Some(build::multiply(ctx, &[c, build::add(ctx, &terms)?])?))
     }
+}
+
+/// Whether this is a number at which the gamma function has a pole.
+fn is_pole(k: &Constants<'_, '_>, a: &Constant) -> bool {
+    k.rational_value(a)
+        .is_some_and(|value| value.is_integer() && value.signum() <= 0)
 }
 
 /// A polynomial in `variables` as an expression.

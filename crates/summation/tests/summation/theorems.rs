@@ -1,11 +1,11 @@
 use verin_summation::field::{ConstantField, Field};
 use verin_summation::infinite::hypergeometric::{
-    Condition, Series, Theorem, closed_form, ratio_of, series_of, terminating_sum, verify,
+    Condition, Series, Theorem, Value, closed_form, ratio_of, series_of, terminating_sum, verify,
 };
 use verin_summation::infinite::shift_certificate::{shift_relation, verify_shift};
-use verin_summation::reading::Constant;
+use verin_summation::reading::{Constant, Parameters, Reader};
 
-use crate::support::{constant, with_functions};
+use crate::support::{constant, parse, with_functions};
 
 fn series(
     read: &dyn Fn(&str) -> verin_summation::field::Fraction<Constant>,
@@ -205,6 +205,33 @@ fn the_binomial_series_keeps_its_exact_disk() {
             };
             assert_eq!(condition.decide(k)?, Some(expected));
         }
+        Ok(())
+    });
+}
+
+/// `(-a)_a = (-1)^a a!`, where `Γ(-a + a)` would be a pole.
+#[test]
+fn a_pochhammer_symbol_that_ends_at_a_pole_is_reflected() {
+    with_functions(&["a"], |f, read| {
+        let k = f.constants;
+        let n = parse(k.ctx, "n");
+        let found = Parameters {
+            expressions: vec![parse(k.ctx, "a")],
+        };
+        let value = Value {
+            scale: k.one(),
+            powers: vec![],
+            root_of_pi: 0,
+            gammas: vec![],
+            pochhammers: vec![(constant(read, "-a"), constant(read, "a"), true)],
+            exponential: None,
+        };
+        let written = Reader::new(f, n, &found).series_value(&value)?.unwrap();
+        let at = [(parse(k.ctx, "a"), parse(k.ctx, "3"))];
+        assert_eq!(
+            verin_rewriting::substitute(k.ctx, written, &at)?,
+            parse(k.ctx, "-6")
+        );
         Ok(())
     });
 }

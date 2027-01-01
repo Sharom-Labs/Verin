@@ -53,7 +53,7 @@ impl ParameterField<'_, '_> {
     }
 
     /// `p q`.
-    pub(super) fn product(&self, p: &Polynomial, q: &Polynomial) -> Result<Polynomial, Error> {
+    pub(crate) fn product(&self, p: &Polynomial, q: &Polynomial) -> Result<Polynomial, Error> {
         let cost = size(p).saturating_mul(size(q)).saturating_add(1);
         if cost > SIZE {
             let most = (p.terms().len() as u64).saturating_mul(q.terms().len() as u64);
@@ -66,14 +66,14 @@ impl ParameterField<'_, '_> {
     }
 
     /// The work of a greatest common divisor.
-    pub(super) fn spend_common(&self, p: &Polynomial, q: &Polynomial) -> Result<(), Error> {
+    pub(crate) fn spend_common(&self, p: &Polynomial, q: &Polynomial) -> Result<(), Error> {
         if p.terms().len() == 1 || q.terms().len() == 1 {
             return self.spend(size(p) + size(q));
         }
         self.spend(common_cost(p, q))
     }
 
-    pub(super) fn spend_factoring(&self, p: &Polynomial) -> Result<(), Error> {
+    pub(crate) fn spend_factoring(&self, p: &Polynomial) -> Result<(), Error> {
         self.spend(common_cost(p, p).saturating_mul(4))
     }
 }

@@ -6,10 +6,12 @@
 //! summands have values by polygamma functions, a telescoper has a limit,
 //! and a hypergeometric series may have one of the classical values.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, NodeView};
 
 use crate::difference_field::{Element, Telescoper, Tower};
-use crate::field::{ConstantField, Field, FunctionField, ParameterField, integer_roots};
+use crate::field::{
+    ConstantField, Field, FunctionField, ParameterField, integer_roots, is_work_limit,
+};
 use crate::infinite::convergence::{Convergence, of_ratio};
 use crate::infinite::hypergeometric::{Condition, Theorem, closed_form, series_of};
 use crate::infinite::leading_term::decide;
@@ -45,6 +47,9 @@ pub enum Method {
     Theorem(Theorem),
 }
 
+/// Where the requirements hold, the value is defined, and it is the sum.
+/// The sum can exist where they don't: a case that the formula does not
+/// cover.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
     pub value: Expr,
@@ -75,7 +80,7 @@ pub enum Infinite {
         index: i64,
     },
     /// Nothing was decided about the value; whether the sum converges may
-    /// be.
+    /// be, where no parameter occurs.
     Undecided {
         converges: Option<bool>,
     },
@@ -115,6 +120,7 @@ pub fn indefinite_sum(
         Read::Done(answer) => answer,
         Read::Undefined(index) => Indefinite::Undefined { index },
         Read::Unsupported => Indefinite::Unsupported,
+        Read::Nothing => Indefinite::NoTelescoper { exhaustive: false },
     })
 }
 
@@ -137,13 +143,18 @@ pub fn infinite_sum(ctx: &Ctx<'_>, summand: Expr, n: Expr, from: i64) -> Result<
                 })
             }
             Found::Divergent => Infinite::Divergent,
-            Found::Undecided(converges) => Infinite::Undecided { converges },
+            // At special parameters a leading coefficient can vanish, and a
+            // sum that converges for the others diverges.
+            Found::Undecided(converges) => Infinite::Undecided {
+                converges: converges.filter(|_| !reader.f.constants.is_generic()),
+            },
         })
     })?;
     Ok(match read {
         Read::Done(answer) => answer,
         Read::Undefined(index) => Infinite::Undefined { index },
         Read::Unsupported => Infinite::Unsupported,
+        Read::Nothing => Infinite::Undecided { converges: None },
     })
 }
 
@@ -151,10 +162,30 @@ enum Read<T> {
     Done(T),
     Undefined(i64),
     Unsupported,
+    /// The methods end without an answer, which is no statement about one.
+    Nothing,
 }
 
-/// Reads the summand into a new tower for `body`.
+/// Reads the summand into a new tower for `body`. That the work limit was
+/// reached is an answer of its own, never an absence.
 fn with_summand<'c, 'w, T>(
+    ctx: &'c Ctx<'w>,
+    summand: Expr,
+    n: Expr,
+    from: i64,
+    body: impl for<'f> FnOnce(
+        &Reader<'f, 'f, 'c, 'w>,
+        &Tower<'f, Constants<'c, 'w>>,
+        &Summand,
+    ) -> Result<T, Error>,
+) -> Result<Read<T>, Error> {
+    match read_summand(ctx, summand, n, from, body) {
+        Err(error) if is_work_limit(&error) => Ok(Read::Nothing),
+        other => other,
+    }
+}
+
+fn read_summand<'c, 'w, T>(
     ctx: &'c Ctx<'w>,
     summand: Expr,
     n: Expr,
@@ -215,7 +246,23 @@ fn with_summand<'c, 'w, T>(
     if let Some(index) = undefined {
         return Ok(Read::Undefined(index));
     }
-    Ok(Read::Done(body(&reader, &tower, &summand)?))
+    let mut related = false;
+    for &parameter in &found.expressions {
+        related |= !matches!(ctx.view(parameter)?, NodeView::Symbol(_));
+    }
+    match body(&reader, &tower, &summand) {
+        // The formula is for independent parameters. Those that are not
+        // symbols can have a relation, such as √2, √3, and √6 or a and √a,
+        // for which it divides by zero.
+        Err(error) if related && matches!(error.kind, ErrorKind::Undefined { .. }) => {
+            Ok(Read::Nothing)
+        }
+        other => Ok(Read::Done(other?)),
+    }
+}
+
+fn is_zero(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(crate::build::rational_value(ctx, e)?.is_some_and(|value| value.signum() == 0))
 }
 
 /// Where the terms and the answer are defined.
@@ -240,9 +287,14 @@ fn requirements(
         });
     }
     for polynomial in &valid.nonzero {
-        found.push(Requirement::Nonzero(
-            reader.parameter_polynomial(polynomial)?,
-        ));
+        let value = reader.parameter_polynomial(polynomial)?;
+        if is_zero(reader.ctx(), value)? {
+            return Err(Error::new(
+                ErrorKind::Undefined { condition: None },
+                "the parameters are numbers for which the formula divides by zero",
+            ));
+        }
+        found.push(Requirement::Nonzero(value));
     }
     Ok(found)
 }
@@ -352,6 +404,16 @@ fn infinite_element<'c, 'w>(
     let Some(closed) = closed_form(k, &series)? else {
         return Ok(undecided);
     };
+    // A series that ends at a symbolic index is not this sum: the factor
+    // n + a of a term is (a+1)ₙ/(a)ₙ, which for a = -3 is zero at one index
+    // and not from there on.
+    if closed
+        .conditions
+        .iter()
+        .any(|condition| matches!(condition, Condition::NonnegativeInteger(_)))
+    {
+        return Ok(undecided);
+    }
     let values = tower.values(e, skipped as usize + 1)?;
     let Some((first, before)) = values.split_last() else {
         return Ok(undecided);
@@ -379,6 +441,17 @@ fn infinite_element<'c, 'w>(
     }
     hypotheses.retain(|hypothesis| !closed.conditions.contains(hypothesis));
     hypotheses.extend(closed.conditions);
+    for condition in reader.poles_of_value(&closed.value)? {
+        let implied = match &condition {
+            Condition::NotNonpositiveInteger(a) => {
+                hypotheses.contains(&Condition::PositiveRealPart(a.clone()))
+            }
+            _ => false,
+        };
+        if !implied && !hypotheses.contains(&condition) {
+            hypotheses.push(condition);
+        }
+    }
     Ok(Found::Value(
         value,
         Method::Theorem(closed.theorem),

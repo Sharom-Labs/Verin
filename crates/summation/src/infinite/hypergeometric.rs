@@ -190,8 +190,9 @@ pub fn ratio_of<K: ConstantField>(
     f.fraction(&above, &below)
 }
 
-/// The value by the first theorem that applies. A hypothesis that fails
-/// for numbers rules a theorem out; one that is not decided is returned.
+/// The value by the first theorem that applies, with those for series that
+/// end last. A hypothesis that fails for numbers rules a theorem out; one
+/// that is not decided is returned.
 pub fn closed_form<K: ConstantField>(
     k: &K,
     series: &Series<K::Element>,
@@ -199,7 +200,9 @@ pub fn closed_form<K: ConstantField>(
     if series.upper.len() > PARAMETERS || series.lower.len() > PARAMETERS {
         return Ok(None);
     }
-    for (theorem, parameters) in candidates(k, series)? {
+    let mut found = candidates(k, series)?;
+    found.sort_by_key(|(theorem, _)| *theorem == Theorem::Saalschuetz);
+    for (theorem, parameters) in found {
         k.check()?;
         let stated = statement(k, theorem, &parameters)?;
         if let Some(conditions) = undecided(k, &stated.hypotheses)? {
@@ -218,13 +221,20 @@ pub fn closed_form<K: ConstantField>(
     Ok(None)
 }
 
-/// The conditions that are not decided, or `None` when one fails.
+/// The conditions that are not decided, or `None` when one fails, or holds
+/// for finitely many values of a symbol only.
 fn undecided<K: ConstantField>(
     k: &K,
     conditions: &[Condition<K::Element>],
 ) -> Result<Option<Vec<Condition<K::Element>>>, Error> {
     let mut open = Vec::new();
     for condition in conditions {
+        if let Condition::PochhammerNonzero { base, count } = condition
+            && k.rational_value(count).is_none()
+            && k.integer_value(base).is_some_and(|base| base <= 0)
+        {
+            return Ok(None);
+        }
         match condition.decide(k)? {
             Some(true) => {}
             Some(false) => return Ok(None),

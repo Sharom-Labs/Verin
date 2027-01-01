@@ -18,7 +18,9 @@ use super::hypergeometric::hypergeometric_solutions;
 use super::particular::{Particular, particular_solution};
 use super::{Recurrence, check};
 use crate::Limit;
-use crate::field::{ConstantField, ExtensionField, Field, FunctionField, integer_roots};
+use crate::field::{
+    ConstantField, ExtensionField, Field, FunctionField, integer_roots, is_work_limit,
+};
 use crate::linear_algebra;
 use crate::polynomial;
 use crate::sequence::{Sequence, Term};
@@ -74,6 +76,18 @@ pub enum Solution<E> {
 
 /// Solves the recurrence and fits the values.
 pub fn solve<K: ConstantField>(
+    k: &K,
+    problem: &Problem<K::Element>,
+) -> Result<Solution<K::Element>, Error> {
+    match solve_within_work(k, problem) {
+        Err(error) if is_work_limit(&error) => Ok(Solution::NoClosedForm {
+            limit: Some(Limit::Work),
+        }),
+        other => other,
+    }
+}
+
+fn solve_within_work<K: ConstantField>(
     k: &K,
     problem: &Problem<K::Element>,
 ) -> Result<Solution<K::Element>, Error> {
