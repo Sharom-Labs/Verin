@@ -18,6 +18,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Elementary function rules](elementary-function-rules.md) | `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, `pi`, `E`, `I`: rules, facts, Lean theorems, enclosures (as built, pending approval) |
 | [Piecewise values](piecewise.md) | `Piecewise(..., otherwise=...)`: canonical form, guards on branches, substitution, evaluation, derivatives, printing, completeness (as built on the `piecewise` branch, names pending approval) |
 | [Solving](solving.md) | `solve`: the `Solution` value (cases of sets, unevaluated `solve(...)` for unsolved regions), methods, accessors, the `substitute_solutions` checker, workloads (as built on the `solve` branch, names proposed) |
+| [Real inequalities](real-inequalities.md) | Polynomial inequalities over the reals: solutions, quantifier elimination, least and greatest values, certificates, limits (proposed, not compiled yet) |
 | [Integration](integration.md) | `integrate` first; the shared operation framework; unevaluated results when no method succeeds |
 | [Algebraic numbers](algebraic-numbers.md) | `root(#1 ↦ p(#1), k)`: canonical form, radical folding, root order, isolation, enclosures, checker (proposed, built on the `algebraic-numbers` branch) |
 | [Vectors and vector calculus](vector-calculus.md) | Standard-frame vectors and points, followed by frame transforms, coordinates, and vector calculus |

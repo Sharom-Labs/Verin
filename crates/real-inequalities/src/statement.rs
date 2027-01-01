@@ -64,7 +64,7 @@ impl Statement {
         }
     }
 
-    pub fn not(&self) -> Statement {
+    pub fn negate(&self) -> Statement {
         Statement {
             holds: Formula::all(vec![self.defined.clone(), self.holds.negate()]),
             defined: self.defined.clone(),

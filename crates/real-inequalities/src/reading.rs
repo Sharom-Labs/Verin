@@ -131,12 +131,12 @@ fn statement(
     }
     if is(BuiltinFunction::Not) {
         return Ok(match parts.as_slice() {
-            [part] => Some(part.not()),
+            [part] => Some(part.negate()),
             _ => None,
         });
     }
     if implication {
-        parts[0] = parts[0].not();
+        parts[0] = parts[0].negate();
     }
     let mut parts = parts.into_iter();
     let Some(mut result) = parts.next() else {
