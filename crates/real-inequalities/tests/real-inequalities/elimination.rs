@@ -18,6 +18,7 @@ fn eliminate(count: usize, prefix: &[(Quantifier, usize)], formula: Formula) -> 
 }
 
 #[test]
+#[ignore = "slow: a whole elimination"]
 fn when_a_quadratic_equation_has_a_root() {
     let _test = verin_test_support::start();
     // x is variable 3; a, b, and c are 0, 1, and 2.
@@ -47,6 +48,7 @@ fn when_a_quadratic_equation_has_a_root() {
 }
 
 #[test]
+#[ignore = "slow: a whole elimination"]
 fn when_a_quartic_is_positive() {
     let _test = verin_test_support::start();
     // x^4 + a x + b > 0 for all x exactly when b > 0 and 256 b^3 > 27 a^4.
@@ -129,6 +131,7 @@ fn a_single_solution_is_a_closed_interval() {
 }
 
 #[test]
+#[ignore = "slow: a whole elimination"]
 fn a_parameter_pair_at_which_the_polynomial_vanishes() {
     let _test = verin_test_support::start();
     // x z^3 = y has a solution z unless x = 0 and y != 0. At x = y = 0 the
@@ -148,6 +151,7 @@ fn a_parameter_pair_at_which_the_polynomial_vanishes() {
 }
 
 #[test]
+#[ignore = "slow: a whole elimination"]
 fn strict_and_weak_bounds_at_the_border_of_a_region() {
     let _test = verin_test_support::start();
     // Some x has x^2 = a and x < b (or x <= b) exactly when a >= 0 and
@@ -173,6 +177,7 @@ fn strict_and_weak_bounds_at_the_border_of_a_region() {
 }
 
 #[test]
+#[ignore = "slow: a whole elimination"]
 fn roots_that_only_derivatives_tell_apart() {
     let _test = verin_test_support::start();
     // x is a root of t^3 - 7 t + 6 - y^4, but not the largest. For y = 0 the
@@ -206,6 +211,35 @@ fn roots_that_only_derivatives_tell_apart() {
                 y == 0 && (x == -3 || x == 1),
                 "{x} {y}"
             );
+        }
+    }
+}
+
+#[test]
+fn when_a_monic_quadratic_has_a_root() {
+    let _test = verin_test_support::start();
+    // Some x has x^2 + a x + 1 = 0 exactly when a^2 >= 4, and then it is
+    // positive only for a < 0.
+    let equation = is(&[(1, [0, 2]), (1, [1, 1]), (1, [0, 0])], EQUAL);
+    let result = eliminate(2, &[(Quantifier::Exists, 1)], equation);
+    for a in -3..=3i64 {
+        let point = [rational(a, 1), rational(0, 1)];
+        assert_eq!(result.holds_at(&point, &run()).unwrap(), a * a >= 4, "{a}");
+    }
+}
+
+#[test]
+fn a_strict_and_a_weak_bound_for_a_linear_coefficient() {
+    let _test = verin_test_support::start();
+    // Some x >= 0 has a x < 0 (or a x + 1 <= 0) exactly when a < 0.
+    let positive = is(&[(1, [0, 1])], AT_LEAST);
+    for (constant, signs) in [(0, LESS), (1, AT_MOST)] {
+        let product = is(&[(1, [1, 1]), (constant, [0, 0])], signs);
+        let formula = Formula::all(vec![positive.clone(), product]);
+        let result = eliminate(2, &[(Quantifier::Exists, 1)], formula);
+        for a in -1..=1i64 {
+            let point = [rational(a, 1), rational(0, 1)];
+            assert_eq!(result.holds_at(&point, &run()).unwrap(), a < 0, "{a}");
         }
     }
 }

@@ -9,7 +9,7 @@ use verin_arithmetic::ArithmeticError;
 use verin_execution::{Interrupt, Run};
 use verin_polynomials::PolynomialError;
 
-/// What ran out before an answer was proved.
+/// What ran out before an answer was reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Limit {
     /// Pivots of the simplex method.

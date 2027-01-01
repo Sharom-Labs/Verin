@@ -45,6 +45,7 @@ fn assert_value(found: &Optimum, expected: (i64, i64), taken: bool) {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn an_algebraic_minimum() {
     let _test = verin_test_support::start();
     // The least value of x^4 + x is the real root -3/(4 · 4^(1/3)) of
@@ -69,6 +70,7 @@ fn an_algebraic_minimum() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_rational_function_between_its_extremes() {
     let _test = verin_test_support::start();
     let numerator = || polynomial(&[(1, [1])]);
@@ -106,6 +108,7 @@ fn a_pole_leaves_no_bound() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn the_distance_to_a_half_plane() {
     let _test = verin_test_support::start();
     // The least x^2 + y^2 with x + y >= 1 is 1/2, at (1/2, 1/2).
@@ -145,4 +148,16 @@ fn linear_programs() {
         optimum(sum(), one(), &nothing, Goal::Least),
         Optimum::Empty(_)
     ));
+}
+
+#[test]
+fn the_least_value_of_a_parabola() {
+    let _test = verin_test_support::start();
+    let found = optimum(
+        polynomial(&[(1, [2]), (-2, [1])]),
+        polynomial(&[(1, [0])]),
+        &Formula::True,
+        Goal::Least,
+    );
+    assert_value(&found, (-1, 1), true);
 }

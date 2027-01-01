@@ -3,9 +3,11 @@
 //! without quantifiers, and the least and greatest values of a function.
 //!
 //! Nothing here runs unasked: no construction and no ordinary operation calls
-//! this crate. Every search stops at a fixed number of steps
-//! ([`Limits`]), and an answer is a proof or [`Outcome::Undecided`] with the
-//! [`Limit`] reached, never a guess. Floating-point numbers are not used.
+//! this crate. Every search stops at a fixed number of steps ([`Limits`]), and
+//! an answer is exact or [`Outcome::Undecided`] with the [`Limit`] reached,
+//! never a guess. Floating-point numbers are not used. Nothing is claimed as
+//! proved: what an answer rests on, and how far its certificate has been
+//! checked, is said by [`Reason`] and [`Verification`].
 //!
 //! | Question | Function | Certificate |
 //! |---|---|---|

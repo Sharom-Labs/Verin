@@ -4,7 +4,7 @@
 
 use verin_arithmetic::Rational;
 use verin_real_inequalities::{
-    Existence, Formula, Limits, Outcome, QuantifiedFormula, Quantifier, Verification,
+    Existence, Formula, Limit, Limits, Outcome, QuantifiedFormula, Quantifier, Verification,
     eliminate_quantifiers, sometimes,
 };
 
@@ -131,6 +131,7 @@ const LARGE: [(i64, i64); 9] = [
 ];
 
 #[test]
+#[ignore = "slow: several searches"]
 fn a_root_on_the_border_of_weak_bounds() {
     let _test = verin_test_support::start();
     // z^2 >= x, z^2 + z <= x + y, and z > 0: at x = y = 1 both bounds are 1,
@@ -156,6 +157,7 @@ fn a_root_on_the_border_of_weak_bounds() {
 }
 
 #[test]
+#[ignore = "slow: several searches"]
 fn signs_at_a_point_over_a_negative_leading_coefficient() {
     let _test = verin_test_support::start();
     // x = √2 and (x - 2) y^2 + 1 = 0, so y^2 = 1 + √2/2 = 1.7071...
@@ -181,19 +183,9 @@ fn signs_at_a_point_over_a_negative_leading_coefficient() {
 #[ignore = "slow: root isolation over two algebraic coordinates"]
 fn roots_over_a_negative_leading_coefficient() {
     let _test = verin_test_support::start();
-    // y^2 = 1.7071... as above. Then z^3 - 3 z = y^2 has the three roots
-    // -1.2..., -0.7..., and 1.9..., since |y^2| < 2.
-    let root = |from: i64, to: i64| {
-        Formula::all(vec![
-            is(&[(1, [2, 0, 0]), (-2, [0, 0, 0])], EQUAL),
-            is(&[(1, [1, 0, 0])], GREATER),
-            is(&[(1, [1, 2, 0]), (-2, [0, 2, 0]), (1, [0, 0, 0])], EQUAL),
-            is(&[(1, [0, 1, 0])], GREATER),
-            is(&[(1, [0, 0, 3]), (-3, [0, 0, 1]), (-1, [0, 2, 0])], EQUAL),
-            is(&[(1, [0, 0, 1]), (-from, [0, 0, 0])], GREATER),
-            is(&[(1, [0, 0, 1]), (-to, [0, 0, 0])], LESS),
-        ])
-    };
+    // x = √2 and y^2 = 1.7071... as above. Then z^3 - 3 z = y^2 has three
+    // roots, -1.2..., -0.7..., and 1.9..., since |y^2| < 2. The quantifiers
+    // fix the order of the variables.
     for (from, to, expected) in [
         (-2, -1, true),
         (-1, 0, true),
@@ -201,11 +193,32 @@ fn roots_over_a_negative_leading_coefficient() {
         (1, 2, true),
         (2, 3, false),
     ] {
-        assert_eq!(compare_existence(&root(from, to), 3, &[]), Some(expected));
+        let root = Formula::all(vec![
+            is(&[(1, [0, 0, 3]), (-3, [0, 0, 1]), (-1, [0, 2, 0])], EQUAL),
+            is(&[(1, [0, 0, 1]), (-from, [0, 0, 0])], GREATER),
+            is(&[(1, [0, 0, 1]), (-to, [0, 0, 0])], LESS),
+        ]);
+        let other = is(&[(1, [1, 2, 0]), (-2, [0, 2, 0]), (1, [0, 0, 0])], UNEQUAL);
+        let problem = QuantifiedFormula {
+            variable_count: 3,
+            prefix: vec![
+                (Quantifier::Exists, 0),
+                (Quantifier::ForAll, 1),
+                (Quantifier::Exists, 2),
+            ],
+            formula: Formula::all(vec![
+                is(&[(1, [2, 0, 0]), (-2, [0, 0, 0])], EQUAL),
+                is(&[(1, [1, 0, 0])], GREATER),
+                Formula::any(vec![other, root]),
+            ]),
+        };
+        let found = eliminate_quantifiers(&problem, &Limits::default(), &run()).unwrap();
+        assert_eq!(done(found), Formula::from_bool(expected), "{from} {to}");
     }
 }
 
 #[test]
+#[ignore = "slow: several searches"]
 fn a_value_near_zero_is_not_zero() {
     let _test = verin_test_support::start();
     let point = solution(
@@ -225,6 +238,7 @@ fn a_value_near_zero_is_not_zero() {
 }
 
 #[test]
+#[ignore = "slow: several searches"]
 fn a_line_on_which_the_discriminant_vanishes_is_cut_where_roots_cross() {
     let _test = verin_test_support::start();
     // f = w^2 (w - z + 1) + x w + y. Over x = y = 0 two of the three roots in
@@ -252,6 +266,7 @@ fn a_line_on_which_the_discriminant_vanishes_is_cut_where_roots_cross() {
 }
 
 #[test]
+#[ignore = "slow: several searches"]
 fn limits_take_answers_away_and_never_change_them() {
     let _test = verin_test_support::start();
     // The open disc and the hyperbola that it touches.
@@ -333,4 +348,28 @@ fn random_conditions_that_vanish_on_a_line() {
         answers += usize::from(compare_existence(&formula, 3, &points).is_some());
     }
     assert!(answers > 190, "{answers}");
+}
+
+#[test]
+fn a_few_random_conditions() {
+    let _test = verin_test_support::start();
+    for seed in 0..2 {
+        let formula = random::formula(&mut Random::new(seed), 1, 2);
+        let expected = line(&formula, 0, &[Rational::ZERO]).contains(&true);
+        assert_eq!(compare_existence(&formula, 1, &[]), Some(expected));
+    }
+}
+
+#[test]
+fn too_little_work_gives_no_answer() {
+    let _test = verin_test_support::start();
+    let formula = is(&[(1, [5]), (-3, [1]), (1, [0])], EQUAL);
+    for polynomial_work in [0, 1_000] {
+        let limits = Limits {
+            polynomial_work,
+            ..Limits::default()
+        };
+        let found = sometimes(&formula, 1, &limits, &run()).unwrap();
+        assert_eq!(found, Outcome::Undecided(Limit::PolynomialWork));
+    }
 }

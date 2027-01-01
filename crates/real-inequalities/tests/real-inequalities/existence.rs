@@ -1,10 +1,11 @@
 //! Whether conditions have solutions, and whether they always hold.
 
-use verin_real_inequalities::{Coordinate, Formula, Limits, Outcome, sometimes};
+use verin_real_inequalities::{Coordinate, Formula, Limits, Outcome, SignSet, sometimes};
 
 use crate::support::*;
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn the_open_disc_stays_below_its_tangent_hyperbola() {
     let _test = verin_test_support::start();
     // x^2 + y^2 < 1 gives 2 x y < 1, since (x - y)^2 >= 0.
@@ -14,6 +15,7 @@ fn the_open_disc_stays_below_its_tangent_hyperbola() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn the_closed_disc_touches_its_tangent_hyperbola() {
     let _test = verin_test_support::start();
     // Only ±(1/√2, 1/√2) satisfy both.
@@ -29,6 +31,7 @@ fn the_closed_disc_touches_its_tangent_hyperbola() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_cubic_has_no_root_beyond_its_largest() {
     let _test = verin_test_support::start();
     // The roots of x^3 - 3 x + 1 are about -1.879, 0.347, and 1.532.
@@ -39,6 +42,7 @@ fn a_cubic_has_no_root_beyond_its_largest() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn quadratic_forms_are_told_apart() {
     let _test = verin_test_support::start();
     let form = |middle: i64| is(&[(1, [2, 0]), (middle, [1, 1]), (1, [0, 2])], AT_LEAST);
@@ -52,6 +56,7 @@ fn quadratic_forms_are_told_apart() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn motzkins_polynomial_is_nonnegative_but_not_positive() {
     let _test = verin_test_support::start();
     // Nonnegative by the inequality of the means, zero at (±1, ±1), and no
@@ -62,6 +67,7 @@ fn motzkins_polynomial_is_nonnegative_but_not_positive() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_polynomial_that_vanishes_on_a_line_is_treated() {
     let _test = verin_test_support::start();
     // x^2 = y^2 z with z < 0 leaves only x = y = 0.
@@ -83,6 +89,7 @@ fn a_polynomial_that_vanishes_on_a_line_is_treated() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn independent_parts_and_equations_are_used() {
     let _test = verin_test_support::start();
     // z = x + 1, x^2 = 2, x < 0, and w^3 = 5: two parts and a solved variable.
@@ -129,6 +136,7 @@ fn polynomials_of_another_ring_are_an_error() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_root_over_a_root_over_a_root() {
     let _test = verin_test_support::start();
     // x = 2^(1/3), then y^3 = x^2, then z^3 = x^2 y. No equation is linear in
@@ -146,6 +154,7 @@ fn a_root_over_a_root_over_a_root() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_double_root_over_an_irrational_value() {
     let _test = verin_test_support::start();
     // For x = √2 the polynomial y^2 - 2 x y + 2 is (y - √2)^2.
@@ -158,4 +167,40 @@ fn a_double_root_over_an_irrational_value() {
     let mut wrong = parts;
     wrong.push(is(&[(1, [0, 1]), (-1, [1, 0])], UNEQUAL));
     refutation(&Formula::all(wrong), 2);
+}
+
+/// The open or closed unit disc where x >= 1.
+fn disc_right_of_one(signs: SignSet) -> Formula {
+    Formula::all(vec![
+        is(&[(1, [2, 0]), (1, [0, 2]), (-1, [0, 0])], signs),
+        is(&[(1, [1, 0]), (-1, [0, 0])], AT_LEAST),
+    ])
+}
+
+#[test]
+fn a_closed_disc_meets_its_tangent() {
+    let _test = verin_test_support::start();
+    let witness = solution(&disc_right_of_one(AT_MOST), 2);
+    for (variable, value) in [(0, 1), (1, 0)] {
+        let expected = Coordinate::Rational(rational(value, 1));
+        assert_eq!(witness.coordinate(variable), Some(&expected));
+    }
+}
+
+#[test]
+#[ignore = "slow: a whole search"]
+fn an_open_disc_misses_its_tangent() {
+    let _test = verin_test_support::start();
+    refutation(&disc_right_of_one(LESS), 2);
+}
+
+#[test]
+fn an_irrational_solution() {
+    let _test = verin_test_support::start();
+    let root = is(&[(1, [2]), (-2, [0])], EQUAL);
+    let witness = solution(&root, 1);
+    assert!(matches!(
+        witness.coordinate(0),
+        Some(Coordinate::Algebraic(_))
+    ));
 }

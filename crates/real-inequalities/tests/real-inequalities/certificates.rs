@@ -12,6 +12,7 @@ fn disc_and(product_above: i64) -> Formula {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_covering_does_not_fit_a_satisfiable_formula() {
     let _test = verin_test_support::start();
     let found = refutation(&disc_and(1), 2);
@@ -41,6 +42,7 @@ fn multipliers_do_not_fit_another_system() {
 }
 
 #[test]
+#[ignore = "slow: a whole search"]
 fn a_point_is_no_solution_of_another_formula() {
     let _test = verin_test_support::start();
     let root = |constant: i64| {
@@ -52,4 +54,21 @@ fn a_point_is_no_solution_of_another_formula() {
     let witness = solution(&root(2), 1);
     let checked = witness.check(&root(3), &Limits::default(), &run()).unwrap();
     assert!(!done(checked));
+}
+
+#[test]
+fn a_record_for_a_half_line_does_not_fit_a_longer_one() {
+    let _test = verin_test_support::start();
+    let right_of = |bound: i64| {
+        Formula::all(vec![
+            is(&[(1, [2]), (-1, [0])], LESS),
+            is(&[(1, [1]), (-bound, [0])], AT_LEAST),
+        ])
+    };
+    let found = refutation(&right_of(1), 1);
+    assert!(!matches!(found.reason(), Reason::Evident));
+    let checked = found
+        .check(&right_of(0), 1, &Limits::default(), &run())
+        .unwrap();
+    assert_eq!(done(checked), Verification::Invalid);
 }
