@@ -62,6 +62,10 @@ impl Gruntz<'_, '_> {
             let Some(g) = self.equivalent_at(arguments[0], depth + 1)? else {
                 return Ok(None);
             };
+            // f ~ g says nothing about f^y and g^y: (1 + 1/y)^y → e.
+            if is(F::Power) && self.mentions(arguments[1])? {
+                return Ok(None);
+            }
             let integer = is(F::Power) && matches!(ctx.view(arguments[1])?, NodeView::Integer(_));
             // On the cut the sides of f and g may differ.
             if !integer && (!is_real(ctx, arguments[0])? || soften(self.sign(g))? != Some(1)) {
