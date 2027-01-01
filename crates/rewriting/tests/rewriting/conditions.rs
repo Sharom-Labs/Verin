@@ -153,3 +153,26 @@ fn a_condition_says_nothing_where_it_is_undefined() {
         Ok(())
     });
 }
+
+#[test]
+fn an_operand_of_the_output_that_is_not_read_excludes_no_point() {
+    with_ctx(|ctx| {
+        let (a, x) = (placeholder(ctx, "a"), symbol(ctx, "x"));
+        let inverse = power(ctx, a, int(ctx, -1));
+        let equal = |left, right| relation(ctx, BuiltinFunction::Equal, left, right);
+        let (vanishes, partial) = (equal(a, int(ctx, 0)), equal(inverse, int(ctx, 2)));
+        // `a = 0 ∨ 1/a = 2` is true at 0, where the condition is undefined.
+        for (parts, fires) in [([partial, vanishes], true), ([vanishes, partial], false)] {
+            let output = call(
+                ctx,
+                "g",
+                &[ctx.construct_builtin(BuiltinFunction::Or, &parts)?],
+            );
+            let pattern = call(ctx, "f", &[a]);
+            let rule = rule_where(ctx, pattern, output, equal(inverse, inverse));
+            let fired = rule_set(ctx, &[rule]).rewrite(ctx, call(ctx, "f", &[x]))?;
+            assert_eq!(fired.is_some(), fires);
+        }
+        Ok(())
+    });
+}
