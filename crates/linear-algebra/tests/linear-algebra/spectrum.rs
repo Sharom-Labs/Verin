@@ -380,3 +380,29 @@ fn two_symbolic_eigenvalues_have_only_collision_and_separation_cases() {
         Ok(())
     });
 }
+
+#[test]
+fn symbolic_eigenvalues_keep_the_conditions_of_entries_they_do_not_show() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["1", "1/x"], &["0", "2"]]);
+        let levels = ctx.eigenvalues(a, EigenvaluesOptions::default())?;
+        let values = ctx.sequence_prefix(levels, &Integer::from_i64(2), Default::default())?;
+        let x = crate::support::parse(ctx, "x");
+        let at = |value, n| {
+            ctx.force(ctx.substitute_exact(
+                value,
+                &[(x, ctx.integer(Integer::from_i64(n))?)],
+                SubstituteExactOptions::default(),
+            )?)
+        };
+        assert_eq!(values.len(), 2);
+        for (value, expected) in values.into_iter().zip([1, 2]) {
+            assert_eq!(at(value, 3)?, ctx.integer(Integer::from_i64(expected))?);
+            assert!(matches!(
+                at(value, 0).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        Ok(())
+    });
+}

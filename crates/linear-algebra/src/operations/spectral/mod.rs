@@ -191,7 +191,19 @@ fn eigenvalue_prefix(
 ) -> Result<Vec<Expr>, Error> {
     with_catalog(ctx, matrix, SPECTRUM, |ctx, catalog| match catalog {
         Catalog::Rational(spectrum) => order.prefix(ctx, spectrum, take),
-        Catalog::Symbolic(roots) => order.symbolic_prefix(ctx, roots, take),
+        Catalog::Symbolic(roots) => {
+            let dense = matrix::read_dense(ctx, SPECTRUM, matrix)?;
+            order
+                .symbolic_prefix(ctx, roots, take)?
+                .into_iter()
+                .map(|root| {
+                    // An eigenvalue needs every entry, also one it doesn't show.
+                    let conditions =
+                        verin_core_functions::generator_guards(ctx, &dense.entries, &[root])?;
+                    with_guards(ctx, root, &conditions)
+                })
+                .collect()
+        }
     })
 }
 
