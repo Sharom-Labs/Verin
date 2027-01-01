@@ -206,3 +206,24 @@ fn membership_known_from_the_branches_keeps_the_condition() {
         Ok(())
     });
 }
+
+#[test]
+fn membership_in_a_set_that_may_be_undefined_keeps_the_condition() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let finite = ctx.registry().function("FiniteSet").unwrap();
+        let known = ctx.construct(finite, &[zero, one])?;
+        assert_eq!(
+            assume(ctx, one, relation(ctx, F::Element, zero, known))?,
+            one
+        );
+        // `0` is a member, but at `a = 0` there is no set.
+        let a = symbol(ctx, "a");
+        let members = [zero, ctx.power(a, int(ctx, -1))?];
+        let partial = ctx.construct(finite, &members)?;
+        let condition = relation(ctx, F::Element, zero, partial);
+        assert_ne!(assume(ctx, one, condition)?, one);
+        Ok(())
+    });
+}

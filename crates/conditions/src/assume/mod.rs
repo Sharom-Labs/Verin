@@ -317,9 +317,11 @@ fn total_truth(
         return Ok(false);
     };
     use BuiltinFunction as F;
-    let operands = if function == F::Element.id() {
-        &arguments[..1]
-    } else if [
+    if function == F::Element.id() {
+        // `0 ∈ {0, 1/a}` needs the set to exist, too.
+        return verin_core_functions::condition_is_total(ctx, part);
+    }
+    let operands = if [
         F::Equal,
         F::NotEqual,
         F::Less,
