@@ -74,3 +74,16 @@ fn none_is_a_theorem_when_the_factors_are_linear() {
 fn irrational_factors_leave_the_answer_open() {
     assert_dimension(&["n^2 + 1", "-1", "1"], 0, Some(Limit::Factors));
 }
+
+/// For `a = 1` the solutions `1` and `aⁿ` are the same one, and `n` is
+/// another.
+#[test]
+fn a_full_basis_with_parameters_keeps_its_limit() {
+    with_functions(&["a"], |f, read| {
+        let recurrence = recurrence(read, &["a", "-(1 + a)", "1"]);
+        let found = hypergeometric_solutions(f.constants, &recurrence)?;
+        assert_eq!(found.dimension(), 2);
+        assert_eq!(found.limit, Some(Limit::Parameters));
+        Ok(())
+    });
+}
