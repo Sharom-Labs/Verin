@@ -53,6 +53,29 @@ fn elementary(input: &str) {
     });
 }
 
+/// An exponent `c log(u) + …` bounded beside its logarithm: the equation for
+/// the leading coefficient has the solution `u⁻ᶜ`, so the antiderivative can
+/// have a higher degree than the integrand shows.
+#[test]
+#[ignore = "slow: towers of height three and four"]
+fn a_logarithm_in_an_exponent_keeps_its_homogeneous_solution() {
+    for input in [
+        // log(x)/x times the exponential, and the same for other logarithms.
+        "(1-1/log(x))/x^2*exp((log(x)^2+1)/log(x))",
+        "(1-1/log(x+1))/(x+1)^2*exp((log(x+1)^2+1)/log(x+1))",
+        "x*(1-1/log(x))*exp((1-2*log(x)^2)/log(x))",
+        "(1-2/log(x)^2)/x^3*exp((2*log(x)^3+1)/log(x)^2)",
+        // exp(x)/x times the exponential; in the second, the degree in
+        // exp(x) cancels too.
+        "(exp(x)-1)/x*exp((exp(x)*log(x)+1)/exp(x))",
+        "1/x*exp((exp(x)*(log(x)-x)+1)/exp(x))",
+        // exp(-x)/x times the exponential: a pole at exp(x) = 0.
+        "(1-exp(-x))/x*exp((exp(x)*log(x)+exp(2*x))/exp(x))",
+    ] {
+        elementary(input);
+    }
+}
+
 /// No elementary integral, but one with the named function.
 fn with_function(input: &str, function: &str) {
     with_plain_ctx(|ctx| {
