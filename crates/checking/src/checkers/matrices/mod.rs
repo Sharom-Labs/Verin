@@ -636,9 +636,11 @@ fn check_kernel_basis(
             return Ok(Verdict::Skip);
         }
         let a = take!(input_at(evaluator, matrix));
+        // Membership in the space is decided by its source matrix, so that
+        // matrix must have the same kernel: here, the same row space.
         if let Some(source) = source.filter(|&source| source != matrix) {
             let space = take!(output_at(evaluator, source));
-            if space.columns != a.columns {
+            if space.columns != a.columns || !same_row_space(&a, &space, run)? {
                 return Ok(Verdict::Fails);
             }
         }
@@ -666,6 +668,18 @@ fn check_kernel_basis(
         })
     })?;
     super::finish(ctx, outcome, &roots, null_claim, "a null space basis")
+}
+
+/// Whether two matrices with equally many columns have the same row space
+/// (so the same kernel): equal nonzero rows in reduced form.
+fn same_row_space(
+    a: &PointMatrix,
+    b: &PointMatrix,
+    run: &verin_execution::Run,
+) -> Result<bool, Error> {
+    let (a, b) = (row_reduce(a, run)?, row_reduce(b, run)?);
+    let used = a.pivots.len() * a.reduced.columns;
+    Ok(a.pivots == b.pivots && a.reduced.entries[..used] == b.reduced.entries[..used])
 }
 
 fn check_characteristic_polynomial(

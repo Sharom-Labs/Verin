@@ -4,6 +4,7 @@
 
 mod atoms;
 mod generator_domains;
+mod subspaces;
 mod third_review;
 
 use verin_checking::{check_certificate, check_claim};
