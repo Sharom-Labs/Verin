@@ -487,3 +487,14 @@ fn exponentials_without_a_small_common_power_stay_unsolved() {
     );
     assert!(got.starts_with("solve("), "{got}");
 }
+
+#[test]
+fn a_periodic_attempt_that_fails_leaves_the_other_factor_solvable() {
+    // The quadratic arguments have no finite answer for every integer, so
+    // the first factor stays unsolved; the second has one real solution.
+    let got = solved_declared(&[("x", "Reals")], "(sin(x^2) - sin(x))*(x + exp(x))", "x");
+    assert!(
+        got.contains("solve(") && got.contains("lambert_w(1"),
+        "{got}"
+    );
+}

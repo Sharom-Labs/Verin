@@ -88,6 +88,10 @@ fn cotangent_double_angle(
     let residual = build::subtract(ctx, ctx.power(tangent, two)?, level)?;
     let fork = solver.for_arm();
     let cases = fork.solve(&[residual], &[unknown], depth + 1)?;
+    // Fresh indices stay taken even when the cases can't be used.
+    solver
+        .next_integer_parameter
+        .set(fork.next_integer_parameter.get());
     if !fork.definedness.borrow().is_empty() {
         return Ok(None);
     }
@@ -98,9 +102,6 @@ fn cotangent_double_angle(
             }
         }
     }
-    solver
-        .next_integer_parameter
-        .set(fork.next_integer_parameter.get());
     Ok(Some(cases))
 }
 
