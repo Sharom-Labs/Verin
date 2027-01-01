@@ -183,6 +183,10 @@ bound at the smallest good place, over $q$, $N \le (1 + \sqrt q)^{2g}$. When the
 whose product is larger than these bounds together, there is no elementary integral. If it does not
 fail often enough below `confirmation_prime`, the answer is `Incomplete` and not a claim.
 
+Some true claims are lost that way. On $y^3 = -x^3 + 3x^2 - 1$ no differential $f(x)\,y^2\,dx$ is
+without poles, so the identity holds at every prime for those with only simple poles, elementary or
+not.
+
 ## Letters
 
 Symbols in the integrand are independent letters, and everything above runs over
@@ -531,7 +535,8 @@ is not reused here, since none of its steps is one of this algorithm.
 | Random functions | all of these | NANY | NCLAIM proofs |
 | With a letter | all of these | NLETTER | the answer agreed at NVALUES values that its conditions allow |
 
-Nothing elementary was called not elementary, and no proof was refused by the second one. The identity
+Nothing elementary was called not elementary. The second proof refused NREFUSED of the claims; the one
+that was followed up is true, and its identity holds at every prime (see [above](#the-second-proof)). The identity
 of the second proof was also tried on all known derivatives at six primes, and always held.
 
 **At 60 to 150 digits:** the derivatives of 230 answers at 920 complex points, and 49 elliptic normal

@@ -16,6 +16,10 @@ EXCLUDED = (
     # Native reconstruction belongs to the excluded GCD search, not the
     # sequential arithmetic model. It is accepted only after exact checks.
     "integer::packed_gcd",
+    # Products by transforms and modular exact division serve searches whose
+    # results are checked; the model keeps the methods they replace.
+    "integer::fast",
+    "integer::modular_division",
     "integer::content",
     "integer::square_free",
     "rational::integer_form",

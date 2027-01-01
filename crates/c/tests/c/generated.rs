@@ -1155,33 +1155,41 @@ fn decomposition_kind_is_readable_for_a_parameter_dependent_result() {
     assert_eq!(take_text(text, length), "qr");
 }
 
-#[test]
-fn spectral_factor_solves_use_the_original_system_coordinates() {
+fn decomposition_solves(kind: i32) {
     let session = Session::new();
     let a = session.parse("matrix((1,3),(3,1))");
     let b = session.parse("matrix((7,),(5,))");
     let expected = session.parse("matrix((1,),(2,))");
-    for kind in [13, 12] {
-        // VERIN_DECOMPOSITION_KIND_SVD, VERIN_DECOMPOSITION_KIND_POLAR
-        let mut d = 0;
-        let mut x = 0;
-        // SAFETY: handles and output slots belong to this live context.
-        unsafe {
-            assert_eq!(
-                verin_decomposition(session.ctx, a, kind, std::ptr::null(), &mut d),
-                OK,
-                "{}",
-                session.message()
-            );
-            assert_eq!(
-                verin_decomposition_solve(session.ctx, d, b, std::ptr::null(), &mut x),
-                OK,
-                "{}",
-                session.message()
-            );
-        }
-        assert_eq!(x, expected);
+    let mut d = 0;
+    let mut x = 0;
+    // SAFETY: handles and output slots belong to this live context.
+    unsafe {
+        assert_eq!(
+            verin_decomposition(session.ctx, a, kind, std::ptr::null(), &mut d),
+            OK,
+            "{}",
+            session.message()
+        );
+        assert_eq!(
+            verin_decomposition_solve(session.ctx, d, b, std::ptr::null(), &mut x),
+            OK,
+            "{}",
+            session.message()
+        );
     }
+    assert_eq!(x, expected);
+}
+
+#[test]
+fn singular_value_solves_use_the_original_system_coordinates() {
+    // VERIN_DECOMPOSITION_KIND_SVD
+    decomposition_solves(13);
+}
+
+#[test]
+fn polar_solves_use_the_original_system_coordinates() {
+    // VERIN_DECOMPOSITION_KIND_POLAR
+    decomposition_solves(12);
 }
 
 #[test]

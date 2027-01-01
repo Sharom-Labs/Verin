@@ -2,8 +2,12 @@
 
 use verin_execution::Run;
 
-use super::{ModularPolynomial, normalized_length};
+use super::{ModularPolynomial, fast, normalized_length, word};
 use crate::PolynomialError;
+
+/// Rows from this length on repay a two-word division to precompute the
+/// quotient of each step's factor.
+const WORD_ROW: usize = 4;
 
 impl ModularPolynomial {
     /// `(quotient, remainder)` with `self = quotient * divisor + remainder`
@@ -29,27 +33,34 @@ impl ModularPolynomial {
         if degree < divisor_degree {
             return Ok((ModularPolynomial::zero(modulus), self.clone()));
         }
+        if divisor_degree == 0 {
+            return Ok((self.scale(inverse), ModularPolynomial::zero(modulus)));
+        }
         if (64..=4096).contains(&(degree + 1)) && modulus.value() <= 61 {
             return self.divide_delayed(divisor, divisor_degree, inverse, run);
         }
+        if divisor_degree >= WORD_ROW {
+            if let Some(answer) = fast::divide(self, divisor, run)? {
+                return Ok(answer);
+            }
+            if modulus.value() < word::MAXIMUM_MODULUS {
+                return word::divide(self, divisor, inverse, run);
+            }
+        }
         let mut remainder = self.coefficients.clone();
         let mut quotient = vec![0u64; degree - divisor_degree + 1];
-        let mut step = degree - divisor_degree + 1;
-        while step > 0 {
-            step -= 1;
+        let row = &divisor.coefficients[..divisor_degree];
+        for (step, slot) in quotient.iter_mut().enumerate().rev() {
             run.check()?;
-            let top = remainder[step + divisor_degree];
+            let top = remainder.pop().expect("one entry for each step");
             if top == 0 {
                 continue;
             }
             let coefficient = modulus.multiply(top, inverse);
-            let mut index = 0;
-            while index <= divisor_degree {
-                let product = modulus.multiply(coefficient, divisor.coefficients[index]);
-                remainder[step + index] = modulus.subtract(remainder[step + index], product);
-                index += 1;
+            for (entry, &value) in remainder[step..].iter_mut().zip(row) {
+                *entry = modulus.subtract(*entry, modulus.multiply(coefficient, value));
             }
-            quotient[step] = coefficient;
+            *slot = coefficient;
         }
         let length = normalized_length(&remainder);
         remainder.resize(length, 0);

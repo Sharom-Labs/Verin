@@ -6,6 +6,7 @@ use verin_arithmetic::{ExactDivisor, Integer, Rational};
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
+use super::work::of_rational_product;
 use crate::PolynomialError;
 
 /// What the algorithms need from coefficients.
@@ -27,6 +28,12 @@ pub(crate) trait Coefficients {
 
     /// Bit width of an integer leading coefficient before cancellation.
     fn leading_weight(&self, _: &Self::Value) -> u64 {
+        0
+    }
+
+    /// The work for a term in the multiple of a row by `factor` over a field,
+    /// beyond that of a residue. The other factor is taken to be as long.
+    fn work_per_product(&self, _factor: &Self::Value) -> u64 {
         0
     }
 
@@ -126,6 +133,10 @@ impl Coefficients for Rationals<'_> {
 
     fn one(&self) -> Rational {
         Rational::ONE
+    }
+
+    fn work_per_product(&self, factor: &Rational) -> u64 {
+        of_rational_product(factor)
     }
 
     fn elimination(

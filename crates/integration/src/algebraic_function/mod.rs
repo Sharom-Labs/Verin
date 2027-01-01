@@ -16,7 +16,7 @@ use verin_algebraic_functions::{Allowance, Budget};
 use verin_kernel::{Ctx, Error, ErrorKind, Expr};
 
 use self::reading::Survey;
-use crate::operation::{Integrator, Method};
+use crate::operation::{Integrator, Method, parameter_domain};
 
 pub use elliptic::{LegendreAnswer, integrate_in_legendre_form};
 pub use functions::{IncompleteReason, Limits, Obstruction};
@@ -94,7 +94,7 @@ pub fn integrate_algebraic_function(
     };
     // The reading forgets where a part of the integrand without the variable
     // has no value, if that part cancels.
-    let domain = integrator.parameter_domain(integrand, value)?;
+    let domain = parameter_domain(ctx, variable, integrand, value)?;
     ctx.guarded(value, &domain).map(AlgebraicAnswer::Elementary)
 }
 
@@ -242,7 +242,7 @@ fn decide_within(
         return Ok(AlgebraicAnswer::Unconfirmed);
     };
     let answer = integrator.with_derivative_guards(answer)?;
-    Ok(if integrator.checked_candidate(integrand, answer)? {
+    Ok(if integrator.checked_soon(integrand, answer)? {
         AlgebraicAnswer::Elementary(answer)
     } else {
         AlgebraicAnswer::Unconfirmed

@@ -7,9 +7,7 @@ use verin_integration::{
 };
 
 use crate::engine::*;
-use crate::support::{
-    declare, integrate_with, parse, real_integral, text, with_ctx, with_plain_ctx,
-};
+use crate::support::{declare, integrate_with, parse, real_integral, text, with_plain_ctx};
 use verin_kernel::ErrorKind;
 
 fn answer(ctx: &Ctx<'_>, input: &str) -> Result<AlgebraicAnswer, Error> {

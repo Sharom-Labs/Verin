@@ -615,6 +615,10 @@ fn exact_tangent_sums_contract_without_extending_symbolic_domains() {
         "tan(7*pi/18) + tan(5*pi/18) - sqrt(3)*tan(7*pi/18)*tan(5*pi/18)",
         "-sqrt(3)",
     );
+}
+
+#[test]
+fn exact_tangent_sums_of_fifths_and_fifteenths_contract() {
     assert_fu(
         "tan(pi/5) + tan(2*pi/15) + sqrt(3)*tan(pi/5)*tan(2*pi/15)",
         "sqrt(3)",

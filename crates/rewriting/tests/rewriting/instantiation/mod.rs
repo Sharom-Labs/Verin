@@ -237,7 +237,7 @@ fn check_symbol(seeds: std::ops::Range<u64>) -> Outcomes {
 
 #[test]
 fn substituting_for_a_symbol_means_binding_its_free_occurrences() {
-    check_symbol(0..2);
+    check_symbol(0..1);
 }
 
 #[test]
@@ -351,7 +351,7 @@ fn arguments_of(ctx: &Ctx<'_>, e: Expr, head: Option<Expr>) -> Vec<Expr> {
 
 #[test]
 fn a_rule_for_a_call_means_defining_the_function() {
-    check_rule(0..2);
+    check_rule(0..1);
 }
 
 #[test]

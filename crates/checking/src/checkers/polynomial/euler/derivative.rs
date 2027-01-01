@@ -189,6 +189,19 @@ pub(in crate::checkers) fn exact(
     variable: Expr,
     answer: Expr,
 ) -> Result<bool, Error> {
+    exact_within(claim, ctx, source, variable, answer, None)
+}
+
+/// [`exact`], or no proof if a [`Claim::Primitive`] is estimated to take more
+/// products of terms than `most_work`.
+pub(in crate::checkers) fn exact_within(
+    claim: Claim,
+    ctx: &Ctx<'_>,
+    source: Expr,
+    variable: Expr,
+    answer: Expr,
+    most_work: Option<f64>,
+) -> Result<bool, Error> {
     if !matches!(ctx.view(variable)?, NodeView::Symbol(_)) || !finite_symbol(ctx, variable)? {
         return Ok(false);
     }
@@ -223,7 +236,16 @@ pub(in crate::checkers) fn exact(
     let d = Gaussian::from_i64(c.denominator);
     let verdict = match claim {
         Claim::Derivative => derivative::check(width, &d, &input, result, ctx.run()),
-        Claim::Primitive => derivative::primitive(width, &d, &input, &result, ctx.run()),
+        Claim::Primitive => {
+            if let Some(most) = most_work {
+                let mut work = super::work::Work::new(c.symbols.len());
+                work.compare(&input, &result);
+                if work.total > most {
+                    return Ok(false);
+                }
+            }
+            derivative::primitive(width, &d, &input, &result, ctx.run())
+        }
     };
     match verdict {
         Ok(Some(Needs::Slit(i, tail))) if direct => {

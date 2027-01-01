@@ -5394,6 +5394,32 @@ def dyadic.rounded.Dyadic.square_root_rounded
               (dyadic.Dyadic × Ordering)
               error.ArithmeticError.Insts.CoreConvertFromInterrupt residual
 
+/-- [verin_arithmetic::dyadic::MOST_ALIGNED_BITS]
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
+@[global_simps, irreducible]
+def dyadic.MOST_ALIGNED_BITS : Result Std.I128 := 1#i128 <<< 26#i32
+
+/-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::is_far_from]:
+    Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
+def dyadic.Dyadic.is_far_from
+  (self : dyadic.Dyadic) (other : dyadic.Dyadic) : Result Bool := do
+  let b ← dyadic.Dyadic.is_zero self
+  if b
+  then ok false
+  else
+    let b1 ← dyadic.Dyadic.is_zero other
+    if b1
+    then ok false
+    else
+      let i ← lift (IScalar.cast .I128 self.exponent)
+      let i1 ← lift (IScalar.cast .I128 other.exponent)
+      let gap ← i - i1
+      let i2 ← dyadic.MOST_ALIGNED_BITS
+      if gap > i2
+      then ok true
+      else let i3 ← -. i2
+           ok (gap < i3)
+
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::multiply_by_power_of_two]:
     Source: 'crates/arithmetic/src/dyadic/mod.rs'
     Visibility: public -/
@@ -5426,52 +5452,60 @@ def ball.functions.Ball.square_root
   (self : ball.Ball) (precision : Std.U64) (run : verin_execution.run.Run) :
   Result (core.result.Result ball.Ball error.ArithmeticError)
   := do
-  let midpoint ← dyadic.scaled.Scaled.of self.midpoint
-  let radius ← dyadic.scaled.Scaled.of self.radius
-  let s ← dyadic.scaled.Scaled.add midpoint radius
-  let upper_sign ← dyadic.scaled.Scaled.signum s
-  let s1 ← dyadic.scaled.Scaled.negate radius
-  let s2 ← dyadic.scaled.Scaled.add midpoint s1
-  let lower_sign ← dyadic.scaled.Scaled.signum s2
-  if upper_sign < 0#i32
-  then ok (core.result.Result.Err error.ArithmeticError.SquareRootOfNegative)
+  let b ← dyadic.Dyadic.is_far_from self.midpoint self.radius
+  if b
+  then ok (core.result.Result.Err error.ArithmeticError.NotDetermined)
   else
-    if lower_sign < 0#i32
-    then ok (core.result.Result.Err error.ArithmeticError.NotDetermined)
+    let midpoint ← dyadic.scaled.Scaled.of self.midpoint
+    let radius ← dyadic.scaled.Scaled.of self.radius
+    let s ← dyadic.scaled.Scaled.add midpoint radius
+    let upper_sign ← dyadic.scaled.Scaled.signum s
+    let s1 ← dyadic.scaled.Scaled.negate radius
+    let s2 ← dyadic.scaled.Scaled.add midpoint s1
+    let lower_sign ← dyadic.scaled.Scaled.signum s2
+    if upper_sign < 0#i32
+    then ok (core.result.Result.Err error.ArithmeticError.SquareRootOfNegative)
     else
-      if lower_sign = 0#i32
-      then
-        let b ← dyadic.Dyadic.is_zero self.midpoint
-        if b
+      if lower_sign < 0#i32
+      then ok (core.result.Result.Err error.ArithmeticError.NotDetermined)
+      else
+        if lower_sign = 0#i32
         then
-          let d ← dyadic.Dyadic.ZERO
-          let b1 ← ball.Ball.from_dyadic d
-          ok (core.result.Result.Ok b1)
-        else
-          let r ←
-            dyadic.rounded.Dyadic.add_rounded self.midpoint self.radius
-              precision dyadic.rounding.Rounding.TowardPositiveInfinity
-          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let (top, _) := val
-            let r1 ←
-              dyadic.rounded.Dyadic.square_root_rounded top precision
-                dyadic.rounding.Rounding.TowardPositiveInfinity run
-            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-            match cf1 with
-            | core.ops.control_flow.ControlFlow.Continue val1 =>
-              let (root, _) := val1
-              let r2 ← dyadic.Dyadic.multiply_by_power_of_two root (-1)#i64
-              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-              match cf2 with
-              | core.ops.control_flow.ControlFlow.Continue val2 =>
-                let r3 ← ball.bounds.upper val2
-                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue val3 =>
-                  ok (core.result.Result.Ok
-                    { midpoint := val2, radius := val3 })
+          let b1 ← dyadic.Dyadic.is_zero self.midpoint
+          if b1
+          then
+            let d ← dyadic.Dyadic.ZERO
+            let b2 ← ball.Ball.from_dyadic d
+            ok (core.result.Result.Ok b2)
+          else
+            let r ←
+              dyadic.rounded.Dyadic.add_rounded self.midpoint self.radius
+                precision dyadic.rounding.Rounding.TowardPositiveInfinity
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let (top, _) := val
+              let r1 ←
+                dyadic.rounded.Dyadic.square_root_rounded top precision
+                  dyadic.rounding.Rounding.TowardPositiveInfinity run
+              let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+              match cf1 with
+              | core.ops.control_flow.ControlFlow.Continue val1 =>
+                let (root, _) := val1
+                let r2 ← dyadic.Dyadic.multiply_by_power_of_two root (-1)#i64
+                let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  let r3 ← ball.bounds.upper val2
+                  let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                  match cf3 with
+                  | core.ops.control_flow.ControlFlow.Continue val3 =>
+                    ok (core.result.Result.Ok
+                      { midpoint := val2, radius := val3 })
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      ball.Ball (core.convert.FromSame error.ArithmeticError)
+                      residual
                 | core.ops.control_flow.ControlFlow.Break residual =>
                   core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                     ball.Ball (core.convert.FromSame error.ArithmeticError)
@@ -5484,53 +5518,55 @@ def ball.functions.Ball.square_root
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                 ball.Ball (core.convert.FromSame error.ArithmeticError)
                 residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              ball.Ball (core.convert.FromSame error.ArithmeticError) residual
-      else
-        let r ←
-          dyadic.rounded.Dyadic.square_root_rounded self.midpoint precision
-            dyadic.rounding.Rounding.Nearest run
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let (root, direction) := val
-          let r1 ← ball.bounds.rounding_error root direction precision
-          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-          match cf1 with
-          | core.ops.control_flow.ControlFlow.Continue val1 =>
-            let b ← dyadic.Dyadic.is_zero self.radius
-            if b
-            then
-              ok (core.result.Result.Ok { midpoint := root, radius := val1 })
-            else
-              let r2 ← ball.bounds.subtract_lower self.midpoint self.radius
-              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-              match cf2 with
-              | core.ops.control_flow.ControlFlow.Continue val2 =>
-                let r3 ←
-                  dyadic.rounded.Dyadic.square_root_rounded val2
-                    ball.RADIUS_PRECISION
-                    dyadic.rounding.Rounding.TowardNegativeInfinity run
-                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-                match cf3 with
-                | core.ops.control_flow.ControlFlow.Continue val3 =>
-                  let (lower_root, _) := val3
-                  let r4 ←
-                    dyadic.Dyadic.multiply_by_power_of_two lower_root 1#i64
-                  let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
-                  match cf4 with
-                  | core.ops.control_flow.ControlFlow.Continue val4 =>
-                    let r5 ← ball.bounds.divide_upper self.radius val4 run
-                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
-                    match cf5 with
-                    | core.ops.control_flow.ControlFlow.Continue val5 =>
-                      let r6 ← ball.bounds.add_upper val1 val5
-                      let cf6 ← core.result.Result.Insts.CoreOpsTry.branch r6
-                      match cf6 with
-                      | core.ops.control_flow.ControlFlow.Continue val6 =>
-                        ok (core.result.Result.Ok
-                          { midpoint := root, radius := val6 })
+        else
+          let r ←
+            dyadic.rounded.Dyadic.square_root_rounded self.midpoint precision
+              dyadic.rounding.Rounding.Nearest run
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let (root, direction) := val
+            let r1 ← ball.bounds.rounding_error root direction precision
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+            match cf1 with
+            | core.ops.control_flow.ControlFlow.Continue val1 =>
+              let b1 ← dyadic.Dyadic.is_zero self.radius
+              if b1
+              then
+                ok (core.result.Result.Ok { midpoint := root, radius := val1 })
+              else
+                let r2 ← ball.bounds.subtract_lower self.midpoint self.radius
+                let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  let r3 ←
+                    dyadic.rounded.Dyadic.square_root_rounded val2
+                      ball.RADIUS_PRECISION
+                      dyadic.rounding.Rounding.TowardNegativeInfinity run
+                  let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                  match cf3 with
+                  | core.ops.control_flow.ControlFlow.Continue val3 =>
+                    let (lower_root, _) := val3
+                    let r4 ←
+                      dyadic.Dyadic.multiply_by_power_of_two lower_root 1#i64
+                    let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                    match cf4 with
+                    | core.ops.control_flow.ControlFlow.Continue val4 =>
+                      let r5 ← ball.bounds.divide_upper self.radius val4 run
+                      let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                      match cf5 with
+                      | core.ops.control_flow.ControlFlow.Continue val5 =>
+                        let r6 ← ball.bounds.add_upper val1 val5
+                        let cf6 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r6
+                        match cf6 with
+                        | core.ops.control_flow.ControlFlow.Continue val6 =>
+                          ok (core.result.Result.Ok
+                            { midpoint := root, radius := val6 })
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                            ball.Ball (core.convert.FromSame
+                            error.ArithmeticError) residual
                       | core.ops.control_flow.ControlFlow.Break residual =>
                         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                           ball.Ball (core.convert.FromSame
@@ -5547,16 +5583,13 @@ def ball.functions.Ball.square_root
                   core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
                     ball.Ball (core.convert.FromSame error.ArithmeticError)
                     residual
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                  ball.Ball (core.convert.FromSame error.ArithmeticError)
-                  residual
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                ball.Ball (core.convert.FromSame error.ArithmeticError)
+                residual
           | core.ops.control_flow.ControlFlow.Break residual =>
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
               ball.Ball (core.convert.FromSame error.ArithmeticError) residual
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            ball.Ball (core.convert.FromSame error.ArithmeticError) residual
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::ONE]
     Source: 'crates/arithmetic/src/dyadic/mod.rs'
@@ -7038,32 +7071,56 @@ def ball.Ball.contains
     Visibility: public -/
 def ball.Ball.compare
   (self : ball.Ball) (other : ball.Ball) : Result (Option Ordering) := do
-  let s ← dyadic.scaled.Scaled.of self.midpoint
-  let s1 ← dyadic.scaled.Scaled.of other.midpoint
-  let s2 ← dyadic.scaled.Scaled.negate s1
-  let difference ← dyadic.scaled.Scaled.add s s2
-  let s3 ← dyadic.scaled.Scaled.of self.radius
-  let s4 ← dyadic.scaled.Scaled.of other.radius
-  let spread ← dyadic.scaled.Scaled.add s3 s4
-  let s5 ← dyadic.scaled.Scaled.negate spread
-  let s6 ← dyadic.scaled.Scaled.add difference s5
-  let i ← dyadic.scaled.Scaled.signum s6
-  if i > 0#i32
-  then ok (some Ordering.gt)
+  let b ← dyadic.Dyadic.is_far_from self.midpoint other.midpoint
+  if b
+  then ok none
   else
-    let s7 ← dyadic.scaled.Scaled.add difference spread
-    let i1 ← dyadic.scaled.Scaled.signum s7
-    if i1 < 0#i32
-    then ok (some Ordering.lt)
+    let b1 ← dyadic.Dyadic.is_far_from self.radius other.radius
+    if b1
+    then ok none
     else
-      let i2 ← dyadic.scaled.Scaled.signum difference
-      if i2 = 0#i32
-      then
-        let i3 ← dyadic.scaled.Scaled.signum spread
-        if i3 = 0#i32
-        then ok (some Ordering.eq)
-        else ok none
-      else ok none
+      let b2 ← dyadic.Dyadic.is_far_from self.midpoint self.radius
+      if b2
+      then ok none
+      else
+        let b3 ← dyadic.Dyadic.is_far_from other.midpoint other.radius
+        if b3
+        then ok none
+        else
+          let b4 ← dyadic.Dyadic.is_far_from self.midpoint other.radius
+          if b4
+          then ok none
+          else
+            let b5 ← dyadic.Dyadic.is_far_from other.midpoint self.radius
+            if b5
+            then ok none
+            else
+              let s ← dyadic.scaled.Scaled.of self.midpoint
+              let s1 ← dyadic.scaled.Scaled.of other.midpoint
+              let s2 ← dyadic.scaled.Scaled.negate s1
+              let difference ← dyadic.scaled.Scaled.add s s2
+              let s3 ← dyadic.scaled.Scaled.of self.radius
+              let s4 ← dyadic.scaled.Scaled.of other.radius
+              let spread ← dyadic.scaled.Scaled.add s3 s4
+              let s5 ← dyadic.scaled.Scaled.negate spread
+              let s6 ← dyadic.scaled.Scaled.add difference s5
+              let i ← dyadic.scaled.Scaled.signum s6
+              if i > 0#i32
+              then ok (some Ordering.gt)
+              else
+                let s7 ← dyadic.scaled.Scaled.add difference spread
+                let i1 ← dyadic.scaled.Scaled.signum s7
+                if i1 < 0#i32
+                then ok (some Ordering.lt)
+                else
+                  let i2 ← dyadic.scaled.Scaled.signum difference
+                  if i2 = 0#i32
+                  then
+                    let i3 ← dyadic.scaled.Scaled.signum spread
+                    if i3 = 0#i32
+                    then ok (some Ordering.eq)
+                    else ok none
+                  else ok none
 
 /-- Trait implementation: [verin_arithmetic::dyadic::{impl core::clone::Clone for verin_arithmetic::dyadic::Dyadic}]
     Source: 'crates/arithmetic/src/dyadic/mod.rs' -/
@@ -7119,10 +7176,14 @@ def dyadic.Dyadic.add
   (self : dyadic.Dyadic) (other : dyadic.Dyadic) :
   Result (core.result.Result dyadic.Dyadic error.ArithmeticError)
   := do
-  let s ← dyadic.scaled.Scaled.of self
-  let s1 ← dyadic.scaled.Scaled.of other
-  let s2 ← dyadic.scaled.Scaled.add s s1
-  dyadic.scaled.Scaled.into_dyadic s2
+  let b ← dyadic.Dyadic.is_far_from self other
+  if b
+  then ok (core.result.Result.Err error.ArithmeticError.NotDetermined)
+  else
+    let s ← dyadic.scaled.Scaled.of self
+    let s1 ← dyadic.scaled.Scaled.of other
+    let s2 ← dyadic.scaled.Scaled.add s s1
+    dyadic.scaled.Scaled.into_dyadic s2
 
 /-- [verin_arithmetic::dyadic::{verin_arithmetic::dyadic::Dyadic}::subtract]:
     Source: 'crates/arithmetic/src/dyadic/mod.rs'

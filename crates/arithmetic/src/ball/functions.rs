@@ -12,6 +12,9 @@ impl Ball {
     /// a ball with both negative and nonnegative numbers is
     /// [`ArithmeticError::NotDetermined`]. Cancellable.
     pub fn square_root(&self, precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
+        if self.midpoint.is_far_from(&self.radius) {
+            return Err(ArithmeticError::NotDetermined);
+        }
         let midpoint = Scaled::of(&self.midpoint);
         let radius = Scaled::of(&self.radius);
         let upper_sign = midpoint.add(&radius).signum();

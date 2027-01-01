@@ -2,11 +2,12 @@
 
 use verin_algebraic_functions::confirmation::identity_holds;
 use verin_algebraic_functions::{
-    Algebra, AlgebraicIntegrand, Extension, Fraction, Polynomial, PrimeField,
+    Algebra, AlgebraicIntegrand, Extension, Fraction, IncompleteReason, Integral, Limits,
+    Polynomial, PrimeField, RationalField, integrate,
 };
 use verin_execution::Run;
 
-use crate::support::Generator;
+use crate::support::{Generator, q};
 
 type Integrand = AlgebraicIntegrand<u64>;
 
@@ -137,4 +138,23 @@ fn a_differential_that_primes_of_degree_one_do_not_refute() {
         // The residues at infinity are in the field of the cube roots of 1.
         assert_eq!(identity_holds(&k, &h.unwrap(), 2).unwrap(), Some(expected));
     }
+}
+
+/// A claim that is true (the orders modulo two primes differ), and that the
+/// second proof can't confirm at any prime. Then nothing is claimed.
+#[test]
+#[ignore = "slow: reduces at many primes"]
+fn a_claim_without_a_second_proof_is_not_made() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let zero = Fraction::zero(&k);
+    let radicand = q(&k, &[-1, 0, 3, -1], &[1]);
+    let coefficients = vec![zero.clone(), zero, q(&k, &[2, -3], &[-2, 1])];
+    let integrand = AlgebraicIntegrand::with_root(&k, 3, radicand, coefficients).unwrap();
+    let limits = Limits::default();
+    let limit = limits.confirmation_prime;
+    assert_eq!(
+        integrate(&k, &integrand, &limits).unwrap(),
+        Integral::Incomplete(IncompleteReason::Confirmation { limit })
+    );
 }

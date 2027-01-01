@@ -361,11 +361,10 @@ fn damped_fourier_rays_match_finite_quadrature() {
             let (lower, upper) = quadrature.subtract(&value, 42)?.enclosure();
             assert!(lower <= tail && upper >= tail.negate());
         }
-        for source in [
-            "exp(-2*x)*cos(3*x)/(x-1)^2",
-            "exp(2*x)*cos(3*x)",
-            "exp(-2*x)*cos(3*x)/(1+x^2)",
-        ] {
+        // Without damping the integral to a finite end oscillates without bound.
+        let growing = definite(ctx, parse(ctx, "exp(2*x)*cos(3*x)"), "(0,∞)")?;
+        assert!(text(ctx, growing).starts_with("no_limit("));
+        for source in ["exp(-2*x)*cos(3*x)/(x-1)^2", "exp(-2*x)*cos(3*x)/(1+x^2)"] {
             assert!(
                 !ctx.is_complete(
                     definite(ctx, parse(ctx, source), "(0,∞)")?,

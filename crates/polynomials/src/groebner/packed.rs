@@ -10,9 +10,11 @@ use std::cmp::Ordering;
 
 use super::coefficients::Coefficients;
 use super::reduction::{
-    COEFFICIENT_GROWTH_BITS, Divisors, STEPS_PER_CHECK, STEPS_PER_CONTENT, normalize_content,
+    COEFFICIENT_GROWTH_BITS, Divisors, Position, Reduction, STEPS_PER_CHECK, STEPS_PER_CONTENT,
+    normalize_content,
 };
 use super::sparse::{MergeCoefficients, Sparse, quotient_into};
+use super::work::{Meter, of_cancellation, of_content};
 use crate::PolynomialError;
 
 const MAX_WIDTH: usize = 13;
@@ -33,17 +35,13 @@ impl Layout {
         Self::for_width(row.width, row.leading()[0])
     }
 
-    pub(super) fn for_width(width: usize, degree: u32) -> Option<Self> {
+    fn for_width(width: usize, degree: u32) -> Option<Self> {
         if !(4..=MAX_WIDTH).contains(&width) {
             return None;
         }
         let bits = u64::BITS / (width as u32 - 1);
         let mask = (1u64 << bits) - 1;
         (u64::from(degree) <= mask).then_some(Self { bits, width, mask })
-    }
-
-    pub(super) fn degree_fits(self, degree: u32) -> bool {
-        u64::from(degree) <= self.mask
     }
 
     pub(super) fn pack(self, row: &[u32]) -> u64 {
@@ -165,9 +163,10 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
     ring: &R,
     layout: Layout,
     polynomial: Sparse<R::Value>,
-    start: usize,
+    from: Position,
     divisors: &Divisors<'_, R::Value>,
-) -> Result<Option<Sparse<R::Value>>, PolynomialError> {
+    meter: &Meter,
+) -> Result<Reduction<Sparse<R::Value>>, PolynomialError> {
     let width = layout.width;
     let mut left = Row {
         columns: layout.columns(&polynomial),
@@ -182,8 +181,11 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
     let mut decoded = [0; MAX_WIDTH];
     let decoded = &mut decoded[..width];
     let mut quotient = Vec::new();
-    let mut index = start;
-    let mut steps = 0;
+    let Position {
+        mut index,
+        mut steps,
+    } = from;
+    let mut paused = false;
     while index < left.columns.len() {
         layout.unpack(left.columns[index], decoded);
         let lead_bits = ring.leading_weight(&left.coefficients[index]);
@@ -197,12 +199,17 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
         }
         let g = &divisors.elements[divisors.list[found].element].polynomial;
         let leading = &g.coefficients[0];
+        let divisor_bits = ring.leading_weight(leading);
         if CHECK_GROWTH
-            && (lead_bits > COEFFICIENT_GROWTH_BITS
-                || ring.leading_weight(leading) > COEFFICIENT_GROWTH_BITS)
+            && (lead_bits > COEFFICIENT_GROWTH_BITS || divisor_bits > COEFFICIENT_GROWTH_BITS)
         {
-            return Ok(None);
+            return Ok(Reduction::TooWide);
         }
+        meter.charge(of_cancellation(
+            left.columns.len() + g.len(),
+            lead_bits,
+            divisor_bits,
+        ));
         let (scale, multiplier) = ring.elimination(&left.coefficients[index], leading)?;
         quotient_into(decoded, g.leading(), &mut quotient);
         let columns = divisor_cache[found].get_or_insert_with(|| layout.columns(g));
@@ -220,7 +227,12 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
         // Drop any old terms which were not moved by the merge.
         scratch.coefficients.clear();
         if steps % STEPS_PER_CONTENT == 0 {
+            meter.charge(of_content(left.columns.len(), lead_bits));
             normalize_content(ring, &mut left.coefficients)?;
+        }
+        if meter.is_exhausted() {
+            paused = true;
+            break;
         }
     }
     exponents.resize(left.columns.len() * width, 0);
@@ -231,9 +243,14 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
     {
         layout.unpack(key, row);
     }
-    Ok(Some(Sparse {
+    let polynomial = Sparse {
         width,
         exponents,
         coefficients: left.coefficients,
-    }))
+    };
+    Ok(if paused {
+        Reduction::Paused(polynomial, Position { index, steps })
+    } else {
+        Reduction::Finished(polynomial)
+    })
 }

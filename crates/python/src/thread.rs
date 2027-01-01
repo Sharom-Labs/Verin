@@ -4,6 +4,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Weak};
+use std::time::Instant;
 
 use pyo3::{Py, PyAny};
 use verin::{Run, Settings};
@@ -26,6 +27,8 @@ pub(crate) struct ThreadState {
     /// How many released engine calls of the main thread are in progress: a
     /// callback runs inside one and may start another.
     pub(crate) released: Cell<u32>,
+    /// When the last call looked for signals that the watcher has not read.
+    pub(crate) looked: Cell<Option<Instant>>,
     /// Where the callbacks of the engine call in progress keep an exception.
     pub(crate) raised: Cell<Option<Raised>>,
     /// One-shot sender used by the Python signal tests.
@@ -48,6 +51,7 @@ thread_local! {
         ThreadState {
             main: Cell::new(false),
             released: Cell::new(0),
+            looked: Cell::new(None),
             raised: Cell::new(None),
             test_interrupt: Cell::new(None),
             formulas: Cell::new(0),

@@ -1,32 +1,49 @@
 //! Gröbner bases of polynomial ideals over the rationals and over the
 //! integers modulo a prime: Buchberger's algorithm with the Gebauer–Möller
 //! criteria and the sugar strategy, then interreduction to the reduced
-//! basis, which is unique for the ideal and the monomial order.
+//! basis, which is unique for the ideal and the monomial order; and F4,
+//! which reduces many critical pairs in one matrix.
 //!
-//! Large graded reverse lexicographic problems can first try modular
-//! matrix batches with exact certification. The fraction-free path keeps
+//! Buchberger's algorithm comes first, up to a limit of counted work, so small
+//! systems never pay for a matrix. Then the two take turns until one of them
+//! has the basis ([`f4`]), since the better one depends on coefficients that
+//! nobody knows in advance.
+//!
+//! Over the rationals Buchberger's algorithm is fraction-free: it keeps
 //! elements as primitive integer polynomials (reduction steps `s p - t m g` with
 //! `s lc(p) = t lc(g)`, contents removed along the way). With cofactors
 //! requested it runs over the rationals instead, carrying for each element
 //! its expression in the inputs.
+//!
+//! Over a number field ([`number_field`]) and over rational functions in
+//! parameters ([`parameters`]) the same two algorithms work one after the
+//! other, and [`certify`] proves what F4 finds. [`cases`] covers all values of
+//! the parameters.
 //!
 //! Like factorization, this is a search algorithm: its results are
 //! checked, not verified. A reduced basis is checkable by Buchberger's
 //! criterion (every S-polynomial reduces to zero), by reducing each input
 //! to zero, and by multiplying back the cofactors.
 
+mod algorithm;
 mod buchberger;
+mod cases;
+mod certify;
 mod coefficients;
+mod cofactors;
 mod convert;
+mod f4;
 mod fglm;
-mod graded;
 mod graph;
 mod lifting;
+mod number_field;
 mod packed;
 mod pairs;
+mod parameters;
 mod reduction;
 mod shape;
 mod sparse;
+mod work;
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
@@ -37,18 +54,15 @@ use crate::{
     PolynomialError,
 };
 
-use buchberger::reduced_basis;
+pub use algorithm::GroebnerAlgorithm;
+use buchberger::{Computation, reduced_basis};
+pub use cases::GroebnerCase;
 use coefficients::{Coefficients, Integers, Rationals, Residues};
-use reduction::{Divisor, Divisors, Element, reduce};
+pub use cofactors::GroebnerCofactors;
+use f4::Winner;
+pub use parameters::ParametricGroebnerBasis;
+use reduction::{Divisor, Divisors, Element, plain, reduce};
 use sparse::{Sparse, mask};
-
-/// A reduced Gröbner basis over the rationals with, for each element, its
-/// cofactors: `basis[i] = Σ_k cofactors[i][k] * inputs[k]`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GroebnerCofactors {
-    pub basis: Vec<MultivariateRationalPolynomial>,
-    pub cofactors: Vec<Vec<MultivariateRationalPolynomial>>,
-}
 
 impl MultivariateRationalPolynomial {
     /// The reduced Gröbner basis of the ideal `polynomials` generate, in
@@ -70,37 +84,6 @@ impl MultivariateRationalPolynomial {
             .iter()
             .map(|element| convert::monic(element, order, run))
             .collect()
-    }
-
-    /// [`groebner_basis`](Self::groebner_basis) with cofactors expressing
-    /// each element in `polynomials` (slower: computed over the
-    /// rationals, carrying the cofactors through every step).
-    pub fn groebner_basis_with_cofactors(
-        polynomials: &[MultivariateRationalPolynomial],
-        run: &Run,
-    ) -> Result<GroebnerCofactors, PolynomialError> {
-        let Some((count, order)) = rational_ring(polynomials)? else {
-            return Ok(GroebnerCofactors {
-                basis: Vec::new(),
-                cofactors: Vec::new(),
-            });
-        };
-        let mut inputs = Vec::with_capacity(polynomials.len());
-        for polynomial in polynomials {
-            inputs.push(convert::from_rational(polynomial)?);
-        }
-        let elements = reduced_basis(&Rationals { run }, order, count + 1, &inputs, true)?;
-        let mut basis = Vec::with_capacity(elements.len());
-        let mut cofactors = Vec::with_capacity(elements.len());
-        for element in &elements {
-            basis.push(convert::to_rational(&element.polynomial, order, run)?);
-            let mut row = Vec::with_capacity(element.cofactors.len());
-            for cofactor in &element.cofactors {
-                row.push(convert::to_rational(cofactor, order, run)?);
-            }
-            cofactors.push(row);
-        }
-        Ok(GroebnerCofactors { basis, cofactors })
     }
 
     /// Division by `divisors` in order (Cox, Little, and O'Shea, section
@@ -185,11 +168,9 @@ impl MultivariateIntegerPolynomial {
                 modulus,
             ));
         }
-        let ring = Residues { modulus, run };
-        let elements = reduced_basis(&ring, order, count + 1, &inputs, false)?;
-        Ok(elements
+        Ok(modular_basis(&inputs, count + 1, order, modulus, run)?
             .iter()
-            .map(|element| convert::residues_to_integer(&element.polynomial, order))
+            .map(|element| convert::residues_to_integer(element, order))
             .collect())
     }
 
@@ -229,19 +210,47 @@ impl MultivariateIntegerPolynomial {
     }
 }
 
+fn modular_basis(
+    inputs: &[Sparse<u64>],
+    width: usize,
+    order: MonomialOrder,
+    modulus: Modulus,
+    run: &Run,
+) -> Result<Vec<Sparse<u64>>, PolynomialError> {
+    Ok(modular_basis_by(None, inputs, width, order, modulus, run)?
+        .expect("one of the two finishes"))
+}
+
+/// The same, or by one algorithm alone; `None` when F4 gives up.
+fn modular_basis_by(
+    algorithm: Option<GroebnerAlgorithm>,
+    inputs: &[Sparse<u64>],
+    width: usize,
+    order: MonomialOrder,
+    modulus: Modulus,
+    run: &Run,
+) -> Result<Option<Vec<Sparse<u64>>>, PolynomialError> {
+    let ring = Residues { modulus, run };
+    let computation = Computation::new(&ring, order, width, inputs, false);
+    let winner = f4::race(algorithm, computation, MODULAR_HEAD_START, run, |pace| {
+        f4::modular_basis(inputs, width, order, modulus, pace)
+    })?;
+    Ok(winner.map(|winner| match winner {
+        Winner::Buchberger(basis) => f4::polynomials(basis),
+        Winner::F4(basis) => basis,
+    }))
+}
+
+/// The work of Buchberger's algorithm modulo a prime before F4 takes over.
+/// About where both are equally fast.
+const MODULAR_HEAD_START: u64 = 1 << 18;
+
 fn integral_basis(
     inputs: &[Sparse<Integer>],
     count: usize,
     order: MonomialOrder,
     run: &Run,
 ) -> Result<Vec<Sparse<Integer>>, PolynomialError> {
-    if order == MonomialOrder::GradedReverseLexicographic {
-        match graded::basis(inputs, count, run) {
-            Ok(Some(basis)) => return Ok(basis),
-            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
-            Err(error) => return Err(error),
-        }
-    }
     if count == 3 && order == MonomialOrder::Lexicographic {
         match graph::basis(inputs, run) {
             Ok(Some(basis)) => return Ok(basis),
@@ -274,46 +283,18 @@ fn integral_basis(
             }
         }
     }
-    Ok(
-        reduced_basis(&Integers { run }, order, count + 1, inputs, false)?
-            .into_iter()
-            .map(|element| element.polynomial)
-            .collect(),
-    )
+    f4::rational_basis(inputs, count + 1, order, run)
 }
 
-/// FGLM needs a proved source basis, not just good modular images. Use
-/// the same exact lift as the graded operation; if it declines, keep the
-/// previous fraction-free route for the same scheduled systems.
+/// FGLM needs a proved source basis, not just good modular images.
 fn graded_source(
     inputs: &[Sparse<Integer>],
     count: usize,
     run: &Run,
 ) -> Result<Vec<Element<Integer>>, PolynomialError> {
-    // If every nonlinear input has the same quadratic lead, ordinary
-    // reduction cancels those leads immediately. Dense tails alone are
-    // not a reason to pay for a modular lift on such small systems.
-    let mut nonlinear = inputs
-        .iter()
-        .filter(|p| !p.is_zero() && p.leading()[0] >= 2);
-    if count >= 6
-        && nonlinear.next().is_some_and(|first| {
-            first.leading()[0] > 2 || nonlinear.any(|p| p.leading() != first.leading())
-        })
-    {
-        match graded::basis(inputs, count, run) {
-            Ok(Some(basis)) => return Ok(basis.into_iter().map(graded::plain).collect()),
-            Ok(None) | Err(PolynomialError::ExponentOverflow) => {}
-            Err(error) => return Err(error),
-        }
-    }
-    reduced_basis(
-        &Integers { run },
-        MonomialOrder::GradedReverseLexicographic,
-        count + 1,
-        inputs,
-        false,
-    )
+    let order = MonomialOrder::GradedReverseLexicographic;
+    let basis = f4::rational_basis(inputs, count + 1, order, run)?;
+    Ok(basis.into_iter().map(plain).collect())
 }
 
 fn lex_from_graded(

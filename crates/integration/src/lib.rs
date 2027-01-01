@@ -31,8 +31,8 @@ mod rubi;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
-/// Trager's algorithm on expressions. Not called by `integrate` yet: see
-/// the open choices in docs/design/algebraic-integration.md.
+/// Trager's algorithm on expressions. `integrate` uses only the elementary
+/// answers: see the open choices in docs/design/algebraic-integration.md.
 #[doc(hidden)]
 pub use algebraic_function::{
     AlgebraicAnswer, IncompleteReason, LegendreAnswer, Limits, Obstruction, Scope,
@@ -43,6 +43,10 @@ pub use definite::integrate_on_closed_path;
 #[doc(hidden)]
 pub use definite::{NumericLogRay, NumericPath, NumericWavePanel, numeric_path, pending_integral};
 pub use function::INTEGRAL;
+/// The tower algorithm by itself, without the search of `integrate` and its
+/// derivative check.
+#[doc(hidden)]
+pub use risch::{ExceptionalValues, TowerIntegral, integrate_over_tower};
 
 /// Why a method may take a condition on coefficients of the integrand as
 /// settled where it is defined: where a coefficient isn't defined, neither

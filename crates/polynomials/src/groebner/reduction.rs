@@ -6,6 +6,7 @@ use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
 use super::sparse::{Sparse, combine, combine_into, divides, mask, quotient_into, scaled};
+use super::work::{Meter, of_cancellation, of_content};
 
 /// Integer reductions between two content removals.
 pub(super) const STEPS_PER_CONTENT: usize = 32;
@@ -22,6 +23,16 @@ pub(crate) struct Element<V> {
     pub cofactors: Vec<Sparse<V>>,
     /// The sugar degree (Giovini, Mora, Niesi, Robbiano, Traverso 1991).
     pub sugar: u64,
+}
+
+/// The polynomial without cofactors, with its degree for the sugar.
+pub(super) fn plain<V: Clone>(polynomial: Sparse<V>) -> Element<V> {
+    let sugar = u64::from(polynomial.leading()[0]);
+    Element {
+        polynomial,
+        cofactors: Vec::new(),
+        sugar,
+    }
 }
 
 /// A divisor's leading row, its mask, and its index into the elements.
@@ -105,47 +116,90 @@ pub(crate) fn reduce<R: Coefficients>(
     divisors: &Divisors<'_, R::Value>,
     quotients: Option<&mut Vec<Sparse<R::Value>>>,
 ) -> Result<Element<R::Value>, PolynomialError> {
-    Ok(
-        reduce_inner::<R, false>(ring, order, element, start, divisors, quotients)?
-            .expect("unlimited reduction never retries"),
-    )
+    let meter = Meter::unlimited();
+    let from = Position::at(start);
+    match reduce_inner::<R, false>(ring, order, element, from, divisors, quotients, &meter)? {
+        Reduction::Finished(element) => Ok(element),
+        Reduction::TooWide | Reduction::Paused(..) => {
+            unreachable!("an unlimited reduction finishes")
+        }
+    }
+}
+
+/// How far a reduction has come: no term before `index` is reducible any
+/// more, and `steps` cancellations led here.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Position {
+    pub index: usize,
+    pub steps: usize,
+}
+
+impl Position {
+    pub fn at(index: usize) -> Position {
+        Position { index, steps: 0 }
+    }
+}
+
+/// How a reduction that may stop early ended.
+pub(crate) enum Reduction<T> {
+    Finished(T),
+    /// A coefficient outgrew [`COEFFICIENT_GROWTH_BITS`].
+    TooWide,
+    /// The meter ran out. Going on from the position gives the same result
+    /// as a reduction without a pause.
+    Paused(T, Position),
 }
 
 /// A degree-first probe stops before multiplying very wide coefficients.
 /// This is a scheduling signal, not a polynomial failure or a result.
 pub(super) const COEFFICIENT_GROWTH_BITS: u64 = 1024;
 
+/// [`reduce`] from a position on, until `meter` runs out. A call makes at
+/// least one step if there is one left.
 pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
     ring: &R,
     order: MonomialOrder,
     mut element: Element<R::Value>,
-    start: usize,
+    from: Position,
     divisors: &Divisors<'_, R::Value>,
     mut quotients: Option<&mut Vec<Sparse<R::Value>>>,
-) -> Result<Option<Element<R::Value>>, PolynomialError> {
+    meter: &Meter,
+) -> Result<Reduction<Element<R::Value>>, PolynomialError> {
     if !R::FIELD
         && order == MonomialOrder::GradedReverseLexicographic
         && quotients.is_none()
         && element.cofactors.is_empty()
         && let Some(layout) = super::packed::Layout::for_row(&element.polynomial)
     {
-        return Ok(super::packed::reduce::<R, CHECK_GROWTH>(
-            ring,
-            layout,
-            element.polynomial,
-            start,
-            divisors,
-        )?
-        .map(|polynomial| Element {
+        let Element {
             polynomial,
-            ..element
-        }));
+            cofactors,
+            sugar,
+        } = element;
+        let restore = |polynomial| Element {
+            polynomial,
+            cofactors,
+            sugar,
+        };
+        return Ok(
+            match super::packed::reduce::<R, CHECK_GROWTH>(
+                ring, layout, polynomial, from, divisors, meter,
+            )? {
+                Reduction::Finished(polynomial) => Reduction::Finished(restore(polynomial)),
+                Reduction::TooWide => Reduction::TooWide,
+                Reduction::Paused(polynomial, position) => {
+                    Reduction::Paused(restore(polynomial), position)
+                }
+            },
+        );
     }
     let mut quotient = Vec::new();
     let mut scratch = Sparse::zero(element.polynomial.width);
     let mut product = Vec::new();
-    let mut steps = 0;
-    let mut index = start;
+    let Position {
+        mut index,
+        mut steps,
+    } = from;
     while index < element.polynomial.len() {
         let lead_bits = if R::FIELD {
             0
@@ -167,13 +221,21 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
         }
         let divisor = &divisors.elements[divisors.list[found].element];
         let leading = &divisor.polynomial.coefficients[0];
+        let divisor_bits = ring.leading_weight(leading);
         if CHECK_GROWTH
-            && (lead_bits > COEFFICIENT_GROWTH_BITS
-                || ring.leading_weight(leading) > COEFFICIENT_GROWTH_BITS)
+            && (lead_bits > COEFFICIENT_GROWTH_BITS || divisor_bits > COEFFICIENT_GROWTH_BITS)
         {
-            return Ok(None);
+            return Ok(Reduction::TooWide);
         }
+        meter.charge(of_cancellation(
+            element.polynomial.len() + divisor.polynomial.len(),
+            lead_bits,
+            divisor_bits,
+        ));
         let (s, t) = ring.elimination(&element.polynomial.coefficients[index], leading)?;
+        if R::FIELD {
+            meter.charge(of_field_cancellation(ring, &element, divisor, &t));
+        }
         quotient_into(
             element.polynomial.row(index),
             divisor.polynomial.leading(),
@@ -217,10 +279,31 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
             quotients[found].push(&quotient, t.clone());
         }
         if !R::FIELD && steps % STEPS_PER_CONTENT == 0 {
+            meter.charge(of_content(element.polynomial.len(), lead_bits));
             remove_content(ring, &mut element.polynomial)?;
         }
+        if meter.is_exhausted() {
+            return Ok(Reduction::Paused(element, Position { index, steps }));
+        }
     }
-    Ok(Some(element))
+    Ok(Reduction::Finished(element))
+}
+
+/// What a cancellation over a field costs besides the work of residues: the
+/// length of the coefficients, and the cofactors.
+fn of_field_cancellation<R: Coefficients>(
+    ring: &R,
+    element: &Element<R::Value>,
+    divisor: &Element<R::Value>,
+    factor: &R::Value,
+) -> u64 {
+    let terms = |cofactors: &[Sparse<R::Value>]| -> u64 {
+        cofactors.iter().map(|cofactor| cofactor.len() as u64).sum()
+    };
+    let (kept, multiplied) = (terms(&element.cofactors), terms(&divisor.cofactors));
+    let products = divisor.polynomial.len() as u64 + multiplied;
+    (16 * (kept + multiplied))
+        .saturating_add(products.saturating_mul(ring.work_per_product(factor)))
 }
 
 /// Divides an integer polynomial by its signed content.

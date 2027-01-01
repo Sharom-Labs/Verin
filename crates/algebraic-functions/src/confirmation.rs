@@ -42,6 +42,12 @@
 //! second kind `x y² dx` on `y³ = x³ + 1` the identity holds modulo 7 and 13,
 //! and it fails modulo 5.
 //!
+//! Some true claims can't be confirmed this way at any prime. On
+//! `y³ = −x³ + 3 x² − 1`, no differential `f y² dx` with `f` in `x` alone is
+//! without poles. So modulo each prime, one with only simple poles is a sum of
+//! logarithms. But `(2 − 3 x)/(x − 2) y² dx` has no elementary integral: the
+//! divisor of its residues has the order 21 modulo 61 and 9 modulo 73.
+//!
 //! **Orders.** So each place where the identity fails shows that there is no
 //! elementary integral or that `p` divides an `mᵢ`. Torsion is injective at a
 //! place of good reduction over `q`, so by Weil's bound

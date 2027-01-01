@@ -87,16 +87,14 @@ fn obstruction_is_not_a_search_failure() {
 }
 #[test]
 fn incomplete_risch_results_explain_which_obstruction_was_proved() {
-    check_risch_attempts(&[
-        ("exp(-x^2)", Some("exponential power")),
-        ("exp(sin(x^2))", None),
-    ]);
+    check_risch_attempts(&[("exp(-x^2)", Some("exponential power"))]);
 }
 
 #[test]
 #[ignore = "slow: exact square-free residue and nested RDE obstruction replay"]
 fn risch_tower_obstruction_families() {
     check_risch_attempts(&[
+        ("exp(sin(x^2))", Some("power 1 of an exponential")),
         ("exp(1/x)^2/x", Some("exponential power")),
         (
             "(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))",
@@ -164,6 +162,8 @@ fn an_exponent_asymptotic_to_a_logarithm_keeps_its_homogeneous_mode() {
     // primitive log(x)/x*exp(..) has a higher degree than the integrand.
     for s in [
         "(1-1/log(x))/x^2*exp((log(x)^2+1)/log(x))",
+        "(1-1/log(x+1))/(x+1)^2*exp((log(x+1)^2+1)/log(x+1))",
+        "x*(1-1/log(x))*exp((1-2*log(x)^2)/log(x))",
         "(1-2/log(x)^2)/x^3*exp((2*log(x)^3+1)/log(x)^2)",
     ] {
         with_plain_ctx(|ctx| {
@@ -180,7 +180,7 @@ fn an_exponent_asymptotic_to_a_logarithm_keeps_its_homogeneous_mode() {
     }
 }
 
-fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
+pub(crate) fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
     for &(input, obstruction) in examples {
         with_plain_ctx(|ctx| {
             let f = integrate_with(ctx, parse(ctx, input), "x", "risch")?;
@@ -534,4 +534,25 @@ fn quadratic_half_powers_reduce_even_and_odd_parts() {
         }
         Ok(())
     });
+}
+
+/// Substituting `u = -log(x)` leaves the factor `log(x)`, which is `-u` and
+/// not a constant.
+#[test]
+#[ignore = "slow: several checked integrals"]
+fn a_factor_of_the_new_variable_is_no_constant() {
+    for input in [
+        "exp(-log(x))*log(x)/x",
+        "exp(-log(x+1))*log(x+1)/(x+1)",
+        "exp(-3*log(x))*log(x)/x",
+        "exp(-sin(x))*sin(x)*cos(x)",
+        "sin(-log(x))*log(x)/x",
+    ] {
+        let evidence = evidence(&[], input);
+        assert!(
+            matches!(evidence, NumericallyChecked | VerinProved),
+            "{input}: {evidence:?} {}",
+            integral(input)
+        );
+    }
 }

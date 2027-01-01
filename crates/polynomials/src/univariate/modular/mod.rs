@@ -4,6 +4,7 @@ mod arithmetic;
 mod division;
 mod fast;
 mod gcd;
+mod word;
 
 use verin_arithmetic::Integer;
 use verin_number_theory::{Modulus, remainder_u64};
