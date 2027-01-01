@@ -139,3 +139,17 @@ fn a_sequence_placeholder_is_not_entered() {
         Ok(())
     });
 }
+
+#[test]
+fn bound_symbols_of_different_domains_are_set_aside_one_after_another() {
+    with_ctx(|ctx| {
+        for (name, domain) in [("x", "Reals"), ("n", "Integers"), ("y", "Reals")] {
+            let bound = member(ctx, name, domain);
+            let rules = rule_set(ctx, &[rule(ctx, bound, int(ctx, 3))]);
+            let limit = |e| call(ctx, "limit", &[call(ctx, "f", &[bound]), bound, e]);
+            let result = replace_matching(ctx, limit(bound), &rules, ReplaceOptions::default())?;
+            assert_eq!(result, limit(int(ctx, 3)));
+        }
+        Ok(())
+    });
+}

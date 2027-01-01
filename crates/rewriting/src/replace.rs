@@ -1,8 +1,8 @@
 //! `replace_matching`: applying a rule set throughout an expression.
 
 use verin_kernel::{
-    ArgumentScope, BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, NodeView,
-    OperationId, Step, SymbolOptions, SymbolScope, Value,
+    ArgumentScope, BuiltinFunction, Ctx, Decorations, Error, ErrorKind, Expr, IdMap, IdSet,
+    NodeView, OperationId, Step, SymbolOptions, SymbolScope, Value,
 };
 
 use crate::functions::Functions;
@@ -238,6 +238,26 @@ impl Pass<'_, '_, '_> {
         }
     }
 
+    /// A name for a bound symbol meanwhile. Names are counted from the top,
+    /// away from the numbers of `as_equation`. An earlier rewriting in this
+    /// invocation may have used one for a symbol of another domain; then the
+    /// next one serves.
+    fn fresh(&mut self, decorations: Decorations, domain: Option<Expr>) -> Result<Expr, Error> {
+        loop {
+            self.ctx.check()?;
+            let options = SymbolOptions {
+                decorations: decorations.clone(),
+                domain,
+            };
+            let index = u32::MAX - self.renamed;
+            self.renamed += 1;
+            match self.ctx.fresh_symbol(index, options) {
+                Err(error) if matches!(error.kind, ErrorKind::NameConflict { .. }) => {}
+                result => return result,
+            }
+        }
+    }
+
     /// Rewrites an argument that symbols are bound in. A symbol in a rule
     /// is the free one, so where a rule mentions a bound symbol the bound
     /// one takes another name meanwhile: the rule neither matches it nor is
@@ -265,13 +285,7 @@ impl Pass<'_, '_, '_> {
                 continue;
             };
             let definition = ctx.symbol_definition(id)?;
-            let options = SymbolOptions {
-                decorations: definition.decorations.clone(),
-                domain: definition.domain,
-            };
-            // Counted from the top, away from the numbers of `as_equation`.
-            let fresh = ctx.fresh_symbol(u32::MAX - self.renamed, options)?;
-            self.renamed += 1;
+            let fresh = self.fresh(definition.decorations.clone(), definition.domain)?;
             there.push((symbol, fresh));
             back.push((fresh, symbol));
         }
