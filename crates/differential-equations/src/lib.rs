@@ -40,6 +40,7 @@ pub mod polynomial;
 pub mod problem;
 pub mod rational_system;
 pub mod reading;
+pub mod real_line;
 pub mod series;
 pub mod services;
 pub mod special;

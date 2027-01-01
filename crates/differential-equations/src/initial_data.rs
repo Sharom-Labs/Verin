@@ -10,6 +10,7 @@ use verin_kernel::{BuiltinFunction as F, Error, Expr, FactBits, Truth};
 use crate::build;
 use crate::check::{self, Verdict};
 use crate::problem::{Answer, Completeness, Equation, Family, Kind, Relation, Solver};
+use crate::real_line;
 
 /// `y⁽ᵒʳᵈᵉʳ⁾(at) = value`.
 #[derive(Clone, Copy, Debug)]
@@ -130,7 +131,9 @@ fn count(
     all_found: bool,
     open: &[&'static str],
 ) -> Result<Count, Error> {
-    if is_regular(solver, equation, data)? {
+    if is_regular(solver, equation, data)?
+        || real_line::existence(solver, equation, data)?.is_unique()
+    {
         // There is exactly one, whatever was found. For y' = y² with
         // y(0) = a it is 0 for a = 0 and another formula otherwise.
         return Ok(if families.is_empty() {
