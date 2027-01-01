@@ -142,6 +142,11 @@ theorem kroneckerEvaluate (a b : ℂ) : kroneckerDelta a b = if a = b then 1 els
 
 theorem kroneckerDiagonal (a : ℂ) : kroneckerDelta a a = 1 := by simp [kroneckerDelta]
 
+theorem kroneckerNatural (a b : ℂ) : ∃ n : ℕ, kroneckerDelta a b = n := by
+  by_cases h : a = b
+  · exact ⟨1, by rw [kroneckerDelta, ite_eq_left h, Nat.cast_one]⟩
+  · exact ⟨0, by rw [kroneckerDelta, ite_eq_right h, Nat.cast_zero]⟩
+
 theorem kroneckerPositivePower (a b : ℂ) (n : ℕ) (hn : n ≠ 0) :
     kroneckerDelta a b ^ n = kroneckerDelta a b := by
   by_cases h : a = b <;> simp [kroneckerDelta, h, hn]
@@ -150,6 +155,32 @@ theorem kroneckerPositivePower (a b : ℂ) (n : ℕ) (hn : n ≠ 0) :
 
 theorem gammaNatural (n : ℕ) : Complex.Gamma (n + 1) = n.factorial :=
   Complex.Gamma_nat_eq_factorial n
+
+theorem gammaPositive (x : ℝ) (hx : 0 < x) : ∃ r : ℝ, Complex.Gamma x = r ∧ 0 < r :=
+  ⟨Real.Gamma x, Complex.Gamma_ofReal x, Real.Gamma_pos_of_pos hx⟩
+
+/-- Gamma with its poles, the numbers 0, -1, -2, and so on, left out.
+    Mathlib gives it the value 0 there. -/
+@[expose] noncomputable def gammaValue (z : ℂ) : Option ℂ := by
+  classical
+  exact if ∃ n : ℕ, z = -(n : ℂ) then none else some (Complex.Gamma z)
+
+theorem gammaDomain (z : ℂ) : (gammaValue z).isSome ↔ ¬ ∃ n : ℕ, z = -(n : ℂ) := by
+  classical
+  by_cases h : ∃ n : ℕ, z = -(n : ℂ)
+  · have e : gammaValue z = none := ite_eq_left h
+    rw [e]
+    exact iff_of_false Bool.false_ne_true (not_not_intro h)
+  · have e : gammaValue z = some (Complex.Gamma z) := ite_eq_right h
+    rw [e]
+    exact iff_of_true rfl h
+
+/-- A positive number is no pole. -/
+theorem gammaPositiveDomain (x : ℝ) (hx : 0 < x) : (gammaValue x).isSome := by
+  refine (gammaDomain x).mpr ?_
+  rintro ⟨n, e⟩
+  have real : x = -(n : ℝ) := by exact_mod_cast e
+  exact absurd hx (not_lt.mpr (real.le.trans (neg_nonpos.mpr n.cast_nonneg)))
 
 theorem gammaHalfNatural (n : ℕ) :
     Complex.Gamma (n + 1 / 2) = ((Real.pi : ℂ) ^ (1 / 2 : ℂ)) *
