@@ -7,7 +7,7 @@ pub(crate) mod signature;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, RuleTheorem, Truth};
 
-use crate::conditions::decide;
+use crate::conditions::{decide, has_domain_of};
 use crate::functions::Functions;
 use crate::matching::{Matcher, Pattern, Variable, pattern};
 use crate::rule::{RuleParts, parts};
@@ -209,6 +209,7 @@ impl RuleSet {
             if !bindings.consistent()? {
                 return Ok(false);
             }
+            let mut proved = None;
             if let Some(condition) = rule.condition {
                 let condition = match bindings.put_in(condition) {
                     Ok(condition) => condition,
@@ -221,9 +222,20 @@ impl RuleSet {
                 if decide(ctx, condition)? != Truth::True {
                     return Ok(false);
                 }
+                proved = Some(condition);
             }
-            output = bindings.replacement(rule.becomes)?;
-            Ok(output.is_some())
+            let Some(becomes) = bindings.replacement(rule.becomes)? else {
+                return Ok(false);
+            };
+            // Where the condition is undefined, the rule says nothing: the
+            // subject or the output must be undefined there, too.
+            if let Some(condition) = proved
+                && !has_domain_of(ctx, condition, &[subject, becomes])?
+            {
+                return Ok(false);
+            }
+            output = Some(becomes);
+            Ok(true)
         })?;
         Ok(output)
     }

@@ -4,6 +4,10 @@
 //! When an `always` operation is registered (the conditions area), it
 //! decides. Otherwise this file decides from build-time facts alone, using
 //! sufficient conditions only, so `True` is always a proof.
+//!
+//! Either way, `True` means true wherever the condition is defined:
+//! `1/x = 1/x` is true, yet says nothing at 0. Before a rule fires,
+//! [`has_domain_of`] tells whether nothing is claimed there.
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView, Truth, Value,
@@ -28,6 +32,44 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     from_facts(ctx, condition)
 }
 
+/// Whether `condition` is defined wherever all of `others` are.
+pub fn has_domain_of(ctx: &Ctx<'_>, condition: Expr, others: &[Expr]) -> Result<bool, Error> {
+    if verin_core_functions::condition_is_total(ctx, condition)? {
+        return Ok(true);
+    }
+    use BuiltinFunction as F;
+    let mut values = Vec::new();
+    let mut pending = vec![condition];
+    while let Some(part) = pending.pop() {
+        ctx.check()?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(part)?
+        else {
+            return Ok(false);
+        };
+        let is_any = |builtins: &[F]| builtins.iter().any(|builtin| function == builtin.id());
+        if is_any(&[F::And, F::Or, F::Implies, F::Not]) {
+            pending.extend_from_slice(arguments);
+        } else if is_any(&[
+            F::Equal,
+            F::NotEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Element,
+        ]) {
+            values.extend_from_slice(arguments);
+        } else if !is_any(&[F::True, F::False]) {
+            return Ok(false);
+        }
+    }
+    verin_core_functions::defined_with(ctx, &values, others)
+}
+
+/// Decides from facts where the condition is defined.
 pub fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     use BuiltinFunction as F;
     let NodeView::Call {

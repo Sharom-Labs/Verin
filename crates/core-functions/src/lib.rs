@@ -7,7 +7,7 @@ mod facts;
 mod full_exact;
 mod guards;
 #[doc(hidden)]
-pub use guards::generator_guards;
+pub use guards::{defined_with, generator_guards};
 pub mod infinite;
 mod kronecker;
 mod multiply;
@@ -19,6 +19,10 @@ mod rounded;
 #[doc(hidden)]
 pub use rounded::arithmetic as rounded_arithmetic;
 pub use rounded::function as rounded_function;
+
+// Whether a condition has a truth value everywhere, which `decide` leaves open.
+#[doc(hidden)]
+pub use piecewise::condition_is_total;
 
 // Shared sufficient test, not an existential or universal quantifier.
 #[doc(hidden)]
