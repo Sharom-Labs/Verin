@@ -74,6 +74,16 @@ pub fn limit<K: ConstantField>(
     Ok(Some(value))
 }
 
+/// A sum by telescoping: `f = Δg + rest`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TelescopedSum<E> {
+    /// `g`.
+    pub telescoper: Element<E>,
+    /// `lim g - g(from)`.
+    pub limit: LimitValue<E>,
+    pub rest: Fraction<E>,
+}
+
 /// `Σ_{n≥from} f(n)` by a telescoper of `f` in the tower with the first
 /// `level` sums, and a rational function whose sum is to be added; `None`
 /// when there is no such telescoper or its limit is not found. Where the
@@ -82,7 +92,7 @@ pub fn telescoped_sum<K: ConstantField>(
     tower: &Tower<'_, K>,
     level: usize,
     summand: &Element<K::Element>,
-) -> Result<Option<(LimitValue<K::Element>, Fraction<K::Element>)>, Error> {
+) -> Result<Option<TelescopedSum<K::Element>>, Error> {
     let k = tower.functions.constants;
     let (g, rest) = match tower.telescoper_in(level, summand)? {
         Telescoper::Found(g) => (g, tower.functions.zero()),
@@ -95,5 +105,9 @@ pub fn telescoped_sum<K: ConstantField>(
         return Ok(None);
     };
     value.constant = k.subtract(&value.constant, &tower.initial_value(&g)?)?;
-    Ok(Some((value, rest)))
+    Ok(Some(TelescopedSum {
+        telescoper: g,
+        limit: value,
+        rest,
+    }))
 }

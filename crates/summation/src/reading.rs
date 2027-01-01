@@ -4,7 +4,7 @@
 //! The parameters are the parts free of the index that are not numbers,
 //! sums, products, or integer powers, each read as an independent
 //! indeterminate. An identity found this way holds for every value of them
-//! where the recorded conditions hold. That something does *not* exist is
+//! where it is defined (see [`crate::validity`]). That something does *not* exist is
 //! not proved this way for any single value.
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Rational};
@@ -244,7 +244,7 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         build::divide(self.ctx(), numerator, denominator)
     }
 
-    fn parameter_polynomial(&self, p: &MultivariateIntegerPolynomial) -> Result<Expr, Error> {
+    pub fn parameter_polynomial(&self, p: &MultivariateIntegerPolynomial) -> Result<Expr, Error> {
         polynomial_expression(self.ctx(), &self.parameters.expressions, p)
     }
 
@@ -265,22 +265,29 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         build::add(ctx, &terms)
     }
 
+    /// A function of the index, without divisions by the parameters that it
+    /// does not need.
     pub fn fraction(&self, a: &Fraction<Constant>) -> Result<Expr, Error> {
-        let numerator = self.polynomial(&a.numerator)?;
-        if a.denominator.degree_or_zero() == 0 {
+        let form = crate::validity::cleared(self.f.constants, a)?;
+        let ctx = self.ctx();
+        let numerator = build::multiply(
+            ctx,
+            &[
+                self.parameter_polynomial(&form.factor.numerator)?,
+                self.polynomial(&form.numerator)?,
+            ],
+        )?;
+        let denominator = build::multiply(
+            ctx,
+            &[
+                self.parameter_polynomial(&form.factor.denominator)?,
+                self.polynomial(&form.denominator)?,
+            ],
+        )?;
+        if denominator == build::integer(ctx, 1)? {
             return Ok(numerator);
         }
-        build::divide(self.ctx(), numerator, self.polynomial(&a.denominator)?)
-    }
-
-    /// The polynomials in the parameters that were divided by: the generic
-    /// answer holds where they do not vanish.
-    pub fn recorded(&self) -> Result<Vec<Expr>, Error> {
-        let conditions = self.f.constants.conditions.borrow();
-        conditions
-            .iter()
-            .map(|p| self.parameter_polynomial(p))
-            .collect()
+        build::divide(ctx, numerator, denominator)
     }
 
     /// Whether `e` is a rational function of the index here.

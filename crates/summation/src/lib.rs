@@ -24,6 +24,7 @@
 //! - [`product`]: finite and infinite products of rational functions;
 //! - [`q_series`]: telescoping for terms in `qᵏ`;
 //! - [`reading`], [`writing`]: between expressions and that data;
+//! - [`validity`]: for which parameters an answer holds;
 //! - [`sums`]: sums of expressions, by all of this.
 
 pub mod build;
@@ -39,6 +40,7 @@ pub mod recurrence;
 pub mod sequence;
 pub mod shift;
 pub mod sums;
+pub mod validity;
 pub mod writing;
 
 use std::fmt;

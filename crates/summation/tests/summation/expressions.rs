@@ -71,20 +71,29 @@ fn what_has_no_telescoper_is_proved_to_have_none() {
     });
 }
 
-/// `Σ aⁿ = (aⁿ - 1)/(a - 1)` needs `a ≠ 1`, and says so.
+/// Only what the formula itself needs: `a ≠ 1` for `Σ aⁿ`, which is then
+/// right for `a = 0` too, and no pole for `Σ 1/((n+a)(n+a+1))`, where the
+/// second factor follows from the first.
 #[test]
-fn a_geometric_sum_carries_its_condition() {
+fn a_formula_carries_the_conditions_it_needs_and_no_others() {
     with_ctx(|ctx| {
         let n = parse(ctx, "n");
-        let Indefinite::Value(answer) = indefinite_sum(ctx, parse(ctx, "a^n"), n, 0)? else {
-            panic!("no value");
-        };
-        assert!(
-            answer
-                .requirements
-                .contains(&Requirement::Nonzero(parse(ctx, "a - 1"))),
-            "{answer:?}"
-        );
+        for (text, from, expected) in [
+            ("a^n", 0, Requirement::Nonzero(parse(ctx, "a - 1"))),
+            (
+                "1/((n + a)*(n + a + 1))",
+                1,
+                Requirement::NoIntegerRoot {
+                    polynomial: parse(ctx, "n + a"),
+                    from: 1,
+                },
+            ),
+        ] {
+            let Indefinite::Value(answer) = indefinite_sum(ctx, parse(ctx, text), n, from)? else {
+                panic!("no value for {text}");
+            };
+            assert_eq!(answer.requirements, [expected], "{text}");
+        }
         Ok(())
     });
 }

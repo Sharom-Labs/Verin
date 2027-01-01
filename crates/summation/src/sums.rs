@@ -17,6 +17,7 @@ use crate::infinite::rational::{RationalSum, alternating_rational_sum, rational_
 use crate::infinite::telescoped::telescoped_sum;
 use crate::reading::{Constant, Constants, Reader, Summand, parameters};
 use crate::shift::shift_fraction;
+use crate::validity::Validity;
 
 /// The most terms added one by one before a formula starts.
 const PREFIX: i64 = 1 << 10;
@@ -92,11 +93,13 @@ pub fn indefinite_sum(
         };
         let start = reader.f.constant(&tower.initial_value(&g)?);
         let value = g.subtract(reader.f, &tower.rational(start))?;
+        let mut valid = Validity::default();
+        valid.add_element(tower, &value)?;
         Ok(
             match reader.element_expression(tower, &value, &summand.sums)? {
                 Some(value) => Indefinite::Value(Answer {
                     value,
-                    requirements: requirements(reader, summand, from)?,
+                    requirements: requirements(reader, summand, from, valid)?,
                     method: Method::Telescoping,
                 }),
                 None => Indefinite::Unsupported,
@@ -113,10 +116,12 @@ pub fn indefinite_sum(
 /// `Σ_{j≥from} f(j)` for the summand `f(n)`.
 pub fn infinite_sum(ctx: &Ctx<'_>, summand: Expr, n: Expr, from: i64) -> Result<Infinite, Error> {
     let read = with_summand(ctx, summand, n, from, |reader, tower, summand| {
-        let found = infinite_element(reader, tower, tower.sums().len(), &summand.element)?;
+        let mut valid = Validity::default();
+        let level = tower.sums().len();
+        let found = infinite_element(reader, tower, level, &summand.element, &mut valid)?;
         Ok(match found {
             Found::Value(value, method, hypotheses) => {
-                let mut all = requirements(reader, summand, from)?;
+                let mut all = requirements(reader, summand, from, valid)?;
                 for hypothesis in &hypotheses {
                     all.push(Requirement::Hypothesis(reader.condition(hypothesis)?));
                 }
@@ -160,7 +165,6 @@ fn with_summand<'c, 'w, T>(
         return Ok(Read::Unsupported);
     };
     let constants = ParameterField::new(ctx, found.expressions.len());
-    constants.recording.set(true);
     let functions = FunctionField::new(&constants);
     let reader = Reader::new(&functions, n, &found);
     let mut tower = Tower::new(&functions, from);
@@ -178,24 +182,30 @@ fn with_summand<'c, 'w, T>(
     Ok(Read::Done(body(&reader, &tower, &summand)?))
 }
 
-/// What the reading and the algorithms divided by.
+/// Where the terms and the answer are defined.
 fn requirements(
     reader: &Reader<'_, '_, '_, '_>,
     summand: &Summand,
     from: i64,
+    answer: Validity,
 ) -> Result<Vec<Requirement>, Error> {
     let k = reader.f.constants;
-    let mut found = Vec::new();
+    let mut valid = Validity::default();
     for divisor in &summand.divisors {
-        if !divisor.coefficients().iter().all(|c| k.is_constant(c)) {
-            found.push(Requirement::NoIntegerRoot {
-                polynomial: reader.polynomial(divisor)?,
-                from,
-            });
-        }
+        valid.add_divisor(k, divisor)?;
     }
-    for e in reader.recorded()? {
-        found.push(Requirement::Nonzero(e));
+    valid.include(k, &answer)?;
+    let mut found = Vec::new();
+    for polynomial in &valid.without_roots {
+        found.push(Requirement::NoIntegerRoot {
+            polynomial: reader.polynomial(polynomial)?,
+            from,
+        });
+    }
+    for polynomial in &valid.nonzero {
+        found.push(Requirement::Nonzero(
+            reader.parameter_polynomial(polynomial)?,
+        ));
     }
     Ok(found)
 }
@@ -213,6 +223,7 @@ fn infinite_element<'c, 'w>(
     tower: &Tower<'_, Constants<'c, 'w>>,
     level: usize,
     e: &Element<Constant>,
+    valid: &mut Validity,
 ) -> Result<Found, Error> {
     let f = reader.f;
     let k = f.constants;
@@ -239,7 +250,7 @@ fn infinite_element<'c, 'w>(
                 Found::Divergent
             });
         }
-        return Ok(match telescoped(reader, tower, level, e)? {
+        return Ok(match telescoped(reader, tower, level, e, valid)? {
             Some(value) => Found::Value(value, Method::Telescoping, Vec::new()),
             None => Found::Undecided(converges),
         });
@@ -252,7 +263,10 @@ fn infinite_element<'c, 'w>(
         };
         return Ok(match found {
             RationalSum::Value(sum) => match reader.polygamma_sum(&sum)? {
-                Some(value) => Found::Value(value, Method::Polygamma, Vec::new()),
+                Some(value) => {
+                    valid.add_polygamma_sum(k, &sum)?;
+                    Found::Value(value, Method::Polygamma, Vec::new())
+                }
                 None => Found::Undecided(Some(true)),
             },
             // A leading coefficient with parameters can vanish.
@@ -279,7 +293,7 @@ fn infinite_element<'c, 'w>(
         Convergence::Absolute(_) | Convergence::Conditional(_) => {}
     }
     if convergence.converges() == Some(true)
-        && let Some(value) = telescoped(reader, tower, level, e)?
+        && let Some(value) = telescoped(reader, tower, level, e, valid)?
     {
         return Ok(Found::Value(value, Method::Telescoping, hypotheses));
     }
@@ -320,6 +334,12 @@ fn infinite_element<'c, 'w>(
             )?,
         ],
     )?;
+    valid.add_constant(k, &prefix)?;
+    valid.add_constant(k, first)?;
+    valid.add_series_value(k, &closed.value)?;
+    for parameter in series.upper.iter().chain(&series.lower) {
+        valid.add_constant(k, parameter)?;
+    }
     hypotheses.retain(|hypothesis| !closed.conditions.contains(hypothesis));
     hypotheses.extend(closed.conditions);
     Ok(Found::Value(
@@ -336,16 +356,22 @@ fn telescoped<'c, 'w>(
     tower: &Tower<'_, Constants<'c, 'w>>,
     level: usize,
     e: &Element<Constant>,
+    valid: &mut Validity,
 ) -> Result<Option<Expr>, Error> {
-    let Some((limit, rest)) = telescoped_sum(tower, level, e)? else {
+    let Some(found) = telescoped_sum(tower, level, e)? else {
         return Ok(None);
     };
+    let (limit, k) = (found.limit, reader.f.constants);
+    // Only what belongs to an answer is kept.
+    let mut own = Validity::default();
+    own.add_limit(k, &found.telescoper)?;
+    own.add_constant(k, &limit.constant)?;
     let needed = limit.terms.keys().map(Vec::len).max().unwrap_or(0);
     let mut sums = Vec::with_capacity(needed);
     for (index, difference) in tower.sums()[..needed].iter().enumerate() {
         // Sums that do not occur are written too, which costs little: the
         // earlier ones are simpler than the summand.
-        match infinite_element(reader, tower, index, difference)? {
+        match infinite_element(reader, tower, index, difference, &mut own)? {
             Found::Value(value, _, hypotheses) if hypotheses.is_empty() => sums.push(value),
             _ => return Ok(None),
         }
@@ -353,11 +379,13 @@ fn telescoped<'c, 'w>(
     let Some(value) = reader.limit_value(&limit, &sums)? else {
         return Ok(None);
     };
-    let RationalSum::Value(rest) = rational_sum(reader.f, &rest, tower.from)? else {
+    let RationalSum::Value(rest) = rational_sum(reader.f, &found.rest, tower.from)? else {
         return Ok(None);
     };
+    own.add_polygamma_sum(k, &rest)?;
     let Some(rest) = reader.polygamma_sum(&rest)? else {
         return Ok(None);
     };
+    valid.include(k, &own)?;
     Ok(Some(crate::build::add(reader.ctx(), &[value, rest])?))
 }

@@ -17,4 +17,5 @@ mod q_series;
 mod rational_sums;
 mod solutions;
 mod theorems;
+mod validity;
 mod value_proofs;
