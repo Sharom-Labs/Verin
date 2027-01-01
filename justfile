@@ -23,6 +23,11 @@ test *options:
 test-slow *options:
     cargo run --quiet --package verin-test-runner -- --tier slow {{options}}
 
+# Both tiers with content hashes of six bits, where nearly everything collides:
+# only the time may differ.
+test-short-hashes *options:
+    cargo test --workspace --features verin-kernel/short-hashes {{options}} -- --include-ignored
+
 # Tests of crates changed since the merge base with `base`, plus dependents.
 test-changed base="main" *options:
     cargo run --quiet --package verin-test-runner -- --changed {{base}} {{options}}

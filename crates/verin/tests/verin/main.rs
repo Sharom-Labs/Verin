@@ -5,6 +5,7 @@
 mod definedness;
 mod evaluation;
 mod extended_domains;
+mod hash_collisions;
 mod known_answers;
 mod limits;
 mod numbers;
