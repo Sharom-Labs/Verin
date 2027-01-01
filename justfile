@@ -26,7 +26,7 @@ test-slow *options:
 # Both tiers with content hashes of six bits, where nearly everything collides:
 # only the time may differ.
 test-short-hashes *options:
-    cargo test --workspace --features verin-kernel/short-hashes {{options}} -- --include-ignored
+    cargo test --workspace --tests --no-fail-fast --features verin-kernel/short-hashes {{options}} -- --include-ignored
 
 # Tests of crates changed since the merge base with `base`, plus dependents.
 test-changed base="main" *options:

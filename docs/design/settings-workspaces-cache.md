@@ -192,9 +192,14 @@ someone who looks for two expressions with one hash can find them.
 | Python `hash()` | Python asks `==`, which compares handles | both keys, in one bucket |
 | C equality | compares handles; no hash | none |
 | Recordings and step tables | keyed by handle or position; no hash | none |
-| Disk cache entries and checkpoints (`storage/workspace.rs`) | format, build, operation, settings, arguments, and the kind of entry | a miss; the later entry replaces the earlier |
+| Disk cache entries and checkpoints (`storage/workspace.rs`) | format, build, operation, settings, arguments, and the kind of entry | a miss, before anything of the entry is read; the later entry replaces the earlier |
 | Lean verdicts (`lean/cache.rs`) | the whole checked text, stored in the file | a miss |
 | Checksums of entries and save files | they find damage, and decide nothing else | damage is not noticed |
+
+One comparison still rests on a hash that is not cryptographic: the benchmark
+workloads store a long expected result as its length and 64-bit FNV-1a
+(`benchmark-harness/definitions.rs`), so a wrong result of the same length
+with the same hash would pass there. No answer depends on it.
 
 These stand alone, as SHA-256 over the full contents:
 
@@ -215,7 +220,10 @@ first fresh symbol, so other calls don't pay for it.
 **Tests.** The kernel feature `short-hashes` cuts the structural hash to six
 bits. `just test-short-hashes` runs the whole suite that way: almost everything
 collides, and every result must stay the same. Left out there are the tests
-that state hash values, or count the files of a cache.
+that state hash values, or count the files of a cache. It does not reach
+hashes that are not the structural one: the name indexes of the registry, the
+term keys of `has_duplicate`, the heads in rule signatures, the standard maps,
+and the digests.
 
 ## Saving and loading
 
