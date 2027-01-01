@@ -15,7 +15,9 @@
 //! The cells rest on McCallum's theorem ("An improved projection operation for
 //! cylindrical algebraic decomposition", 1998, Theorem 2), which wants no
 //! polynomial to vanish identically over the cell below. Where that happens
-//! the method stops with [`Limit::VanishingPolynomial`](crate::Limit).
+//! the method stops with [`Limit::VanishingPolynomial`](crate::Limit). It also
+//! wants the discriminant to have constant order on that cell, not only
+//! constant sign; `characterization` says why that is so here.
 
 mod cell;
 mod characterization;

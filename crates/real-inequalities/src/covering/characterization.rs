@@ -1,4 +1,29 @@
 //! Why a covered line stays covered around the point below it.
+//!
+//! McCallum's theorem ("An improved projection operation for cylindrical
+//! algebraic decomposition", 1998, Theorem 2) asks for more than constant
+//! signs of the discriminant: its *order* of vanishing must be constant on the
+//! cell below. Constant signs of the irreducible factors collected here are
+//! enough all the same, in any number of variables, by induction:
+//!
+//! - In one variable the cells are points and open intervals, and a nonzero
+//!   polynomial whose sign doesn't change on one has constant order there
+//!   (zero on an interval).
+//! - Let all polynomials asked for over a connected cell `S` have constant
+//!   order on it. Orders add up in products, so discriminants and resultants
+//!   have constant order as well. An irreducible `p` of the next variable has
+//!   constant degree over `S` and doesn't vanish on a line, since the first
+//!   coefficient that isn't zero at the point is among the polynomials. So the
+//!   theorem applies to `p`, and to `p q` with discriminant
+//!   `disc(p) disc(q) res(p, q)^2`: the roots are continuous functions, two of
+//!   them are equal everywhere or nowhere, and `p` has constant order on each.
+//!   Between its roots its order is zero. Hence every polynomial of the next
+//!   level has constant order on the next cell, and the induction goes on.
+//!
+//! The induction needs the discriminant and the coefficients of *every*
+//! polynomial of a cell at every level, also of those without a real root, and
+//! the stop at a polynomial that vanishes on a line. To leave any of them out,
+//! for example because of an equation, needs a proof of its own.
 
 use super::cell::{Cell, insert_factors};
 use crate::limits::{Limit, Stop, Work};
