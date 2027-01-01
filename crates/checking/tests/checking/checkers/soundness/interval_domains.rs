@@ -30,8 +30,8 @@ fn at_most(ctx: &Ctx<'_>, left: Expr, right: Expr) -> Result<EvidenceLevel, Erro
 #[test]
 fn a_bound_of_the_interval_is_not_refuted() {
     with_ctx(|ctx| {
-        for (lower, upper) in [(0, 1), (100, 200)] {
-            let x = between(ctx, "x", int(ctx, lower), int(ctx, upper));
+        for (name, lower, upper) in [("x", 0, 1), ("y", 100, 200)] {
+            let x = between(ctx, name, int(ctx, lower), int(ctx, upper));
             assert_eq!(
                 at_most(ctx, x, int(ctx, upper))?,
                 EvidenceLevel::NumericallyChecked
