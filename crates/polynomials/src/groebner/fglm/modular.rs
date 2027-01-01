@@ -1,12 +1,14 @@
 //! Shape-position FGLM over word-size primes, for quotients too large for
 //! exact Krylov elimination. Each prime gives the image of the reduced
 //! lexicographic basis `{x_i - a_i(t), h(t)}` (`t` the last variable) from
-//! the Krylov sequence of multiplication by `t`. Chinese remaindering and
+//! the Krylov sequence of multiplication by `t` and one linear form
+//! ([`sparse`]). Chinese remaindering and
 //! rational reconstruction only propose a basis over the rationals; the
 //! exact check in [`check`] decides it.
 
 mod check;
 mod program;
+mod sparse;
 
 use std::collections::HashMap;
 
@@ -23,7 +25,7 @@ use super::super::sparse::Sparse;
 use super::Basis;
 use program::Program;
 
-/// Images at primes where the Krylov matrix is singular before any image
+/// Images at primes where the powers of `t` are dependent before any image
 /// is found. In shape position it is invertible over the rationals and
 /// singular only at the few primes dividing its determinant, so a singular
 /// word prime almost surely means the last variable does not separate the
