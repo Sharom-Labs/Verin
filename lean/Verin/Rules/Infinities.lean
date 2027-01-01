@@ -36,7 +36,10 @@ theorem negativeInfinityMultiplyPositive (x : EReal) (h : 0 < x) : ⊥ * x = ⊥
 theorem negativeInfinityMultiplyNegative (x : EReal) (h : x < 0) : ⊥ * x = ⊤ :=
   EReal.bot_mul_of_neg h
 
-theorem infinityPowerZero : (⊤ : EReal) ^ 0 = 1 := pow_zero _
+/-- `∞^0 = 1`, and the same at `complex_infinity`. -/
+theorem infinityPowerZero :
+    (⊤ : EReal) ^ 0 = 1 ∧ Tendsto (fun z : ℂ => z ^ 0) (Bornology.cobounded ℂ) (𝓝 1) :=
+  ⟨pow_zero _, by simp only [pow_zero]; exact tendsto_const_nhds⟩
 
 theorem negativeInfinityPowerZero : (⊥ : EReal) ^ 0 = 1 := pow_zero _
 
