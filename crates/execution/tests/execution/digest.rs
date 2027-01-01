@@ -25,6 +25,10 @@ fn digests_are_the_published_ones_wherever_the_input_is_split() {
             "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
         ),
         (
+            vec![b'a'; 63],
+            "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
+        ),
+        (
             vec![b'a'; 64],
             "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
         ),

@@ -63,6 +63,7 @@ pub(crate) mod tag {
     pub(crate) const REGISTRY: u8 = 19;
     pub(crate) const OPERATOR: u8 = 20;
     pub(crate) const APART: u8 = 21;
+    pub(crate) const EXPRESSION: u8 = 22;
 }
 
 /// Value tags, for invocation and pending keys. Append-only.
@@ -204,11 +205,36 @@ impl ContentHasher {
 
 /// The same serialization under SHA-256: for what is equal exactly when its
 /// digest is, because the contents are not there to compare.
+///
+/// SHA-256 costs the same for every byte, so words are written short: seven
+/// bits to a byte, lowest first, with the high bit set on all but the last.
+/// Each form shows where it ends, so different serializations stay different.
 pub(crate) struct ContentDigest(Sha256);
 
 impl Words for ContentDigest {
-    fn u64(&mut self, word: u64) {
-        self.0.update(&word.to_le_bytes());
+    fn u64(&mut self, mut word: u64) {
+        let mut bytes = [0u8; 10];
+        let mut length = 0;
+        while word >= 0x80 {
+            bytes[length] = word as u8 | 0x80;
+            word >>= 7;
+            length += 1;
+        }
+        bytes[length] = word as u8;
+        self.0.update(&bytes[..=length]);
+    }
+
+    fn byte(&mut self, byte: u8) {
+        self.0.update(&[byte]);
+    }
+
+    fn u128(&mut self, value: u128) {
+        self.0.update(&value.to_le_bytes());
+    }
+
+    fn text(&mut self, text: &str) {
+        self.length(text.len());
+        self.0.update(text.as_bytes());
     }
 }
 

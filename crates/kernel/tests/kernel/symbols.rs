@@ -113,6 +113,34 @@ fn a_content_digest_follows_the_structure_alone() {
 }
 
 #[test]
+fn a_content_digest_says_which_part_is_where() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let (xy, yx) = (ctx.power(x, y)?, ctx.power(y, x)?);
+        // The same parts in the same order, apart from which one is meant.
+        let towers = [
+            ctx.power(xy, x)?,
+            ctx.power(xy, y)?,
+            ctx.power(x, xy)?,
+            ctx.power(y, xy)?,
+            ctx.power(yx, x)?,
+            ctx.power(yx, y)?,
+            ctx.power(xy, yx)?,
+            ctx.power(yx, xy)?,
+            ctx.power(xy, xy)?,
+        ];
+        let digests: Vec<u128> = towers
+            .iter()
+            .map(|&e| ctx.content_digest(e))
+            .collect::<Result<_, Error>>()?;
+        for (i, digest) in digests.iter().enumerate() {
+            assert!(!digests[i + 1..].contains(digest));
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_content_digest_visits_shared_parts_once() {
     with_ctx(|ctx| {
         // As a tree, this has 2^60 leaves.

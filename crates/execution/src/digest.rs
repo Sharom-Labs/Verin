@@ -133,11 +133,14 @@ impl Sha256 {
 
     pub fn finish(mut self) -> [u8; 32] {
         let bits = self.length.wrapping_mul(8);
-        self.update(&[0x80]);
-        while self.waiting != 56 {
-            self.update(&[0]);
+        self.block[self.waiting] = 0x80;
+        self.block[self.waiting + 1..].fill(0);
+        if self.waiting >= 56 {
+            compress(&mut self.state, &self.block);
+            self.block = [0; 64];
         }
-        self.update(&bits.to_be_bytes());
+        self.block[56..].copy_from_slice(&bits.to_be_bytes());
+        compress(&mut self.state, &self.block);
         let mut digest = [0; 32];
         for (bytes, word) in digest.as_chunks_mut::<4>().0.iter_mut().zip(self.state) {
             *bytes = word.to_be_bytes();
@@ -170,21 +173,38 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
             .wrapping_add(second);
     }
     let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
-    for (word, constant) in words.iter().zip(ROUND) {
-        let mixed = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-        let choice = (e & f) ^ (!e & g);
-        let first = h
-            .wrapping_add(mixed)
-            .wrapping_add(choice)
-            .wrapping_add(constant)
-            .wrapping_add(*word);
-        let mixed = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-        let majority = (a & b) ^ (a & c) ^ (b & c);
-        let second = mixed.wrapping_add(majority);
-        (h, g, f, e) = (g, f, e, d.wrapping_add(first));
-        (d, c, b, a) = (c, b, a, first.wrapping_add(second));
+    // Each round renames the eight values by one place, so after eight rounds
+    // every value has its own name again and none had to be moved.
+    let (constants, _) = ROUND.as_chunks::<8>();
+    let (words, _) = words.as_chunks::<8>();
+    for (constant, word) in constants.iter().zip(words) {
+        let added: [u32; 8] = std::array::from_fn(|i| constant[i].wrapping_add(word[i]));
+        round(a, b, c, &mut d, e, f, g, &mut h, added[0]);
+        round(h, a, b, &mut c, d, e, f, &mut g, added[1]);
+        round(g, h, a, &mut b, c, d, e, &mut f, added[2]);
+        round(f, g, h, &mut a, b, c, d, &mut e, added[3]);
+        round(e, f, g, &mut h, a, b, c, &mut d, added[4]);
+        round(d, e, f, &mut g, h, a, b, &mut c, added[5]);
+        round(c, d, e, &mut f, g, h, a, &mut b, added[6]);
+        round(b, c, d, &mut e, f, g, h, &mut a, added[7]);
     }
     for (old, new) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
         *old = old.wrapping_add(new);
     }
+}
+
+/// One round, with the constant and the word of the round already added.
+#[inline(always)]
+#[expect(clippy::too_many_arguments, reason = "the eight values of the state")]
+fn round(a: u32, b: u32, c: u32, d: &mut u32, e: u32, f: u32, g: u32, h: &mut u32, added: u32) {
+    let mixed = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+    let choice = ((f ^ g) & e) ^ g;
+    let first = h
+        .wrapping_add(mixed)
+        .wrapping_add(choice)
+        .wrapping_add(added);
+    let mixed = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+    let majority = (a & b) | ((a | b) & c);
+    *d = d.wrapping_add(first);
+    *h = first.wrapping_add(mixed).wrapping_add(majority);
 }
