@@ -7,10 +7,12 @@
 //! only when the ball excludes zero, so an answer is never a guess; a
 //! constant that is zero (or too close to it) stays undecided.
 
+use std::cell::RefCell;
+
 use verin_arithmetic::{Ball, Dyadic, Integer};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView, PropertyValue,
-    StandardDomain, Value,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, IdMap, NodeView,
+    PropertyValue, StandardDomain, Value,
 };
 
 /// The working precisions tried, in bits.
@@ -25,7 +27,7 @@ pub(crate) fn enclosed_sign(ctx: &Ctx<'_>, c: Expr) -> Result<Option<i8>, Error>
         return Ok(None);
     }
     for precision in PRECISIONS {
-        let Some(ball) = Balls { ctx, precision }.of(c)? else {
+        let Some(ball) = Balls::new(ctx, precision).of(c)? else {
             return Ok(None);
         };
         if !ball.contains_zero() {
@@ -44,7 +46,7 @@ pub(crate) fn enclosed_sign(ctx: &Ctx<'_>, c: Expr) -> Result<Option<i8>, Error>
 /// enclosure of its real or its imaginary part excludes zero.
 pub(crate) fn excludes_zero(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
     for precision in PRECISIONS {
-        match (Balls { ctx, precision }).complex(c)? {
+        match Balls::new(ctx, precision).complex(c)? {
             Some(parts) if parts.iter().any(|part| !part.contains_zero()) => return Ok(true),
             Some(_) => {}
             None => return Ok(false),
@@ -57,7 +59,7 @@ pub(crate) fn excludes_zero(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
 /// imaginary part excludes zero.
 pub(crate) fn off_real_line(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
     for precision in PRECISIONS {
-        match (Balls { ctx, precision }).complex(c)? {
+        match Balls::new(ctx, precision).complex(c)? {
             Some([_, imaginary]) if !imaginary.contains_zero() => return Ok(true),
             Some(_) => {}
             None => return Ok(false),
@@ -71,7 +73,7 @@ pub(crate) fn off_real_line(ctx: &Ctx<'_>, c: Expr) -> Result<bool, Error> {
 /// when `c` can't be evaluated.
 pub(crate) fn contains_zero(ctx: &Ctx<'_>, c: Expr) -> Result<Option<bool>, Error> {
     let precision = PRECISIONS[1];
-    Ok(Balls { ctx, precision }
+    Ok(Balls::new(ctx, precision)
         .complex(c)?
         .map(|parts| parts.iter().all(Ball::contains_zero)))
 }
@@ -91,9 +93,23 @@ fn arithmetic(error: verin_arithmetic::ArithmeticError) -> Error {
 struct Balls<'c, 'w> {
     ctx: &'c Ctx<'w>,
     precision: u64,
+    /// The enclosures of calls, by [`Balls::of`] and [`Balls::complex`]: a
+    /// constant can repeat a part so often that walking it as a tree doesn't
+    /// end.
+    real: RefCell<IdMap<Expr, Option<Ball>>>,
+    both: RefCell<IdMap<Expr, Option<[Ball; 2]>>>,
 }
 
-impl Balls<'_, '_> {
+impl<'c, 'w> Balls<'c, 'w> {
+    fn new(ctx: &'c Ctx<'w>, precision: u64) -> Self {
+        Balls {
+            ctx,
+            precision,
+            real: RefCell::default(),
+            both: RefCell::default(),
+        }
+    }
+
     fn zero(&self) -> Result<Ball, Error> {
         Ball::from_integer(&Integer::ZERO, self.precision).map_err(arithmetic)
     }
@@ -101,6 +117,15 @@ impl Balls<'_, '_> {
     /// Enclosures of the real and the imaginary part of the constant `e`;
     /// `None` where it can't be evaluated.
     fn complex(&self, e: Expr) -> Result<Option<[Ball; 2]>, Error> {
+        if let Some(found) = self.both.borrow().get(&e) {
+            return Ok(found.clone());
+        }
+        let found = self.complex_new(e)?;
+        self.both.borrow_mut().insert(e, found.clone());
+        Ok(found)
+    }
+
+    fn complex_new(&self, e: Expr) -> Result<Option<[Ball; 2]>, Error> {
         if is_real(self.ctx, e)?
             && let Some(ball) = self.of(e)?
         {
@@ -221,6 +246,18 @@ impl Balls<'_, '_> {
     /// An enclosure of the real constant `e`; `None` where it can't be
     /// evaluated (a symbol, a function without a hook, a non-real value).
     fn of(&self, e: Expr) -> Result<Option<Ball>, Error> {
+        if !matches!(self.ctx.view(e)?, NodeView::Call { .. }) {
+            return self.of_new(e);
+        }
+        if let Some(found) = self.real.borrow().get(&e) {
+            return Ok(found.clone());
+        }
+        let found = self.of_new(e)?;
+        self.real.borrow_mut().insert(e, found.clone());
+        Ok(found)
+    }
+
+    fn of_new(&self, e: Expr) -> Result<Option<Ball>, Error> {
         self.ctx.check()?;
         let precision = self.precision;
         let run = self.ctx.run();

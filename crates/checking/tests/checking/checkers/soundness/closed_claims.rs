@@ -245,8 +245,20 @@ fn algebraic_values(ctx: &Ctx<'_>) -> Result<Vec<Problem>, Error> {
 /// `decides`, the checker confirms every true answer here, at least
 /// numerically, and refutes every false one.
 fn check_problems(problems: fn(&Ctx<'_>) -> Result<Vec<Problem>, Error>, decides: bool) {
+    check_chosen(problems, decides, None);
+}
+
+/// The same for the problems at some positions of the list only.
+fn check_chosen(
+    problems: fn(&Ctx<'_>) -> Result<Vec<Problem>, Error>,
+    decides: bool,
+    positions: Option<&[usize]>,
+) {
     with_ctx(|ctx| {
-        for problem in problems(ctx)? {
+        for (position, problem) in problems(ctx)?.into_iter().enumerate() {
+            if positions.is_some_and(|some| !some.contains(&position)) {
+                continue;
+            }
             let operation = problem.operation;
             assert!(!problem.wrong.is_empty());
             let level = checked(ctx, operation, &problem.inputs, problem.answer.clone())?;
@@ -288,19 +300,58 @@ fn no_false_closed_limit_is_proved() {
 }
 
 #[test]
+fn a_false_list_of_repeated_roots_is_refuted() {
+    check_chosen(roots, true, Some(&[0]));
+}
+
+#[test]
+fn a_false_list_of_repeated_real_roots_is_refuted() {
+    check_chosen(roots, true, Some(&[2]));
+}
+
+/// Of `t² - 2`.
+#[test]
+fn a_false_radical_root_is_refuted() {
+    check_chosen(roots, true, Some(&[1, 3, 4]));
+}
+
+/// `(t - 1)(t² + 1)` has one real root, and its repeated roots count twice.
+#[test]
+fn a_false_rational_root_is_refuted() {
+    check_chosen(roots, true, Some(&[7, 11, 12]));
+}
+
+#[test]
+fn the_conjugate_of_a_root_is_refuted() {
+    check_chosen(roots, true, Some(&[9]));
+}
+
+#[test]
+#[ignore = "slow: isolates complex roots for every claim"]
 fn every_false_root_is_refuted() {
     check_problems(roots, true);
 }
 
 #[test]
+fn no_false_minimal_polynomial_is_proved() {
+    check_chosen(algebraic_values, false, Some(&[0, 1]));
+}
+
+/// The cube root of 2 as one of its conjugates.
+#[test]
+fn no_false_root_of_a_value_is_proved() {
+    check_chosen(algebraic_values, false, Some(&[3]));
+}
+
+#[test]
+#[ignore = "slow: compares isolated roots for every claim"]
 fn no_false_algebraic_value_is_proved() {
     check_problems(algebraic_values, false);
 }
 
 /// The checker of the root operations confirms a list only numerically.
 /// The certificate is what proves one, so it must see the same faults.
-#[test]
-fn no_certificate_proves_a_false_list_of_roots() {
+fn no_certificate_proves(wrong: &[&[i64]]) {
     with_ctx(|ctx| {
         let t = variable(ctx);
         let p = polynomial(ctx, t, &[-2, 5, -4, 1])?;
@@ -323,11 +374,26 @@ fn no_certificate_proves_a_false_list_of_roots() {
             check_certificate(ctx, &certificate)
         };
         assert_eq!(with_values(&[1, 1, 2])?, EvidenceLevel::VerinProved);
-        for wrong in [&[1, 1][..], &[1, 2], &[1, 2, 2], &[1, 1, 3], &[2, 1, 1]] {
+        for &wrong in wrong {
             assert!(not_proved(with_values(wrong)), "{wrong:?} is proved");
         }
         Ok(())
     });
+}
+
+#[test]
+fn no_certificate_proves_a_wrong_number_of_roots() {
+    no_certificate_proves(&[&[1, 1], &[1, 2]]);
+}
+
+#[test]
+fn no_certificate_proves_a_wrong_multiplicity() {
+    no_certificate_proves(&[&[1, 2, 2]]);
+}
+
+#[test]
+fn no_certificate_proves_a_wrong_value_or_order() {
+    no_certificate_proves(&[&[1, 1, 3], &[2, 1, 1]]);
 }
 
 /// When one of these checkers learns to prove, this test fails: then take

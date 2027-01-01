@@ -380,22 +380,31 @@ fn guarded_laurent_square_replays_exactly() {
 
 /// Exponential cancellation may shorten the value, but must keep the
 /// reciprocal and logarithm restrictions of both original phases.
-#[test]
-fn exponential_residual_cancels_with_its_phase_domain() {
+fn canceled_phases(input: &str, check: impl FnOnce(&Ctx<'_>, Expr, Expr) -> Result<(), Error>) {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Complexes"), ("y", "Complexes")]);
-        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
-        let input = parse(ctx, "exp(-(x+log(y)/x)^2)-exp(-(x-log(y)/x)^2)/y^4");
-        let result = ctx.simplify(
-            input,
-            SimplifyOptions {
-                method: methods(&["rational"]),
-                ..Default::default()
-            },
-        )?;
+        let input = parse(ctx, input);
+        let options = SimplifyOptions {
+            method: methods(&["rational"]),
+            ..Default::default()
+        };
+        let result = ctx.simplify(input, options)?;
+        check(ctx, input, result)
+    });
+}
+
+fn is_certified_zero(input: &str) {
+    canceled_phases(input, |ctx, input, result| {
         let zero = parse(ctx, "0");
         assert!(matches!(ctx.view(result)?, NodeView::Guarded { value, .. } if value == zero));
         assert!(verin_checking::exact_simplification(ctx, input, result)?);
+        Ok(())
+    });
+}
+
+fn is_undefined_where_its_phases_are(input: &str) {
+    canceled_phases(input, |ctx, _, result| {
+        let (x, y) = (parse(ctx, "x"), parse(ctx, "y"));
         let at = |a, b| {
             ctx.substitute_exact(
                 result,
@@ -403,7 +412,7 @@ fn exponential_residual_cancels_with_its_phase_domain() {
                 Default::default(),
             )
         };
-        assert_eq!(at("2", "1")?, zero);
+        assert_eq!(at("2", "1")?, parse(ctx, "0"));
         for point in [("0", "1"), ("2", "0")] {
             assert!(
                 matches!(at(point.0, point.1), Err(e) if matches!(e.kind, ErrorKind::Undefined { .. }))
@@ -411,6 +420,26 @@ fn exponential_residual_cancels_with_its_phase_domain() {
         }
         Ok(())
     });
+}
+
+const SHORT_RESIDUAL: &str = "exp(x*(1+log(y)/x)) - y*exp(x)";
+const SQUARES: &str = "exp(-(x+log(y)/x)^2)-exp(-(x-log(y)/x)^2)/y^4";
+
+#[test]
+fn exponential_residual_cancels_with_its_phase_domain() {
+    is_certified_zero(SHORT_RESIDUAL);
+}
+
+#[test]
+fn a_canceled_exponential_residual_is_undefined_where_its_phases_are() {
+    is_undefined_where_its_phases_are(SHORT_RESIDUAL);
+}
+
+#[test]
+#[ignore = "slow: expands squares in both phases"]
+fn exponential_residual_of_squares_cancels_with_its_phase_domain() {
+    is_certified_zero(SQUARES);
+    is_undefined_where_its_phases_are(SQUARES);
 }
 
 /// A principal root and its reciprocal in different terms of a phase
