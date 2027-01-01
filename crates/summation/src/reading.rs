@@ -5,7 +5,7 @@
 //! sums, products, or integer powers, each read as an independent
 //! indeterminate. An identity found this way holds for every value of them
 //! where it is defined (see [`crate::validity`]). That something does *not*
-//! exist is not proved this way for any single value.
+//! exist is not shown this way for any single value.
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, NodeView, Rational};
 use verin_rewriting::binder;

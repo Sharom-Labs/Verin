@@ -31,6 +31,8 @@
 //! - [`validity`]: for which parameters an answer holds;
 //! - [`sums`]: sums of expressions, by all of this.
 
+#![doc(hidden)]
+
 pub mod build;
 pub mod difference_field;
 pub mod field;

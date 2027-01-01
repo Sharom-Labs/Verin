@@ -49,7 +49,7 @@ pub enum Telescoper<E> {
 }
 
 impl<K: ConstantField> Tower<'_, K> {
-    /// A telescoper of `f` in the tower, or the proof that there is none.
+    /// A telescoper of `f` in the tower, or that there is none.
     pub fn telescoper(&self, f: &Element<K::Element>) -> Result<Telescoper<K::Element>, Error> {
         self.telescoper_in(self.sums().len(), f)
     }

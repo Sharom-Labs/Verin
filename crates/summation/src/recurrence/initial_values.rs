@@ -114,7 +114,7 @@ fn solve_within_work<K: ConstantField>(
         Particular::Found(sequence) => (Some(sequence), true),
         // With one term, a solution in hypergeometric terms has a part
         // with the same products that solves the recurrence alone. Several
-        // terms could be similar to each other, so there nothing is proved.
+        // terms could be similar to each other, so there nothing is said.
         Particular::NotFound { exhaustive, .. } => {
             (None, exhaustive && problem.right.terms.len() == 1)
         }

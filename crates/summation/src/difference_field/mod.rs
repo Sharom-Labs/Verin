@@ -6,7 +6,7 @@
 //! before. A sum is adjoined only when `β` has no telescoper yet, so no
 //! element but the constants is invariant under the shift. Then
 //! `g(n+1) - g(n) = f(n)` is decided completely by comparing coefficients:
-//! there is a telescoper, or there is a proof that there is none.
+//! there is a telescoper, or the search was exhaustive and there is none.
 //!
 //! M. Karr, Summation in finite terms, J. ACM 28 (1981), 305-350;
 //! C. Schneider, Symbolic summation assists combinatorics, Sém. Lothar.
@@ -37,7 +37,7 @@ pub struct Tower<'b, K: ConstantField> {
     pub from: i64,
     products: Vec<Fraction<K::Element>>,
     sums: Vec<Element<K::Element>>,
-    /// Every adjoined product and sum was proved to be new.
+    /// Every adjoined product and sum was found to be new by an exhaustive search.
     exhaustive: bool,
 }
 
@@ -63,7 +63,7 @@ impl<'b, K: ConstantField> Tower<'b, K> {
     }
 
     /// Whether the shift leaves only the constants unchanged, which the
-    /// proofs that something has no telescoper need. Never with parameters,
+    /// statements that something has no telescoper need. Never with parameters,
     /// whose special values can bring new relations.
     pub fn is_exhaustive(&self) -> bool {
         self.exhaustive

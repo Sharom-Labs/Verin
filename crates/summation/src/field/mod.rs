@@ -86,7 +86,7 @@ pub trait ConstantField: Field {
     ) -> Result<Vec<(Polynomial<Self::Element>, usize)>, Error>;
 
     /// Whether elements stand for more than one number, as with parameters:
-    /// that something does not exist is then not proved for special values.
+    /// that something does not exist is then not said for special values.
     fn is_generic(&self) -> bool;
 
     /// The value of an element that is a rational number.

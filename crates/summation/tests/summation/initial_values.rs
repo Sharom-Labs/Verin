@@ -1,6 +1,8 @@
+use verin_summation::Limit;
 use verin_summation::difference_field::Tower;
 use verin_summation::recurrence::first_order::solve_first_order;
 use verin_summation::recurrence::initial_values::{Problem, Solution, solve};
+use verin_summation::recurrence::{Recurrence, clear_denominators};
 use verin_summation::sequence::{Sequence, Term};
 
 use crate::support::{integers, recurrence, with_functions};
@@ -134,6 +136,37 @@ fn a_solution_can_enter_the_span_late() {
         };
         assert_eq!(values, integers(k, &[0, 1, -4, 16, -44, 76]));
         assert_eq!(sequence.values(k, 4)?, integers(k, &[-44, -44, -44, -44]));
+        Ok(())
+    });
+}
+
+/// Quotients `a (n+b)/(n+1)` and `(n+a)/(n+b+2)`: the search ends at the
+/// work limit, and that is said.
+#[test]
+#[ignore = "slow: uses up the work of one problem"]
+fn the_work_limit_leaves_the_answer_open() {
+    with_functions(&["a", "b"], |f, read| {
+        let k = f.constants;
+        let (p, p2) = ("a*(n + b)/(n + 1)", "a*(n + 1 + b)/(n + 2)");
+        let (q, q2) = ("(n + a)/(n + b + 2)", "(n + 1 + a)/(n + b + 3)");
+        let coefficients = [
+            read(&format!("({p})*({q})*({q2} - {p2})")),
+            read(&format!("({p})*({p2}) - ({q})*({q2})")),
+            read(&format!("{q} - {p}")),
+        ];
+        let (coefficients, _) = clear_denominators(f, &coefficients)?;
+        let recurrence = Recurrence::new(coefficients)?;
+        let problem = Problem::homogeneous(recurrence, 0, integers(k, &[1, 1]));
+        let found = solve(k, &problem)?;
+        assert!(
+            matches!(
+                found,
+                Solution::NoClosedForm {
+                    limit: Some(Limit::Work)
+                }
+            ),
+            "{found:?}"
+        );
         Ok(())
     });
 }

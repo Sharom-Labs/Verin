@@ -1,8 +1,8 @@
 # Recurrences, sums in difference fields, and infinite sums and products
 
 **State.** The crate `verin-summation` has the algorithms, their checks, and
-tests. It has not been compiled, and no test has run. It is not linked by
-`verin`: there is no operation, no declaration, and no binding, and
+tests, which compare the answers with plain sums of the terms. It is internal
+and not linked by `verin`: there is no operation, no declaration, and no binding, and
 [`sum`](sum.md) and [`product`](product.md) still use their own methods.
 Everything below under "Proposed surface" is a proposal.
 
@@ -80,10 +80,10 @@ J. Symbolic Computation 43, 2008, 611-644, and 72, 2016, 82-127.)
   of its factors under integer shifts, and a coprime base of the scales,
   decide that. Otherwise it is written with the others: `4ⁿ` as `(2ⁿ)²`.
 - A sum is adjoined only if it does not telescope, so the constants do not
-  grow. This makes "no telescoper" a theorem about the field (Karr's
-  theorem), and is reported as `proved`. It is not reported as proved with
-  parameters, with scales that are not rational numbers, or above a degree
-  limit.
+  grow. Then "no telescoper" is a statement about the whole field (Karr's
+  theorem), and is reported as `exhaustive`. It is not reported as exhaustive
+  with parameters, with scales that are not rational numbers, above a degree
+  limit, or where the work is used up. Nothing here is checked by Lean.
 - Several summands with unknown constants are solved together, which is
   creative telescoping when they are shifts in a parameter.
 
@@ -191,20 +191,21 @@ Each check uses only arithmetic of rational functions, not the search.
 | theorem in a parameter | `t'(n) - λ t(n) = R(n+1) t(n+1) - R(n) t(n)`, `R(0) = 0`, no pole of `R` at `0, 1, 2, …`, and the growth of `R(n) t(n)` (`infinite::shift_certificate`) | `Finset.sum_range_sub`, and a limit |
 
 The last row is a Wilf-Zeilberger certificate: it shows that both sides of a
-theorem satisfy the same recurrence in a parameter. `infinite::value_proof` adds
+theorem satisfy the same recurrence in a parameter. `infinite::value_chain` adds
 what is missing for the value: the boundary term tends to zero, the series in
 the limit of the parameter is found by dominated convergence (Tannery's
 theorem), and the value has the same limit, by Stirling's formula.
 
 | Theorem | Chain |
 |---|---|
-| Gauss, Kummer, Bailey | proved whole |
+| Gauss, Kummer, Bailey | whole |
 | Whipple | from Bailey |
 | Dixon | from Kummer |
-| Watson | from Gauss's second, which is *not* proved here |
+| Watson | from Gauss's second, which is *not* derived here |
 | Gauss's second, Dougall, Saalschütz | cited only |
 
-The chain holds first where its own conditions hold; the rest of the stated
+These are certificates that this crate checks, and no Lean proofs. The chain
+holds first where its own conditions hold; the rest of the stated
 region follows by analytic continuation. For Lean, `tendsto_tsum_of_dominated_convergence`
 is the limit, and a limit of quotients of gamma functions is needed.
 "None" and "divergent" have no certificate beyond the cited theorem.
@@ -247,8 +248,8 @@ empty solution set.
 5. A reciprocal gamma function `1/Γ(z)`, entire, with the value 0 at
    `0, -1, -2, …`? Today the values of theorems are written with
    `gamma_function(z)^(-1)`, which is not defined there. Gauss's theorem for
-   `c = a` gives the sum 0 and a formula without a value. Nothing is built.
-   The choices:
+   `c = a` gives the sum 0 and a formula without a value. For now the
+   condition is stated, which is the second choice. The choices:
    - *A function of its own (recommended).* One formula then holds wherever the
      hypotheses of the theorem do. It needs a name, zeros, derivative,
      recurrence, enclosures, and printing, and rules to and from
@@ -265,13 +266,23 @@ empty solution set.
 - The search by local types stops with `Limit::Window` for singularities too far
   apart, and with `Limit::Candidates` for too many choices. Order at most 32,
   degree at most 300.
+- The work of each problem is counted, before each product and common divisor,
+  and bounded (`field::WORK`). Where it is used up, the answer is "undecided",
+  a search that is not exhaustive, or `Limit::Work`. Recurrences of order two
+  with several parameters often end there.
+- Saalschütz's theorem is not used for a sum whose length is a symbol: the
+  written sum has no end for other values of the symbol.
+- Convergence of a sum without a value is not stated with parameters, because
+  special values can differ.
+- Powers of irrational numbers such as `sqrt(2)^n`, and `exp(n)`, are not read.
 - No case split is made for special values of parameters. "Divergent" and "none"
   are not said for them.
 - Hypotheses of the theorems are not the weakest ones for series that end with a
   symbolic parameter, or for the binomial series at `z = 1`.
 - The value of a theorem can have a gamma function in a denominator at a pole
   for special parameters, as Gauss's has for `c - a = 0`. The sum is zero
-  there, and the written value is not defined: see the fifth open choice.
+  there, and the written value is not defined, so the answer carries the
+  condition that the argument is no pole: see the fifth open choice.
 - A nested sum that starts before the outer one is read only with a rational
   body, and not at all where its body contains the outer index.
 - Divergence of nested sums is not decided where leading terms cancel.
