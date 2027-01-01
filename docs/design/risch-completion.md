@@ -55,6 +55,8 @@ only where the existing one gives no answer.
 
 Limits that end in no claim: 8 generators, a squarefree denominator above degree
 24 in one generator, multiples of an angle above 64, and resonances above 128.
+The independence test doesn't look at residues, so a rate with simple poles only,
+as in `exp(arctan(x))` or `sin(log(x))`, is never admitted.
 An integral that no method solves now costs one more attempt; that cost is not
 measured.
 
