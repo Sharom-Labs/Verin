@@ -79,7 +79,13 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
     // The bounded path computes domain guards before starting the search, so
     // a published checkpoint cannot forget one on the interrupted path.
     let early_guards = if bounded {
-        Some(fraction_guards(ctx, &generators, &nonzero, &denominator)?)
+        Some(fraction_guards(
+            ctx,
+            &generators,
+            &nonzero,
+            &numerator,
+            &denominator,
+        )?)
     } else {
         None
     };
@@ -141,7 +147,7 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
     }
     let guards = match early_guards {
         Some(guards) => guards,
-        None => fraction_guards(ctx, &generators, &nonzero, &denominator)?,
+        None => fraction_guards(ctx, &generators, &nonzero, &numerator, &denominator)?,
     };
     Ok((product(ctx, &parts)?, guards))
 }
@@ -195,17 +201,41 @@ fn factor_integer_product(
     product(ctx, &parts).map(Some)
 }
 
+/// The conditions the factors do not show: the other polynomials that must
+/// stay nonzero, and the domain of a generator that dropped out of both
+/// polynomials, as `log(x)` does from `(log(x) + 1)**2 - log(x)**2 -
+/// 2*log(x)`. A generator of either polynomial is in one of its factors.
 fn fraction_guards(
     ctx: &Ctx<'_>,
     generators: &Generators,
     nonzero: &[verin_polynomials::MultivariateRationalPolynomial],
+    numerator: &IntegerPolynomial,
     denominator: &IntegerPolynomial,
 ) -> Result<Vec<Expr>, Error> {
     let mut removed = Vec::with_capacity(nonzero.len());
     for polynomial in nonzero {
         removed.push(primitive_form(ctx, polynomial)?.1);
     }
-    removed_definedness(ctx, generators, &removed, denominator)
+    let mut guards = removed_definedness(ctx, generators, &removed, denominator)?;
+    let mut present = vec![false; generators.count()];
+    for (monomial, _) in numerator.terms().iter().chain(denominator.terms()) {
+        for (present, &exponent) in present.iter_mut().zip(monomial.exponents()) {
+            *present |= exponent > 0;
+        }
+    }
+    if present.contains(&false) {
+        let kept: Vec<Expr> = present
+            .iter()
+            .zip(&generators.expressions)
+            .filter_map(|(&present, &generator)| present.then_some(generator))
+            .collect();
+        guards.extend(verin_core_functions::generator_guards(
+            ctx,
+            &generators.expressions,
+            &kept,
+        )?);
+    }
+    Ok(guards)
 }
 
 type Factors = Vec<(IntegerPolynomial, u32)>;
