@@ -402,3 +402,34 @@ fn an_infinite_sum_states_no_condition_on_its_range() {
         Ok(())
     });
 }
+
+/// The term shows `n!` and a coefficient past the order shows `Γ(1/3)`, which
+/// the results don't. Both always exist, so there is nothing to state.
+#[test]
+fn values_that_always_exist_leave_no_condition() {
+    with_ctx(|ctx| {
+        let naturals = ctx.parse("Naturals", Default::default())?;
+        let natural = SymbolOptions {
+            domain: Some(naturals),
+            ..Default::default()
+        };
+        ctx.symbol("n", natural)?;
+        let answer = |operation: &str, arguments: &[&str], rest: &[Value]| {
+            let mut values = Vec::new();
+            for argument in arguments {
+                values.push(Value::Expr(ctx.parse(argument, Default::default())?));
+            }
+            values.extend_from_slice(rest);
+            match ctx.call_named(operation, &values)? {
+                Value::Expr(e) => ctx.to_text(ctx.force(e)?, Default::default()),
+                other => panic!("{other:?}"),
+            }
+        };
+        let binomial = "factorial(n)/(factorial(k)*factorial(n - k))";
+        assert_eq!(answer("sum", &[binomial, "k", "(0, n)"], &[])?, "2^n");
+        let input = ["1 + gamma_function(1/3)*x^9", "x", "0", "5"];
+        let both = [Value::Text("both".into())];
+        assert_eq!(answer("series_expansion", &input, &both)?, "1 + O(x⁶)");
+        Ok(())
+    });
+}

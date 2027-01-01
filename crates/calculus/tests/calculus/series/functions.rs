@@ -169,6 +169,21 @@ fn a_parameter_divided_by_stays_nonzero() {
     });
 }
 
+/// The term that shows `a` lies past the order.
+#[test]
+fn a_parameter_past_the_order_keeps_its_domain() {
+    with_ctx(|ctx| {
+        let both = SeriesExpansionSide::Both;
+        let short = super::series(ctx, "1 + x^9/a", "0", "5", both)?;
+        let shown = crate::support::text(ctx, short);
+        assert!(shown.ends_with("  (a ≠ 0)"), "{shown}");
+        let long = super::series(ctx, "1 + x^3/a", "0", "5", both)?;
+        let shown = crate::support::text(ctx, long);
+        assert!(!shown.contains("≠"), "{shown}");
+        Ok(())
+    });
+}
+
 /// `1/(a·x)` states `a ≠ 0`; what is computed from it keeps saying so where
 /// that term is gone.
 #[test]
