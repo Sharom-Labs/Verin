@@ -406,6 +406,35 @@ impl<'a, 'w> Solver<'a, 'w> {
         (0..count).map(|_| self.symbol(real)).collect()
     }
 
+    /// An antiderivative whose derivative the check can follow, or the
+    /// unevaluated integral: a formula in many roots can be right and still
+    /// keep a solution from being proved.
+    pub fn antiderivative(&self, integrand: Expr, x: Expr) -> Result<Expr, Error> {
+        let ctx = self.ctx;
+        let found = self.services.integrate(ctx, integrand, x)?;
+        if !build::piecewise_parts(ctx, found)?.is_empty()
+            || build::is_call(ctx, found, "integral")?
+        {
+            return Ok(found);
+        }
+        let is_followed = || -> Result<bool, Error> {
+            let value = build::unguard(ctx, found, &mut Vec::new())?;
+            let rate = build::derivative(ctx, value, x)?;
+            let rest =
+                build::unguard(ctx, build::subtract(ctx, rate, integrand)?, &mut Vec::new())?;
+            Ok(build::is_zero(ctx, rest)?
+                || matches!(check::vanishing(ctx, rest)?, check::Vanishing::Under { .. }))
+        };
+        match is_followed() {
+            Ok(true) => Ok(found),
+            Ok(false) => build::call(ctx, "integral", &[integrand, x]),
+            Err(error) if crate::is_recoverable(&error) => {
+                build::call(ctx, "integral", &[integrand, x])
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     /// Whether `e` is zero wherever it is defined, as far as this is
     /// proved.
     pub fn is_zero(&self, e: Expr) -> Result<bool, Error> {
@@ -490,14 +519,15 @@ impl<'a, 'w> Solver<'a, 'w> {
             if all
                 && answer.completeness == Completeness::NotProved
                 && self.cases_cover_the_line(&cases)?
-                && let Completeness::Complete { nonzero } = candidates.completeness {
-                    for e in nonzero {
-                        build::add_nonzero(self.ctx, &mut exceptions, e)?;
-                    }
-                    answer.completeness = Completeness::Complete {
-                        nonzero: exceptions,
-                    };
+                && let Completeness::Complete { nonzero } = candidates.completeness
+            {
+                for e in nonzero {
+                    build::add_nonzero(self.ctx, &mut exceptions, e)?;
                 }
+                answer.completeness = Completeness::Complete {
+                    nonzero: exceptions,
+                };
+            }
         }
         answer.attempts.push(Attempt { method, outcome });
         Ok(proved)

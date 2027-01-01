@@ -70,7 +70,7 @@ pub fn integrals(
         }
         let above = determinant(solver, &replaced)?;
         let rate = plain(build::divide(ctx, above, wronskian)?)?;
-        let integral = solver.services.integrate(ctx, rate, x)?;
+        let integral = solver.antiderivative(rate, x)?;
         let mut guards = Vec::new();
         found.push(build::unguard(ctx, integral, &mut guards)?);
     }

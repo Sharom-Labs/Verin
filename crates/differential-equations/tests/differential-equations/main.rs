@@ -2,8 +2,11 @@
 //! is internal, so these call its modules directly.
 
 mod engine;
+mod numeric;
+mod random;
 mod support;
 
+mod attack;
 mod check;
 mod factoring;
 mod first_order;
@@ -16,6 +19,9 @@ mod operators;
 mod polynomials;
 mod rational_systems;
 mod real_line;
+mod real_line_attack;
+mod regressions;
 mod series;
 mod special;
+mod system_attack;
 mod systems;

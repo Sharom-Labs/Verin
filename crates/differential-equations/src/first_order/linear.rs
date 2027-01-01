@@ -43,7 +43,7 @@ pub(super) fn linear_solution(
     }
     let integrand = build::rewritten(ctx, "cancel", build::divide(ctx, b, scale)?)?;
     let integrand = build::unguard(ctx, integrand, &mut Vec::new())?;
-    let inner = solver.services.integrate(ctx, integrand, x)?;
+    let inner = solver.antiderivative(integrand, x)?;
     let sum = build::add(ctx, &[constant, inner])?;
     build::multiply(ctx, &[scale, sum])
 }
