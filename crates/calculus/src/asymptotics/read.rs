@@ -392,7 +392,7 @@ impl Engine<'_, '_> {
         if self.fastest(log)?.is_none_or(|fastest| fastest >= position) {
             return self.undecided("an exponent that is not a function of slower scales");
         }
-        let symbol = self.scale.fresh(ctx, "PositiveReals")?;
+        let symbol = self.scale.fresh_element(ctx)?;
         self.scale.elements.insert(
             position,
             Element {

@@ -157,7 +157,7 @@ impl Engine<'_, '_> {
         if let Some(symbol) = same {
             return Ok(symbol);
         }
-        let symbol = self.scale.fresh(self.ctx, "Reals")?;
+        let symbol = self.scale.fresh_atom(self.ctx)?;
         self.atoms.insert(symbol, Atom::Tail { tail, small });
         Ok(symbol)
     }
@@ -170,7 +170,7 @@ impl Engine<'_, '_> {
         if let Some(symbol) = same {
             return Ok(symbol);
         }
-        let symbol = self.scale.fresh(self.ctx, "Reals")?;
+        let symbol = self.scale.fresh_atom(self.ctx)?;
         self.atoms.insert(symbol, Atom::Lambert { s, t });
         Ok(symbol)
     }

@@ -113,9 +113,18 @@ impl Scale {
         })
     }
 
-    pub(crate) fn fresh(&mut self, ctx: &Ctx<'_>, set: &str) -> Result<Expr, Error> {
-        self.next_symbol += 1;
-        symbol_in(ctx, set, self.next_symbol)
+    /// A symbol for a new element, positive. Elements and atoms have numbers
+    /// of different parity: a number names one symbol with one domain in a
+    /// whole call, which several computations share.
+    pub(crate) fn fresh_element(&mut self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
+        self.next_symbol += 2;
+        symbol_in(ctx, "PositiveReals", self.next_symbol)
+    }
+
+    /// A symbol for a new atom, real.
+    pub(crate) fn fresh_atom(&mut self, ctx: &Ctx<'_>) -> Result<Expr, Error> {
+        self.next_symbol += 2;
+        symbol_in(ctx, "Reals", self.next_symbol + 1)
     }
 
     pub(crate) fn position(&self, symbol: Expr) -> Option<usize> {
