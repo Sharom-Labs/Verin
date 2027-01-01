@@ -219,7 +219,7 @@ pub(super) fn prove(
     }
     let generic = generic_degrees(trace, pace)?;
     let size: usize = candidate.polynomials.iter().map(Vec::len).sum();
-    let mut known = candidate.primes.chunks_exact(LANES);
+    let mut used = candidate.primes.chunks_exact(LANES);
     for (number, step) in trace.steps.iter().enumerate() {
         // The last step is none of the homogeneous ones.
         let skips = number < trace.homogeneous
@@ -246,7 +246,7 @@ pub(super) fn prove(
                     return Ok(Verdict::TooLarge);
                 }
                 while prover.batches.len() <= index {
-                    let batch = match known.next() {
+                    let batch = match used.next() {
                         Some(batch) => std::array::from_fn(|lane| batch[lane]),
                         None => match primes.batch(pace)? {
                             Some(batch) => batch,
