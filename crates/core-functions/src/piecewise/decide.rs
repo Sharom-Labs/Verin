@@ -9,7 +9,8 @@ use std::cmp::Ordering;
 
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain, Truth,
+    BuiltinFunction, Ctx, Definedness, Error, ErrorKind, Expr, FactBits, NodeView, StandardDomain,
+    Truth,
 };
 
 use crate::buffer::Buffer;
@@ -128,32 +129,7 @@ fn condition_total(
         if !defined(*value)? {
             return Ok(false);
         }
-        if let NodeView::Call {
-            function,
-            arguments,
-        } = ctx.view(*set)?
-        {
-            // A finite set is defined when all its members are defined.
-            // In particular the empty set is not a declared symbol domain.
-            if Some(function) == ctx.registry().function("FiniteSet") {
-                for &member in arguments {
-                    if !defined(member)? {
-                        return Ok(false);
-                    }
-                }
-                return Ok(true);
-            }
-            if arguments.is_empty() {
-                match ctx.domain_facts(*set) {
-                    Ok(Some(_)) => return Ok(true),
-                    Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { ref parameter } if parameter == "domain") =>
-                        {}
-                    Err(error) => return Err(error),
-                    Ok(None) => {}
-                }
-            }
-        }
-        return defined(*set);
+        return set_is_defined(ctx, *set, nonzero.as_slice(), remaining);
     }
     if let [left, right] = arguments
         && [
@@ -170,6 +146,60 @@ fn condition_total(
         return Ok(defined(*left)? && defined(*right)?);
     }
     Ok(false)
+}
+
+/// Whether a set is defined: a standard set always, one built from parts
+/// (a finite set, an interval, a union) where its parts are. An interval's
+/// flags and infinite endpoints are constants.
+fn set_is_defined(
+    ctx: &Ctx<'_>,
+    set: Expr,
+    nonzero: &[Expr],
+    remaining: &mut u8,
+) -> Result<bool, Error> {
+    use BuiltinFunction as F;
+    let Some(left) = remaining.checked_sub(1) else {
+        return Ok(false);
+    };
+    *remaining = left;
+    if crate::guards::defined_under(ctx, set, nonzero)? {
+        return Ok(true);
+    }
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(set)?
+    else {
+        return Ok(false);
+    };
+    if [F::True, F::False, F::Infinity, F::NegativeInfinity]
+        .iter()
+        .any(|constant| constant.id() == function)
+    {
+        return Ok(true);
+    }
+    if ctx
+        .registry()
+        .function_descriptor(function)
+        .is_some_and(|d| d.properties.definedness == Definedness::WithArguments)
+    {
+        for &part in arguments {
+            if !set_is_defined(ctx, part, nonzero, remaining)? {
+                return Ok(false);
+            }
+        }
+        return Ok(true);
+    }
+    if !arguments.is_empty() {
+        return Ok(false);
+    }
+    match ctx.domain_facts(set) {
+        Ok(facts) => Ok(facts.is_some()),
+        Err(error) if matches!(error.kind, ErrorKind::InvalidArgument { ref parameter } if parameter == "domain") => {
+            Ok(false)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 fn nonzero_on_path(ctx: &Ctx<'_>, test: Expr, on_true: bool) -> Result<Option<Expr>, Error> {

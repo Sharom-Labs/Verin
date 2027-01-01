@@ -28,9 +28,9 @@ pub use piecewise::condition_is_total;
 #[doc(hidden)]
 pub use full_exact::evaluate_exact_call;
 #[doc(hidden)]
-pub use piecewise::decide;
-#[doc(hidden)]
 pub use piecewise::register_piecewise_distribution;
+#[doc(hidden)]
+pub use piecewise::{condition_is_total, decide};
 
 use verin_kernel::{
     BuiltinFunction, Commutativity, Decorations, Definedness, Error, Expr, FunctionDescriptor,
