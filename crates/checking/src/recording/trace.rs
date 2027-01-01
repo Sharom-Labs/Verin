@@ -10,7 +10,7 @@ use crate::certificate::{claim, rewrite_chain};
 use crate::checkers::check_certificate;
 
 /// Adds `e` and everything below it to `found`.
-fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut IdSet<Expr>) -> Result<(), Error> {
+pub(crate) fn add_subterms(ctx: &Ctx<'_>, e: Expr, found: &mut IdSet<Expr>) -> Result<(), Error> {
     let mut pending = vec![e];
     while let Some(e) = pending.pop() {
         if !found.insert(e) {
