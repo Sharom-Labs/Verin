@@ -19,7 +19,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Piecewise values](piecewise.md) | `Piecewise(..., otherwise=...)`: canonical form, guards on branches, substitution, evaluation, derivatives, printing, completeness (as built on the `piecewise` branch, names pending approval) |
 | [Solving](solving.md) | `solve`: the `Solution` value (cases of sets, unevaluated `solve(...)` for unsolved regions), methods, accessors, the `substitute_solutions` checker, workloads (as built on the `solve` branch, names proposed) |
 | [Integration](integration.md) | `integrate` first; the shared operation framework; unevaluated results when no method succeeds |
-| [Completing the Risch algorithm](risch-completion.md) | What is missing for a complete decision over transcendental towers, compared with FriCAS; the uniform algorithm with tangents and arctangents (proposed) |
+| [Completing the Risch algorithm](risch-completion.md) | What is missing for a complete decision over transcendental towers, compared with FriCAS; the uniform algorithm with tangents, arctangents, and letters, integrals with `Ei`, `erf`, and related functions, and the design for mixed towers (proposed) |
 | [Algebraic numbers](algebraic-numbers.md) | `root(#1 ↦ p(#1), k)`: canonical form, radical folding, root order, isolation, enclosures, checker (proposed, built on the `algebraic-numbers` branch) |
 | [Vectors and vector calculus](vector-calculus.md) | Standard-frame vectors and points, followed by frame transforms, coordinates, and vector calculus |
 | [Derivatives](derivatives.md) | `derivative` and `jacobian`: rules, conditions, speed, the `taylor_at_points` checker; unapplied functions (proposed) |

@@ -414,7 +414,8 @@ vanish. Each side has its own copy of them now.
    allowed functions would be a new public name, to be decided by the owner.
 6. **Hyperbolic functions** are read as `exp(u)`, and answers stay in `exp(u)`.
    Writing them back as `sinh` and `cosh` would match the input.
-7. **Exceptions of a proof with letters.** They are in the sentence of the attempt now.
+7. **Exceptions of a proof with letters.** They are in the sentence of the attempt now, and as data
+   only in the answer of `integrate_over_tower` in Rust.
    Recommendation: a field of its own in the Python record, as in this proposed example.
 
    ```python
