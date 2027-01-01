@@ -206,6 +206,9 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
             element: &element,
         };
         for term in &answer.functions {
+            if !term.has_form(k)? {
+                return Err(Stop::Unsupported);
+            }
             terms.push(term.write(&writing)?);
         }
         Ok(b.add(&terms)?)

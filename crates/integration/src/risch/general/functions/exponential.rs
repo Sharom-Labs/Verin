@@ -1,6 +1,5 @@
 //! One exponential `t = exp(u)` over the field below.
 use super::*;
-use crate::field::ExtensionField;
 
 /// The longest chain `w, Dw/η, …` of weights of polylogarithms.
 const MOST_POLYLOGARITHMS: usize = 16;
@@ -46,7 +45,7 @@ fn polylogarithms(tower: &RealTower<'_, '_, '_>, axis: usize, a: &P, d: &P) -> O
     let rate = &tower.generators[axis].rate;
     let t = k.parameter(axis)?;
     let mut terms = Vec::new();
-    for (pole, coefficient) in linear_poles(tower, a, d)?.0 {
+    for (pole, coefficient) in constant_poles(tower, a, d)?.linear {
         // t = 0 is the special prime and no factor of d.
         let mut weight = k.divide(&coefficient, &k.multiply(rate, &pole)?)?;
         if tower.letters.is_constant(&weight) {
@@ -97,7 +96,7 @@ fn one_power(
     let mut candidates = Vec::new();
     let poles = k.polynomial_fraction(a.denominator.clone(), k.one().denominator)?;
     for minimal in values_at_zeros(tower, axis, w, &poles)? {
-        for right in traces(k, w, rate, &minimal)? {
+        for right in conjugate_traces(k, w, rate, &minimal)? {
             candidates.push(Candidate {
                 right,
                 minimal: minimal.clone(),
@@ -134,16 +133,34 @@ fn one_power(
         &base,
     )?;
     let mut terms = Vec::new();
-    for (candidate, c) in candidates.into_iter().zip(constants) {
-        if k.is_zero(&c) {
+    let mut found = candidates.into_iter().zip(constants);
+    while let Some((candidate, c)) = found.next() {
+        let degree = candidate.minimal.degree_or_zero();
+        let coefficient = k.negate(&c)?;
+        if degree > 1 {
+            // The right sides of one minimal polynomial are neighbors, in
+            // the order of the powers of its root.
+            let mut weights = vec![coefficient];
+            while weights.len() < degree {
+                let Some((_, c)) = found.next() else {
+                    return Err(crate::internal("conjugate candidates are incomplete").into());
+                };
+                weights.push(k.negate(&c)?);
+            }
+            if weights.iter().any(|c| !k.is_zero(c)) {
+                terms.push(Term::ConjugateIntegrals {
+                    minimal: candidate.minimal,
+                    weights,
+                    monomial: monomial.clone(),
+                    phase: w.clone(),
+                });
+            }
             continue;
         }
-        if candidate.minimal.degree_or_zero() > 1 {
-            // There is an answer, with conjugate algebraic constants.
-            return Err(Stop::Unsupported);
+        if k.is_zero(&coefficient) {
+            continue;
         }
         let shift = candidate.minimal.coefficient(k, 0);
-        let coefficient = k.negate(&c)?;
         let monomial = monomial.clone();
         terms.push(match candidate.root {
             Some((square, root)) => Term::ErrorFunction {
@@ -209,22 +226,6 @@ pub(super) fn values_at_zeros(
                 add(q);
             }
         }
-    }
-    Ok(found)
-}
-
-/// `Σ τᵏ Dw/(w − τ)` over the roots `τ` of the minimal polynomial, for `k`
-/// below its degree: with rational constants they span the same terms as
-/// the single `Dw/(w − τ)` with conjugate constants.
-fn traces(k: &K<'_, '_>, w: &F, rate: &F, minimal: &P) -> Result<Vec<F>, Error> {
-    let extension = ExtensionField::new(k, minimal)?;
-    let tau = extension.generator()?;
-    let difference = extension.subtract(&extension.embed(w), &tau)?;
-    let mut value = extension.divide(&extension.embed(rate), &difference)?;
-    let mut found = Vec::with_capacity(minimal.degree_or_zero());
-    for _ in 0..minimal.degree_or_zero() {
-        found.push(reduce::trace(k, minimal, &value)?);
-        value = extension.multiply(&value, &tau)?;
     }
     Ok(found)
 }

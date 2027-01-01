@@ -30,6 +30,7 @@ pub(super) use write::Writing;
 
 use super::reduce::powers;
 use super::*;
+use crate::field::ExtensionField;
 
 type RealTower<'a, 'c, 'w> = Tower<'a, K<'c, 'w>>;
 
@@ -44,6 +45,15 @@ pub(super) enum Term {
         monomial: F,
         argument: F,
         shift: F,
+    },
+    /// `Σ c(τ) · exp(τ) · Ei(phase − τ)` over the roots `τ` of a monic
+    /// irreducible polynomial, with `c(τ) = Σ weights[k] τᵏ` and
+    /// `exp(phase) = monomial`.
+    ConjugateIntegrals {
+        minimal: P,
+        weights: Vec<F>,
+        monomial: F,
+        phase: F,
     },
     /// `coefficient · ∫ monomial · D(root)`, where
     /// `exp(square · root²) = exp(shift) · monomial`.
@@ -121,6 +131,25 @@ impl Term {
                 }
                 let slope = k.divide(&tower.derive(argument)?, argument)?;
                 Some(k.multiply(&k.multiply(coefficient, monomial)?, &slope)?)
+            }
+            Self::ConjugateIntegrals {
+                minimal,
+                weights,
+                monomial,
+                phase,
+            } => {
+                if !minimal.coefficients().iter().chain(weights).all(constant)
+                    || weights.len() != minimal.degree_or_zero()
+                    || !is_exponential(monomial, phase)?
+                {
+                    return Ok(None);
+                }
+                let mut sum = k.zero();
+                let traces = conjugate_traces(k, phase, &tower.derive(phase)?, minimal)?;
+                for (weight, trace) in weights.iter().zip(&traces) {
+                    sum = k.add(&sum, &k.multiply(weight, trace)?)?;
+                }
+                Some(k.multiply(monomial, &sum)?)
             }
             Self::ErrorFunction {
                 coefficient,
@@ -242,6 +271,17 @@ impl Term {
         })
     }
 
+    /// Whether [`Term::write`] has a form for it. Two conjugate constants
+    /// are written with a square root if they are real.
+    pub(super) fn has_form(&self, k: &K<'_, '_>) -> Result<bool, Error> {
+        let Self::ConjugateIntegrals { minimal, .. } = self else {
+            return Ok(true);
+        };
+        let discriminant = quarter_discriminant(k, minimal)?;
+        Ok(minimal.degree() == Some(2)
+            && k.as_rational(&discriminant).is_some_and(|d| d.signum() > 0))
+    }
+
     /// The elements of the term, whose denominators are conditions.
     pub(super) fn elements(&self) -> Vec<&F> {
         match self {
@@ -251,6 +291,17 @@ impl Term {
                 shift,
                 ..
             } => vec![coefficient, argument, shift],
+            Self::ConjugateIntegrals {
+                minimal,
+                weights,
+                phase,
+                ..
+            } => minimal
+                .coefficients()
+                .iter()
+                .chain(weights)
+                .chain(std::iter::once(phase))
+                .collect(),
             Self::ErrorFunction {
                 coefficient,
                 root,
@@ -341,6 +392,28 @@ fn is_decided_class(tower: &RealTower<'_, '_, '_>) -> bool {
     tower.generators.len() == 2 && !tower.letters.any()
 }
 
+/// `p²/4 − q` for `τ² + p τ + q`.
+fn quarter_discriminant(k: &K<'_, '_>, minimal: &P) -> Result<F, Error> {
+    let half = k.divide(&minimal.coefficient(k, 1), &k.integer(2)?)?;
+    k.subtract(&k.multiply(&half, &half)?, &minimal.coefficient(k, 0))
+}
+
+/// `Σ τᵏ Dw/(w − τ)` over the roots `τ` of the minimal polynomial, for `k`
+/// below its degree: with rational constants they span the same terms as
+/// the single `Dw/(w − τ)` with conjugate constants.
+fn conjugate_traces(k: &K<'_, '_>, w: &F, rate: &F, minimal: &P) -> Result<Vec<F>, Error> {
+    let extension = ExtensionField::new(k, minimal)?;
+    let tau = extension.generator()?;
+    let difference = extension.subtract(&extension.embed(w), &tau)?;
+    let mut value = extension.divide(&extension.embed(rate), &difference)?;
+    let mut found = Vec::with_capacity(minimal.degree_or_zero());
+    for _ in 0..minimal.degree_or_zero() {
+        found.push(reduce::trace(k, minimal, &value)?);
+        value = extension.multiply(&value, &tau)?;
+    }
+    Ok(found)
+}
+
 /// The monic irreducible factors with constant coefficients.
 fn constant_factors(tower: &RealTower<'_, '_, '_>, poly: &P) -> Result<Vec<P>, Error> {
     if poly.degree_or_zero() == 0 {
@@ -358,25 +431,37 @@ fn constant_factors(tower: &RealTower<'_, '_, '_>, poly: &P) -> Result<Vec<P>, E
         .collect())
 }
 
-/// For each simple pole of `a/d` at `t = β` with `t − β` a factor of the
-/// squarefree `d`: `β` and the coefficient of `1/(t − β)`. And whether `d`
-/// has a factor of higher degree with constant coefficients.
-fn linear_poles(tower: &RealTower<'_, '_, '_>, a: &P, d: &P) -> Outcome<(Vec<(F, F)>, bool)> {
+/// The simple poles of `a/d`, `d` squarefree, at constants.
+struct ConstantPoles {
+    /// For a pole at `t = β` in the field: `β` and the coefficient of
+    /// `1/(t − β)`.
+    linear: Vec<(F, F)>,
+    /// For conjugate poles: the minimal polynomial of `β`, and the
+    /// coefficient as a polynomial in `β`.
+    conjugate: Vec<(P, P)>,
+}
+
+fn constant_poles(tower: &RealTower<'_, '_, '_>, a: &P, d: &P) -> Outcome<ConstantPoles> {
     let k = tower.field;
     if d.degree_or_zero() > LARGEST_RESULTANT {
         return Err(Stop::Unsupported);
     }
     let slope = p::derivative(k, d)?;
-    let mut poles = Vec::new();
-    let mut higher = false;
+    let mut poles = ConstantPoles {
+        linear: Vec::new(),
+        conjugate: Vec::new(),
+    };
     for factor in constant_factors(tower, d)? {
-        if factor.degree_or_zero() > 1 {
-            higher = true;
+        if factor.degree_or_zero() == 1 {
+            let pole = k.negate(&factor.coefficient(k, 0))?;
+            let coefficient = k.divide(&evaluate(k, a, &pole)?, &evaluate(k, &slope, &pole)?)?;
+            poles.linear.push((pole, coefficient));
             continue;
         }
-        let pole = k.negate(&factor.coefficient(k, 0))?;
-        let coefficient = k.divide(&evaluate(k, a, &pole)?, &evaluate(k, &slope, &pole)?)?;
-        poles.push((pole, coefficient));
+        let extension = ExtensionField::new(k, &factor)?;
+        let reduce = |poly: &P| p::divide_with_remainder(k, poly, &factor).map(|(_, r)| r);
+        let coefficient = extension.divide(&reduce(a)?, &reduce(&slope)?)?;
+        poles.conjugate.push((factor, coefficient));
     }
-    Ok((poles, higher))
+    Ok(poles)
 }

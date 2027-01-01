@@ -235,12 +235,27 @@ fn more_integrals_that_need_other_functions() {
     }
 }
 
-/// The constants are the roots of 2 and −2: there is an integral, which is
-/// not written, so the stronger claim must not be made.
+/// The constants are `±√2`, `1 ± √2`, and `∓2√2`. For the last input the
+/// coefficient changes with the power of `x` as well.
 #[test]
 #[ignore = "slow: conjugate constants"]
-fn conjugate_constants_make_no_stronger_claim() {
-    for input in ["exp(x)/(x^2-2)", "1/(log(x)^2-2)"] {
+fn exponential_integrals_with_conjugate_constants() {
+    for input in [
+        "exp(x)/(x^2-2)",
+        "x*exp(x)/(x^2-2*x-1)",
+        "1/(log(x)^2-2)",
+        "1/(x^3*(log(x)^2-2))",
+    ] {
+        with_function(input, "exponential_integral");
+    }
+}
+
+/// With `±ⅈ`, or with three conjugates, there is an integral, which is not
+/// written. So the stronger claim must not be made.
+#[test]
+#[ignore = "slow: conjugate constants"]
+fn unwritten_constants_make_no_stronger_claim() {
+    for input in ["exp(x)/(x^2+1)", "exp(x)/(x^3-2)", "1/(log(x)^2+1)"] {
         assert!(!refused(input).contains(STRONGER), "{input}");
     }
 }

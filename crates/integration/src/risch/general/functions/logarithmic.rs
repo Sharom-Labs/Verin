@@ -1,5 +1,6 @@
 //! One logarithm `t = log(u)` over the field below.
 use super::*;
+use std::collections::BTreeMap;
 
 pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, u: &F) -> Outcome<Found> {
     let k = tower.field;
@@ -10,12 +11,10 @@ pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, u: &F) -
     };
     if !reduced.proper.is_zero() {
         let (a, d) = rational::lowest_terms(k, &reduced.proper, &reduced.squarefree)?;
-        let (poles, higher) = linear_poles(tower, &a, &d)?;
-        // Conjugate poles are not searched.
-        found.complete &= !higher;
-        for (pole, coefficient) in poles {
-            let weight = k.divide(&coefficient, &tower.generators[axis].rate)?;
-            match powers_of(tower, axis, &weight, u)? {
+        let poles = constant_poles(tower, &a, &d)?;
+        let rate = &tower.generators[axis].rate;
+        for (pole, coefficient) in poles.linear {
+            match powers_of(tower, axis, &k.divide(&coefficient, rate)?, u)? {
                 Powers::Sum(sum) => {
                     for (power, c) in sum {
                         found.terms.push(integral(tower, axis, &pole, u, power, c)?);
@@ -23,6 +22,18 @@ pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, u: &F) -
                 }
                 Powers::None => {}
                 Powers::Undecided => found.complete = false,
+            }
+        }
+        for (minimal, coefficient) in poles.conjugate {
+            let weight = p::scale(k, &coefficient, &k.inverse(rate)?)?;
+            match conjugate_powers(tower, axis, &weight, u, minimal.degree_or_zero())? {
+                Some(powers) => {
+                    for (power, c) in powers {
+                        let term = conjugate_integrals(tower, axis, &minimal, u, power, c)?;
+                        found.terms.push(term);
+                    }
+                }
+                None => found.complete = false,
             }
         }
     }
@@ -49,17 +60,82 @@ fn integral(
     let r = k.integer(power)?;
     let shift = k.negate(&k.multiply(&r, pole)?)?;
     let argument = k.add(&k.multiply(&r, &k.parameter(axis)?)?, &shift)?;
-    let base = if power < 0 { k.inverse(u)? } else { u.clone() };
-    let mut monomial = k.one();
-    for _ in 0..power.unsigned_abs() {
-        monomial = k.multiply(&monomial, &base)?;
-    }
     Ok(Term::ExponentialIntegral {
         coefficient,
-        monomial,
+        monomial: integer_power(k, u, power)?,
         argument,
         shift,
     })
+}
+
+fn integer_power(k: &K<'_, '_>, u: &F, power: i64) -> Result<F, Error> {
+    let base = if power < 0 { k.inverse(u)? } else { u.clone() };
+    let mut value = k.one();
+    for _ in 0..power.unsigned_abs() {
+        value = k.multiply(&value, &base)?;
+    }
+    Ok(value)
+}
+
+/// The same for the sum over conjugate `β` with a coefficient `c(β)`. Its
+/// constants are `τ = r β`: if `Σ qᵢ βⁱ = 0` with degree `n`, then
+/// `Σ qᵢ rⁿ⁻ⁱ τⁱ = 0`, and `c(β) = Σ cᵢ r⁻ⁱ τⁱ`.
+fn conjugate_integrals(
+    tower: &RealTower<'_, '_, '_>,
+    axis: usize,
+    minimal: &P,
+    u: &F,
+    power: i64,
+    mut weights: Vec<F>,
+) -> Result<Term, Error> {
+    let k = tower.field;
+    let r = k.integer(power)?;
+    let inverse = k.inverse(&r)?;
+    let mut coefficients = minimal.coefficients().to_vec();
+    let mut scale = k.one();
+    for c in coefficients.iter_mut().rev() {
+        *c = k.multiply(c, &scale)?;
+        scale = k.multiply(&scale, &r)?;
+    }
+    let mut scale = k.one();
+    for c in &mut weights {
+        *c = k.multiply(c, &scale)?;
+        scale = k.multiply(&scale, &inverse)?;
+    }
+    Ok(Term::ConjugateIntegrals {
+        minimal: Polynomial::new(k, coefficients),
+        weights,
+        monomial: integer_power(k, u, power)?,
+        phase: k.multiply(&r, &k.parameter(axis)?)?,
+    })
+}
+
+/// [`powers_of`] for a polynomial in `β`, as powers of `u` with one
+/// coefficient for each power of `β`. The powers of `β` are independent
+/// over the field below, whose constants are rational without letters, so
+/// each coefficient must be a Laurent polynomial by itself. If one is not,
+/// there are no terms to take; `None` if that is undecided.
+fn conjugate_powers(
+    tower: &RealTower<'_, '_, '_>,
+    axis: usize,
+    weight: &P,
+    u: &F,
+    degree: usize,
+) -> Outcome<Option<BTreeMap<i64, Vec<F>>>> {
+    let k = tower.field;
+    let mut found = BTreeMap::<i64, Vec<F>>::new();
+    for (i, c) in weight.coefficients().iter().enumerate() {
+        match powers_of(tower, axis, c, u)? {
+            Powers::Sum(sum) => {
+                for (power, c) in sum {
+                    found.entry(power).or_insert_with(|| vec![k.zero(); degree])[i] = c;
+                }
+            }
+            Powers::None => return Ok(Some(BTreeMap::new())),
+            Powers::Undecided => return Ok(None),
+        }
+    }
+    Ok(Some(found))
 }
 
 enum Powers {
@@ -177,11 +253,12 @@ fn dilogarithms(tower: &RealTower<'_, '_, '_>, axis: usize, g: &F, u: &F) -> Out
             }
         }
     }
-    let (poles, higher) = linear_poles(tower, &a, &d)?;
-    if higher {
+    let poles = constant_poles(tower, &a, &d)?;
+    if !poles.conjugate.is_empty() {
         return Ok(Vec::new());
     }
     Ok(poles
+        .linear
         .into_iter()
         .map(|(pole, residue)| Term::Dilogarithms {
             axis,

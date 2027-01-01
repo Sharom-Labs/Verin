@@ -60,6 +60,34 @@ impl Term {
                 writing.exponential(&k.negate(shift)?)?,
                 b.function("exponential_integral", writing.expression(argument)?)?,
             ]),
+            // The roots are h ± √d.
+            Self::ConjugateIntegrals {
+                minimal,
+                weights,
+                monomial: _,
+                phase,
+            } => {
+                let half = k.divide(&minimal.coefficient(k, 1), &k.integer(-2)?)?;
+                let half = writing.expression(&half)?;
+                let root =
+                    b.square_root(writing.expression(&quarter_discriminant(k, minimal)?)?)?;
+                let weights = weights
+                    .iter()
+                    .map(|c| writing.expression(c))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let phase = writing.expression(phase)?;
+                let mut terms = Vec::with_capacity(2);
+                for sign in [1, -1] {
+                    let tau = b.add(&[half, b.multiply(&[b.integer(sign)?, root])?])?;
+                    let argument = b.add(&[phase, b.multiply(&[b.integer(-1)?, tau])?])?;
+                    terms.push(b.multiply(&[
+                        b.polynomial_at(&weights, tau)?,
+                        b.function("exp", tau)?,
+                        b.function("exponential_integral", argument)?,
+                    ])?);
+                }
+                b.add(&terms)
+            }
             // With s² = ∓r, ∫ exp(r v²) Dv = √π/(2 s) erf(s v), or erfi for
             // r > 0. The sign of r is unknown if it has letters; then the
             // formula with erf holds on either branch of the root, because

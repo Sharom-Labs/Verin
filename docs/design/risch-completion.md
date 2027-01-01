@@ -116,6 +116,13 @@ of `y` at the place, negative for a pole.
 
 If `f` has a larger pole than the table allows, its leading term decides alone.
 
+These cancellations are easy to miss when the exponent holds a logarithm of the field below.
+For `exp((log(x)² + 1)/log(x))` and `t = log(x)`, `f = 1/x − 1/(x t²)`, so `f(∞) = 1/x =
+−D(1/x)/(1/x)`, and `log(x)/x` solves an equation whose right side `(1 − 1/t)/x²` has degree
+0. The older solver in `nested.rs` left out this case over `ℚ(x)` and called the
+integral not elementary; it is repaired, and the solver here is tested with the same inputs.
+With an exponential `t = exp(x)`, `f(∞) = 1/x − 1` cancels at degree 1 in the same way.
+
 ### Logarithmic derivatives
 
 At the cancellation points we need the integers `m` with `α + mη = −Dz/z`. The book's
@@ -218,8 +225,9 @@ integrated again. The elementary algorithm is used unchanged.
 | `t = tan(v)`, pole of order `r` at `t² + 1`, `w = 2 r v` | `Ci`, `Si` of `w − τ`; Fresnel integrals | as for an exponential | the coupled system, with a cosine and a sine for each candidate |
 
 If `τ` is not rational, the sums `Σ τᵏ Dw/(w − τ)` over its conjugates are used as right
-sides, so the decision is still made over ℚ. Such an answer would need conjugate
-constants; it is not written yet, and the integral stays undecided.
+sides, so the decision is still made over ℚ. Two real conjugates are written with a square
+root. For complex ones, or more than two, the integral stays as it is, and the stronger
+claim below is not made.
 
 Examples, checked numerically:
 
@@ -424,7 +432,8 @@ vanish. Each side has its own copy of them now.
   algebraic one needs factoring over its field.
 - A dependent generator ends the attempt, though its logarithmic derivative names the
   product `z` with `exp(u)ᴺ = c z`. To use it, the constant `c` must be known exactly.
-- Conjugate constants in `Ei` are found but not written.
+- More than two conjugate constants in `Ei`, or complex ones, are found but not written. A sum
+  over the roots of a polynomial would write them.
 - Integrals with `Ei` and `erf` over more than one generator are found if the constants come from
   poles in one generator at a time; a failure there proves nothing.
 - The comparison of an answer's derivative with the integrand costs about as much as the
