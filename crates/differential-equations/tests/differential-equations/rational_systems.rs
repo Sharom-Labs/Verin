@@ -1,3 +1,4 @@
+use verin_differential_equations::build;
 use verin_differential_equations::field::{Field, Fraction, FunctionField};
 use verin_differential_equations::polynomial::Polynomial;
 use verin_differential_equations::rational_system::{
@@ -8,7 +9,7 @@ use verin_differential_equations::reading::{Constant, Constants};
 use verin_differential_equations::system::LinearSystem;
 use verin_differential_equations::variable_system;
 
-use crate::support::{parse, with_ctx, with_rational_functions, with_solver};
+use crate::support::{equation, parse, with_ctx, with_rational_functions, with_solver};
 
 fn matrix(read: &dyn Fn(&str) -> Fraction<Constant>, rows: &[&[&str]]) -> RationalMatrix<Constant> {
     rows.iter()
@@ -115,6 +116,35 @@ fn a_system_with_variable_coefficients_is_solved() {
             let family = variable_system::solve(solver, &system)?.unwrap();
             assert!(family.is_general);
             assert_eq!(family.constants.len(), 2);
+            Ok(())
+        })
+    });
+}
+
+/// The solutions `exp(a x) (1, a)` and `exp(b x) (1, b)` are one for `a = b`.
+#[test]
+fn rates_that_meet_are_an_exception() {
+    with_ctx(|ctx| {
+        equation(ctx, "p - y");
+        let read = |text: &str| parse(ctx, text);
+        let system = LinearSystem {
+            x: read("x"),
+            matrix: vec![
+                vec![read("0"), read("1")],
+                vec![read("-a*b"), read("a + b")],
+            ],
+            right: vec![read("0"), read("0")],
+            real: true,
+        };
+        with_solver(ctx, |solver| {
+            let family = variable_system::solve(solver, &system)?.unwrap();
+            assert!(family.is_general);
+            let mut is_excluded = false;
+            for &e in &family.nonzero {
+                let met = build::substitute(ctx, e, &[(read("b"), read("a"))])?.unwrap();
+                is_excluded |= solver.is_zero(met)?;
+            }
+            assert!(is_excluded, "{:?}", family.nonzero);
             Ok(())
         })
     });

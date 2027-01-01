@@ -6,8 +6,11 @@ use verin_kernel::{Error, Expr};
 use crate::build;
 use crate::field::{Field, FunctionField, ParameterField};
 use crate::linear::variation;
+use crate::linear_algebra;
 use crate::problem::{Outcome, Solver};
-use crate::rational_system::{RationalMatrix, hyperexponential_solutions, rational_solutions};
+use crate::rational_system::{
+    HyperexponentialSpace, RationalMatrix, hyperexponential_solutions, rational_solutions,
+};
 use crate::reading::{self, Constant, Reader};
 use crate::system::{LinearSystem, SystemFamily, verify};
 
@@ -55,6 +58,9 @@ pub fn solve(
         }
     }
     let is_whole = columns.len() == n;
+    if is_whole {
+        record_independence(&f, &found.spaces)?;
+    }
     let mut homogeneous = true;
     for right in &system.right {
         homogeneous = homogeneous && solver.is_zero(*right)?;
@@ -102,6 +108,35 @@ pub fn solve(
     } else {
         Err(Outcome::NotProved)
     })
+}
+
+/// Records where a whole basis stays one for special values of the
+/// parameters.
+///
+/// The determinant of the vectors `P` is `c exp(∫ tr A - Σ w)` by Liouville's
+/// formula, a product of powers of monic polynomials in `x` times its
+/// leading coefficient `c`. So the solutions are dependent exactly where `c`
+/// vanishes, as the two for the rates `a` and `b` can be for `a = b`. The
+/// divisions of the elimination are no conditions of the answer.
+fn record_independence(
+    f: &FunctionField<'_, ParameterField<'_, '_>>,
+    spaces: &[HyperexponentialSpace<Constant>],
+) -> Result<(), Error> {
+    let k = f.constants;
+    let rows: RationalMatrix<Constant> = spaces
+        .iter()
+        .flat_map(|space| &space.vectors)
+        .map(|vector| vector.iter().map(|p| f.polynomial(p)).collect())
+        .collect();
+    let recording = k.recording.replace(false);
+    let determinant = linear_algebra::determinant(f, rows);
+    k.recording.set(recording);
+    let determinant = determinant?;
+    if f.is_zero(&determinant) {
+        return Err(crate::internal("the solutions of a system are dependent"));
+    }
+    k.record(&determinant.numerator.leading_coefficient(k).numerator);
+    Ok(())
 }
 
 /// A rational solution with the right side, or one by variation of
