@@ -171,6 +171,16 @@ fn on_curve<K: BaseField>(model: &Model<K>, limits: &Limits) -> Result<Found<K>>
         // poles is the derivative of something elementary only if it is
         // zero.
         if residues::is_without_poles(&extended.field, &left)? {
+            if k.letters() > 0 {
+                // For values of the letters, `left` must not vanish at every
+                // root of the modulus. A coefficient is a polynomial in the
+                // root of lower degree than the modulus, and asking whether
+                // it is zero has recorded its leading coefficient. So it is
+                // enough that the modulus keeps its roots apart, which
+                // inverting its derivative records.
+                let modulus = extended.field.constants().modulus();
+                polynomial::inverse_modulo(k, &polynomial::derivative(k, modulus)?, modulus)?;
+            }
             return Ok(Found::Obstruction(Obstruction::FirstKind));
         }
     }

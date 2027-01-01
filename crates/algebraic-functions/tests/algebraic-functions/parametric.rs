@@ -104,6 +104,44 @@ fn a_first_kind_differential_is_decided_outside_finitely_many_values() {
     }
 }
 
+/// The derivative of `√f/(a x + 1)` plus `1/√f` for `f = x³ + 1`. With a monic
+/// denominator its coefficients have `a` below, and at `a = 0`, where the
+/// integrand is defined, a computation with them proves nothing.
+#[test]
+fn a_value_where_only_the_stored_form_is_undefined_is_an_exception() {
+    let run = Run::unlimited();
+    let k = ParameterField::new(&run, 1);
+    let f = [(1, 0), (0, 0), (0, 0), (1, 0)];
+    let mut integrand = over_root(
+        &k,
+        &[(-2, 1), (0, 0), (3, 0), (1, 1)],
+        &[(2, 0), (4, 1), (2, 2)],
+        &f,
+    );
+    let first_kind = over_root(&k, &[(1, 0)], &[(1, 0)], &f);
+    integrand.coefficients[1] = integrand.coefficients[1]
+        .add(&first_kind.coefficients[1], &k)
+        .unwrap();
+    let limits = Limits::default();
+    let found = integrate_with_letters(&k, &integrand, &limits).unwrap();
+    assert!(matches!(
+        found.integral,
+        Integral::NotElementary(Obstruction::FirstKind)
+    ));
+    let exceptions = exceptions(&k, &integrand, &found.validity, &limits)
+        .unwrap()
+        .unwrap();
+    let zero = rational(0, 1, &RationalField::new(&run));
+    let at_zero = exceptions.values.iter().find(|(value, _)| *value == zero);
+    let Some((_, AtValue::Integral(at_zero))) = at_zero else {
+        panic!("a = 0 is an exception where the integrand is defined");
+    };
+    assert!(matches!(
+        **at_zero,
+        Integral::NotElementary(Obstruction::FirstKind)
+    ));
+}
+
 /// The integral that Chebyshev's theory is known for: elementary for 71, not
 /// for 72. The class has order 8 modulo each of nine primes for 71, and
 /// for 72 the orders 4 and 3 modulo 5 and 7. So infinite order for the

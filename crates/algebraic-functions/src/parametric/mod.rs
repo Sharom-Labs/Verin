@@ -65,6 +65,16 @@ pub fn integrate_with_letters<'r>(
 ) -> Result<ParametricIntegral<'r>> {
     // A record of its own.
     let k = ParameterField::new(k.shared_run(), k.letter_count());
+    // `1/(a x + 1)` is stored as `(1/a)/(x + 1/a)`. It is defined for
+    // `a = 0`, but a computation with the stored coefficients is not.
+    let of_extensions = integrand.extensions.iter().flat_map(|e| &e.power);
+    for c in of_extensions.chain(&integrand.coefficients) {
+        for part in [c.numerator(), c.denominator()] {
+            for entry in part.coefficients() {
+                k.record_input(entry);
+            }
+        }
+    }
     let integral = integrate(&k, integrand, limits)?;
     let validity = match &integral {
         Integral::Elementary(found) => {

@@ -182,7 +182,11 @@ What each answer says about numbers in place of the letters differs:
 
 *First and second kind.* The proof is a computation. It takes the same path for values at which
 no element vanishes that was found to be nonzero on the way. `ParameterField` records these
-elements, and the conditions are that their irreducible factors do not vanish. These are
+elements, and the conditions are that their irreducible factors do not vanish. Two more things
+are recorded. The denominators of the stored input are: $1/(ax + 1)$ is kept as
+$a^{-1}/(x + a^{-1})$, and a computation with that says nothing about $a = 0$. And so is the
+discriminant of the modulus of the residue field, since an element $c(s) \ne 0$ can vanish at a
+special value for one root $s$, but not for all of them while they are distinct. These are
 sufficient conditions, computed exactly; some of the values they leave out can be harmless. With
 one letter, `parametric::exceptions` puts in each rational value that is left out and
 integrates again, so that every rational value has an answer: $\int dx/\sqrt{x^3 + a}$ is not

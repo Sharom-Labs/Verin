@@ -12,7 +12,7 @@
 //! found different from zero does, the same computation over ℚ takes the
 //! same path, and its results are the values of the ones here. The field
 //! records those elements, as the numerators of everything inverted and of
-//! everything asked about, so a statement about the letters becomes one
+//! everything asked about, and the denominators of its inputs, so a statement about the letters becomes one
 //! about numbers outside the zeros of finitely many known polynomials.
 
 use std::cell::RefCell;
@@ -212,6 +212,13 @@ impl<'r> ParameterField<'r> {
         Ok(factors)
     }
 
+    /// Records the denominator of an element that was not computed here, so
+    /// that the element has a value wherever no recorded polynomial
+    /// vanishes.
+    pub(crate) fn record_input(&self, a: &ParameterFraction) {
+        self.remember(&a.denominator);
+    }
+
     fn remember(&self, p: &Integral) {
         if constant(p).is_some() {
             return;
@@ -254,12 +261,12 @@ impl Field for ParameterField<'_> {
 
     fn add(&self, a: &ParameterFraction, b: &ParameterFraction) -> Result<ParameterFraction> {
         if a.denominator == b.denominator {
-            return self.fraction(&a.numerator.add(&b.numerator, self.run)?, &a.denominator);
+            return self.fraction(&a.numerator.add(&b.numerator)?, &a.denominator);
         }
         let above = a
             .numerator
             .multiply(&b.denominator, self.run)?
-            .add(&b.numerator.multiply(&a.denominator, self.run)?, self.run)?;
+            .add(&b.numerator.multiply(&a.denominator, self.run)?)?;
         self.fraction(&above, &a.denominator.multiply(&b.denominator, self.run)?)
     }
 
