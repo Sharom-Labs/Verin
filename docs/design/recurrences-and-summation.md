@@ -10,7 +10,7 @@ Everything below under "Proposed surface" is a proposal.
 
 | Question | Module | Answer |
 |---|---|---|
-| `Σ aᵢ(n) y(n+i) = g(n)` with values | `recurrence::initial_values` | the sequence; or the index whose value is free; or the index where the values contradict the recurrence; or no closed form |
+| `Σ aᵢ(n) y(n+i) = g(n)` with values | `recurrence::initial_values` | the sequence; or the first index whose value those before leave free; or the index where the values contradict the recurrence; or no closed form |
 | polynomial, rational, and hypergeometric solutions | `recurrence::{polynomial,rational}_solutions`, `hypergeometric` | a basis, and what may be missing |
 | order one with any such right side | `recurrence::first_order` | a product times a sum, always |
 | `Σ_{j<n} f(j)` with nested sums, powers, and factorials | `difference_field` | a telescoper, or that there is none |
@@ -38,13 +38,17 @@ Everything below under "Proposed surface" is a proposal.
 recurrence does not determine `y(n+r)`. Values are computed one by one past
 the last such index, and the formula starts there. So
 `(n-2) y(n+1) = (n+1)(n-2) y(n)`, `y(0) = 1` has the free value `y(3)`, while
-`(n-2) y(n+1) = y(n)`, `y(0) = 1` has no solution.
+`(n-2) y(n+1) = y(n)`, `y(0) = 1` has no solution. Where the lowest
+coefficient vanishes, the sequence forgets a value and can enter the span of
+the solutions found, so that the fit is tried again past the last such index
+before "no closed form" is said. A free value is free as far as the values
+before it say; one given later can still determine it.
 
 **When "none" is a theorem.** Hyper tries divisors over the constants. That
 covers the algebraic closure only if `a₀` and `aᵣ` split into linear factors;
 otherwise the answer carries `Limit::Factors`, unless the dimension is already
-the order. With parameters, special values can have more solutions, and the
-answer carries `Limit::Parameters`.
+the order. With parameters, special values can have more solutions, or make a
+full basis dependent, and the answer carries `Limit::Parameters`.
 
 ## Sums in difference fields
 
@@ -123,7 +127,7 @@ Each check uses only arithmetic of rational functions, not the search.
 | partial fractions | added up again through the conjugates | `field_simp`, `ring` |
 | finite product | factors multiplied out without a gcd | `Finset.prod_range_succ`, `Complex.Gamma_add_one` |
 | hypergeometric value | the theorem's statement is built again and compared; every open hypothesis is present | the theorem itself |
-| theorem in a parameter | `t'(n) - λ t(n) = R(n+1) t(n+1) - R(n) t(n)`, `R(0) = 0` (`infinite::shift_certificate`) | `Finset.sum_range_sub`, and a limit |
+| theorem in a parameter | `t'(n) - λ t(n) = R(n+1) t(n+1) - R(n) t(n)`, `R(0) = 0`, no pole of `R` at `0, 1, 2, …`, and the growth of `R(n) t(n)` (`infinite::shift_certificate`) | `Finset.sum_range_sub`, and a limit |
 
 The last row is a Wilf-Zeilberger certificate: it shows that both sides of a
 theorem satisfy the same recurrence in a parameter. It is no whole proof: that
@@ -174,6 +178,12 @@ empty solution set.
   needed. No case split is made for them.
 - Hypotheses of the theorems are not the weakest ones for series that end, or
   for a symbolic argument on the unit circle.
+- The value of a theorem can have a gamma function in a denominator at a pole
+  for special parameters, as Gauss's has for `c - a = 0`. The sum is zero
+  there, and the written value is not defined. *Recommended*: a reciprocal
+  gamma function, which is entire.
+- A nested sum that starts before the outer one is read only with a rational
+  body, and not at all where its body contains the outer index.
 - Divergence of sums with nested sums is not decided.
 - `(a n + b)!` needs a small integer `a`, and a rational first value. Binomials
   with a symbolic upper index are not read from expressions.
