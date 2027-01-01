@@ -100,3 +100,26 @@ fn a_bound_rule_part_cannot_be_reused_as_a_pattern() {
         Ok(())
     });
 }
+
+#[test]
+fn a_rule_keeps_the_conditions_of_its_sides() {
+    with_ctx(|ctx| {
+        let (a, x) = (placeholder(ctx, "a"), symbol(ctx, "x"));
+        let (f, g) = (|e| call(ctx, "f", &[e]), |e| call(ctx, "g", &[e]));
+        let zero = int(ctx, 0);
+        let on_a = relation(ctx, BuiltinFunction::NotEqual, a, zero);
+        let over = |e| ctx.guarded(e, &[on_a]).unwrap();
+        let truth = relation(ctx, BuiltinFunction::Greater, int(ctx, 2), int(ctx, 1));
+        let on_x = relation(ctx, BuiltinFunction::NotEqual, x, zero);
+        let expected = ctx.guarded(g(x), &[on_x])?;
+        for rule in [
+            rule(ctx, f(a), over(g(a))),
+            rule(ctx, over(f(a)), g(a)),
+            rule_where(ctx, f(a), g(a), over(truth)),
+        ] {
+            let fired = rule_set(ctx, &[rule]).rewrite(ctx, f(x))?.unwrap();
+            assert_eq!(fired.output, expected);
+        }
+        Ok(())
+    });
+}

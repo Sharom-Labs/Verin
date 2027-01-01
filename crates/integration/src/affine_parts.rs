@@ -136,7 +136,7 @@ pub(crate) fn integrate(i: &Integrator<'_, '_>, input: Expr) -> Result<Option<Ex
     let slope = affine.coefficient(&k, 1);
     let condition =
         ctx.construct_builtin(B::NotEqual, &[k.expression(&b, &slope)?, b.integer(0)?])?;
-    let decision = decide_condition(ctx, condition)?;
+    let decision = decide_condition(ctx, condition)?.where_defined(crate::DOMAIN_IS_ATTACHED);
     if decision == Truth::False {
         return Ok(None);
     }

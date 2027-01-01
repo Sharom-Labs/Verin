@@ -389,6 +389,19 @@ pub(super) fn claim(
         proof: proof.clone(),
     };
     let whole = make_claim(&guards.explicit);
+    // The guards are premises, and so are the denominators and arguments of
+    // logarithms that must not be zero. Where both sides have a value these
+    // hold. Without a neighborhood like that, nothing was differentiated.
+    if !crate::checkers::witness::has_open_witness(ctx, x, &[f, result])? {
+        return Ok((
+            whole,
+            Coverage::Partial(
+                "no neighborhood was found in which the integrand and the answer have a value; \
+                 the theorem also holds if there is none"
+                    .into(),
+            ),
+        ));
+    }
     // A whole proof must derive the real branch conditions; the fallback
     // states them explicitly and never upgrades the original certificate.
     let coverage = if all == guards.explicit {

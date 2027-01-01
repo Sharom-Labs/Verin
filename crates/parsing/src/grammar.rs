@@ -924,7 +924,30 @@ impl<'w> Parser<'_, 'w, '_> {
     }
 
     fn postfix(&mut self) -> Result<Expr, Error> {
-        let mut value = self.primary()?;
+        let mut value = self.applied()?;
+        while let Kind::Superscript(text) = &self.peek().kind {
+            if self.side_marks && (text == "+" || text == "-") {
+                break;
+            }
+            let token = self.take();
+            let Kind::Superscript(text) = &token.kind else {
+                unreachable!("peeked a superscript")
+            };
+            let exponent = self.superscript(text, &token)?;
+            value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
+            value = self.arguments_and_indices(value)?;
+        }
+        Ok(value)
+    }
+
+    /// A primary with the arguments and indices right after it: `#1(x)`,
+    /// `v[1]`. They bind more tightly than a root sign or a superscript.
+    fn applied(&mut self) -> Result<Expr, Error> {
+        let value = self.primary()?;
+        self.arguments_and_indices(value)
+    }
+
+    fn arguments_and_indices(&mut self, mut value: Expr) -> Result<Expr, Error> {
         loop {
             if self.peek().kind == Kind::Open && self.peek().spaces == 0 {
                 let view = match self.ctx.view(value)? {
@@ -958,20 +981,8 @@ impl<'w> Parser<'_, 'w, '_> {
                 value = self.ctx.construct(function, &[value, index])?;
                 continue;
             }
-            let Kind::Superscript(text) = &self.peek().kind else {
-                break;
-            };
-            if self.side_marks && (text == "+" || text == "-") {
-                break;
-            }
-            let token = self.take();
-            let Kind::Superscript(text) = &token.kind else {
-                unreachable!("peeked a superscript")
-            };
-            let exponent = self.superscript(text, &token)?;
-            value = self.construct(BuiltinFunction::Power, &[value, exponent])?;
+            return Ok(value);
         }
-        Ok(value)
     }
 
     /// A superscript run read back as text (`⁻¹` is `-1`) and parsed; errors
@@ -1442,7 +1453,7 @@ impl<'w> Parser<'_, 'w, '_> {
                 )
             }
             Kind::Root(index) => {
-                let operand = self.primary()?;
+                let operand = self.applied()?;
                 if matches!(self.peek().kind, Kind::Superscript(_) | Kind::Power) {
                     let next = self.peek().clone();
                     return Err(self.source.error(

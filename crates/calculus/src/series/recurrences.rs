@@ -9,15 +9,23 @@
 use verin_kernel::{Ctx, Error, Integer, Rational};
 
 use super::coefficient::{Arithmetic, Coefficient};
-use super::truncated::{Bound, EXACT, Series};
+use super::truncated::{Bound, EXACT, MAX_GRID, Series, grid_too_large};
 
 /// How many coefficients a result of a function applied to `w` (with no
 /// constant term) can carry: up to `w`'s remainder, and no further than
 /// `bound` asks.
-fn length(w: &Series, bound: Bound) -> usize {
+fn length(w: &Series, bound: Bound) -> Result<usize, Error> {
     let wanted = bound.units(w.denominator);
     let available = if w.is_exact() { EXACT } else { w.order };
-    wanted.min(available).max(0) as usize
+    count(wanted.min(available))
+}
+
+/// `n` coefficients, at least none, where that many can be stored.
+fn count(n: i64) -> Result<usize, Error> {
+    if n > MAX_GRID {
+        return Err(grid_too_large());
+    }
+    Ok(n.max(0) as usize)
 }
 
 /// The log powers `(remainder, coefficients)` after summing powers of
@@ -57,7 +65,7 @@ pub(crate) fn exp(
     w: &Series,
     bound: Bound,
 ) -> Result<Series, Error> {
-    let n = length(w, bound);
+    let n = length(w, bound)?;
     if let Some(coefficients) = super::exponential_basis::exp(arithmetic.ctx, w, n)? {
         return Ok(finish(w, coefficients, n));
     }
@@ -87,7 +95,7 @@ pub(crate) fn log_one_plus(
     r: &Series,
     bound: Bound,
 ) -> Result<Series, Error> {
-    let n = length(r, bound);
+    let n = length(r, bound)?;
     if let Some(coefficients) = super::exponential_basis::log_one_plus(arithmetic.ctx, r, n)? {
         return Ok(finish(r, coefficients, n));
     }
@@ -125,7 +133,7 @@ pub(crate) fn sine_cosine(
     bound: Bound,
     hyperbolic: bool,
 ) -> Result<(Series, Series), Error> {
-    let n = length(w, bound);
+    let n = length(w, bound)?;
     if n >= super::exponential_basis::MIN_LENGTH
         && let Some([sine, cosine]) =
             super::exponential_basis::sine_cosine(arithmetic.ctx, w, n, hyperbolic)?
@@ -185,10 +193,10 @@ pub(crate) fn power(
     let v = a.start;
     let relative_available = if a.is_exact() { EXACT } else { a.order - v };
     let relative_wanted = bound.units(a.denominator) - start;
-    let n = relative_available.min(relative_wanted).max(0) as usize;
     if a.is_exact() && a.coefficients.len() == 1 && a.coefficient_logs == 0 {
         return Ok(Series::exact(start, a.denominator, vec![leading]));
     }
+    let n = count(relative_available.min(relative_wanted))?;
     let c0 = a.coefficients[0].clone();
     let p_plus_one = arithmetic.add(exponent, &Coefficient::one())?;
     let mut b: Vec<Coefficient> = Vec::with_capacity(n);

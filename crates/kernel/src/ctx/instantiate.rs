@@ -19,7 +19,7 @@ const MAX_LEVELS: u32 = crate::MAX_EXPRESSION_DEPTH as u32;
 
 /// Nodes visited before results are remembered. A small body is done sooner
 /// and allocates no table; a large shared one stays linear.
-const UNREMEMBERED: u32 = 64;
+pub(super) const UNREMEMBERED: u32 = 64;
 
 impl Ctx<'_> {
     /// `body`, the body of a lambda with one parameter per value, with the

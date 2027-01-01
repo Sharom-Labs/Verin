@@ -235,6 +235,10 @@ def test_a_misspelled_mark_raises_with_a_suggestion():
     with pytest.raises(UnknownName) as raised:
         Symbol("x", decorations=Decorations(over="hatt"))
     assert raised.value.suggestions == ["hat"]
+    # Characters of more than one byte.
+    for unknown in ("→", "hé"):
+        with pytest.raises(UnknownName):
+            Symbol("x", decorations=Decorations(over=unknown))
 
 
 def test_division_by_zero_is_undefined():

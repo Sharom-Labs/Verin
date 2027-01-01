@@ -118,6 +118,21 @@ request to refine unrelated parts. Rebuilding respects holds, binders,
 short-circuit conditions and ordered piecewise branches. In particular a
 reciprocal on an excluded branch is not evaluated.
 
+**Conditions inside connectives.** `And`, `Or`, and `Implies` read their
+operands from the left and stop at one that decides the value. So only the
+first operand's conditions are conditions of the whole; a later operand keeps
+its own. With `a ⟨c⟩` for `a` under the condition `c`:
+
+| Written | Built |
+|---|---|
+| `a ⟨c⟩ ∧ b` | `(a ∧ b) ⟨c⟩` |
+| `a ∧ b ⟨c⟩` | `a ∧ b ⟨c⟩` (the same for `∨` and `⇒`) |
+| `a ∧ (b ∧ e) ⟨c⟩` | `a ∧ b ⟨c⟩ ∧ e` |
+| `1` if `a ∧ b ⟨c⟩`, else `2`, where `a` and `c` are false | `2` |
+| `1` if `a ∧ b ⟨c⟩`, else `2`, where `a` holds and `c` is false | undefined |
+
+Assuming such a conjunction uses the conditions inside it, too.
+
 The canonical guard list doubles as the immutable work list for `simplify`:
 it runs targeted refinement before its ordinary passes. This can revisit a
 retained guard on a later uncached simplification; it does not mark a shared

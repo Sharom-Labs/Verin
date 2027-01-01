@@ -51,6 +51,10 @@ fn check(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<EvidenceLeve
         Some(false) => return Ok(EvidenceLevel::Failed),
         Some(true) => {}
     }
+    // Zero is zero times any target.
+    if crate::checks::is_zero(ctx, *result)? {
+        return Ok(EvidenceLevel::VerinProved);
+    }
     // Equal is not enough: the claim is `c * target` with `c` free of
     // units, so `kilometer` is not `kilometer` converted to meters (R4 in
     // docs/design/checker-extraction.md). The units of `c` (the result's

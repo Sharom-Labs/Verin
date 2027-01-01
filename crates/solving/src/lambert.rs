@@ -389,12 +389,13 @@ fn real_w_preimages(
     let product = build::multiply(ctx, &[w, ctx.construct_builtin(F::Exp, &[w])?])?;
     let residual = build::subtract(ctx, product, target)?;
     let cases = fork.solve(&[residual], &[w], depth + 1)?;
-    if !fork.definedness.borrow().is_empty() {
-        return Ok(None);
-    }
+    // Fresh indices stay taken even when the cases can't be used.
     solver
         .next_integer_parameter
         .set(fork.next_integer_parameter.get());
+    if !fork.definedness.borrow().is_empty() {
+        return Ok(None);
+    }
     Ok(Some(cases))
 }
 

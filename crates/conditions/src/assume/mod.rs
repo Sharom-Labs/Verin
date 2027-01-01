@@ -196,7 +196,7 @@ fn rebuild_under(
         .map(|(key, known)| (*key, known.to_facts()))
         .collect();
     let rebuilt = ctx.with_assumed_facts(&entries, |ctx| {
-        Rebuild::new(&keys, refine, replacements).run(ctx, value)
+        Rebuild::new(keys, refine, replacements).run(ctx, value)
     })?;
     ctx.guarded(rebuilt, all)
 }
@@ -247,8 +247,15 @@ fn check_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<(), Error> {
     ))
 }
 
-/// Splits nested `and`s; drops `true`; `false` raises.
+/// Splits nested `and`s; drops `true`; `false` raises. The condition is taken
+/// to hold, so a guard inside it holds too.
 fn conjuncts(ctx: &Ctx<'_>, condition: Expr, out: &mut Vec<Expr>) -> Result<(), Error> {
+    if let NodeView::Guarded { value, conditions } = ctx.view(condition)? {
+        for &guard in conditions {
+            conjuncts(ctx, guard, out)?;
+        }
+        return conjuncts(ctx, value, out);
+    }
     if let NodeView::Call {
         function,
         arguments,
@@ -310,9 +317,11 @@ fn total_truth(
         return Ok(false);
     };
     use BuiltinFunction as F;
-    let operands = if function == F::Element.id() {
-        &arguments[..1]
-    } else if [
+    if function == F::Element.id() {
+        // `0 ∈ {0, 1/a}` needs the set to exist, too.
+        return verin_core_functions::condition_is_total(ctx, part);
+    }
+    let operands = if [
         F::Equal,
         F::NotEqual,
         F::Less,
@@ -345,7 +354,9 @@ fn proved(
         && let [member, set] = arguments
         && ctx.facts(*member)?.domain.custom == Some(*set)
     {
-        return Ok(true);
+        // A piecewise value has the set of its branches, also where no
+        // branch is chosen.
+        return defined(ctx, std::slice::from_ref(member), facts);
     }
     for implication in implications(ctx, condition, facts)? {
         if implication.exact

@@ -157,3 +157,67 @@ fn a_function_that_keeps_argument_guards_keeps_them_in_place() {
         Ok(())
     });
 }
+
+#[test]
+fn a_guard_on_a_bound_symbol_stays_where_the_symbol_is_bound() {
+    let mut b = builder();
+    for builtin in [BuiltinFunction::ForAll, BuiltinFunction::Tuple] {
+        let held = FunctionProperties {
+            holds_arguments: true,
+            ..FunctionProperties::default()
+        };
+        let name = if builtin == BuiltinFunction::Tuple {
+            "tuple"
+        } else {
+            "for_all"
+        };
+        b.builtin_function(builtin, descriptor(name, held, None))
+            .unwrap();
+    }
+    for (name, binding) in [
+        ("limit", SymbolBinding::Second { fewest: 3, most: 4 }),
+        ("solve", SymbolBinding::SecondTuple),
+    ] {
+        let binds = FunctionProperties {
+            binds_symbols: Some(binding),
+            ..FunctionProperties::default()
+        };
+        b.function(descriptor(name, binds, None)).unwrap();
+    }
+    with_registry(Arc::new(b.finish(DECLARED).unwrap()), |ctx| {
+        let (x, y, z) = (sym(ctx, "x"), sym(ctx, "y"), sym(ctx, "z"));
+        let (on_x, on_y) = (not_zero(ctx, x)?, not_zero(ctx, y)?);
+        let both = ctx.guarded(z, &[on_x, on_y])?;
+        let inside = ctx.guarded(z, &[on_x])?;
+        let names = ctx.construct_builtin(BuiltinFunction::Tuple, &[x])?;
+        let limit = ctx.registry().function("limit").unwrap();
+        let solve = ctx.registry().function("solve").unwrap();
+        let for_all = BuiltinFunction::ForAll.id();
+        for (function, arguments, expected) in [
+            (for_all, vec![x, both], vec![x, inside]),
+            (solve, vec![both, names], vec![inside, names]),
+            (limit, vec![both, x, y], vec![inside, x, y]),
+        ] {
+            let call = ctx.construct(function, &arguments)?;
+            assert_eq!(
+                call,
+                ctx.guarded(ctx.construct(function, &expected)?, &[on_y])?
+            );
+            let NodeView::Guarded { value, conditions } = ctx.view(call)? else {
+                panic!("the condition on y holds outside, too")
+            };
+            assert_eq!(conditions, &[on_y]);
+            let NodeView::Call { arguments, .. } = ctx.view(value)? else {
+                panic!("expected a call")
+            };
+            assert_eq!(arguments, expected);
+        }
+        // The point of a limit is outside the scope of its variable.
+        let call = ctx.construct(limit, &[z, x, inside])?;
+        assert_eq!(
+            call,
+            ctx.guarded(ctx.construct(limit, &[z, x, z])?, &[on_x])?
+        );
+        Ok(())
+    });
+}

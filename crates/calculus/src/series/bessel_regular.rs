@@ -8,7 +8,7 @@ use super::{
     expand::Expander,
     truncated::{Bound, Series},
 };
-use crate::derivative::named::Named;
+use crate::derivative::{bessel::has_connection_formula, named::Named};
 
 impl Expander<'_, '_> {
     pub(super) fn cylindrical_series(
@@ -119,7 +119,7 @@ impl Expander<'_, '_> {
             };
             result = Series::add(a, &result, &remainder)?;
         }
-        self.cite(match head {
+        let theorem = match head {
             Named::BesselJ => "Verin.Rules.derivativeBesselFirstKind",
             Named::BesselY => "Verin.Rules.derivativeBesselSecondKind",
             Named::BesselI => "Verin.Rules.derivativeModifiedBesselFirstKind",
@@ -129,7 +129,11 @@ impl Expander<'_, '_> {
             Named::SphericalJ => "Verin.Rules.derivativeSphericalBesselFirstKind",
             Named::SphericalY => "Verin.Rules.derivativeSphericalBesselSecondKind",
             _ => unreachable!(),
-        });
+        };
+        let first_kind = matches!(head, Named::BesselJ | Named::BesselI | Named::SphericalJ);
+        if first_kind || has_connection_formula(ctx, head, order)? {
+            self.cite(theorem);
+        }
         Ok(result.truncated_to(bound))
     }
 }

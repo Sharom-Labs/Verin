@@ -75,3 +75,26 @@ fn definite_exp_product_keeps_the_equal_rate_case() {
         Ok(())
     });
 }
+
+/// The solved terms cancel `log(y)`, so they don't show where it is
+/// defined; the integral that is left doesn't either.
+#[test]
+fn a_partly_solved_integral_keeps_the_domain_of_its_parameters() {
+    with_ctx(|ctx| {
+        let one = "((log(y) + 1)^2 - log(y)^2 - 2*log(y))";
+        for solved in [
+            format!("(x + {one})^2*exp(x)"),
+            format!("(x + {one})*sin(x)"),
+        ] {
+            let input = parse(ctx, &format!("{solved} + x^x"));
+            let result = text(ctx, integrate_with(ctx, input, "x", "auto")?);
+            assert!(result.contains("integral(x^x, x)"), "{result}");
+            assert!(result.ends_with("(y ≠ 0)"), "{result}");
+        }
+        // An integral that is left shows its own integrand.
+        let left = parse(ctx, "log(y)*x^x + x");
+        let result = text(ctx, integrate_with(ctx, left, "x", "auto")?);
+        assert_eq!(result, "x²/2 + integral(log(y)·x^x, x)");
+        Ok(())
+    });
+}

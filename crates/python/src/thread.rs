@@ -30,6 +30,9 @@ pub(crate) struct ThreadState {
     pub(crate) raised: Cell<Option<Raised>>,
     /// One-shot sender used by the Python signal tests.
     pub(crate) test_interrupt: Cell<Option<Py<PyAny>>>,
+    /// How many operator formulas given as Python callables are being
+    /// called: one may declare another operator.
+    pub(crate) formulas: Cell<u32>,
     /// Inside an engine call, where a panic becomes `InternalError`.
     pub(crate) inside_engine: Cell<bool>,
     /// The message of the last panic caught inside an engine call.
@@ -47,6 +50,7 @@ thread_local! {
             released: Cell::new(0),
             raised: Cell::new(None),
             test_interrupt: Cell::new(None),
+            formulas: Cell::new(0),
             inside_engine: Cell::new(false),
             panic_message: RefCell::new(None),
             run: RefCell::new(None),

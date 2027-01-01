@@ -7,7 +7,7 @@ pub(crate) mod signature;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, IdSet, RuleTheorem, Truth};
 
-use crate::conditions::decide;
+use crate::conditions::{decide, has_domain_of};
 use crate::functions::Functions;
 use crate::matching::{Matcher, Pattern, Variable, pattern};
 use crate::rule::{RuleParts, parts};
@@ -56,7 +56,7 @@ pub struct Rewrite {
 
 impl RuleSet {
     /// The symbols the rules mention outside their own binders.
-    pub(crate) fn free_symbols(&self, ctx: &Ctx<'_>) -> Result<IdSet<Expr>, Error> {
+    pub fn free_symbols(&self, ctx: &Ctx<'_>) -> Result<IdSet<Expr>, Error> {
         let mut found = IdSet::default();
         for rule in &self.rules {
             ctx.collect_free_symbols(rule.entry.rule, &mut found)?;
@@ -209,14 +209,33 @@ impl RuleSet {
             if !bindings.consistent()? {
                 return Ok(false);
             }
+            let mut proved = None;
             if let Some(condition) = rule.condition {
-                let condition = bindings.put_in(condition)?;
+                let condition = match bindings.put_in(condition) {
+                    Ok(condition) => condition,
+                    // An undefined condition is not proved.
+                    Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
+                        return Ok(false);
+                    }
+                    Err(error) => return Err(error),
+                };
                 if decide(ctx, condition)? != Truth::True {
                     return Ok(false);
                 }
+                proved = Some(condition);
             }
-            output = bindings.replacement(rule.becomes)?;
-            Ok(output.is_some())
+            let Some(becomes) = bindings.replacement(rule.becomes)? else {
+                return Ok(false);
+            };
+            // Where the condition is undefined, the rule says nothing: the
+            // subject or the output must be undefined there, too.
+            if let Some(condition) = proved
+                && !has_domain_of(ctx, condition, &[subject, becomes])?
+            {
+                return Ok(false);
+            }
+            output = Some(becomes);
+            Ok(true)
         })?;
         Ok(output)
     }

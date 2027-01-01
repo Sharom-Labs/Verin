@@ -325,7 +325,19 @@ pub(crate) fn sum_power_series(
                     let norm = ctx.construct_builtin(B::Magnitude, &[z])?;
                     let inside = ctx.construct_builtin(B::LessOrEqual, &[norm, one])?;
                     let not_one = ctx.construct_builtin(B::NotEqual, &[z, one])?;
-                    let decide = |c| verin_rewriting::decide_condition(ctx, c);
+                    // A condition that holds only where it is defined
+                    // stays as a guard; one that fails there has no answer.
+                    for needed in [not_one, inside] {
+                        if verin_rewriting::decide_condition(ctx, needed)?
+                            == verin_rewriting::Decision::WhereDefined(false)
+                        {
+                            return Ok(None);
+                        }
+                    }
+                    let decide = |c| {
+                        verin_rewriting::decide_condition(ctx, c)
+                            .map(|decision| decision.everywhere())
+                    };
                     let mut distinct = decide(not_one)?;
                     if distinct == Truth::False {
                         return ctx

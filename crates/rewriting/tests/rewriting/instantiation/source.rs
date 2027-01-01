@@ -24,8 +24,8 @@ pub struct Source<'c, 'w> {
     pub ctx: &'c Ctx<'w>,
     pub generator: Generator,
     pub special: Special,
-    /// Whether guarded values may be written here. Not under a call that
-    /// binds a symbol, where the guard would leave the scope, and not in a
+    /// Whether guarded values may be written here. Not yet under a call that
+    /// binds a symbol, where a guard on that symbol stays, and not in a
     /// lambda, where a function that ignores the lambda would drop it.
     pub guards: bool,
 }

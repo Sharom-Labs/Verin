@@ -41,6 +41,10 @@ pub(super) fn construct(c: &mut Construction<'_, '_>) -> Result<RuleOutcome, Err
             ctx.multiply(minus, ctx.construct_builtin(B::Log, &[d])?)?,
         ));
     }
+    // At z = -∞ the rational function would be the undefined `∞·0`.
+    if !ctx.facts(d)?.is_finite_scalar() {
+        return Ok(RuleOutcome::Keep);
+    }
     // Eulerian numbers: A(r,k) = (k+1) A(r-1,k) + (r-k) A(r-1,k-1).
     // For n = 0 the numerator is just z.
     let r = -n;

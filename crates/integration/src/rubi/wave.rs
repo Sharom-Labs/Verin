@@ -193,12 +193,12 @@ impl Rubi<'_, '_, '_> {
         let mut guards = Vec::new();
         for pole in expansion.poles {
             let guard = ctx.construct_builtin(F::NotEqual, &[pole, b.integer(0)?])?;
-            match verin_rewriting::decide_condition(ctx, guard)? {
-                verin_kernel::Truth::True => {}
-                verin_kernel::Truth::False => return Ok(None),
-                verin_kernel::Truth::Unknown | verin_kernel::Truth::UnknownWith(_) => {
-                    guards.push(guard)
-                }
+            let decision = verin_rewriting::decide_condition(ctx, guard)?;
+            if decision.refuted() {
+                return Ok(None);
+            }
+            if !decision.proved() {
+                guards.push(guard);
             }
         }
         let generic = ctx.guarded(generic, &guards)?;

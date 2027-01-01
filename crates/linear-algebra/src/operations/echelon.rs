@@ -4,11 +4,12 @@
 //! the pivots: polynomial entries, guarded by its pivots); elsewhere it is
 //! the reduced row echelon form, which is also an echelon form.
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::reduction::reduce;
-use super::{elimination_argument, expression};
-use crate::matrix::{Dense, build, with_guards};
+use super::{expression, expression_of, open_elimination};
+use crate::matrix::{Dense, build};
 
 /// An echelon form of a matrix with its row-equivalence guards.
 struct Form {
@@ -35,19 +36,24 @@ fn form(ctx: &Ctx<'_>, dense: &Dense) -> Result<Form, Error> {
 }
 
 pub(crate) fn echelon_form_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (dense, mut guards) = elimination_argument(ctx, "echelon_form", arguments, 0)?;
+    keeping(ctx, arguments, echelon_form)
+}
+
+fn echelon_form(ctx: &Ctx<'_>, mut input: Input<'_>) -> Result<Answer, Error> {
+    let arguments = input.arguments();
+    let dense = open_elimination(ctx, "echelon_form", &mut input, 0)?;
     let form = form(ctx, &dense)?;
-    guards.extend(form.guards);
+    input.require(form.guards);
     let result = build(ctx, dense.rows, dense.columns, &form.entries)?;
-    let output = Value::Expr(with_guards(ctx, result, &guards)?);
+    let output = input.attach(ctx, result)?;
     let matrix = expression("echelon_form", arguments, 0)?;
     crate::certificates::record(
         ctx,
         "echelon_form",
         arguments,
-        &output,
+        output.value(),
         "echelon_form",
-        || Ok(vec![matrix, result]),
+        || Ok(vec![matrix, expression_of(&output)?]),
     )?;
     Ok(output)
 }

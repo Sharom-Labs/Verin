@@ -7,6 +7,11 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, Integer, Va
 use super::super::sampling::{Verdict, check_at_points};
 use super::{holds, input_at, output_at};
 
+/// The largest exponent multiplied out. The check makes one product for each
+/// unit of the exponent, so a larger one (`I^(10^15)`) is left unsupported
+/// rather than started.
+const LARGEST_EXPONENT: i64 = 4096;
+
 pub(crate) fn check_matrix_power(
     ctx: &Ctx<'_>,
     inputs: &[Value],
@@ -38,7 +43,11 @@ fn check(
     exponent: &Integer,
     result: Expr,
 ) -> Result<EvidenceLevel, Error> {
-    let Some(power) = exponent.abs().to_i64() else {
+    let Some(power) = exponent
+        .abs()
+        .to_i64()
+        .filter(|&power| power <= LARGEST_EXPONENT)
+    else {
         return Ok(EvidenceLevel::Unsupported);
     };
     let negative = exponent.is_negative();
@@ -47,6 +56,7 @@ fn check(
         let exponent = ctx.integer(exponent.clone())?;
         ctx.claim_call(BuiltinFunction::Tuple, &[matrix, exponent, result])
     };
+    super::domain::check(ctx, &[matrix], result, "a matrix power")?;
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = match input_at(evaluator, matrix)? {

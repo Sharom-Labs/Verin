@@ -51,7 +51,9 @@ pub fn read_steps(ctx: &Ctx<'_>, bytes: &[u8]) -> Result<Vec<RecordedStep>, Erro
     let mut input = Decoder::new(body(bytes, STEPS_TAG, STEPS_VERSION)?);
     let reader = ExpressionReader::read(ctx, &mut input)?;
     let count = input.length()?;
-    let mut steps = Vec::with_capacity(count);
+    // Grown as steps are read: one is a few bytes in the input and hundreds
+    // in memory, so the count alone must not decide the allocation.
+    let mut steps = Vec::new();
     for _ in 0..count {
         steps.push(read_step(ctx, &reader, &mut input)?);
     }
@@ -184,7 +186,7 @@ fn read_construction(
     let output = reader.expression(input)?;
     let conditions = reader.expressions(input)?;
     let count = input.length()?;
-    let mut assumed: Vec<(Expr, Facts)> = Vec::with_capacity(count);
+    let mut assumed: Vec<(Expr, Facts)> = Vec::new();
     for _ in 0..count {
         let e = reader.expression(input)?;
         let standard = StandardDomain(u16::from_le_bytes(input.fixed()?));

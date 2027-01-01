@@ -7,6 +7,7 @@ use crate::core::{
     closed::Exact,
     jet::{self, Germ as E, Mono},
 };
+use crate::scalars::finite_symbol;
 use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView};
 
 struct Chart<'a, 'w> {
@@ -157,7 +158,8 @@ impl Chart<'_, '_> {
             ));
         }
         if matches!(ctx.view(e)?, NodeView::Symbol(_)) {
-            if *self.parameter.get_or_insert(e) != e {
+            // At an infinite parameter c, (x + 1)*c - c is not x*c.
+            if !finite_symbol(ctx, e)? || *self.parameter.get_or_insert(e) != e {
                 return Err(Unsupported);
             }
             return Ok(Local(0, leaf(G::ONE, 0, 0, 1)));

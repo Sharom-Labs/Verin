@@ -1,6 +1,8 @@
 //! Cheap construction under the guards already lifted by a strict call.
 
-use verin_kernel::{Ctx, Error, Expr, GuardRewriteHead, IdSet, NodeView};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, GuardRewriteHead, IdSet, NodeView,
+};
 
 use super::{Known, Rebuild, conjuncts, implied_facts};
 
@@ -25,18 +27,37 @@ pub(super) fn rewrite(
     if keys.is_empty() {
         return Ok(None);
     }
-    let mut rebuild = Rebuild::for_siblings(&keys);
+    let mut rebuild = Rebuild::for_siblings(keys);
+    use BuiltinFunction as F;
+    let in_order = matches!(head, GuardRewriteHead::Call(function)
+        if [F::And, F::Or, F::Implies].iter().any(|connective| connective.id() == function));
     let result = ctx.with_assumed_facts(&facts, |scoped| {
         let mut rewritten = Vec::with_capacity(arguments.len());
         for &e in arguments {
+            // A later argument of a connective keeps conditions of its own.
             let value = match ctx.view(e)? {
-                NodeView::Guarded { value, .. } => value,
+                NodeView::Guarded { value, conditions }
+                    if conditions.iter().all(|c| guards.contains(c)) =>
+                {
+                    value
+                }
                 _ => e,
             };
             let value = if let Some(cached) = ctx.guard_rewrite_cached(guards, value) {
                 cached
             } else {
-                let result = rebuild.run(scoped, value)?;
+                let result = match rebuild.run(scoped, value) {
+                    // The whole may be decided before it is read.
+                    Err(error)
+                        if matches!(error.kind, ErrorKind::Undefined { .. })
+                            && !rewritten.is_empty()
+                            && in_order =>
+                    {
+                        rewritten.push(value);
+                        continue;
+                    }
+                    result => result?,
+                };
                 ctx.remember_guard_rewrite(guards, value, result);
                 result
             };

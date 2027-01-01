@@ -18,6 +18,7 @@
 //! differ, or `sin`/`cos` of an argument tending to `±∞`), or the
 //! unevaluated `limit(...)` when no method decides it.
 
+mod admissible;
 mod bounded;
 pub(crate) mod conditions;
 pub(crate) mod continuity;

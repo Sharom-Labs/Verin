@@ -88,6 +88,9 @@ pub(crate) fn check_gcd(
     let (b, _) = split(ctx, *b)?;
     let (g, _) = split(ctx, *g)?;
     let atoms = Atoms::of(ctx, &[a, b, g])?;
+    if !crate::scalars::finite_symbols(ctx, &atoms.list)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let Some(symbolic) = symbolic_roots(ctx, &atoms)? else {
         return Ok(EvidenceLevel::Inconclusive);
     };
@@ -152,6 +155,9 @@ pub(crate) fn check_gcd_payload(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<Evide
         return Ok(EvidenceLevel::Failed);
     };
     let atoms = Atoms::of(ctx, payload)?;
+    if !crate::scalars::finite_symbols(ctx, &atoms.list)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let Some(symbolic) = symbolic_roots(ctx, &atoms)? else {
         return Ok(EvidenceLevel::Inconclusive);
     };
