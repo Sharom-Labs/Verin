@@ -5,6 +5,7 @@
 //! No method of `integrate` calls this yet.
 
 mod constants;
+mod elliptic;
 mod reading;
 mod writing;
 
@@ -14,6 +15,7 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr};
 
 use crate::operation::{Integrator, Method};
 
+pub use elliptic::{LegendreAnswer, integrate_in_legendre_form};
 pub use functions::{IncompleteReason, Limits, Obstruction};
 
 /// What is known about the integral of an algebraic function.

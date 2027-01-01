@@ -428,34 +428,36 @@ fn odd_terms<K: Field<Element = Number>>(
     let half = k.inverse(&k.integer(2)?)?;
     let twice = k.integer(2)?;
     let mut terms = Vec::new();
-    let mut push =
-        |rho: Number, coefficient: Number, above: Fraction<Number>, below| -> Result<()> {
-            // `above/below` and `2√G/below`, or `above/(2√G)`.
-            let positive = numbers.sign(&rho)? > 0;
-            terms.push(if positive {
-                let below: Fraction<Number> = below;
-                let inverse = below.inverse(k)?;
-                ElementaryTerm {
-                    kind: Kind::Logarithm,
-                    coefficient,
-                    radicand: rho,
-                    rational: above.multiply(&inverse, k)?,
-                    root: in_x
-                        .inverse_square
-                        .multiply(&inverse, k)?
-                        .scale(&twice, k)?,
-                }
-            } else {
-                ElementaryTerm {
-                    kind: Kind::Arctangent,
-                    coefficient: k.negate(&coefficient)?,
-                    radicand: k.negate(&rho)?,
-                    rational: Fraction::zero(k),
-                    root: above.multiply(&in_x.inverse_root, k)?.scale(&half, k)?,
-                }
-            });
-            Ok(())
-        };
+    let mut push = |rho: Number,
+                    coefficient: Number,
+                    above: Fraction<Number>,
+                    below: Fraction<Number>|
+     -> Result<()> {
+        // `above/below` and `2√G/below`, or `above/(2√G)`.
+        let positive = numbers.sign(&rho)? > 0;
+        terms.push(if positive {
+            let inverse = below.inverse(k)?;
+            ElementaryTerm {
+                kind: Kind::Logarithm,
+                coefficient,
+                radicand: rho,
+                rational: above.multiply(&inverse, k)?,
+                root: in_x
+                    .inverse_square
+                    .multiply(&inverse, k)?
+                    .scale(&twice, k)?,
+            }
+        } else {
+            ElementaryTerm {
+                kind: Kind::Arctangent,
+                coefficient: k.negate(&coefficient)?,
+                radicand: k.negate(&rho)?,
+                rational: Fraction::zero(k),
+                root: above.multiply(&in_x.inverse_root, k)?.scale(&half, k)?,
+            }
+        });
+        Ok(())
+    };
     let one = Fraction::from_polynomial(k, Polynomial::one(k));
     let constant = odd.polynomial.coefficient(k, 0);
     if !k.is_zero(&constant) {

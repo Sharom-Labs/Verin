@@ -88,7 +88,7 @@ pub(super) fn expression<K: Constants>(
 }
 
 /// The products of principal powers that the coordinates belong to.
-fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, Error> {
+pub(super) fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, Error> {
     let count: usize = reading.roots.iter().map(|root| root.index).product();
     let mut result = Vec::with_capacity(count);
     for monomial in 0..count {
@@ -153,18 +153,19 @@ fn generator<K: Constants>(
                 .map(|c| k.as_rational(c))
                 .collect();
             match coefficients {
-                Some(coefficients) => first_root(builder, coefficients).map(Some),
+                Some(coefficients) => root(builder, coefficients, 0).map(Some),
                 None => Ok(None),
             }
         }
     }
 }
 
-/// The first root of a polynomial, and whether it is real; real roots come
-/// first in the order of `root`.
-fn first_root(
+/// The root of a polynomial at `index`, and whether it is real. Real roots
+/// come first, ascending.
+pub(super) fn root(
     builder: &Builder<'_, '_>,
     coefficients: Vec<Rational>,
+    index: usize,
 ) -> Result<(Expr, bool), Error> {
     let ctx = builder.ctx;
     let function = ctx
@@ -177,7 +178,7 @@ fn first_root(
     }
     let slot = ctx.slot(0)?;
     let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
-    let value = ctx.construct(function, &[lambda, builder.integer(0)?])?;
+    let value = ctx.construct(function, &[lambda, builder.integer(index as i64)?])?;
     let (_, primitive) = RationalPolynomial::new(coefficients)
         .content_and_primitive_part(ctx.run())
         .map_err(crate::polynomial_error)?;
@@ -185,12 +186,12 @@ fn first_root(
         .real_root_count(None, None, ctx.run())
         .map_err(crate::polynomial_error)?
         .ok_or_else(|| crate::internal("an unbounded root count has endpoints"))?;
-    Ok((value, real > 0))
+    Ok((value, index < real))
 }
 
-struct Writer<'b, 'c, 'w> {
-    builder: &'b Builder<'c, 'w>,
-    monomials: Vec<Expr>,
+pub(super) struct Writer<'b, 'c, 'w> {
+    pub(super) builder: &'b Builder<'c, 'w>,
+    pub(super) monomials: Vec<Expr>,
 }
 
 impl Writer<'_, '_, '_> {
@@ -250,7 +251,7 @@ impl Writer<'_, '_, '_> {
         self.builder.add(&terms)
     }
 
-    fn fraction<E: Clone + PartialEq + std::fmt::Debug>(
+    pub(super) fn fraction<E: Clone + PartialEq + std::fmt::Debug>(
         &self,
         c: &Fraction<E>,
         constant: &impl Fn(&E) -> Result<Expr, Error>,
@@ -264,7 +265,7 @@ impl Writer<'_, '_, '_> {
             .divide(numerator, self.polynomial(c.denominator(), constant)?)
     }
 
-    fn polynomial<E: Clone + PartialEq + std::fmt::Debug>(
+    pub(super) fn polynomial<E: Clone + PartialEq + std::fmt::Debug>(
         &self,
         p: &Polynomial<E>,
         constant: &impl Fn(&E) -> Result<Expr, Error>,

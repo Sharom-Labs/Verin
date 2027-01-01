@@ -6,14 +6,14 @@
 //! integrals to Legendre normal form" (1997), with the substitution found
 //! from a fixed point instead of a factorization:
 //!
-//! 1. [`coordinate`]: an involution of the line that permutes the four
+//! 1. `coordinate`: an involution of the line that permutes the four
 //!    branch points in pairs has two fixed points, roots of a polynomial
 //!    of degree at most 6. In the coordinate `v` with the fixed points at 0
 //!    and ∞, `dx/√P = ± dv/√G(v²)` with a quadratic `G`.
-//! 2. [`reduction`]: in `V = v²` the even part of the integrand is reduced
+//! 2. `reduction`: in `V = v²` the even part of the integrand is reduced
 //!    to `1`, `V`, and `1/(V − n)`, and the odd part to elementary
 //!    functions, by derivatives of `h(V) √G` and `v h(V) √G`.
-//! 3. [`normal`]: `sin φ` as a function of `v` that increases from −1 to 1
+//! 3. `normal`: `sin φ` as a function of `v` that increases from −1 to 1
 //!    on a whole interval, so the amplitude never leaves the principal
 //!    strip, and no formula has to be continued across a jump.
 //!
