@@ -1,11 +1,53 @@
 //! A generator's label is data, never a free symbol. Code must rebuild
 //! its scope even when a symbol in the caller has exactly the same name.
-use crate::{Form, write_text};
+use crate::code::name::write_string;
 use verin_kernel::{Ctx, Error, Expr, FunctionId, NodeView};
+
+/// Where an operand stands, so its printer knows when to parenthesize it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// Between delimiters: never parenthesized.
+    Item,
+    /// Left and right of `+`.
+    LeftTerm,
+    RightTerm,
+    /// Left and right of a product sign.
+    LeftFactor,
+    RightFactor,
+    /// Under an exponent, or before a method call.
+    Base,
+    Exponent,
+}
+
+/// The printer an operand goes back to. Operands share its binder names,
+/// fresh-symbol numbers, and treatment of holds; a printer started afresh
+/// on an operand would lose the names of the enclosing binders.
+pub(crate) trait Operands {
+    fn text(&mut self) -> &mut String;
+    fn operand(&mut self, e: Expr, place: Place) -> Result<(), Error>;
+}
+
+/// An operand's text on its own, for forms that repeat or inspect it.
+fn separately(printer: &mut impl Operands, e: Expr, place: Place) -> Result<String, Error> {
+    let start = printer.text().len();
+    printer.operand(e, place)?;
+    Ok(printer.text().split_off(start))
+}
+
+/// `PolynomialRing("x", coefficient_domain=`.
+fn ring_start(labels: &[String]) -> String {
+    let mut ring = String::from("PolynomialRing(");
+    for label in labels {
+        write_string(label, &mut ring);
+        ring.push_str(", ");
+    }
+    ring.push_str("coefficient_domain=");
+    ring
+}
 
 pub(crate) fn write(
     ctx: &Ctx<'_>,
-    out: &mut String,
+    out: &mut impl Operands,
     f: FunctionId,
     args: &[Expr],
     code: bool,
@@ -15,12 +57,12 @@ pub(crate) fn write(
     };
     // Symbolic matrix operators use the public notation, not the internal
     // names of the registered calls. Keep products in their original order.
-    let form = if code { Form::Code } else { Form::OneLine };
     match (desc.name.as_str(), args) {
         ("ring_partial", [ring, value, indices]) => {
-            write_text(ctx, *value, form, out)?;
+            let place = if code { Place::Base } else { Place::Item };
+            out.operand(*value, place)?;
             if code && let NodeView::Call { arguments, .. } = ctx.view(*indices)? {
-                out.push_str("({");
+                out.text().push_str("({");
                 for (j, &index) in arguments.iter().enumerate() {
                     let NodeView::Integer(i) = ctx.view(index)? else {
                         return Ok(false);
@@ -29,116 +71,124 @@ pub(crate) fn write(
                         return Ok(false);
                     };
                     if j > 0 {
-                        out.push_str(", ");
+                        out.text().push_str(", ");
                     }
-                    write_text(ctx, *ring, form, out)?;
+                    out.operand(*ring, Place::Item)?;
                     // The ring code selects item 0; select the generator instead.
-                    if out.ends_with("[0]") {
-                        out.truncate(out.len() - 3);
+                    let text = out.text();
+                    if text.ends_with("[0]") {
+                        text.truncate(text.len() - 3);
                     }
-                    out.push_str(&format!("[{}]: 0", i + 1));
+                    out.text().push_str(&format!("[{}]: 0", i + 1));
                 }
-                out.push_str("})");
+                out.text().push_str("})");
             }
             return Ok(true);
         }
         ("matrix_in_ring", [domain, body]) => {
             if code {
-                out.push_str("Matrix(");
+                out.text().push_str("Matrix(");
             }
-            write_text(ctx, *body, form, out)?;
-            out.push_str(if code { ", entry_domain=" } else { " over " });
-            write_text(ctx, *domain, form, out)?;
+            out.operand(*body, Place::Item)?;
+            out.text().push_str(if code { ", entry_domain=" } else { " over " });
+            out.operand(*domain, Place::Item)?;
             if code {
-                out.push(')');
+                out.text().push(')');
             }
             return Ok(true);
         }
         ("symmetric_matrix", rows) if code => {
             // Rebuild the stored triangle, not a different dense expression.
-            out.push_str("Expression.parse(\"symmetric_matrix\")(");
+            out.text().push_str("Expression.parse(\"symmetric_matrix\")(");
             for (i, &row) in rows.iter().enumerate() {
                 if i > 0 {
-                    out.push_str(", ");
+                    out.text().push_str(", ");
                 }
                 if let NodeView::Call { arguments, .. } = ctx.view(row)? {
-                    out.push_str("Expression.parse(\"tuple\")(");
+                    out.text().push_str("Expression.parse(\"tuple\")(");
                     for (column, &item) in arguments.iter().enumerate() {
                         if column != 0 {
-                            out.push_str(", ");
+                            out.text().push_str(", ");
                         }
-                        write_text(ctx, item, form, out)?;
+                        out.operand(item, Place::Item)?;
                     }
-                    out.push(')');
+                    out.text().push(')');
                 }
             }
-            out.push(')');
+            out.text().push(')');
             return Ok(true);
         }
         ("matrix", rows) if code => {
-            out.push_str("Matrix([");
+            out.text().push_str("Matrix([");
             for (i, &row) in rows.iter().enumerate() {
                 if i != 0 {
-                    out.push_str(", ")
+                    out.text().push_str(", ")
                 }
                 if let NodeView::Call { arguments, .. } = ctx.view(row)? {
-                    out.push('[');
+                    out.text().push('[');
                     for (column, &item) in arguments.iter().enumerate() {
                         if column != 0 {
-                            out.push_str(", ")
+                            out.text().push_str(", ")
                         }
-                        write_text(ctx, item, form, out)?;
+                        out.operand(item, Place::Item)?;
                     }
-                    out.push(']');
+                    out.text().push(']');
                 }
             }
-            out.push_str("])");
+            out.text().push_str("])");
             return Ok(true);
         }
         ("linear_solve", [a, b]) if code => {
-            write_text(ctx, *a, form, out)?;
-            out.push_str(".linear_solve(");
-            write_text(ctx, *b, form, out)?;
-            out.push(')');
+            out.operand(*a, Place::Base)?;
+            out.text().push_str(".linear_solve(");
+            out.operand(*b, Place::Item)?;
+            out.text().push(')');
             return Ok(true);
         }
         ("matrix_exp", [a]) => {
-            out.push_str("exp(");
-            write_text(ctx, *a, form, out)?;
-            out.push(')');
+            out.text().push_str("exp(");
+            out.operand(*a, Place::Item)?;
+            out.text().push(')');
             return Ok(true);
         }
         (op @ ("matrix_add" | "matrix_multiply" | "matrix_power"), [a, b]) => {
-            out.push('(');
-            write_text(ctx, *a, form, out)?;
-            out.push_str(match op {
-                "matrix_add" => " + ",
-                "matrix_multiply" if code => " * ",
-                "matrix_multiply" => "·",
-                _ if code => "**",
-                _ => "^",
-            });
-            write_text(ctx, *b, form, out)?;
-            out.push(')');
+            out.text().push('(');
+            let (left, sign, right) = match op {
+                "matrix_add" => (Place::LeftTerm, " + ", Place::RightTerm),
+                "matrix_multiply" => (
+                    Place::LeftFactor,
+                    if code { " * " } else { "·" },
+                    Place::RightFactor,
+                ),
+                _ => (
+                    Place::Base,
+                    if code { "**" } else { "^" },
+                    Place::Exponent,
+                ),
+            };
+            out.operand(*a, left)?;
+            out.text().push_str(sign);
+            out.operand(*b, right)?;
+            out.text().push(')');
             return Ok(true);
         }
         (op @ ("trace" | "determinant" | "transpose" | "inverse"), [a]) if code => {
-            write_text(ctx, *a, form, out)?;
-            out.push('.');
-            out.push_str(if op == "determinant" { "det" } else { op });
-            out.push_str("()");
+            out.operand(*a, Place::Base)?;
+            out.text().push('.');
+            out.text().push_str(if op == "determinant" { "det" } else { op });
+            out.text().push_str("()");
             if matches!(op, "inverse" | "determinant") {
-                out.push_str(".evaluate()")
+                out.text().push_str(".evaluate()")
             }
             return Ok(true);
         }
         ("entry", [a, i, j]) if code => {
-            write_text(ctx, *a, form, out)?;
-            out.push('[');
-            write_text(ctx, *i, Form::OneLine, out)?;
-            out.push_str(", ");
-            write_text(ctx, *j, Form::OneLine, out)?;
-            out.push(']');
+            out.operand(*a, Place::Base)?;
+            out.text().push('[');
+            index(ctx, out, *i)?;
+            out.text().push_str(", ");
+            index(ctx, out, *j)?;
+            out.text().push(']');
             return Ok(true);
         }
         _ => {}
@@ -170,13 +220,13 @@ pub(crate) fn write(
     let [name] = labels.as_slice() else {
         return Ok(false);
     };
-    let mut ring = format!("PolynomialRing({name:?}, coefficient_domain=");
-    write_text(ctx, *domain, form, &mut ring)?;
+    let mut ring = ring_start(&labels);
+    ring.push_str(&separately(out, *domain, Place::Item)?);
     ring.push(')');
     let Some(cs) = cs else {
-        out.push_str(&ring);
+        out.text().push_str(&ring);
         if code {
-            out.push_str("[0]")
+            out.text().push_str("[0]")
         }
         return Ok(true);
     };
@@ -186,11 +236,11 @@ pub(crate) fn write(
         name.to_owned()
     };
     if cs.is_empty() {
-        out.push_str(&x);
+        out.text().push_str(&x);
         return Ok(true);
     }
     if code || cs.len() > 1 {
-        out.push('(')
+        out.text().push('(')
     }
     let mut first = true;
     for (i, &c) in cs.iter().enumerate().rev() {
@@ -202,43 +252,51 @@ pub(crate) fn write(
             continue;
         }
         if !first {
-            out.push_str(" + ")
+            out.text().push_str(" + ")
         }
         first = false;
         if i == 0 || n != Some(1) {
             if code && cs.len() == 1 {
-                out.push_str(&ring);
-                out.push_str("[0](")
+                out.text().push_str(&ring);
+                out.text().push_str("[0](")
             }
-            let mut coefficient = String::new();
-            write_text(ctx, c, form, &mut coefficient)?;
+            let coefficient = separately(out, c, Place::Item)?;
             let parens = coefficient.contains(" + ") || coefficient.contains(" - ");
             if parens {
-                out.push('(')
+                out.text().push('(')
             }
-            out.push_str(&coefficient);
+            out.text().push_str(&coefficient);
             if parens {
-                out.push(')')
+                out.text().push(')')
             }
             if code && cs.len() == 1 {
-                out.push(')')
+                out.text().push(')')
             }
             if i > 0 {
-                out.push(if code { '*' } else { '·' })
+                out.text().push(if code { '*' } else { '·' })
             }
         }
         if i > 0 {
-            out.push_str(&x)
+            out.text().push_str(&x)
         }
         if i > 1 {
-            out.push_str(if code { "**" } else { "^" });
-            out.push_str(&i.to_string())
+            out.text().push_str(if code { "**" } else { "^" });
+            out.text().push_str(&i.to_string())
         }
     }
     if code || cs.len() > 1 {
-        out.push(')')
+        out.text().push(')')
     }
     Ok(true)
+}
+
+/// A matrix index: a plain number where it is one.
+fn index(ctx: &Ctx<'_>, out: &mut impl Operands, e: Expr) -> Result<(), Error> {
+    if let NodeView::Integer(value) = ctx.view(e)? {
+        crate::numbers::write_integer(out.text(), value, false);
+        return Ok(());
+    }
+    out.operand(e, Place::Item)
 }
 
 /// The generator's stored name. It is data, not a symbol in the workspace.
@@ -287,26 +345,20 @@ pub(crate) fn read_labels(ctx: &Ctx<'_>, value: Expr) -> Result<Option<Vec<Strin
 
 fn write_several(
     ctx: &Ctx<'_>,
-    out: &mut String,
+    out: &mut impl Operands,
     head: &str,
     terms: Option<&[Expr]>,
     domain: Expr,
     labels: &[String],
     code: bool,
 ) -> Result<bool, Error> {
-    let form = if code { Form::Code } else { Form::OneLine };
-    let names = labels
-        .iter()
-        .map(|s| format!("{s:?}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let mut ring = format!("PolynomialRing({names}, coefficient_domain=");
-    write_text(ctx, domain, form, &mut ring)?;
+    let mut ring = ring_start(labels);
+    ring.push_str(&separately(out, domain, Place::Item)?);
     ring.push(')');
     let Some(terms) = terms else {
-        out.push_str(&ring);
+        out.text().push_str(&ring);
         if code {
-            out.push_str("[0]");
+            out.text().push_str("[0]");
         }
         return Ok(true);
     };
@@ -330,7 +382,7 @@ fn write_several(
         let Some(i) = natural(*index)?.filter(|&i| i < labels.len()) else {
             return Ok(false);
         };
-        out.push_str(&generator(i));
+        out.text().push_str(&generator(i));
         return Ok(true);
     }
     let mut printed = Vec::new();
@@ -360,8 +412,7 @@ fn write_several(
             }
         }
         if factors.is_empty() || natural(*c)? != Some(1) {
-            let mut coefficient = String::new();
-            write_text(ctx, *c, form, &mut coefficient)?;
+            let mut coefficient = separately(out, *c, Place::Item)?;
             if factors.is_empty() && code {
                 coefficient = format!("{ring}[0]({coefficient})");
             } else if !factors.is_empty()
@@ -374,11 +425,11 @@ fn write_several(
         printed.push(factors.join(if code { "*" } else { "·" }));
     }
     if code || printed.len() > 1 {
-        out.push('(');
+        out.text().push('(');
     }
-    out.push_str(&printed.join(" + "));
+    out.text().push_str(&printed.join(" + "));
     if code || printed.len() > 1 {
-        out.push(')');
+        out.text().push(')');
     }
     Ok(true)
 }

@@ -17,6 +17,7 @@ use verin_kernel::{
 use crate::numbers::{small, write_integer, write_unsigned};
 use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify};
+use crate::rings::Place;
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
@@ -494,7 +495,7 @@ impl<'w> Printer<'_, 'w> {
             self.out.push(']');
             return Ok(());
         }
-        if crate::rings::write(self.ctx, self.out, function, arguments, true)? {
+        if crate::rings::write(self.ctx, self, function, arguments, true)? {
             return Ok(());
         }
         if self.units
@@ -974,6 +975,27 @@ impl<'w> Printer<'_, 'w> {
             _ => self.expression(exponent, level::PRIMARY)?,
         }
         Ok(())
+    }
+}
+
+impl crate::rings::Operands for Printer<'_, '_> {
+    fn text(&mut self) -> &mut String {
+        self.out
+    }
+
+    fn operand(&mut self, e: Expr, place: Place) -> Result<(), Error> {
+        let required = match place {
+            Place::Item => level::OR,
+            Place::LeftTerm => level::SUM,
+            Place::RightTerm | Place::LeftFactor => level::PRODUCT,
+            Place::RightFactor | Place::Exponent => level::UNARY,
+            Place::Base => level::PRIMARY,
+        };
+        let outer = std::mem::replace(&mut self.units, units::anywhere(self.ctx, e)?);
+        self.wrap_integer = self.is_numeric(e)?;
+        let printed = self.expression(e, required);
+        self.units = outer;
+        printed
     }
 }
 
