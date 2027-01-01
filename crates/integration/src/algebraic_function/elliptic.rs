@@ -1,6 +1,7 @@
 //! Integrals with the square root of a cubic or quartic over ℚ in
 //! Legendre's elliptic integrals (`verin_algebraic_functions::legendre`).
 
+use verin_algebraic_functions as functions;
 use verin_algebraic_functions::legendre::{
     self, ElementaryTerm, Kind, LegendreForm, Number, Piece, Refusal,
 };
@@ -30,7 +31,8 @@ pub enum LegendreAnswer {
 }
 
 /// Integrates `integrand`, a rational function of the real `variable` and of
-/// the square root of a cubic or quartic.
+/// the square root of a cubic or quartic, or of a polynomial of degree 6 or 8
+/// that is symmetric about a point where that reduces to these.
 pub fn integrate_in_legendre_form(
     ctx: &Ctx<'_>,
     integrand: Expr,
@@ -67,16 +69,12 @@ pub fn integrate_in_legendre_form(
     }
     // A + B y = A + B P/y.
     let over_root = checked(read.coefficients[1].multiply(&radicand, &k))?;
-    let form = match checked(legendre::legendre_form(
-        &k,
-        &over_root,
-        radicand.numerator(),
-    ))? {
-        Ok(form) => form,
+    let values = match antiderivatives(&k, &builder, &over_root, radicand.numerator())? {
+        Ok(values) => values,
         Err(refusal) => return Ok(LegendreAnswer::Refused(refusal)),
     };
     let writer = Writer {
-        monomials: writing::monomials(&builder, &survey)?,
+        monomials: Vec::new(),
         builder: &builder,
     };
     let rational = if read.coefficients[0].is_zero() {
@@ -91,10 +89,8 @@ pub fn integrate_in_legendre_form(
         value
     };
     let positive = ctx.construct_builtin(B::Greater, &[root.base, builder.integer(0)?])?;
-    let constants = Constants::new(&k, &builder, &form)?;
-    let mut pieces = Vec::with_capacity(form.pieces.len());
-    for piece in &form.pieces {
-        let (value, inside) = constants.piece(&writer, piece)?;
+    let mut pieces = Vec::with_capacity(values.len());
+    for (value, inside) in values {
         let mut terms = vec![value];
         terms.extend(rational);
         let mut conditions = vec![positive];
@@ -107,6 +103,85 @@ pub fn integrate_in_legendre_form(
         pieces.push(value);
     }
     Ok(LegendreAnswer::Pieces(pieces))
+}
+
+/// An antiderivative of the part with the root, and the conditions for its
+/// part of the line besides a positive radicand.
+type OnInterval = (Expr, Vec<Expr>);
+
+/// Of `over_root/√radicand`.
+fn antiderivatives(
+    k: &RationalField<'_>,
+    builder: &Builder<'_, '_>,
+    over_root: &Fraction<Rational>,
+    radicand: &Polynomial<Rational>,
+) -> Result<Result<Vec<OnInterval>, Refusal>, Error> {
+    if radicand.degree_or_zero() > 4 {
+        return in_square(k, builder, over_root, radicand);
+    }
+    let form = match checked(legendre::legendre_form(k, over_root, radicand))? {
+        Ok(form) => form,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let writer = Writer::with_square_root(builder, radicand)?;
+    let constants = Constants::new(k, builder, &form)?;
+    form.pieces
+        .iter()
+        .map(|piece| {
+            let (value, inside) = constants.piece(&writer, piece)?;
+            Ok((value, inside.into_iter().collect()))
+        })
+        .collect::<Result<_, Error>>()
+        .map(Ok)
+}
+
+/// For a radicand in `t = (x − c)²`, from two elliptic integrals in `t`.
+fn in_square(
+    k: &RationalField<'_>,
+    builder: &Builder<'_, '_>,
+    over_root: &Fraction<Rational>,
+    radicand: &Polynomial<Rational>,
+) -> Result<Result<Vec<OnInterval>, Refusal>, Error> {
+    let ctx = builder.ctx;
+    let forms = match checked(legendre::even_forms(k, over_root, radicand))? {
+        Ok(forms) => forms,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let center = builder.rational(&checked(k.negate(&forms.center))?)?;
+    let distance = builder.add(&[builder.variable, center])?;
+    let square = Builder {
+        ctx,
+        variable: builder.multiply(&[distance, distance])?,
+        parameters: Vec::new(),
+        real: true,
+    };
+    let t = Polynomial::monomial(k, k.one(), 1);
+    let times_square = checked(functions::polynomial::multiply(k, &t, &forms.radicand))?;
+    let even_writer = Writer::with_square_root(&square, &times_square)?;
+    let odd_writer = Writer::with_square_root(&square, &forms.radicand)?;
+    let mut values = Vec::with_capacity(forms.intervals.len());
+    for interval in &forms.intervals {
+        let mut terms = Vec::new();
+        let mut conditions = Vec::new();
+        if let (Some(form), Some(index)) = (&forms.even, interval.even) {
+            let constants = Constants::new(k, &square, form)?;
+            let (value, inside) = constants.piece(&even_writer, &form.pieces[index])?;
+            let magnitude = ctx.construct_builtin(B::Magnitude, &[distance])?;
+            let sign = builder.divide(distance, magnitude)?;
+            terms.push(builder.multiply(&[sign, value])?);
+            let zero = builder.integer(0)?;
+            conditions.push(ctx.construct_builtin(B::NotEqual, &[distance, zero])?);
+            conditions.extend(inside);
+        }
+        if let (Some(form), Some(index)) = (&forms.odd, interval.odd) {
+            let constants = Constants::new(k, &square, form)?;
+            let (value, inside) = constants.piece(&odd_writer, &form.pieces[index])?;
+            terms.push(value);
+            conditions.extend(inside);
+        }
+        values.push((builder.add(&terms)?, conditions));
+    }
+    Ok(Ok(values))
 }
 
 /// The numbers of a form as expressions.

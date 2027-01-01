@@ -24,6 +24,7 @@
 
 mod certificate;
 mod coordinate;
+mod even;
 mod normal;
 mod real_numbers;
 mod reduction;
@@ -36,6 +37,7 @@ use crate::fraction::Fraction;
 use crate::polynomial::{self, Polynomial};
 
 pub use coordinate::Coordinate;
+pub use even::{EvenForms, Interval, even_forms};
 pub use normal::{ElementaryTerm, Kind, Piece};
 pub use real_numbers::{Number, NumberTower, RealNumbers};
 

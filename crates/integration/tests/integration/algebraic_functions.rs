@@ -154,6 +154,7 @@ fn elliptic_integrals_in_normal_forms() {
             ("x^2/sqrt(1 - x^4)", 1),
             ("1/sqrt((1 - x^2)*(4 - x^2))", 2),
             ("1/((x - 3)*sqrt(x^4 + 3*x^2 + 2))", 1),
+            ("(1 + x)/sqrt(x^6 + 2*x^2 + 1)", 1),
         ] {
             let found = legendre(ctx, input)?;
             assert!(

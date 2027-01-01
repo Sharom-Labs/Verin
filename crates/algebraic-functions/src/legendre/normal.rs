@@ -294,23 +294,37 @@ fn parts(
     let value = coordinate
         .substitute_inverse(k, &over_field)?
         .scale(&k.integer(coordinate.orientation)?, k)?;
+    even_and_odd(k, &value)
+}
+
+/// `e` and `o` with `f(v) = e(v²) + v o(v²)`.
+pub(super) fn even_and_odd<K: Field>(
+    k: &K,
+    f: &Fraction<K::Element>,
+) -> Result<(Fraction<K::Element>, Fraction<K::Element>)> {
     // Times the conjugate denominator, which makes the denominator even.
-    let mut conjugate = Vec::with_capacity(value.denominator().coefficients().len());
-    for (i, c) in value.denominator().coefficients().iter().enumerate() {
+    let mut conjugate = Vec::with_capacity(f.denominator().coefficients().len());
+    for (i, c) in f.denominator().coefficients().iter().enumerate() {
         conjugate.push(if i % 2 == 0 { c.clone() } else { k.negate(c)? });
     }
     let conjugate = Polynomial::new(k, conjugate);
-    let above = polynomial::multiply(k, value.numerator(), &conjugate)?;
-    let below = polynomial::multiply(k, value.denominator(), &conjugate)?;
-    let every_other = |p: &Polynomial<Number>, start: usize| {
-        let entries = p.coefficients().iter().skip(start).step_by(2);
-        Polynomial::new(k, entries.cloned().collect())
-    };
-    let below = every_other(&below, 0);
+    let above = polynomial::multiply(k, f.numerator(), &conjugate)?;
+    let below = polynomial::multiply(k, f.denominator(), &conjugate)?;
+    let below = every_other(k, &below, 0);
     Ok((
-        Fraction::new(k, every_other(&above, 0), below.clone())?,
-        Fraction::new(k, every_other(&above, 1), below)?,
+        Fraction::new(k, every_other(k, &above, 0), below.clone())?,
+        Fraction::new(k, every_other(k, &above, 1), below)?,
     ))
+}
+
+/// The coefficients with the indices `start`, `start + 2`, ….
+pub(super) fn every_other<K: Field>(
+    k: &K,
+    p: &Polynomial<K::Element>,
+    start: usize,
+) -> Polynomial<K::Element> {
+    let entries = p.coefficients().iter().skip(start).step_by(2);
+    Polynomial::new(k, entries.cloned().collect())
 }
 
 /// The squares of the coordinates of the poles, and of `x = ∞`.

@@ -242,8 +242,14 @@ $\pi$.
   identities would give a formal proof.
 
 Refused with a reason: a radicand of another degree or with a square factor, one without positive
-values, and poles outside $\mathbb{Q}(p)$. Hyperelliptic integrals have no normal form of this kind and
-get none.
+values, and poles outside $\mathbb{Q}(p)$.
+
+**Genus 2.** In general a hyperelliptic integral has no normal form of this kind. But when
+$P(x) = Q(t)$ with $t = (x - c)^2$ and $\deg Q = 3$, the classical reduction (Jacobi 1832) gives two
+elliptic integrals: with $R = e(t) + (x - c)\,o(t)$,
+$$\int \frac{R\,dx}{\sqrt P} = \operatorname{sign}(x - c)\int\frac{e\,dt}{2\sqrt{t\,Q(t)}} + \int\frac{o\,dt}{2\sqrt{Q(t)}}.$$
+`legendre::even_forms` does this, and for $\deg Q = 4$ when $e = 0$. Everything else of degree above 4
+is refused. Other involutions, such as $x \mapsto 1/x$, are not looked for.
 
 **Example.** $\int dx/\sqrt{1 - x^4} = \frac{1}{\sqrt2}\,F\!\left(\arcsin\frac{\sqrt2\,x}{\sqrt{1 + x^2}} \,\Big|\, \frac12\right)$ for
 $1 - x^4 > 0$.
@@ -380,7 +386,7 @@ Not covered (`Incomplete`, or not read at all):
 - roots over transcendental functions, the mixed case. `hermite::reduce`,
   `BasisDerivatives`, and `Superelliptic::function_field` take any `Derivation` for it. What
   is missing is the residue criterion and the polynomial part over a tower;
-- normal forms with letters, whose signs would have to be known, and for curves of genus above 1;
+- normal forms with letters, whose signs would have to be known, and for curves of genus above 1 without a symmetry;
 - simplifying the functions $u_j$. They are correct and can be much longer than needed.
 
 **Speed.** What costs most, and what is done about it:
@@ -477,6 +483,7 @@ By script, outside Verin, with 25 to 40 digits:
   $P > 0$ not too close to a branch point was in exactly one piece, with the right derivative;
 - the orders in Chebyshev's example modulo nine primes: always 8 for $a = 71$, and different ones
   for $a = 72$;
+- the reduction of an integral of genus 2 to two elliptic ones, by quadrature;
 - the closed forms of the examples with $a$, and of Goursat's two, by derivatives;
 - the elimination of `linear.rs`, on 4,000 small integer matrices.
 

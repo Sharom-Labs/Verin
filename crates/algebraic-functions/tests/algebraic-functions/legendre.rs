@@ -2,11 +2,13 @@
 //! differentiation before it is returned. Here are the constants, the cases
 //! of the roots, and what is refused.
 
-use verin_algebraic_functions::legendre::{Kind, LegendreForm, Number, Refusal, legendre_form};
+use verin_algebraic_functions::legendre::{
+    Kind, LegendreForm, Number, Refusal, even_forms, legendre_form,
+};
 use verin_algebraic_functions::{Field, Fraction, Polynomial, RationalField};
 use verin_execution::Run;
 
-use crate::support::{p, q};
+use crate::support::{p, q, rational};
 
 fn form<'r>(
     k: &RationalField<'r>,
@@ -203,4 +205,39 @@ fn the_check_finds_a_wrong_form() {
     }
     let other: Fraction<_> = Fraction::from_polynomial(&k, Polynomial::one(&k));
     assert!(!found.verify(&other, &radicand).unwrap());
+}
+
+#[test]
+fn a_curve_of_genus_two_with_another_involution_gives_two_forms() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // (1 + x)/√(x⁶ + 2x² + 1), and the same moved by 1.
+    let forms = |integrand: &[i64], radicand: &[i64]| {
+        even_forms(&k, &q(&k, integrand, &[1]), &p(&k, radicand)).unwrap()
+    };
+    for (integrand, radicand, center) in [
+        (&[1, 1][..], &[1, 0, 2, 0, 0, 0, 1][..], 0),
+        (&[0, 1], &[4, -10, 17, -20, 15, -6, 1], 1),
+    ] {
+        let Ok(found) = forms(integrand, radicand) else {
+            panic!("the radicand is symmetric");
+        };
+        assert_eq!(found.center, rational(center, 1, &k));
+        assert_eq!(found.radicand, p(&k, &[1, 2, 0, 1]));
+        assert!(found.even.is_some() && found.odd.is_some());
+        assert_eq!(found.intervals.len(), 1);
+    }
+    // (t − 1)(t − 4)(t − 9) is positive for 1 < t < 4 and for t > 9.
+    let Ok(found) = forms(&[1], &[-36, 0, 49, 0, -14, 0, 1]) else {
+        panic!("the radicand is symmetric");
+    };
+    assert!(found.odd.is_none());
+    let pieces: Vec<_> = found.intervals.iter().map(|found| found.even).collect();
+    assert_eq!(pieces.len(), 2);
+    assert!(pieces[0].is_some() && pieces[1].is_some() && pieces[0] != pieces[1]);
+    // No symmetry.
+    assert!(matches!(
+        forms(&[1], &[1, 1, 0, 0, 0, 0, 1]),
+        Err(Refusal::Radicand)
+    ));
 }

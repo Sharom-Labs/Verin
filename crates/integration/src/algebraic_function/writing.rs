@@ -88,7 +88,7 @@ pub(super) fn expression<K: Constants>(
 }
 
 /// The products of principal powers that the coordinates belong to.
-pub(super) fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, Error> {
+fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, Error> {
     let count: usize = reading.roots.iter().map(|root| root.index).product();
     let mut result = Vec::with_capacity(count);
     for monomial in 0..count {
@@ -192,6 +192,22 @@ pub(super) fn root(
 pub(super) struct Writer<'b, 'c, 'w> {
     pub(super) builder: &'b Builder<'c, 'w>,
     pub(super) monomials: Vec<Expr>,
+}
+
+impl<'b, 'c, 'w> Writer<'b, 'c, 'w> {
+    /// For functions of the variable and of the square root of a polynomial.
+    pub(super) fn with_square_root(
+        builder: &'b Builder<'c, 'w>,
+        radicand: &Polynomial<Rational>,
+    ) -> Result<Self, Error> {
+        let mut writer = Writer {
+            builder,
+            monomials: vec![builder.integer(1)?],
+        };
+        let radicand = writer.polynomial(radicand, &|c: &Rational| builder.rational(c))?;
+        writer.monomials.push(builder.square_root(radicand)?);
+        Ok(writer)
+    }
 }
 
 impl Writer<'_, '_, '_> {
