@@ -203,7 +203,7 @@ fn requirements(
     let k = reader.f.constants;
     let mut valid = Validity::default();
     for divisor in summand.divisors.iter().chain(&summand.inner_divisors) {
-        valid.add_divisor(k, divisor)?;
+        valid.add_written_divisor(k, divisor)?;
     }
     valid.include(k, &answer)?;
     let valid = valid.without_implied(k, from)?;

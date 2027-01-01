@@ -290,10 +290,7 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         {
             self.divisors(base, found)?;
             if integer_exponent(ctx, exponent)?.is_some_and(|exponent| exponent < 0) {
-                let divisor = self.read(base)?.numerator;
-                if divisor.degree_or_zero() > 0 && !found.contains(&divisor) {
-                    found.push(divisor);
-                }
+                keep_divisor(self.f.constants, &self.read(base)?, found)?;
             }
         }
         Ok(())
@@ -384,10 +381,7 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
                         // The rational factor of the base divides too, even
                         // where it cancels later.
                         for (_, coefficient) in base.terms() {
-                            let divisor = &coefficient.numerator;
-                            if divisor.degree_or_zero() > 0 && !summand.divisors.contains(divisor) {
-                                summand.divisors.push(divisor.clone());
-                            }
+                            keep_divisor(k, coefficient, &mut summand.divisors)?;
                         }
                         base = inverse;
                     }
@@ -581,4 +575,21 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         }
         Ok(Some(total))
     }
+}
+
+/// Notes that the terms divide by `value`, with its factor in the
+/// parameters, which has to stay although it can cancel in the terms.
+fn keep_divisor(
+    k: &Constants<'_, '_>,
+    value: &Fraction<Constant>,
+    found: &mut Vec<Polynomial<Constant>>,
+) -> Result<(), Error> {
+    let form = crate::validity::cleared(k, value)?;
+    let divisor = crate::polynomial::scale(k, &form.numerator, &form.factor)?;
+    let is_number =
+        divisor.degree_or_zero() == 0 && divisor.coefficients().iter().all(|c| k.is_constant(c));
+    if !is_number && !found.contains(&divisor) {
+        found.push(divisor);
+    }
+    Ok(())
 }

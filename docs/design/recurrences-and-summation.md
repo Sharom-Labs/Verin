@@ -137,7 +137,8 @@ that fails for numbers rules the theorem out; one about symbols is returned.
 An answer carries the conditions under which its own terms are defined
 (`validity`), and not every pivot of the search. For a fixed `n`, a finite sum
 and its formula are rational in the parameters, so they agree wherever both are
-defined. Fractions are written without divisions by parameters that they do not
+defined. A factor that the terms divide by stays a condition where it cancels:
+`(a² - 1)/(a - 1)` is no term for `a = 1`. Fractions are written without divisions by parameters that they do not
 need: `1/(a n + b)` and not `(1/a)/(n + b/a)`, so that `a = 0` is no exception.
 
 - `Σ aʲ = (aⁿ - 1)/(a - 1)` needs `a ≠ 1` only, and not `a ≠ 0`.
@@ -159,8 +160,10 @@ from the outer coefficients.
   none, which is a theorem for `q` an indeterminate; at a root of unity it need
   not hold.
 - q-Zeilberger: `[n, k] q^(k(k-1)/2) (-z)ᵏ` gives
-  `S(n+1) = (1 - z qⁿ) S(n)`, the q-binomial theorem. That the boundary terms
-  vanish over the range is left to the caller.
+  `S(n+1) = (1 - z qⁿ) S(n)`, the q-binomial theorem. What is returned is a
+  recurrence for the summand. The boundary terms `G(n, high) - G(n, low)` are
+  left to the caller: where the summand is zero, the certificate can have a
+  pole, and `G` is not zero. Here the range has to reach to `k = n + 1`.
 - There is no reading of q-terms from expressions, no infinite q-product, and no
   table of q-theorems.
 

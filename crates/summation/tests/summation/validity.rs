@@ -22,6 +22,19 @@ fn contents_are_split_off() {
     });
 }
 
+/// `a/(a n + a)` is `1/(n + 1)` only for `a ≠ 0`.
+#[test]
+fn a_written_divisor_keeps_its_factor() {
+    with_functions(&["a"], |f, read| {
+        let k = f.constants;
+        let mut valid = Validity::default();
+        valid.add_written_divisor(k, &polynomial(read, "a*n + a"))?;
+        assert_eq!(valid.nonzero, [constant(read, "a").numerator]);
+        assert!(valid.without_roots.is_empty());
+        Ok(())
+    });
+}
+
 /// `n + a` from the start on covers `n + a + 2`, in either order.
 #[test]
 fn shifted_divisors_are_one_condition() {

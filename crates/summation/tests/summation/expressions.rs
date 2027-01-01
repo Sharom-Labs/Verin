@@ -192,6 +192,22 @@ fn divisors_beside_powers_are_kept() {
     });
 }
 
+/// `(a² - 1)/(a - 1)` is no term for `a = 1`, though it cancels.
+#[test]
+fn a_divisor_that_cancels_stays_a_condition() {
+    with_ctx(|ctx| {
+        let n = parse(ctx, "n");
+        for (text, condition) in [("n*(a^2 - 1)/(a - 1)", "a - 1"), ("n/(b/(b*n + 1))", "b")] {
+            let Indefinite::Value(answer) = indefinite_sum(ctx, parse(ctx, text), n, 1)? else {
+                panic!("no value for {text}");
+            };
+            let condition = Requirement::Nonzero(parse(ctx, condition));
+            assert!(answer.requirements.contains(&condition), "{answer:?}");
+        }
+        Ok(())
+    });
+}
+
 /// `Σ_{i=1}^n n i` is not `Σ_{i=1}^n i²`.
 #[test]
 fn a_nested_sum_that_depends_on_the_index_is_not_read() {

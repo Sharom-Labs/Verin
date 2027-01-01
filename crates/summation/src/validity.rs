@@ -136,6 +136,19 @@ impl Validity {
         Ok(())
     }
 
+    /// A divisor as it occurs in the terms of the sum: where its factor in
+    /// the parameters vanishes, no term is defined, also when that factor
+    /// cancels later.
+    pub fn add_written_divisor(
+        &mut self,
+        k: &ParameterField<'_, '_>,
+        p: &Polynomial<Constant>,
+    ) -> Result<(), Error> {
+        let (content, _) = split_content(k, p)?;
+        self.add_nonzero(k, &content.numerator)?;
+        self.add_divisor(k, p)
+    }
+
     fn add_irreducible(
         &mut self,
         k: &ParameterField<'_, '_>,
