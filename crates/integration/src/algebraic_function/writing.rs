@@ -2,17 +2,16 @@
 //! roots, and the conditions of its logarithms.
 //!
 //! Along a real variable and with real letters, the logarithms are written
-//! in real form when their constants are real, or when there are no letters
-//! and the constants have a real form. That form needs real roots, so it is
+//! in real form when their constants are real or have a real form. That form needs real roots, so it is
 //! guarded by `radicand > 0` for every root. Otherwise the logarithms are
 //! complex and principal. The guards of the derivative (branch cuts, zeros
 //! of denominators) are added by the caller.
 
 use verin_algebraic_functions::{
-    AlgebraicExtension, ElementaryIntegral, Field, Fraction, NumberField, Polynomial,
-    RationalField, RealLogarithms,
+    AlgebraicExtension, ElementaryIntegral, Fraction, Polynomial, RealLogarithms,
 };
 use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, Rational};
+use verin_polynomials::RationalPolynomial;
 
 use super::checked;
 use super::constants::Constants;
@@ -28,7 +27,7 @@ pub(super) fn expression<K: Constants>(
     k: &K,
     survey: &Survey,
     integral: &ElementaryIntegral<K>,
-    real_form: Option<&RealLogarithms<'_>>,
+    real_form: Option<&RealLogarithms<K>>,
 ) -> Result<Option<Expr>, Error> {
     let ctx = integrator.ctx;
     let builder = integrator.builder(survey.letters.clone())?;
@@ -52,11 +51,13 @@ pub(super) fn expression<K: Constants>(
     }
     let real = match real_form.filter(|_| builder.real) {
         Some(form) => {
-            writer.real_form(form, &mut terms)?;
+            writer.real_form(k, form, &mut terms)?;
             true
         }
         None => {
-            let (generator, all_real) = generator(&builder, k, &integral.constants)?;
+            let Some((generator, all_real)) = generator(&builder, k, &integral.constants)? else {
+                return Ok(None);
+            };
             let real = builder.real && all_real;
             let constant = |c: &Polynomial<K::Element>| {
                 let mut coefficients = Vec::with_capacity(c.coefficients().len());
@@ -114,12 +115,13 @@ fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, E
 /// A root of the modulus of the constants, and whether it is known to be
 /// real. The constants are a splitting field, so without letters all roots
 /// are real if one is. With letters a root of degree above 1 depends on
-/// their signs, and nothing is claimed.
+/// their signs, and nothing is claimed. `None` for a root of degree above 2
+/// of a polynomial with letters, which has no expression.
 fn generator<K: Constants>(
     builder: &Builder<'_, '_>,
     k: &K,
     constants: &AlgebraicExtension<K>,
-) -> Result<(Expr, bool), Error> {
+) -> Result<Option<(Expr, bool)>, Error> {
     let modulus = constants.modulus();
     let half = k.constant(&Rational::new(
         Integer::ONE,
@@ -129,7 +131,7 @@ fn generator<K: Constants>(
     match constants.degree() {
         1 => {
             let value = checked(k.negate(&modulus.coefficient(k, 0)))?;
-            Ok((k.expression(builder, &value)?, true))
+            Ok(Some((k.expression(builder, &value)?, true)))
         }
         2 => {
             // s² + p s + q: −p/2 + √(p²/4 − q).
@@ -139,34 +141,51 @@ fn generator<K: Constants>(
             let root = builder.square_root(k.expression(builder, &radicand)?)?;
             let center = checked(k.negate(&center))?;
             let value = builder.add(&[k.expression(builder, &center)?, root])?;
-            Ok((value, k.is_positive(&radicand)))
+            let positive = k
+                .as_rational(&radicand)
+                .is_some_and(|value| value.signum() > 0);
+            Ok(Some((value, positive)))
         }
         _ => {
-            let value = first_root(builder, k, modulus)?;
-            Ok((value, k.has_real_root(modulus)?))
+            let coefficients: Option<Vec<Rational>> = modulus
+                .coefficients()
+                .iter()
+                .map(|c| k.as_rational(c))
+                .collect();
+            match coefficients {
+                Some(coefficients) => first_root(builder, coefficients).map(Some),
+                None => Ok(None),
+            }
         }
     }
 }
 
-/// The first root of a polynomial; real roots come first in the order of
-/// `root`.
-fn first_root<K: Constants>(
+/// The first root of a polynomial, and whether it is real; real roots come
+/// first in the order of `root`.
+fn first_root(
     builder: &Builder<'_, '_>,
-    k: &K,
-    p: &Polynomial<K::Element>,
-) -> Result<Expr, Error> {
+    coefficients: Vec<Rational>,
+) -> Result<(Expr, bool), Error> {
     let ctx = builder.ctx;
     let function = ctx
         .registry()
         .function("root")
         .ok_or_else(|| crate::internal("the root function is not registered"))?;
-    let mut body = Vec::with_capacity(p.coefficients().len());
-    for c in p.coefficients() {
-        body.push(k.expression(builder, c)?);
+    let mut body = Vec::with_capacity(coefficients.len());
+    for c in &coefficients {
+        body.push(builder.rational(c)?);
     }
     let slot = ctx.slot(0)?;
     let lambda = ctx.lambda(1, builder.polynomial_at(&body, slot)?)?;
-    ctx.construct(function, &[lambda, builder.integer(0)?])
+    let value = ctx.construct(function, &[lambda, builder.integer(0)?])?;
+    let (_, primitive) = RationalPolynomial::new(coefficients)
+        .content_and_primitive_part(ctx.run())
+        .map_err(crate::polynomial_error)?;
+    let real = primitive
+        .real_root_count(None, None, ctx.run())
+        .map_err(crate::polynomial_error)?
+        .ok_or_else(|| crate::internal("an unbounded root count has endpoints"))?;
+    Ok((value, real > 0))
 }
 
 struct Writer<'b, 'c, 'w> {
@@ -176,16 +195,21 @@ struct Writer<'b, 'c, 'w> {
 
 impl Writer<'_, '_, '_> {
     /// The logarithms and arctangents over the real field.
-    fn real_form(&self, form: &RealLogarithms<'_>, terms: &mut Vec<Expr>) -> Result<(), Error> {
+    fn real_form<K: Constants>(
+        &self,
+        k: &K,
+        form: &RealLogarithms<K>,
+        terms: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
         let builder = self.builder;
-        let reals: &NumberField<'_> = &form.reals;
-        let k: &RationalField<'_> = reals.base();
-        // Any real root will do, and the field has one.
-        let (generator, _) = generator(builder, k, reals)?;
-        let constant = |c: &Polynomial<Rational>| {
+        // Any real root will do, and the field has one. Its modulus has no
+        // letters.
+        let (generator, _) = generator(builder, k, &form.reals)?
+            .ok_or_else(|| crate::internal("a real field has letters in its modulus"))?;
+        let constant = |c: &Polynomial<K::Element>| {
             let mut coefficients = Vec::with_capacity(c.coefficients().len());
             for entry in c.coefficients() {
-                coefficients.push(builder.rational(entry)?);
+                coefficients.push(k.expression(builder, entry)?);
             }
             builder.polynomial_at(&coefficients, generator)
         };

@@ -3,11 +3,9 @@
 
 use verin_algebraic_functions::parametric::Condition;
 use verin_algebraic_functions::{
-    BaseField, Field, ParameterField, ParameterFraction, Polynomial, RationalField,
+    BaseField, Field, ParameterField, ParameterFraction, RationalField,
 };
 use verin_kernel::{BuiltinFunction as B, Error, Expr, Rational};
-
-use verin_polynomials::RationalPolynomial;
 
 use super::checked;
 use crate::build::{Builder, parameter_polynomial};
@@ -17,12 +15,6 @@ pub(super) trait Constants: BaseField {
     fn constant(&self, value: &Rational) -> Self::Element;
 
     fn letter_at(&self, index: usize) -> Result<Self::Element, Error>;
-
-    /// Whether an element is known to be a positive number.
-    fn is_positive(&self, a: &Self::Element) -> bool;
-
-    /// Whether a polynomial is known to have a real root.
-    fn has_real_root(&self, p: &Polynomial<Self::Element>) -> Result<bool, Error>;
 
     /// The builder's parameters are the letters.
     fn expression(&self, builder: &Builder<'_, '_>, a: &Self::Element) -> Result<Expr, Error>;
@@ -37,21 +29,6 @@ impl Constants for RationalField<'_> {
         Err(crate::internal("a letter was read without letters"))
     }
 
-    fn is_positive(&self, a: &Rational) -> bool {
-        a.signum() > 0
-    }
-
-    fn has_real_root(&self, p: &Polynomial<Rational>) -> Result<bool, Error> {
-        let (_, primitive) = RationalPolynomial::new(p.coefficients().to_vec())
-            .content_and_primitive_part(self.run())
-            .map_err(crate::polynomial_error)?;
-        let count = primitive
-            .real_root_count(None, None, self.run())
-            .map_err(crate::polynomial_error)?
-            .ok_or_else(|| crate::internal("an unbounded root count has endpoints"))?;
-        Ok(count > 0)
-    }
-
     fn expression(&self, builder: &Builder<'_, '_>, a: &Rational) -> Result<Expr, Error> {
         builder.rational(a)
     }
@@ -64,14 +41,6 @@ impl Constants for ParameterField<'_> {
 
     fn letter_at(&self, index: usize) -> Result<ParameterFraction, Error> {
         checked(self.letter(index))
-    }
-
-    fn is_positive(&self, _a: &ParameterFraction) -> bool {
-        false
-    }
-
-    fn has_real_root(&self, _p: &Polynomial<ParameterFraction>) -> Result<bool, Error> {
-        Ok(false)
     }
 
     fn expression(&self, builder: &Builder<'_, '_>, a: &ParameterFraction) -> Result<Expr, Error> {

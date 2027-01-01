@@ -50,16 +50,6 @@ impl ParameterFraction {
         &self.denominator
     }
 
-    /// The value, if no letter occurs.
-    pub fn as_rational(&self, run: &Run) -> Result<Option<Rational>> {
-        Ok(
-            match (constant(&self.numerator), constant(&self.denominator)) {
-                (Some(above), Some(below)) => Some(Rational::new(above, below, run)?),
-                _ => None,
-            },
-        )
-    }
-
     /// The value at a point; `None` where the denominator vanishes.
     pub fn value_at(&self, point: &[Rational], run: &Run) -> Result<Option<Rational>> {
         let below = evaluate(&self.denominator, point, run)?;
@@ -422,6 +412,12 @@ impl BaseField for ParameterField<'_> {
             basis,
             multiplicities: found.multiplicities,
         })
+    }
+
+    fn as_rational(&self, a: &ParameterFraction) -> Option<Rational> {
+        let above = constant(&a.numerator)?;
+        // Integers, and the denominator is not zero.
+        Rational::new(above, constant(&a.denominator)?, self.run).ok()
     }
 
     fn letters(&self) -> usize {

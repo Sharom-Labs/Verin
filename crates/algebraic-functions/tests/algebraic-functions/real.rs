@@ -13,7 +13,10 @@ type Number = Polynomial<Rational>;
 /// real field.
 ///
 /// With `w = √d`, `(w arctan(w B/A))′ = d (B′ A − B A′)/(A² + d B²)`.
-fn check<'r>(k: RationalField<'r>, integrand: &AlgebraicIntegrand) -> RealLogarithms<'r> {
+fn check<'r>(
+    k: RationalField<'r>,
+    integrand: &AlgebraicIntegrand,
+) -> RealLogarithms<RationalField<'r>> {
     let Integral::Elementary(found) = integral(k, integrand) else {
         panic!("the integral is elementary");
     };

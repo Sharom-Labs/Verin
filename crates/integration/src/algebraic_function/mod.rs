@@ -108,7 +108,8 @@ pub fn integrate_algebraic_function(
             // The expression says by itself where it is defined, and the
             // identity holds there.
             functions::Integral::Elementary(integral) => {
-                writing::expression(&integrator, &k, &survey, &integral, None)?
+                let real = checked(functions::real_logarithms(&k, &read, &integral))?;
+                writing::expression(&integrator, &k, &survey, &integral, real.as_ref())?
             }
             functions::Integral::NotElementary(obstruction) => {
                 if !survey.has_independent_letters(ctx)? {

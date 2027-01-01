@@ -8,7 +8,7 @@ mod parameters;
 mod prime;
 mod rational;
 
-use verin_arithmetic::Integer;
+use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
 use crate::error::Result;
@@ -78,6 +78,9 @@ pub trait BaseField: Field {
         &self,
         vectors: &[Vec<Self::Element>],
     ) -> Result<IntegerRelations<Self::Element>>;
+
+    /// The value of an element without letters.
+    fn as_rational(&self, a: &Self::Element) -> Option<Rational>;
 
     /// The number of letters.
     fn letters(&self) -> usize;

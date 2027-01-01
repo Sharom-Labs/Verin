@@ -54,6 +54,6 @@ pub use outcome::{
     OrderModulo, Place, TorsionEvidence,
 };
 pub use polynomial::Polynomial;
-pub use real::{Arctangent, RealLogarithms, real_logarithms};
+pub use real::{Arctangent, RealLogarithm, RealLogarithms, real_logarithms};
 pub use riemann_roch::Generator;
 pub use superelliptic::Superelliptic;

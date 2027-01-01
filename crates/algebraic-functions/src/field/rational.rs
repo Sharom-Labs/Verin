@@ -100,6 +100,10 @@ impl BaseField for RationalField<'_> {
         constants::integer_relations(vectors, self.run)
     }
 
+    fn as_rational(&self, a: &Rational) -> Option<Rational> {
+        Some(a.clone())
+    }
+
     fn letters(&self) -> usize {
         0
     }
