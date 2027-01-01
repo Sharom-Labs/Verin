@@ -191,7 +191,7 @@ fn collect<K: ConstantField>(
             terms.push((power as i64, order, lead));
         }
     }
-    let mut steepest = 0;
+    let mut steepest: i64 = 0;
     for (i, (low, low_order, _)) in terms.iter().enumerate() {
         for (high, high_order, _) in &terms[i + 1..] {
             steepest = steepest.max((high_order - low_order).div_euclid(high - low));

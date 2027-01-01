@@ -9,6 +9,7 @@
 use verin_kernel::Error;
 
 use super::local::falling_factorial;
+use super::polynomial_solutions::DEGREE;
 use super::{Operator, clear_denominators, multiply, polynomial_solutions};
 use crate::field::{ConstantField, ExtensionField, Field, Fraction, FunctionField, integer_roots};
 use crate::polynomial::{self, Polynomial};
@@ -92,6 +93,7 @@ pub fn rational_solutions<K: ConstantField>(
         places = polynomial::least_common_multiple(k, &places, &g.denominator)?;
     }
     let mut outside = f.one();
+    let mut truncated = false;
     for (factor, _) in k.factor(&places)? {
         let (shift, exponents) = exponents_at(k, &coefficients, &factor)?;
         let mut lowest = exponents.first().copied();
@@ -103,6 +105,12 @@ pub fn rational_solutions<K: ConstantField>(
         }
         // Without a possible order only y = 0 is left, and any ansatz has it.
         let lowest = lowest.unwrap_or(0);
+        if lowest.saturating_abs() > DEGREE {
+            // The power would be written out. Without it only solutions of
+            // a lower order there are found.
+            truncated = true;
+            continue;
+        }
         if lowest != 0 {
             let power = f.power(&f.polynomial(&factor), lowest)?;
             outside = f.multiply(&outside, &power)?;
@@ -116,6 +124,6 @@ pub fn rational_solutions<K: ConstantField>(
     }
     Ok(RationalSolutions {
         basis,
-        truncated: found.truncated,
+        truncated: truncated || found.truncated,
     })
 }
