@@ -533,15 +533,26 @@ impl<'c, 'w> Ring<'c, 'w> {
                     return Ok(self.generators[i]);
                 }
             }
-            NodeView::Apply { arguments, .. } => {
+            NodeView::Apply { head, arguments } => {
+                // The head can be a value of its own, as in `f(x)(2)`.
+                if !matches!(ctx.view(head)?, NodeView::Symbol(_))
+                    && self.guard_depends_on_generator(head, sources, None)?
+                {
+                    return Err(not_a_polynomial());
+                }
                 for &a in arguments {
                     if self.import(a, sources)? != a {
-                        return Err(invalid(
-                            "expression",
-                            "a function of an indeterminate is not a polynomial",
-                        ));
+                        return Err(not_a_polynomial());
                     }
                 }
+            }
+            NodeView::Pending(_) if self.guard_depends_on_generator(e, sources, None)? => {
+                return self.import(ctx.force(e)?, sources);
+            }
+            NodeView::Lambda { .. } | NodeView::Operator { .. } | NodeView::Guarded { .. }
+                if self.guard_depends_on_generator(e, sources, None)? =>
+            {
+                return Err(not_a_polynomial());
             }
             NodeView::Call {
                 function,
@@ -568,6 +579,12 @@ impl<'c, 'w> Ring<'c, 'w> {
         }
         Ok(e)
     }
+}
+fn not_a_polynomial() -> Error {
+    invalid(
+        "expression",
+        "a function of an indeterminate is not a polynomial",
+    )
 }
 fn exponent_error() -> Error {
     invalid(
