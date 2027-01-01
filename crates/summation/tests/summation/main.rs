@@ -10,6 +10,7 @@ mod difference_field;
 mod expressions;
 mod hypergeometric;
 mod initial_values;
+mod local_types;
 mod products;
 mod rational_sums;
 mod solutions;

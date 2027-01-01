@@ -1,0 +1,82 @@
+use verin_summation::Limit;
+use verin_summation::recurrence::complete::complete_solutions;
+use verin_summation::recurrence::local_types::{at_infinity, local_types};
+
+use crate::support::{constant, recurrence, with_functions};
+
+/// The bounds for each class, ascending.
+fn bounds(coefficients: &[&str]) -> Vec<(i64, i64)> {
+    let mut found = Vec::new();
+    with_functions(&[], |f, read| {
+        let types = local_types(f.constants, &recurrence(read, coefficients))?.unwrap();
+        found = types.iter().map(|class| (class.low, class.high)).collect();
+        found.sort_unstable();
+        Ok(())
+    });
+    found
+}
+
+#[test]
+fn growth_contains_that_of_the_solutions() {
+    // 2ⁿ and n! have the growth 0 and 1 at the integers.
+    assert_eq!(
+        bounds(&["2*n*(n + 1)", "-(n^2 + 3*n - 2)", "n - 1"]),
+        [(0, 1)]
+    );
+    // 1 and Π (j² + 1)
+    assert_eq!(bounds(&["n^2 + 1", "-(n^2 + 2*n + 3)", "1"]), [(0, 1)]);
+    assert_eq!(
+        bounds(&["(n + 1)^3", "-(2*n + 3)*(17*n^2 + 51*n + 39)", "(n + 2)^3"]),
+        [(-3, 3)]
+    );
+}
+
+#[test]
+fn leading_terms_at_infinity() {
+    with_functions(&[], |f, read| {
+        // r² - r + n² + 1 = 0 has r = c n (1 + …) with c² = -1.
+        let found = at_infinity(f.constants, &recurrence(read, &["n^2 + 1", "-1", "1"]))?;
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].power, 1);
+        assert_eq!(found[0].modulus, read("n^2 + 1").numerator);
+        // d = -(1 + c)/2
+        let next = found[0].next.as_ref().unwrap();
+        assert_eq!(next.coefficients()[0], constant(read, "-1/2"));
+        assert_eq!(next.coefficients()[1], constant(read, "-1/2"));
+        Ok(())
+    });
+}
+
+/// `a₀ = n² + 1` does not split, and there is still a proof that nothing is
+/// left out.
+#[test]
+fn irrational_singularities_do_not_leave_the_answer_open() {
+    for (coefficients, dimension) in [
+        (["n^2 + 1", "-1", "1"], 0),
+        (["n^2 + 1", "-(n^2 + 2*n + 3)", "1"], 2),
+    ] {
+        with_functions(&[], |f, read| {
+            let found = complete_solutions(f.constants, &recurrence(read, &coefficients))?;
+            assert_eq!(found.solutions.dimension(), dimension);
+            assert_eq!(found.solutions.limit, None);
+            assert!(found.wider.is_none());
+            Ok(())
+        });
+    }
+}
+
+/// `Γ(n-i)` and `Γ(n+i)` have different exponents at `i` and `-i`.
+#[test]
+fn solutions_that_separate_conjugate_roots_need_a_wider_field() {
+    with_functions(&[], |f, read| {
+        let recurrence = recurrence(read, &["n^2 + 1", "-(2*n + 1)", "1"]);
+        let found = complete_solutions(f.constants, &recurrence)?;
+        assert_eq!(found.solutions.dimension(), 0);
+        assert_eq!(found.solutions.limit, Some(Limit::Factors));
+        let wider = found.wider.unwrap();
+        assert_eq!(wider.modulus, read("n^2 + 1").numerator);
+        assert_eq!(wider.solutions.dimension(), 2);
+        assert_eq!(wider.solutions.limit, None);
+        Ok(())
+    });
+}

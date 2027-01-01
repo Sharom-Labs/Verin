@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 
 use verin_kernel::Error;
 
+use super::complete::complete_solutions;
 use super::constant_coefficients::constant_coefficient_solutions;
 use super::hypergeometric::hypergeometric_solutions;
 use super::particular::{Particular, particular_solution};
@@ -83,7 +84,13 @@ pub fn solve<K: ConstantField>(
             k.is_generic().then_some(Limit::Parameters),
         ),
         None => {
-            let found = hypergeometric_solutions(k, recurrence)?;
+            let mut found = hypergeometric_solutions(k, recurrence)?;
+            if matches!(found.limit, Some(Limit::Factors | Limit::Candidates)) {
+                let complete = complete_solutions(k, recurrence)?.solutions;
+                if complete.dimension() >= found.dimension() {
+                    found = complete;
+                }
+            }
             let (_, delay) = recurrence.without_low_zeros(k)?;
             (found.basis(k)?, delay, found.limit)
         }

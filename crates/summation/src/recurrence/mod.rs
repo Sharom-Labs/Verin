@@ -5,6 +5,8 @@
 //!   right sides;
 //! - [`hypergeometric`]: solutions whose quotient `y(n+1)/y(n)` is
 //!   rational, and [`constant_coefficients`];
+//! - [`complete`], by [`local_types`]: all hypergeometric solutions, also
+//!   where the outer coefficients do not split into linear factors;
 //! - [`particular`]: a solution with a right side of such terms;
 //! - [`first_order`]: every recurrence of order one, by a sum;
 //! - [`initial_values`]: the sequence with given first values, where the
@@ -12,10 +14,12 @@
 //! - [`check`]: the recurrence and the values, tested without the methods.
 
 pub mod check;
+pub mod complete;
 pub mod constant_coefficients;
 pub mod first_order;
 pub mod hypergeometric;
 pub mod initial_values;
+pub mod local_types;
 pub mod particular;
 pub mod polynomial_solutions;
 pub mod rational_solutions;
