@@ -79,13 +79,13 @@ fn a_later_test_whose_condition_fails_leaves_the_value_undefined() {
     with_ctx(|ctx| {
         let (x, y) = (member(ctx, "x", "Reals"), member(ctx, "y", "Reals"));
         let (one, two, three) = (int(ctx, 1), int(ctx, 2), int(ctx, 3));
-        let negative = relation(ctx, F::Less, x, int(ctx, 0));
+        let negative = relation(ctx, F::Less, x, int(ctx, -100));
         let small = relation(ctx, F::Less, x, int(ctx, 100));
         let positive = relation(ctx, F::Greater, y, int(ctx, 0));
         let guarded = ctx.guarded(small, &[positive])?;
         let both = ctx.construct_builtin(F::And, &[small, positive])?;
         let with = |test| piecewise(ctx, &[one, negative, two, test, three, truth(ctx)]).unwrap();
-        // For `0 ≤ x < 100` and `y ≤ 0` the guarded test has no value, so
+        // For `-100 ≤ x < 100` and `y ≤ 0` the guarded test has no value, so
         // the fallback is not reached.
         let wrong = relation(ctx, F::Equal, with(both), with(guarded));
         assert!(is_refuted(check_claim(ctx, wrong)));
@@ -99,14 +99,27 @@ fn a_later_test_whose_condition_fails_leaves_the_value_undefined() {
 fn the_negation_of_an_undefined_condition_does_not_hold() {
     use BuiltinFunction as F;
     with_ctx(|ctx| {
-        let (zero, one) = (int(ctx, 0), int(ctx, 1));
-        let pole = ctx.claim_call(F::Power, &[zero, int(ctx, -1)])?;
-        let undefined = ctx.claim_call(F::Greater, &[pole, zero])?;
-        for condition in [
-            ctx.claim_call(F::Not, &[undefined])?,
-            ctx.claim_call(F::Implies, &[undefined, truth(ctx)])?,
-            ctx.claim_call(F::Or, &[undefined, truth(ctx)])?,
+        let (x, y) = (member(ctx, "x", "Reals"), member(ctx, "y", "Reals"));
+        let (one, two) = (int(ctx, 1), int(ctx, 2));
+        // 1/((1 + x)² - x² - 2x - 1), a pole that does not look it.
+        let square = ctx.power(ctx.add(one, x)?, two)?;
+        let expanded = ctx.add(ctx.add(ctx.power(x, two)?, ctx.multiply(two, x)?)?, one)?;
+        let hidden = ctx.add(square, ctx.multiply(int(ctx, -1), expanded)?)?;
+        let pole = ctx.power(hidden, int(ctx, -1))?;
+        let integers = ctx.construct(ctx.registry().function("Integers").unwrap(), &[])?;
+        let undefined = relation(ctx, F::Element, pole, integers);
+        // Holds at every sample point.
+        let bounded = relation(ctx, F::Less, y, int(ctx, 1000));
+        for (connective, parts) in [
+            (F::Not, &[undefined][..]),
+            (F::Implies, &[undefined, bounded]),
+            (F::Or, &[undefined, bounded]),
         ] {
+            let condition = ctx.construct_builtin(connective, parts)?;
+            let NodeView::Call { function, .. } = ctx.view(condition)? else {
+                panic!("{connective:?} is not kept");
+            };
+            assert_eq!(function, connective.id());
             let guarded = ctx.guarded(one, &[condition])?;
             let claim = ctx.claim_call(F::Equal, &[one, guarded])?;
             assert!(is_refuted(check_claim(ctx, claim)));
