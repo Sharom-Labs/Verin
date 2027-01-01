@@ -158,8 +158,10 @@ struct Prover {
     /// The number of bits of the largest coefficient of each polynomial.
     sizes: Vec<u64>,
     batches: Vec<Batch>,
-    /// For the primes of the first batch, the first two batches, ....
-    remainders: Vec<Remainders>,
+    /// For the primes of the first batch, the first two batches, ...: only
+    /// those that were needed, since all of them take the cube of the number
+    /// of primes in time and memory.
+    remainders: Vec<Option<Remainders>>,
     /// The precision that comparing sizes needs.
     words: usize,
 }
@@ -246,6 +248,7 @@ pub(super) fn prove(
                     continue;
                 }
                 next = more(LANES * factors.len()) / LANES;
+                prover.prepare(factors.len(), pace)?;
                 // The denominator of the row before often fits this one. If
                 // it does not, it may be needlessly large.
                 if prover.holds(step, row, &factors, &mut denominator, pace)? {
@@ -333,9 +336,18 @@ impl Prover {
     ) -> Result<(), Stop> {
         if let Some(batch) = Batch::new(polynomials, primes, pace)? {
             self.batches.push(batch);
-            let all: Vec<Modulus> = self.batches.iter().flat_map(|b| b.primes).collect();
-            self.remainders
-                .push(Remainders::new(&all, self.words, pace)?);
+            self.remainders.push(None);
+        }
+        Ok(())
+    }
+
+    /// Make the remainders for the first `count` batches, before
+    /// [`Prover::holds`] with so many.
+    fn prepare(&mut self, count: usize, pace: &Pace<'_>) -> Result<(), Stop> {
+        if self.remainders[count - 1].is_none() {
+            let batches = self.batches[..count].iter();
+            let all: Vec<Modulus> = batches.flat_map(|b| b.primes).collect();
+            self.remainders[count - 1] = Some(Remainders::new(&all, self.words, pace)?);
         }
         Ok(())
     }
@@ -383,7 +395,9 @@ impl Prover {
         denominator: &mut Integer,
         pace: &Pace<'_>,
     ) -> Result<bool, Stop> {
-        let remainders = &self.remainders[factors.len() - 1];
+        let remainders = self.remainders[factors.len() - 1]
+            .as_ref()
+            .expect("they were prepared");
         let used: Vec<usize> = (0..factors[0].len())
             .filter(|&index| factors.iter().any(|batch| batch[index] != [0; LANES]))
             .collect();
