@@ -40,6 +40,13 @@ pub enum Condition<E> {
     },
     /// The magnitude is less than one.
     InUnitDisk(E),
+    /// `|z| < 1`, or `|z| = 1`, `z ≠ 1`, and the other number has a positive
+    /// real part: where `Σ (a)ₙ zⁿ/n!` converges, with `1 - a` there, except
+    /// for `z = 1` and for a series that ends.
+    InBinomialDisk {
+        argument: E,
+        border: E,
+    },
 }
 
 impl<E: Clone + PartialEq> Condition<E> {
@@ -67,6 +74,14 @@ impl<E: Clone + PartialEq> Condition<E> {
             }
             Condition::InUnitDisk(e) => match k.rational_value(e) {
                 Some(v) => Some(v.abs().subtract(&Rational::ONE, run)?.signum() < 0),
+                None => None,
+            },
+            Condition::InBinomialDisk { argument, border } => match k.rational_value(argument) {
+                Some(v) if v.abs() != Rational::ONE => {
+                    Some(v.abs().subtract(&Rational::ONE, run)?.signum() < 0)
+                }
+                Some(v) if v == Rational::ONE => Some(false),
+                Some(_) => k.rational_value(border).map(|v| v.signum() > 0),
                 None => None,
             },
         })

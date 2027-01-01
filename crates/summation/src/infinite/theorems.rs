@@ -189,7 +189,7 @@ pub(super) fn statement<K: ConstantField>(
     theorem: Theorem,
     parameters: &[K::Element],
 ) -> Result<Statement<K::Element>, Error> {
-    use Condition::{InUnitDisk, NonnegativeInteger, NotNonpositiveInteger};
+    use Condition::{InBinomialDisk, InUnitDisk, NonnegativeInteger, NotNonpositiveInteger};
     use Condition::{PochhammerNonzero, PositiveRealPart};
     let linear = Linear(k);
     let series = |upper: Vec<K::Element>, lower: Vec<K::Element>, argument: K::Element| Series {
@@ -208,12 +208,18 @@ pub(super) fn statement<K: ConstantField>(
             }
         }
         (Theorem::Binomial, [a, z]) => {
-            // At z = -1 Abel's theorem gives the same value for Re a < 1,
-            // where the series converges.
+            // On the circle the series converges for Re a < 1, except at
+            // z = 1, and Abel's theorem gives the same value.
+            let border = linear.sum(1, &[(-1, a)])?;
             let hypothesis = if is_ratio(k, z, -1, 1)? {
-                PositiveRealPart(linear.sum(1, &[(-1, a)])?)
-            } else {
+                PositiveRealPart(border)
+            } else if k.rational_value(&border).is_some_and(|v| v.signum() <= 0) {
                 InUnitDisk(z.clone())
+            } else {
+                InBinomialDisk {
+                    argument: z.clone(),
+                    border,
+                }
             };
             value.powers = vec![(linear.sum(1, &[(-1, z)])?, k.negate(a)?)];
             Statement {

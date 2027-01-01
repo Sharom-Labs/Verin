@@ -359,6 +359,10 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
                 count: self.constant(count)?,
             },
             Condition::InUnitDisk(e) => Condition::InUnitDisk(self.constant(e)?),
+            Condition::InBinomialDisk { argument, border } => Condition::InBinomialDisk {
+                argument: self.constant(argument)?,
+                border: self.constant(border)?,
+            },
         })
     }
 

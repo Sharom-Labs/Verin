@@ -180,3 +180,31 @@ fn a_certificate_with_a_wrong_power_is_refused() {
         Ok(())
     });
 }
+
+/// `Σ (a)ₙ zⁿ/n!` converges on the circle for `Re a < 1`, except at 1; for
+/// `a = 1`, the geometric series, only inside.
+#[test]
+fn the_binomial_series_keeps_its_exact_disk() {
+    with_functions(&["a", "z"], |f, read| {
+        let k = f.constants;
+        let (a, z) = (constant(read, "a"), constant(read, "z"));
+        let general = closed_form(k, &series(read, &["a"], &[], "z"))?.unwrap();
+        assert_eq!(
+            general.conditions,
+            [Condition::InBinomialDisk {
+                argument: z.clone(),
+                border: k.subtract(&k.one(), &a)?,
+            }]
+        );
+        let geometric = closed_form(k, &series(read, &["1"], &[], "z"))?.unwrap();
+        assert_eq!(geometric.conditions, [Condition::InUnitDisk(z)]);
+        for (argument, border, expected) in [(-1, 1, true), (-1, 0, false), (1, 1, false)] {
+            let condition = Condition::InBinomialDisk {
+                argument: k.integer(argument)?,
+                border: k.integer(border)?,
+            };
+            assert_eq!(condition.decide(k)?, Some(expected));
+        }
+        Ok(())
+    });
+}
