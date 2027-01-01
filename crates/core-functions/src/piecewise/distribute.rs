@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, IdMap, IdSet, IncompleteLimit, Integer,
-    NodeView, RegistrationError, RegistryBuilder, Truth, Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, IdSet, IncompleteLimit,
+    Integer, NodeView, RegistrationError, RegistryBuilder, Truth, Value,
 };
 
 const NAME: &str = "distribute_piecewise";
@@ -108,7 +108,7 @@ impl<'w> Fold<'_, 'w> {
             NodeView::Call {
                 function,
                 arguments,
-            } if self.strict(function) => (None, arguments),
+            } if self.strict(function) => (None, &arguments[..asked(function, arguments)]),
             NodeView::Apply { head, arguments } => (Some(head), arguments),
             NodeView::Guarded { value, conditions } => (Some(value), conditions),
             _ => return Ok(None),
@@ -121,7 +121,7 @@ impl<'w> Fold<'_, 'w> {
         Ok(None)
     }
 
-    fn strict(&self, function: verin_kernel::FunctionId) -> bool {
+    fn strict(&self, function: FunctionId) -> bool {
         function == F::Tuple.id()
             || self
                 .ctx
@@ -298,10 +298,16 @@ impl<'w> Fold<'_, 'w> {
             NodeView::Call {
                 function,
                 arguments,
-            } if self.strict(function) => match self.children(arguments, memo)? {
-                Some(children) => ctx.construct(function, &children)?,
-                None => e,
-            },
+            } if self.strict(function) => {
+                let (always, rest) = arguments.split_at(asked(function, arguments));
+                match self.children(always, memo)? {
+                    Some(mut children) => {
+                        children.extend_from_slice(rest);
+                        ctx.construct(function, &children)?
+                    }
+                    None => e,
+                }
+            }
             NodeView::Apply { head, arguments } => {
                 let new_head = self.build(head, memo)?;
                 match self.children(arguments, memo)? {
@@ -342,6 +348,20 @@ impl<'w> Fold<'_, 'w> {
             }
         }
         Ok(result)
+    }
+}
+
+/// How many arguments a strict call always reads. A connective asks its
+/// later operands only where the earlier ones leave it open, so a choice
+/// inside them can't be made for the whole.
+fn asked(function: FunctionId, arguments: &[Expr]) -> usize {
+    if [F::And, F::Or, F::Implies]
+        .iter()
+        .any(|f| f.id() == function)
+    {
+        arguments.len().min(1)
+    } else {
+        arguments.len()
     }
 }
 

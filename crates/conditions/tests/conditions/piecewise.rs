@@ -51,3 +51,21 @@ fn distribution_does_not_take_a_choice_on_a_bound_symbol_outside() {
         Ok(())
     });
 }
+
+#[test]
+fn distribution_does_not_ask_a_later_operand_of_a_connective() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let nonzero = relation(ctx, F::NotEqual, x, zero);
+        // Undefined at x = 0, where the conjunction is false.
+        let choice = ctx.construct_builtin(F::Piecewise, &[x, nonzero])?;
+        let second = relation(ctx, F::Equal, choice, one);
+        let both = ctx.construct_builtin(F::And, &[nonzero, second])?;
+        assert_eq!(ctx.distribute_piecewise(both, Default::default())?, both);
+        // The first operand is always asked.
+        let both = ctx.construct_builtin(F::And, &[second, nonzero])?;
+        assert_ne!(ctx.distribute_piecewise(both, Default::default())?, both);
+        Ok(())
+    });
+}
