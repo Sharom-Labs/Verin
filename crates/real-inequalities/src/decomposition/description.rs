@@ -1,6 +1,8 @@
 //! A quantifier-free formula for the cells that hold, from the signs of the
 //! projection factors.
 
+use std::collections::HashMap;
+
 use crate::decomposition::{FreeCell, Projection};
 use crate::formula::Formula;
 use crate::limits::{Stop, Work};
@@ -29,21 +31,22 @@ pub(crate) fn describe(
     }
     let signature =
         |cell: &FreeCell| -> Vec<i32> { cell.signs.iter().take(free).flatten().copied().collect() };
+    let mut truth: HashMap<Vec<i32>, bool> = HashMap::new();
     let mut holding: Vec<Vec<i32>> = Vec::new();
     let mut failing: Vec<Vec<i32>> = Vec::new();
     for cell in cells {
-        let list = if cell.holds {
-            &mut holding
-        } else {
-            &mut failing
-        };
         let signs = signature(cell);
-        if !list.contains(&signs) {
-            list.push(signs);
+        match truth.get(&signs) {
+            Some(known) if *known == cell.holds => continue,
+            Some(_) => return Ok(None),
+            None => {}
         }
-    }
-    if holding.iter().any(|signs| failing.contains(signs)) {
-        return Ok(None);
+        truth.insert(signs.clone(), cell.holds);
+        if cell.holds {
+            holding.push(signs);
+        } else {
+            failing.push(signs);
+        }
     }
     if failing.is_empty() {
         return Ok(Some(Formula::from_bool(!holding.is_empty())));
@@ -61,6 +64,8 @@ pub(crate) fn describe(
         if covered[index] {
             continue;
         }
+        // Each factor is dropped or widened by a look at all cells that fail.
+        work.polynomials((8 * (failing.len() + holding.len()) * factors.len()) as u64)?;
         let mut literals: Vec<Literal> = order
             .iter()
             .map(|&factor| (factor, SignSet::of(holding[index][factor])))

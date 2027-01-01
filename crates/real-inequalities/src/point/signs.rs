@@ -3,6 +3,7 @@
 use verin_arithmetic::{Integer, Rational};
 
 use super::{AlgebraicCoordinate, Coordinate, Interval, Point};
+use crate::counted;
 use crate::limits::{Limit, Stop, Work};
 use crate::polynomial::{self, Polynomial};
 
@@ -74,6 +75,14 @@ impl Point {
     /// An interval that holds the value of `p`.
     pub(crate) fn enclose(&self, p: &Polynomial, work: &Work<'_>) -> Result<Interval, Stop> {
         let run = work.run();
+        counted::count_enclosure(
+            p,
+            self.coordinates.iter().map(|c| {
+                let (lower, _) = c.bounds();
+                lower.numerator().bit_length() + lower.denominator().bit_length()
+            }),
+            work,
+        )?;
         let mut sum = Interval::exact(Rational::ZERO);
         for (monomial, coefficient) in p.terms() {
             run.check()?;
@@ -189,6 +198,7 @@ impl Point {
                 lower: found.lower.clone(),
                 upper: found.upper.clone(),
             };
+            counted::count_evaluations(&dense, target, 8, work)?;
             let refined = dense.refine_real_root(&interval, target, run)?;
             if refined.is_exact() {
                 return Ok(Coordinate::Rational(refined.lower));

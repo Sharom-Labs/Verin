@@ -10,6 +10,13 @@ use super::form::LinearForm;
 use super::infinitesimal::Extended;
 use crate::limits::{Stop, Work};
 
+/// Work for one entry of the tableau and each word in it.
+const ENTRY: u64 = 64;
+
+fn size(value: &Rational) -> u64 {
+    value.numerator().bit_length() + value.denominator().bit_length()
+}
+
 /// What the simplex method found.
 pub(crate) enum SimplexAnswer {
     Possible(Vec<Rational>),
@@ -50,14 +57,14 @@ pub(crate) fn solve(
             return Ok(SimplexAnswer::Impossible(FarkasCertificate { multipliers }));
         }
     }
-    let mut tableau = Tableau::new(count, constraints);
+    let mut tableau = Tableau::new(count, constraints, work)?;
     loop {
         work.pivot()?;
         let Some((row, too_low)) = tableau.violated() else {
             return Ok(SimplexAnswer::Possible(tableau.rational_point(run)?));
         };
         match tableau.entering(row, too_low) {
-            Some(column) => tableau.pivot(row, column, too_low, run)?,
+            Some(column) => tableau.pivot(row, column, too_low, work)?,
             None => {
                 return Ok(SimplexAnswer::Impossible(tableau.refutation(
                     row,
@@ -70,8 +77,13 @@ pub(crate) fn solve(
 }
 
 impl Tableau {
-    fn new(count: usize, constraints: &[LinearConstraint]) -> Tableau {
+    fn new(
+        count: usize,
+        constraints: &[LinearConstraint],
+        work: &Work<'_>,
+    ) -> Result<Tableau, Stop> {
         let unknowns = count + constraints.len();
+        work.polynomials((unknowns * constraints.len()) as u64 * ENTRY)?;
         let mut tableau = Tableau {
             original: count,
             basic: Vec::with_capacity(constraints.len()),
@@ -104,7 +116,7 @@ impl Tableau {
                 }
             }
         }
-        tableau
+        Ok(tableau)
     }
 
     /// The row of the smallest basic unknown outside its bounds, and whether
@@ -144,7 +156,17 @@ impl Tableau {
 
     /// Exchanges the basic unknown of `row`, moved to its violated bound, with
     /// the nonbasic `column`.
-    fn pivot(&mut self, row: usize, column: usize, too_low: bool, run: &Run) -> Result<(), Stop> {
+    fn pivot(
+        &mut self,
+        row: usize,
+        column: usize,
+        too_low: bool,
+        work: &Work<'_>,
+    ) -> Result<(), Stop> {
+        let run = work.run();
+        let length = self.rows[row].len() as u64;
+        let bits = self.rows[row].iter().map(size).max().unwrap_or(0);
+        work.polynomials(self.rows.len() as u64 * length * (1 + bits / 64) * ENTRY)?;
         let leaving = self.basic[row];
         let bound = if too_low {
             self.lower[leaving].clone()
@@ -300,14 +322,14 @@ pub(crate) fn minimize_closed(
         relation: LinearRelation::NonNegative,
     });
     let goal = count + constraints.len();
-    let mut tableau = Tableau::new(count, &rows);
+    let mut tableau = Tableau::new(count, &rows, work)?;
     tableau.lower[goal] = None;
     while let Some((row, too_low)) = tableau.violated() {
         work.pivot()?;
         let Some(column) = tableau.entering(row, too_low) else {
             return Ok(ClosedOptimum::Empty);
         };
-        tableau.pivot(row, column, too_low, run)?;
+        tableau.pivot(row, column, too_low, work)?;
     }
     loop {
         work.pivot()?;
@@ -324,7 +346,7 @@ pub(crate) fn minimize_closed(
         };
         let falls = tableau.rows[goal_row][column].signum() > 0;
         match tableau.leaving(column, falls, run)? {
-            Some((row, too_low)) => tableau.pivot(row, column, too_low, run)?,
+            Some((row, too_low)) => tableau.pivot(row, column, too_low, work)?,
             None => return Ok(ClosedOptimum::Unbounded(tableau.ray(column, falls))),
         }
     }

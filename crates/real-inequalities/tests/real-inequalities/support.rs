@@ -2,8 +2,8 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::{Monomial, MonomialOrder};
 use verin_real_inequalities::{
-    Always, Existence, Formula, Limits, Outcome, Polynomial, Refutation, SignSet, Verification,
-    Witness, always, sometimes,
+    Always, Existence, Formula, Limits, Outcome, Polynomial, Reason, Refutation, SignSet,
+    Verification, Witness, always, sometimes,
 };
 
 pub const LESS: SignSet = SignSet::NEGATIVE;
@@ -69,14 +69,22 @@ pub fn solution(formula: &Formula, count: usize) -> Witness {
     }
 }
 
-/// A refutation, which passes its check.
+/// A refutation, which passes its check and claims no more than that.
 pub fn refutation(formula: &Formula, count: usize) -> Refutation {
     match exists(formula, count) {
         Existence::Impossible(refutation) => {
             let checked = refutation
                 .check(formula, count, &Limits::default(), &run())
                 .unwrap();
-            assert_eq!(done(checked), Verification::Valid, "{refutation:?}");
+            let wanted = match refutation.reason() {
+                // Used equations are put in by the code of the search.
+                Reason::Evident | Reason::Linear(_) => {
+                    [Verification::Valid, Verification::Repeated]
+                }
+                Reason::Decomposition => [Verification::NotCheckable; 2],
+                _ => [Verification::Repeated; 2],
+            };
+            assert!(wanted.contains(&done(checked)), "{refutation:?}");
             refutation
         }
         Existence::Possible(witness) => panic!("a solution: {witness:?}"),

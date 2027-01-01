@@ -75,8 +75,10 @@ pub struct Limits {
     pub cells: u64,
     pub covering_intervals: u64,
     pub algebraic_reductions: u64,
-    /// In units of about one term of one machine word. What is kept in memory
-    /// was made by such work, so this bounds memory as well.
+    /// Products, remainders, resultants, factors, and roots, each counted
+    /// before it begins by what it may take, in units of about a nanosecond.
+    /// Every term kept in memory was counted with 64 of them or more, so this
+    /// bounds memory as well.
     pub polynomial_work: u64,
 }
 
@@ -90,7 +92,7 @@ impl Default for Limits {
             cells: 20_000,
             covering_intervals: 5_000,
             algebraic_reductions: 50_000,
-            polynomial_work: 400_000_000,
+            polynomial_work: 1_000_000_000,
         }
     }
 }
@@ -139,7 +141,7 @@ pub(crate) struct Work<'a> {
 
 /// A question is given up after this many times the polynomial work that one
 /// method may take.
-const METHODS: u64 = 8;
+const METHODS: u64 = 4;
 
 impl<'a> Work<'a> {
     pub(crate) fn new(run: &'a Run, limits: &Limits) -> Work<'a> {

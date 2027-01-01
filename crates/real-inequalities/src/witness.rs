@@ -1,14 +1,17 @@
 //! Solutions and refutations, and their checks.
 
+use verin_arithmetic::Rational;
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
+use crate::counted;
 use crate::covering::{self, CoveringNode};
 use crate::decide::{Outcome, settle};
 use crate::formula::Formula;
 use crate::limits::{Limits, Stop, Work};
 use crate::linear::{self, LinearRefutation};
 use crate::point::{Coordinate, Point};
+use crate::polynomial::Polynomial;
 use crate::reduction::{self, SolvedEquation};
 use crate::substitution;
 
@@ -38,6 +41,11 @@ impl Witness {
     }
 
     /// Whether the coordinates are well defined and `formula` holds there.
+    ///
+    /// Rational points are put into the polynomials term by term, by code of
+    /// its own. At algebraic coordinates the signs that aren't zero come from
+    /// rational enclosures, and the zeros from the same greatest common
+    /// divisors that the search used.
     pub fn check(
         &self,
         formula: &Formula,
@@ -62,9 +70,46 @@ impl Witness {
         {
             return Ok(false);
         }
+        let values: Option<Vec<&Rational>> = names
+            .iter()
+            .map(|&place| match &self.point.coordinates()[place] {
+                Coordinate::Rational(value) => Some(value),
+                Coordinate::Algebraic(_) => None,
+            })
+            .collect();
+        if let Some(values) = values {
+            let truth = formula.truth(&mut |atom| {
+                work.run().check()?;
+                Ok(Some(value_at(atom.polynomial(), &values, work)?.signum()))
+            })?;
+            return Ok(truth == Some(true));
+        }
         let formula = formula.rename(&names, count, work.run())?;
         self.point.clone().satisfies(&formula, work)
     }
+}
+
+/// The value at a rational point, straight from the terms.
+fn value_at(p: &Polynomial, point: &[&Rational], work: &Work<'_>) -> Result<Rational, Stop> {
+    let run = work.run();
+    counted::count_enclosure(
+        p,
+        point
+            .iter()
+            .map(|value| value.numerator().bit_length() + value.denominator().bit_length()),
+        work,
+    )?;
+    let mut sum = Rational::ZERO;
+    for (monomial, coefficient) in p.terms() {
+        let mut term = Rational::from_integer(coefficient.clone());
+        for (value, &exponent) in point.iter().zip(monomial.exponents()) {
+            if exponent > 0 {
+                term = term.multiply(&value.power(i64::from(exponent), run)?, run)?;
+            }
+        }
+        sum = sum.add(&term, run)?;
+    }
+    Ok(sum)
 }
 
 /// The place of each variable, when `order` lists each once.
@@ -116,11 +161,25 @@ pub enum Reason {
 /// What a check found out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verification {
+    /// By code that shares nothing with the search but the arithmetic.
     Valid,
+    /// The record was worked through again without a search and holds, but by
+    /// the same resultants, factors, roots, and substitutions that the search
+    /// used. A fault in those would go unseen, so this is no proof.
+    Repeated,
     /// The certificate doesn't show what it claims.
     Invalid,
     /// The method leaves nothing to check; the answer rests on its code.
     NotCheckable,
+}
+
+impl Verification {
+    fn at_most_repeated(self) -> Verification {
+        match self {
+            Verification::Valid => Verification::Repeated,
+            other => other,
+        }
+    }
 }
 
 impl Refutation {
@@ -159,7 +218,12 @@ impl Refutation {
                 None => return Ok(Verification::Invalid),
             }
         }
-        self.reason.verify(&formula, count, work)
+        let found = self.reason.verify(&formula, count, work)?;
+        Ok(if self.equations.is_empty() {
+            found
+        } else {
+            found.at_most_repeated()
+        })
     }
 }
 
@@ -170,10 +234,11 @@ impl Reason {
         count: usize,
         work: &Work<'_>,
     ) -> Result<Verification, Stop> {
-        let valid = match self {
-            Reason::Evident => *formula == Formula::False,
+        let (valid, when_valid) = match self {
+            Reason::Evident => (*formula == Formula::False, Verification::Valid),
             Reason::Linear(refutation) => {
-                linear::read(formula, count).check(refutation, work.run())?
+                let system = linear::read(formula, count);
+                (system.check(refutation, work.run())?, Verification::Valid)
             }
             Reason::Covering { order, root } => {
                 // Variables that don't occur may be missing from the order.
@@ -190,7 +255,8 @@ impl Reason {
                     return Ok(Verification::Invalid);
                 }
                 let formula = formula.rename(&names, order.len(), work.run())?;
-                covering::replay(root, &formula, order.len(), work)?
+                let holds = covering::replay(root, &formula, order.len(), work)?;
+                (holds, Verification::Repeated)
             }
             Reason::Substitution { eliminated, rest } => {
                 let mut formula = formula.clone();
@@ -203,12 +269,12 @@ impl Reason {
                         None => return Ok(Verification::Invalid),
                     }
                 }
-                return rest.verify(&formula, count, work);
+                return Ok(rest.verify(&formula, count, work)?.at_most_repeated());
             }
             Reason::Decomposition => return Ok(Verification::NotCheckable),
         };
         Ok(if valid {
-            Verification::Valid
+            when_valid
         } else {
             Verification::Invalid
         })
