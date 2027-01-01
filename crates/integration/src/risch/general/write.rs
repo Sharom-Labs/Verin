@@ -14,7 +14,12 @@ pub(super) struct Writer<'a, 'b, 'c, 'w> {
     k: &'a K<'b, 'w>,
     /// The expressions of the field's variables, with the cosine in the
     /// place of the tangent for a circle.
+    /// It is real only if every generator is: along a real variable
+    /// `log(x)` is complex for negative `x`, and `log(|s|)` is then no
+    /// antiderivative.
     builder: Builder<'c, 'w>,
+    /// The variable itself is real.
+    real_variable: bool,
     symbols: Vec<Symbol>,
 }
 
@@ -25,9 +30,19 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
         symbols: Vec<Symbol>,
     ) -> Result<Self, Error> {
         let mut parameters = vec![b.variable; k.count];
+        let mut real = b.real;
         for (axis, symbol) in symbols.iter().enumerate() {
             match *symbol {
-                Symbol::Plain(e) => parameters[axis] = e,
+                // The argument of a tangent is made of earlier generators.
+                Symbol::Plain(e) => {
+                    parameters[axis] = e;
+                    real &= b
+                        .ctx
+                        .facts(e)?
+                        .domain
+                        .standard
+                        .contains(StandardDomain::REALS);
+                }
                 Symbol::Tangent { angle } => parameters[axis] = b.function("tan", angle)?,
                 Symbol::Circle { angle, sine } => {
                     let whole = b.multiply(&[b.integer(2)?, angle])?;
@@ -42,8 +57,9 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
                 ctx: b.ctx,
                 variable: b.variable,
                 parameters,
-                real: b.real,
+                real,
             },
+            real_variable: b.real,
             symbols,
         })
     }
@@ -58,7 +74,7 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
             weights[*axis] = k.add(&weights[*axis], &k.rational(c))?;
         }
         for (axis, term) in &answer.logarithms {
-            if b.real && term.q.degree_or_zero() > 1 && self.has_tangent(*axis, term)? {
+            if self.real_variable && term.q.degree_or_zero() > 1 && self.has_tangent(*axis, term)? {
                 // An arctangent of a tangent could jump where the
                 // integrand is regular.
                 return Err(Stop::Unsupported);

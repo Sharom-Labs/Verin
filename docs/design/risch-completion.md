@@ -125,6 +125,9 @@ remaining multiple of `log(1 + cos x)` is 0 where the integrand is regular. An
 arctangent of such an argument could jump, so that answer is refused for real
 `x`. A claim of non-elementarity isn't affected.
 
+Along the reals a logarithm is written `log(|s|)` only if every generator is known to be
+real. `log(x)` is not for negative `x`, and then the answer keeps `log(s)`.
+
 Every answer must pass the independent derivative check before it is used.
 
 ## Algebraic generators
