@@ -17,6 +17,7 @@ exclude = ["tests/", "examples/"]
 # path alone, so packaging strips it: tests are not published.
 [workspace.dependencies]
 verin-algebra = { path = "crates/algebra", version = "=0.0.1" }
+verin-algebraic-functions = { path = "crates/algebraic-functions", version = "=0.0.1" }
 verin-algebraic-numbers = { path = "crates/algebraic-numbers", version = "=0.0.1" }
 verin-api = { path = "crates/api", version = "=0.0.1" }
 verin-arithmetic = { path = "crates/arithmetic", version = "=0.0.1" }

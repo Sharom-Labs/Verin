@@ -1034,8 +1034,7 @@ Names and choices to approve:
    [limits](limits.md#certification)).
 10. *Lean rule names* cited by the steps (`limitContinuous`,
    `limitLeadingTerm`, `limitTwoSided`, `limitOscillation`, `limitGruntz`,
-   `gruntzRewrite`, `limitEventuallyNonzero`, `limitCases`), none proved
-   yet.
+   `gruntzRewrite`, `limitEventuallyNonzero`, `limitCases`), all proved.
 11. *Not built:* multivariable limits (paths), limits at `complex_infinity`,
    squeeze (`sin(x)/x` at `∞`), special functions (`gamma`, `binomial`), the
    `.suggestions` from the symrs page.

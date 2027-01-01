@@ -64,6 +64,13 @@ every rule, nothing is claimed where the derivative does not exist (`|u|`
 and `sign(u)` at `u = 0`; there the formula gives `sign(0)·u′ = 0`, the
 symmetric derivative).
 
+`ParameterIntegrals.lean` has the derivatives of a definite integral, which no rule cites
+yet: in one of its bounds (`derivativeIntegralEndpoint`, and for an integrand continuous on
+the whole line `derivativeIntegralEndpointContinuous`), in both
+(`derivativeIntegralBounds`), and in a parameter of the integrand
+(`derivativeIntegralParameter`, `derivativeIntegralSet`, `derivativeIntegralCompact`): one
+integrable bound of the derivative near the point is the condition.
+
 ## Conditions
 
 The chain rules apply where the differentiated subexpressions have the

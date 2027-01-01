@@ -36,6 +36,24 @@ theorem naturalExponent (x : ℂ) (n : ℕ) : x ^ (n : ℂ) = x ^ n := Complex.c
 theorem integerExponent (x : ℂ) (n : ℤ) (_defined : PowerDefined x n) :
     x ^ (n : ℂ) = x ^ n := Complex.cpow_intCast x n
 
+/-- Which exact numbers are whole, and which are natural. -/
+theorem numberMembership (q : ℚ) :
+    ((∃ n : ℤ, (q : ℂ) = n) ↔ q.den = 1) ∧ ((∃ n : ℕ, (q : ℂ) = n) ↔ q.den = 1 ∧ 0 ≤ q) := by
+  have whole (h : q.den = 1) : (q : ℂ) = (q.num : ℂ) :=
+    (congrArg (fun r : ℚ => (r : ℂ)) ((Rat.den_eq_one_iff q).mp h).symm).trans
+      (Rat.cast_intCast q.num)
+  refine ⟨⟨?_, fun h => ⟨q.num, whole h⟩⟩, ⟨?_, ?_⟩⟩
+  · rintro ⟨n, e⟩
+    have h : q = (n : ℚ) := by exact_mod_cast e
+    rw [h, Rat.den_intCast]
+  · rintro ⟨n, e⟩
+    have h : q = (n : ℚ) := by exact_mod_cast e
+    rw [h]
+    exact ⟨Rat.den_natCast n, Nat.cast_nonneg n⟩
+  · rintro ⟨h, nonnegative⟩
+    exact ⟨q.num.toNat,
+      (whole h).trans (nonnegativeInteger q.num (Rat.num_nonneg.mpr nonnegative))⟩
+
 example := naturalInteger 3
 example := rationalReal (2/3)
 example := zeroNatural

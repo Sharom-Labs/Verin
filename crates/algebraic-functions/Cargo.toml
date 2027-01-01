@@ -1,0 +1,23 @@
+[package]
+name = "verin-algebraic-functions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+exclude.workspace = true
+description = "Internal part of Verin: algebraic function fields of one variable, their divisors, and integrals of their elements. No stability promise; depend on the verin crate instead."
+
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
+[dependencies]
+verin-arithmetic.workspace = true
+verin-execution.workspace = true
+verin-polynomials.workspace = true
+
+[dev-dependencies]
+verin-test-support = { path = "../test-support" }
+
+[lints]
+workspace = true

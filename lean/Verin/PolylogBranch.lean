@@ -185,7 +185,7 @@ theorem integrableOn_cpow_mul_exp_neg {s b : ℂ} (hs : 0 < s.re) (hb : 0 < b.re
   rw [norm_cpow_mul_exp_neg hx]
 
 /-- The integral 25.14.5 is analytic in `z` on the cut plane, for `Re s > 0`, `Re a > 0`. -/
-private lemma analyticOnNhd_lerchIntegral {s a : ℂ} (hs : 0 < s.re) (ha : 0 < a.re) :
+theorem analyticOnNhd_lerchIntegral {s a : ℂ} (hs : 0 < s.re) (ha : 0 < a.re) :
     AnalyticOnNhd ℂ (lerchIntegral s a) slitOne := by
   refine DifferentiableOn.analyticOnNhd (fun z₀ hz₀ => ?_) isOpen_slitOne
   have hx01 : ∀ x : ℝ, 0 < x → Real.exp (-x) ∈ Icc (0 : ℝ) 1 := fun x hx =>

@@ -75,3 +75,17 @@ theorem limitUnguardedDivision :
   have eq : (1:ℝ) = 0 / 0 := tendsto_nhds_unique_of_eventuallyEq tendsto_const_nhds h (by
     filter_upwards [self_mem_nhdsWithin] with x hx using (div_self (show x ≠ 0 from hx)).symm)
   norm_num at eq
+
+/-- A remainder without a logarithm does not absorb a term with one of the
+    same power, so `t² log t + O(t²)` is not `O(t²)`. -/
+theorem seriesLogNotAbsorbed :
+    ¬ (fun t : ℝ => t ^ 2 * Real.log t) =O[𝓝[>] 0] (fun t => t ^ 2) := by
+  intro h
+  obtain ⟨c, hc⟩ := h.bound
+  obtain ⟨t, ⟨bound, low⟩, pos⟩ := ((hc.and (Real.tendsto_log_nhdsGT_zero.eventually
+    (eventually_lt_atBot (-c)))).and self_mem_nhdsWithin).exists
+  have square : 0 < t ^ 2 := pow_pos (show 0 < t from pos) 2
+  rw [norm_mul, mul_comm ‖t ^ 2‖, Real.norm_of_nonneg square.le, Real.norm_eq_abs] at bound
+  have small := le_of_mul_le_mul_right bound square
+  have large := neg_le_abs (Real.log t)
+  linarith

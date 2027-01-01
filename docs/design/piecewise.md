@@ -146,6 +146,13 @@ uses the ordered `choose` semantics: earlier conditions are defined and
 false, the selected one is defined and true, and its value is defined
 throughout a neighborhood. Skipped values can be undefined. The singleton
 example is [proved as a counterexample](../../lean/Verin/MustFail/CutDerivatives.lean).
+[`PiecewiseBoundary.lean`](../../lean/Verin/Rules/PiecewiseBoundary.lean) has the boundary,
+which the rule doesn't use yet:
+`derivativePiecewiseAgree` (all branches have the same value and derivative there),
+`derivativeBranchAccumulates` (the branch gives the only possible derivative),
+`derivativePiecewiseGlue` and `derivativePiecewiseSides` (equal one-sided derivatives and
+values give a derivative), `derivativePiecewiseCorner` (different ones refute it), and
+`derivativePiecewiseIsolated`.
 
 `taylor_at_points` computes a piecewise value's jet from the branch chosen at the point,
 and only where that choice is stable: a condition that mentions the variable must have sides
