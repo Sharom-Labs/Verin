@@ -51,3 +51,38 @@ fn uniqueness_is_not_claimed_where_it_fails() {
         Ok(())
     });
 }
+
+/// `y' = y²` with `y(0) = a` has one solution, in one form for `a = 0` and
+/// another for other values.
+#[test]
+fn forms_for_different_parameters_are_not_several_solutions() {
+    with_ctx(|ctx| {
+        let found = imposed(ctx, "p - y^2", &[(0, "0", "a")])?;
+        assert_ne!(found.count, Count::Many, "{found:?}");
+        assert_ne!(found.count, Count::None, "{found:?}");
+        Ok(())
+    });
+}
+
+/// `C x²` has none of the solutions with these values, and there is one:
+/// `x |x|`.
+#[test]
+fn solutions_across_a_singular_point_are_not_denied() {
+    with_ctx(|ctx| {
+        let found = imposed(ctx, "x*p - 2*y", &[(0, "-1", "-1"), (0, "1", "1")])?;
+        assert_ne!(found.count, Count::None, "{found:?}");
+        Ok(())
+    });
+}
+
+/// The solution `exp(x³/3) Γ(1/3, x³/3)` and its like have a value at zero
+/// that their formula may not have.
+#[test]
+fn a_formula_without_a_value_does_not_contradict_the_data() {
+    with_ctx(|ctx| {
+        let data = [(0, "0", "0"), (1, "0", "1")];
+        let found = imposed(ctx, "q - x^2*p - 2*x*y", &data)?;
+        assert_ne!(found.count, Count::None, "{found:?}");
+        Ok(())
+    });
+}

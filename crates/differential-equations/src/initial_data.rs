@@ -5,7 +5,7 @@
 //! from the answer, or the theorem of Picard and Lindelöf. Each solution it
 //! returns is checked again, in the equation and at every point.
 
-use verin_kernel::{Error, Expr, FactBits, Truth};
+use verin_kernel::{BuiltinFunction as F, Error, Expr, FactBits, Truth};
 
 use crate::build;
 use crate::check::{self, Verdict};
@@ -25,9 +25,10 @@ pub enum Count {
     None,
     /// Exactly one, near the points.
     One,
-    /// A family with constants left, or several different ones.
+    /// A family with constants left, or several that are proved different.
     Many,
-    /// The returned ones do, and others may.
+    /// The returned ones do, each where its conditions hold, and others
+    /// may. Two of them can be the same solution in different forms.
     AtLeast,
     /// Nothing was found, and nothing was proved.
     NotDecided,
@@ -97,6 +98,10 @@ pub fn impose(
         for choice in choices {
             match chosen(solver, equation, family, data, &choice)? {
                 Some(Ok(solution)) => {
+                    if is_one_sided(solver, equation, &solution, data)? {
+                        all_found = false;
+                        open.push("a formula holds on one side of a point only");
+                    }
                     if !is_known(solver, &families, &solution)? {
                         families.push(solution);
                     }
@@ -109,24 +114,119 @@ pub fn impose(
             }
         }
     }
-    let count = match families.as_slice() {
-        [] if all_found => Count::None,
-        [] => Count::NotDecided,
-        // Conditions could fail for the values of the parameters.
-        [only] if only.constants.is_empty() => {
-            if all_found || is_regular(solver, equation, data)? {
-                Count::One
-            } else {
-                Count::AtLeast
-            }
-        }
-        _ => Count::Many,
-    };
+    let count = count(solver, equation, data, &families, all_found, &open)?;
     Ok(DataAnswer {
         families,
         count,
         open,
     })
+}
+
+fn count(
+    solver: &Solver<'_, '_>,
+    equation: &Equation,
+    data: &[PointValue],
+    families: &[Family],
+    all_found: bool,
+    open: &[&'static str],
+) -> Result<Count, Error> {
+    if is_regular(solver, equation, data)? {
+        // There is exactly one, whatever was found. For y' = y² with
+        // y(0) = a it is 0 for a = 0 and another formula otherwise.
+        return Ok(if families.is_empty() {
+            Count::NotDecided
+        } else if open.is_empty() && families.iter().all(|family| family.constants.is_empty()) {
+            Count::One
+        } else {
+            Count::AtLeast
+        });
+    }
+    // Conditions on the parameters alone can fail.
+    let mut is_certain = true;
+    for family in families {
+        for &condition in &family.conditions {
+            is_certain = is_certain
+                && (build::mentions(solver.ctx, condition, equation.x)?
+                    || build::mentions(solver.ctx, condition, equation.y())?);
+        }
+    }
+    Ok(match families {
+        [] if all_found => Count::None,
+        [] => Count::NotDecided,
+        _ if !is_certain => Count::AtLeast,
+        [only] if only.constants.is_empty() => {
+            if all_found {
+                Count::One
+            } else {
+                Count::AtLeast
+            }
+        }
+        several => {
+            if several.iter().any(|family| !family.constants.is_empty())
+                || are_different(solver, several)?
+            {
+                Count::Many
+            } else {
+                Count::AtLeast
+            }
+        }
+    })
+}
+
+/// Whether two of the solutions are proved to be different functions.
+fn are_different(solver: &Solver<'_, '_>, families: &[Family]) -> Result<bool, Error> {
+    let explicit: Vec<Expr> = families
+        .iter()
+        // A point where two formulas differ may be outside the conditions.
+        .filter(|family| family.conditions.is_empty())
+        .filter_map(|family| match family.relation {
+            Relation::Explicit(value) => Some(value),
+            _ => None,
+        })
+        .collect();
+    for (index, a) in explicit.iter().enumerate() {
+        for b in &explicit[index + 1..] {
+            let gap = build::subtract(solver.ctx, *a, *b)?;
+            if solver.services.is_zero(solver.ctx, gap)? == Truth::False {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Whether a condition such as `x ≥ 0` has one of the points on its edge:
+/// the formula is then a solution on one side only, as `x` is in place of
+/// `|x|`.
+fn is_one_sided(
+    solver: &Solver<'_, '_>,
+    equation: &Equation,
+    solution: &Family,
+    data: &[PointValue],
+) -> Result<bool, Error> {
+    let ctx = solver.ctx;
+    for &condition in &solution.conditions {
+        for relation in [F::GreaterOrEqual, F::LessOrEqual] {
+            let Some(&[a, b]) = build::arguments_of(ctx, condition, relation)? else {
+                continue;
+            };
+            let gap = build::subtract(ctx, a, b)?;
+            if !build::mentions(ctx, gap, equation.x)? && !build::mentions(ctx, gap, equation.y())?
+            {
+                continue;
+            }
+            for point in data {
+                let at = [(equation.x, point.at), (equation.y(), point.value)];
+                let Some(there) = build::substitute(ctx, gap, &at)? else {
+                    continue;
+                };
+                if build::decide(ctx, build::nonzero(ctx, there)?)? != Truth::True {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// Whether the exceptions of a completeness claim cannot occur.
@@ -149,13 +249,14 @@ fn on_family(
 ) -> Result<Imposed, Error> {
     let ctx = solver.ctx;
     let mut equations = Vec::new();
+    let mut guards = Vec::new();
     match family.relation {
         Relation::Explicit(value) => {
             if !verin_rewriting::is_complete(ctx, value)? {
                 return Ok(Imposed::Open("an integral has no value at a point"));
             }
             for point in data {
-                let Some(at) = value_at(solver, equation.x, value, point)? else {
+                let Some(at) = value_at(solver, equation.x, value, point, &mut guards)? else {
                     return Ok(Imposed::Open("the formula is undefined at a point"));
                 };
                 equations.push(build::subtract(ctx, at, point.value)?);
@@ -189,7 +290,7 @@ fn on_family(
         equations,
         Choice {
             values: Vec::new(),
-            conditions: Vec::new(),
+            conditions: guards,
         },
         STEPS,
         &mut found,
@@ -200,11 +301,15 @@ fn on_family(
     })
 }
 
+/// `y⁽ᵒʳᵈᵉʳ⁾` at the point, or `None` where the formula or a rule for its
+/// derivative does not hold there, as for `|x|` at zero. What could not be
+/// decided about that is added to `conditions`.
 fn value_at(
     solver: &Solver<'_, '_>,
     x: Expr,
     value: Expr,
     point: &PointValue,
+    conditions: &mut Vec<Expr>,
 ) -> Result<Option<Expr>, Error> {
     let ctx = solver.ctx;
     let mut guards = Vec::new();
@@ -212,7 +317,18 @@ fn value_at(
     for _ in 0..point.order {
         value = build::unguard(ctx, build::derivative(ctx, value, x)?, &mut guards)?;
     }
-    build::substitute(ctx, value, &[(x, point.at)])
+    let at = [(x, point.at)];
+    for guard in guards {
+        let Some(guard) = build::substitute(ctx, guard, &at)? else {
+            return Ok(None);
+        };
+        let guard = build::unguard(ctx, guard, conditions)?;
+        if build::decide(ctx, guard)? == Truth::False {
+            return Ok(None);
+        }
+        build::add_condition(ctx, conditions, guard)?;
+    }
+    build::substitute(ctx, value, &at)
 }
 
 /// Solves the equations for the constants one at a time. Returns whether
@@ -307,6 +423,10 @@ fn eliminate(
 
 /// The family with its constants chosen: `None` if it does not have the
 /// data after all, `Some(Err(_))` if this was not decided.
+///
+/// Conditions that fail do not prove that no solution has the data: they
+/// say where the formula was shown to be one, and a solution can have a
+/// value at a point where its formula has none.
 fn chosen(
     solver: &Solver<'_, '_>,
     equation: &Equation,
@@ -315,6 +435,7 @@ fn chosen(
     choice: &Choice,
 ) -> Result<Option<Result<Family, &'static str>>, Error> {
     let ctx = solver.ctx;
+    let excluded = Ok(Some(Err("the conditions of a formula fail at a point")));
     let put = |e: Expr| build::substitute(ctx, e, &choice.values);
     let relation = match family.relation {
         Relation::Explicit(value) => match put(value)? {
@@ -323,11 +444,11 @@ fn chosen(
                 let value = solver.services.simplify(ctx, value)?;
                 Relation::Explicit(build::unguard(ctx, value, &mut guards)?)
             }
-            None => return Ok(None),
+            None => return excluded,
         },
         Relation::Implicit(e) => match put(e)? {
             Some(e) => Relation::Implicit(e),
-            None => return Ok(None),
+            None => return excluded,
         },
         Relation::Parametric { .. } => return Ok(None),
     };
@@ -342,11 +463,11 @@ fn chosen(
     } else {
         Kind::Particular
     };
-    let mut conditions = choice.conditions.clone();
-    for condition in &family.conditions {
+    let mut conditions = Vec::new();
+    for condition in choice.conditions.iter().chain(&family.conditions) {
         match put(*condition)? {
             Some(condition) => build::add_condition(ctx, &mut conditions, condition)?,
-            None => return Ok(None),
+            None => return excluded,
         }
     }
     let mut solution =
@@ -356,11 +477,10 @@ fn chosen(
             solution.conditions.clone_from(&certificate.conditions);
             solution.certificate = Some(certificate);
         }
-        Verdict::Fails => return Ok(None),
+        Verdict::Fails => return excluded,
         Verdict::NotProved => return Ok(Some(Err("a solution with the data was not proved"))),
     }
-    // The point itself must be where the formula is a solution, or on the
-    // edge of it. A condition that fails on both sides excludes it.
+    // The point itself must be where the formula is a solution.
     for point in data {
         let at = [(equation.x, point.at), (equation.y(), point.value)];
         let conditions = solution.conditions.clone();
@@ -372,12 +492,13 @@ fn chosen(
             let there = build::unguard(ctx, there, &mut guards)?;
             match build::decide(ctx, there)? {
                 Truth::True => {}
-                Truth::False => return Ok(None),
+                Truth::False => return excluded,
                 _ => build::add_condition(ctx, &mut solution.conditions, there)?,
             }
         }
         if let Relation::Explicit(value) = solution.relation {
-            let Some(value) = value_at(solver, equation.x, value, point)? else {
+            let Some(value) = value_at(solver, equation.x, value, point, &mut solution.conditions)?
+            else {
                 return Ok(Some(Err("the formula is undefined at a point")));
             };
             let gap = build::subtract(ctx, value, point.value)?;
