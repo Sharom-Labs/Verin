@@ -130,3 +130,46 @@ fn a_limit_outside_the_declared_domain_is_not_certified() {
         Ok(())
     });
 }
+
+/// An expansion at -1 says nothing about a positive variable.
+#[test]
+fn a_series_outside_the_declared_domain_is_not_certified() {
+    use verin_api::{CalculusOperations, SeriesExpansionOptions};
+    with_ctx(|ctx| {
+        for (name, domain, expected) in [("r", "Reals", true), ("p", "PositiveReals", false)] {
+            let x = member(ctx, name, domain);
+            let f = ctx.construct_builtin(B::Exp, &[ctx.add(x, int(ctx, 1))?])?;
+            let (result, recording) = record(ctx, |ctx| {
+                ctx.series_expansion(
+                    f,
+                    x,
+                    SeriesExpansionOptions {
+                        at: Some(int(ctx, -1)),
+                        up_to: Some(int(ctx, 2)),
+                        ..Default::default()
+                    },
+                )
+            });
+            result?;
+            let kind = ctx.registry().certificate_kind("series_expansion");
+            let certificate = recording
+                .steps()
+                .into_iter()
+                .find_map(|step| match step {
+                    verin_checking::RecordedStep::Operation(step) => {
+                        step.certificate.filter(|c| Some(c.kind) == kind)
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            let raised = raised_by_acceptance(ctx, &[certificate])?;
+            assert_eq!(
+                raised.levels[0] == EvidenceLevel::LeanCertified,
+                expected,
+                "{domain}: {:?}",
+                raised.reasons
+            );
+        }
+        Ok(())
+    });
+}

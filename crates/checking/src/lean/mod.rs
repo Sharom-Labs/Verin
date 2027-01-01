@@ -145,7 +145,11 @@ pub(crate) fn theorem(
     }
     let whole = |claim: LeanClaim| Ok((claim, Coverage::Whole));
     if kind(crate::checkers::derivatives::series::SERIES_EXPANSION) {
-        return whole(series::claim(ctx, certificate)?);
+        // The theorem quantifies over all complex parameters and concludes
+        // that every denominator is nonzero near the point.
+        let claim = series::claim(ctx, certificate)?;
+        let coverage = way_coverage(series::is_near_domain(ctx, certificate)?);
+        return Ok((claim, coverage));
     }
     if kind(crate::checkers::limits::LIMIT) {
         // Both theorems conclude that the function is defined along the way

@@ -362,6 +362,13 @@ impl Script<'_, '_> {
 fn indent(s: &str) -> String {
     format!("  {}\n", s.trim_end().replace('\n', "\n  "))
 }
+/// The same as [`limit_is_approached`] for the point of an expansion.
+pub(super) fn is_near_domain(ctx: &Ctx<'_>, c: &Certificate) -> Result<bool, Error> {
+    Ok(match expansion(ctx, &c.payload)? {
+        Some(s) => is_approached(ctx, s.path.x, &s.path.center, s.path.side)?,
+        None => false,
+    })
+}
 /// Whether the variable's declared domain has numbers on the way to the
 /// point of a limit.
 pub(super) fn limit_is_approached(ctx: &Ctx<'_>, c: &Certificate) -> Result<bool, Error> {
