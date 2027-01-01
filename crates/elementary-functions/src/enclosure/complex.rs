@@ -233,7 +233,7 @@ fn argument(a: &Ball, b: &Ball, precision: u64, run: &Run) -> Result<Ball, Arith
                 .subtract(&angle, precision)
         }
         _ => {
-            if matches!(real_sign, Some(Ordering::Less)) && b.midpoint() >= b.radius() {
+            if matches!(real_sign, Some(Ordering::Less)) && b.radius() <= b.midpoint() {
                 let angle = inverse_tangent(&b.divide(a, precision, run)?, precision, run)?;
                 return pi(precision, run)?.add(&angle, precision);
             }

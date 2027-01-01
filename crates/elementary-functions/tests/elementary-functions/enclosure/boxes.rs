@@ -159,12 +159,12 @@ pub fn holds(ball: &Ball, value: &str) -> bool {
 /// The ends `exp(±2^60)` have too many digits for an exact sum, which once
 /// asked for 2^57 bytes.
 #[test]
-fn an_exponential_over_a_very_wide_interval_is_enclosed() {
+fn an_exponential_over_a_very_wide_interval_is_declined() {
     with_ctx(|ctx| {
         let ball = Region::real(interval(ctx, "0", 58));
         for precision in [64, 2_049] {
-            let value = single(ctx, "exp", &ball, precision)?;
-            assert!(holds(&value.real, "0") && holds(&value.real, "1000"));
+            let error = single(ctx, "exp", &ball, precision).err();
+            assert!(error.is_some_and(|e| matches!(e.kind, ErrorKind::PrecisionNotReached)));
         }
         Ok(())
     });

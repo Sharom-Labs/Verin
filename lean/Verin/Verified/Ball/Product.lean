@@ -7,6 +7,22 @@ namespace Verin.Verified.Enclosure
 theorem is_zero {a : D} (h : Bounded a) : dyadic.Dyadic.is_zero a = ok (decide (real a = 0)) := by
   simp [dyadic.Dyadic.is_zero,zero_eq a.mantissa h.mant,real_zero]
 
+theorem far_zero {a b : D} (ha : Bounded a) (hb : Bounded b) (z : real a = 0 ∨ real b = 0) :
+    dyadic.Dyadic.is_far_from a b = ok false := by
+  unfold dyadic.Dyadic.is_far_from
+  rcases z with z|z <;> simp [is_zero ha,is_zero hb,z]
+
+/-- The test for distant exponents never fails. Nothing else is needed of it:
+    it only leads to an undecided result. -/
+theorem far {a b : D} (ha : Bounded a) (hb : Bounded b) :
+    dyadic.Dyadic.is_far_from a b ⦃ fun _ => True ⦄ := by
+  by_cases z : real a = 0 ∨ real b = 0
+  · simp [far_zero ha hb z]
+  push Not at z
+  unfold dyadic.Dyadic.is_far_from dyadic.MOST_ALIGNED_BITS
+  simp only [is_zero ha,is_zero hb,z,decide_false,bind_ok,Bool.false_eq_true,ite_false]
+  step*
+
 theorem product_error {x y : ℝ} {a b : B} (ha : Holds x a) (hb : Holds y b) :
     |x*y-real a.midpoint*real b.midpoint| ≤ |real a.midpoint| *real b.radius +
       |real b.midpoint| *real a.radius + real a.radius*real b.radius := by

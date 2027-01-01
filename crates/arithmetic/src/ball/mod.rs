@@ -131,37 +131,30 @@ impl Ball {
 
     /// Compares every point of `self` with every point of `other`: `Less`
     /// or `Greater` when all pairs agree, `Equal` only when both are the
-    /// same single point, and `None` when the balls cannot decide.
+    /// same single point, and `None` when the balls cannot decide, or when
+    /// an exact sum of their ends would fill the memory.
     pub fn compare(&self, other: &Ball) -> Option<Ordering> {
-        // The midpoints leave one answer, or none.
-        match self.midpoint.cmp(&other.midpoint) {
-            Ordering::Equal => (self.is_exact() && other.is_exact()).then_some(Ordering::Equal),
-            Ordering::Greater => {
-                (self.lower_end()? > other.upper_end()?).then_some(Ordering::Greater)
-            }
-            Ordering::Less => (self.upper_end()? < other.lower_end()?).then_some(Ordering::Less),
+        let (a, r) = (&self.midpoint, &self.radius);
+        let (b, s) = (&other.midpoint, &other.radius);
+        if a.is_far_from(b) || r.is_far_from(s) || a.is_far_from(r) || b.is_far_from(s) {
+            return None;
         }
-    }
-
-    /// The lower end, or a number just below it if its exact digits would
-    /// fill the memory.
-    fn lower_end(&self) -> Option<Dyadic> {
-        self.end(&self.radius.negate(), Rounding::TowardNegativeInfinity)
-    }
-
-    fn upper_end(&self) -> Option<Dyadic> {
-        self.end(&self.radius, Rounding::TowardPositiveInfinity)
-    }
-
-    fn end(&self, radius: &Dyadic, outward: Rounding) -> Option<Dyadic> {
-        const PRECISION: u64 = 1 << 16;
-        let exact = self.midpoint.add(radius);
-        exact
-            .or_else(|_| {
-                let end = self.midpoint.add_rounded(radius, PRECISION, outward);
-                end.map(|(end, _)| end)
-            })
-            .ok()
+        if a.is_far_from(s) || b.is_far_from(r) {
+            return None;
+        }
+        let difference = Scaled::of(&self.midpoint).add(&Scaled::of(&other.midpoint).negate());
+        let spread = Scaled::of(&self.radius).add(&Scaled::of(&other.radius));
+        // self - other ranges over [difference - spread, difference + spread].
+        if difference.add(&spread.negate()).signum() > 0 {
+            return Some(Ordering::Greater);
+        }
+        if difference.add(&spread).signum() < 0 {
+            return Some(Ordering::Less);
+        }
+        if difference.signum() == 0 && spread.signum() == 0 {
+            return Some(Ordering::Equal);
+        }
+        None
     }
 
     pub fn negate(&self) -> Ball {

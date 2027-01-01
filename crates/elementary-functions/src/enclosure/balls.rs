@@ -51,31 +51,12 @@ pub(crate) fn widen(x: Ball, spread: &Dyadic) -> Result<Ball> {
 /// `high` (for a monotone function at the two ends of an argument ball,
 /// the lower end is below the upper end).
 pub(crate) fn hull(low: &Ball, high: &Ball) -> Result<Ball> {
-    let mut lower = low.midpoint().subtract(low.radius())?;
-    let mut upper = high.midpoint().add(high.radius())?;
-    // An exact sum of `exp(-2^60)` and `exp(2^60)` has too many digits. Move
-    // the much smaller end outward instead.
-    let (size, other) = (top(&lower), top(&upper));
-    if size < other.saturating_sub(WIDEST_SUM) {
-        lower = if lower.is_negative() {
-            Dyadic::power_of_two(other - WIDEST_SUM).negate()
-        } else {
-            Dyadic::ZERO
-        };
-    } else if other < size.saturating_sub(WIDEST_SUM) {
-        upper = if upper.is_negative() || upper.is_zero() {
-            Dyadic::ZERO
-        } else {
-            Dyadic::power_of_two(size - WIDEST_SUM)
-        };
-    }
+    let lower = low.midpoint().subtract(low.radius())?;
+    let upper = high.midpoint().add(high.radius())?;
     let midpoint = lower.add(&upper)?.multiply_by_power_of_two(-1)?;
     let radius = upper.subtract(&lower)?.multiply_by_power_of_two(-1)?;
     Ball::new(midpoint, &radius.abs())
 }
-
-/// How many bits the ends of an interval may be apart in an exact sum.
-const WIDEST_SUM: i64 = 1 << 16;
 
 /// The extra bits that keep a result near zero accurate relative to its
 /// size: `-top(d)` for `|d| < 1`, capped so a pathological input cannot ask
