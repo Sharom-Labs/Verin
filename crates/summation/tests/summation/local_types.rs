@@ -34,6 +34,20 @@ fn growth_contains_that_of_the_solutions() {
     );
 }
 
+/// `a₀(n) y(n) = 0` has no solution but zero, and no class of singularities.
+#[test]
+fn a_recurrence_of_order_zero_has_no_types() {
+    with_functions(&[], |f, read| {
+        let recurrence = recurrence(read, &["n^2 + 1"]);
+        assert_eq!(local_types(f.constants, &recurrence)?, Some(Vec::new()));
+        assert!(at_infinity(f.constants, &recurrence)?.is_empty());
+        let found = complete_solutions(f.constants, &recurrence)?;
+        assert_eq!(found.solutions.dimension(), 0);
+        assert_eq!(found.solutions.limit, None);
+        Ok(())
+    });
+}
+
 #[test]
 fn leading_terms_at_infinity() {
     with_functions(&[], |f, read| {
