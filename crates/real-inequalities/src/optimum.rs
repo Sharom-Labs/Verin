@@ -79,14 +79,7 @@ pub fn optimize(
     run: &Run,
 ) -> Result<Outcome<Optimum>, PolynomialError> {
     decide::check_ring(condition, count)?;
-    if objective.numerator.variable_count() != count
-        || objective.denominator.variable_count() != count
-    {
-        return Err(PolynomialError::DifferentRings);
-    }
-    if objective.denominator.is_zero() {
-        return Err(PolynomialError::DivisionByZero);
-    }
+    check_objective(objective, count)?;
     let objective = Objective {
         numerator: objective.numerator.with_order(ORDER),
         denominator: objective.denominator.with_order(ORDER),
@@ -100,6 +93,18 @@ pub fn optimize(
     ))
 }
 
+fn check_objective(objective: &Objective, count: usize) -> Result<(), PolynomialError> {
+    if objective.numerator.variable_count() != count
+        || objective.denominator.variable_count() != count
+    {
+        return Err(PolynomialError::DifferentRings);
+    }
+    if objective.denominator.is_zero() {
+        return Err(PolynomialError::DivisionByZero);
+    }
+    Ok(())
+}
+
 fn search(
     objective: &Objective,
     condition: &Formula,
@@ -108,6 +113,11 @@ fn search(
     work: &Work<'_>,
 ) -> Result<Optimum, Stop> {
     let run = work.run();
+    // The objective is counted as a part of a question.
+    let sizes = [&objective.numerator, &objective.denominator];
+    for p in sizes {
+        counted::count_question(&Formula::sign(p, SignSet::POSITIVE, run)?, work)?;
+    }
     let defined = Formula::all(vec![
         condition.clone(),
         Formula::sign(&objective.denominator, SignSet::NONZERO, run)?,
@@ -231,7 +241,13 @@ pub fn beyond(
     goal: Goal,
     run: &Run,
 ) -> Result<Formula, PolynomialError> {
+    decide::check_ring(condition, count)?;
+    check_objective(objective, count)?;
     let build = || -> Result<Formula, Stop> {
+        let objective = &Objective {
+            numerator: objective.numerator.with_order(ORDER),
+            denominator: objective.denominator.with_order(ORDER),
+        };
         let defined = Formula::all(vec![
             condition.clone(),
             Formula::sign(&objective.denominator, SignSet::NONZERO, run)?,

@@ -3,6 +3,7 @@
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
+use crate::counted;
 use crate::decide::{self, Existence, Outcome, settle};
 use crate::decomposition::{Decomposition, FreeCell, Place, Projection, Quantifier, describe};
 use crate::formula::Formula;
@@ -92,6 +93,7 @@ fn free_variables(problem: &QuantifiedFormula) -> Vec<usize> {
 }
 
 fn eliminate(problem: &QuantifiedFormula, work: &Work<'_>) -> Result<Formula, Stop> {
+    counted::count_question(&problem.formula, work)?;
     if free_variables(problem).is_empty()
         && let Some(answer) = decide_closed(problem, work)?
     {
@@ -268,6 +270,7 @@ pub(crate) fn cells_of_one(
     visit: Visit,
     work: &Work<'_>,
 ) -> Result<Vec<FreeCell>, Stop> {
+    counted::count_question(&problem.formula, work)?;
     let problem = substitute_inner(problem, work)?;
     let (names, quantifiers) = decomposition_order(&problem, &[variable]);
     let names = if names.first() == Some(&variable) {

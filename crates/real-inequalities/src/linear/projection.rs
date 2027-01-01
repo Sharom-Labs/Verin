@@ -31,6 +31,9 @@ pub fn project_linear(
     run: &Run,
 ) -> Result<Option<Outcome<Formula>>, PolynomialError> {
     check_ring(formula, count)?;
+    if *formula == Formula::False {
+        return Ok(Some(Outcome::Done(Formula::False)));
+    }
     let system = read(formula, count);
     if !system.is_complete || eliminated.iter().any(|&variable| variable >= count) {
         return Ok(None);

@@ -5,6 +5,7 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
+use crate::counted;
 use crate::limits::{Limits, Stop, Work};
 use crate::polynomial::{self, ORDER, Polynomial};
 use crate::sign_set::SignSet;
@@ -167,16 +168,13 @@ impl Formula {
     /// Whether the formula holds at a rational point, one value per variable.
     pub fn holds_at(&self, point: &[Rational], run: &Run) -> Result<bool, PolynomialError> {
         let work = Work::new(run, &Limits::default());
+        let values: Vec<&Rational> = point.iter().collect();
         let value = self.truth(&mut |atom| {
             let p = &atom.polynomial;
             if p.variable_count() != point.len() {
                 return Err(Stop::Error(PolynomialError::DifferentRings));
             }
-            let mut p = p.clone();
-            for (variable, coordinate) in point.iter().enumerate() {
-                p = polynomial::substitute_rational(&p, variable, coordinate, &work)?;
-            }
-            Ok(polynomial::constant_value(&p).map(|constant| constant.signum()))
+            Ok(Some(counted::value_at(p, &values, &work)?.signum()))
         });
         match value {
             Ok(truth) => Ok(truth == Some(true)),
@@ -186,9 +184,10 @@ impl Formula {
     }
 
     pub fn mentions(&self, variable: usize) -> bool {
-        self.atoms()
-            .iter()
-            .any(|atom| polynomial::degree_in(&atom.polynomial, variable) > 0)
+        self.atoms().iter().any(|atom| {
+            variable < atom.polynomial.variable_count()
+                && polynomial::degree_in(&atom.polynomial, variable) > 0
+        })
     }
 
     /// The parts of a conjunction; the formula itself when it is none.

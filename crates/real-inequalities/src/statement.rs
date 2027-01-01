@@ -4,7 +4,9 @@
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
+use crate::counted;
 use crate::formula::Formula;
+use crate::limits::{Limits, Stop, Work};
 use crate::polynomial::{ORDER, Polynomial};
 use crate::sign_set::SignSet;
 
@@ -34,7 +36,13 @@ impl Statement {
         let sign = if signs == SignSet::ZERO || signs == SignSet::NONZERO {
             Formula::sign(&numerator, signs, run)?
         } else {
-            Formula::sign(&numerator.multiply(&denominator, run)?, signs, run)?
+            let work = Work::new(run, &Limits::default());
+            let product = match counted::multiply(&numerator, &denominator, &work) {
+                Ok(product) => product,
+                Err(Stop::Error(error)) => return Err(error),
+                Err(Stop::Limit(_)) => return Err(PolynomialError::Undecided),
+            };
+            Formula::sign(&product, signs, run)?
         };
         Ok(Statement {
             holds: Formula::all(vec![defined.clone(), sign]),

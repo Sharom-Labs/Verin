@@ -11,7 +11,6 @@ use crate::formula::Formula;
 use crate::limits::{Limits, Stop, Work};
 use crate::linear::{self, LinearRefutation};
 use crate::point::{Coordinate, Point};
-use crate::polynomial::Polynomial;
 use crate::reduction::{self, SolvedEquation};
 use crate::substitution;
 
@@ -80,36 +79,15 @@ impl Witness {
         if let Some(values) = values {
             let truth = formula.truth(&mut |atom| {
                 work.run().check()?;
-                Ok(Some(value_at(atom.polynomial(), &values, work)?.signum()))
+                Ok(Some(
+                    counted::value_at(atom.polynomial(), &values, work)?.signum(),
+                ))
             })?;
             return Ok(truth == Some(true));
         }
         let formula = formula.rename(&names, count, work.run())?;
         self.point.clone().satisfies(&formula, work)
     }
-}
-
-/// The value at a rational point, straight from the terms.
-fn value_at(p: &Polynomial, point: &[&Rational], work: &Work<'_>) -> Result<Rational, Stop> {
-    let run = work.run();
-    counted::count_enclosure(
-        p,
-        point
-            .iter()
-            .map(|value| value.numerator().bit_length() + value.denominator().bit_length()),
-        work,
-    )?;
-    let mut sum = Rational::ZERO;
-    for (monomial, coefficient) in p.terms() {
-        let mut term = Rational::from_integer(coefficient.clone());
-        for (value, &exponent) in point.iter().zip(monomial.exponents()) {
-            if exponent > 0 {
-                term = term.multiply(&value.power(i64::from(exponent), run)?, run)?;
-            }
-        }
-        sum = sum.add(&term, run)?;
-    }
-    Ok(sum)
 }
 
 /// The place of each variable, when `order` lists each once.

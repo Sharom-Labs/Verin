@@ -4,6 +4,7 @@ use verin_arithmetic::Rational;
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
+use crate::counted;
 use crate::covering::{self, CoveringAnswer};
 use crate::decomposition::{Decomposition, Projection, Quantifier, solve_fiber};
 use crate::formula::Formula;
@@ -98,6 +99,7 @@ pub(crate) fn check_ring(formula: &Formula, count: usize) -> Result<(), Polynomi
 }
 
 pub(crate) fn exists(formula: &Formula, count: usize, work: &Work<'_>) -> Result<Existence, Stop> {
+    counted::count_question(formula, work)?;
     let found = search(formula, count, work)?;
     // The check has its own steps, so that a long search doesn't starve it.
     let own = work.fresh();

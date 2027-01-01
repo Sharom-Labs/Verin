@@ -3,7 +3,9 @@
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational};
 use verin_polynomials::{Monomial, PolynomialError};
 
+use crate::counted;
 use crate::formula::Formula;
+use crate::limits::{Limits, Stop, Work};
 use crate::polynomial::{self, ORDER, Polynomial};
 use crate::sign_set::SignSet;
 use crate::statement::Statement;
@@ -59,6 +61,15 @@ fn is_real_symbol(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
             .is_some_and(|descriptor| descriptor.name == "Reals"),
         _ => false,
     })
+}
+
+/// The same for an operation that counts its work.
+fn affordable(result: Result<Polynomial, Stop>) -> Result<Option<Polynomial>, Error> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(Stop::Error(error)) => readable(Err(error)),
+        Err(Stop::Limit(_)) => Ok(None),
+    }
 }
 
 /// An interrupt is an error; anything else means "not readable".
@@ -196,22 +207,20 @@ fn comparison(
 }
 
 fn add(ctx: &Ctx<'_>, left: Fraction, right: Fraction) -> Result<Option<Fraction>, Error> {
-    let run = ctx.run();
-    let combine = || -> Result<(Polynomial, Polynomial), PolynomialError> {
-        if left.denominator == right.denominator {
-            return Ok((
-                left.numerator.add(&right.numerator)?,
-                left.denominator.clone(),
-            ));
-        }
-        Ok((
-            left.numerator
-                .multiply(&right.denominator, run)?
-                .add(&right.numerator.multiply(&left.denominator, run)?)?,
-            left.denominator.multiply(&right.denominator, run)?,
-        ))
+    let (numerator, denominator) = if left.denominator == right.denominator {
+        let sum = left.numerator.add(&right.numerator);
+        (readable(sum)?, Some(left.denominator.clone()))
+    } else {
+        let work = Work::new(ctx.run(), &Limits::default());
+        let sum = || -> Result<Polynomial, Stop> {
+            let first = counted::multiply(&left.numerator, &right.denominator, &work)?;
+            let second = counted::multiply(&right.numerator, &left.denominator, &work)?;
+            Ok(first.add(&second)?)
+        };
+        let product = counted::multiply(&left.denominator, &right.denominator, &work);
+        (affordable(sum())?, affordable(product)?)
     };
-    let Some((numerator, denominator)) = readable(combine())? else {
+    let (Some(numerator), Some(denominator)) = (numerator, denominator) else {
         return Ok(None);
     };
     let mut defined = left.defined;
@@ -224,9 +233,10 @@ fn add(ctx: &Ctx<'_>, left: Fraction, right: Fraction) -> Result<Option<Fraction
 }
 
 fn multiply(ctx: &Ctx<'_>, left: Fraction, right: Fraction) -> Result<Option<Fraction>, Error> {
-    let run = ctx.run();
-    let numerator = readable(left.numerator.multiply(&right.numerator, run))?;
-    let denominator = readable(left.denominator.multiply(&right.denominator, run))?;
+    let work = Work::new(ctx.run(), &Limits::default());
+    let numerator = counted::multiply(&left.numerator, &right.numerator, &work);
+    let denominator = counted::multiply(&left.denominator, &right.denominator, &work);
+    let (numerator, denominator) = (affordable(numerator)?, affordable(denominator)?);
     let (Some(numerator), Some(denominator)) = (numerator, denominator) else {
         return Ok(None);
     };

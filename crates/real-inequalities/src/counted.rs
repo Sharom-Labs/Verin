@@ -5,8 +5,10 @@
 //! were fitted to measured times of random dense and sparse polynomials in one
 //! to four variables.
 
+use verin_arithmetic::Rational;
 use verin_polynomials::{IntegerPolynomial, MultivariateIntegerFactorization, RealInterval};
 
+use crate::formula::Formula;
 use crate::limits::{Stop, Work};
 use crate::polynomial::{self, Polynomial};
 
@@ -265,6 +267,33 @@ pub(crate) fn count_enclosure(
     )
 }
 
+/// The value at a rational point, straight from the terms.
+pub(crate) fn value_at(
+    p: &Polynomial,
+    point: &[&Rational],
+    work: &Work<'_>,
+) -> Result<Rational, Stop> {
+    let run = work.run();
+    count_enclosure(
+        p,
+        point
+            .iter()
+            .map(|value| value.numerator().bit_length() + value.denominator().bit_length()),
+        work,
+    )?;
+    let mut sum = Rational::ZERO;
+    for (monomial, coefficient) in p.terms() {
+        let mut term = Rational::from_integer(coefficient.clone());
+        for (value, &exponent) in point.iter().zip(monomial.exponents()) {
+            if exponent > 0 {
+                term = term.multiply(&value.power(i64::from(exponent), run)?, run)?;
+            }
+        }
+        sum = sum.add(&term, run)?;
+    }
+    Ok(sum)
+}
+
 /// Counts `steps` evaluations of a polynomial in one variable at numbers of
 /// `bits` bits.
 pub(crate) fn count_evaluations(
@@ -314,4 +343,19 @@ pub(crate) fn real_roots(
         roots.push((interval, owner.clone()));
     }
     Ok(roots)
+}
+
+/// Counts what it takes to look at a question: its terms, and its degrees,
+/// since polynomials are split into all their coefficients.
+pub(crate) fn count_question(formula: &Formula, work: &Work<'_>) -> Result<(), Stop> {
+    for atom in formula.atoms() {
+        let size = Size::of(atom.polynomial());
+        work.polynomials(
+            size.terms
+                .saturating_mul(size.words())
+                .saturating_mul(MAKING)
+                .saturating_add(size.total_degree.saturating_mul(16 * MAKING)),
+        )?;
+    }
+    Ok(())
 }

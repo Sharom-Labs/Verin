@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 
 use super::cell::Cell;
-use crate::limits::{Stop, Work};
+use crate::limits::{Limit, Stop, Work};
 use crate::point::{Coordinate, Point, gap};
 
 /// What the intervals leave.
@@ -48,6 +48,10 @@ pub(super) fn coverage(
             }
         }
         if let Some(index) = best {
+            if chain.len() == cells.len() {
+                // Each cell reaches farther than the one before.
+                return Err(Stop::Limit(Limit::CertificateRejected));
+            }
             chain.push(index);
             if cells[index].is_point {
                 reached_is_covered = true;
