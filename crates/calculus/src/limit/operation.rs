@@ -8,6 +8,7 @@ use verin_kernel::{
 };
 use verin_rewriting::substitute_exact;
 
+use super::admissible::{self, Approach};
 use super::outcome::{Outcome, Stop};
 use super::{Answer, Problem, compute, conditions, heads, mentions};
 use crate::series::point::{Point, Side};
@@ -147,6 +148,19 @@ fn decide(
                     return crate::derivative::guard(ctx, unevaluated, &kept);
                 }
             }
+        }
+    }
+    let approach = if mentions(ctx, value, problem.variable)? {
+        admissible::approach(ctx, problem)?
+    } else {
+        Approach::Possible
+    };
+    match approach {
+        Approach::Possible => {}
+        Approach::Under(condition) => near.push(condition),
+        Approach::Impossible => {
+            let unevaluated = unevaluated(ctx, e, to, problem)?;
+            return crate::derivative::guard(ctx, unevaluated, &kept);
         }
     }
     let answer = compute(ctx, value, problem).and_then(|mut answer| {
