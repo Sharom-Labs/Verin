@@ -9,13 +9,34 @@ use verin_execution::Run;
 use super::reduce;
 use crate::{IntegerPolynomial, PolynomialError};
 
-/// From this degree of the divisor and this length of the quotient, the
-/// reciprocal pays for its products (to be measured).
-const MINIMUM_LENGTH: usize = 128;
+/// Portable products of wider coefficients grow faster than linearly, which
+/// costs more than the reciprocal saves.
+const MAXIMUM_PORTABLE_BITS: u64 = 900;
 
-pub(super) fn applicable(dividend: &IntegerPolynomial, divisor: &IntegerPolynomial) -> bool {
+/// Whether the reciprocal is expected to pay for its products, by
+/// instruction counts of the release build.
+pub(super) fn applicable(
+    dividend: &IntegerPolynomial,
+    divisor: &IntegerPolynomial,
+    modulus: &Integer,
+    run: &Run,
+) -> bool {
     let degree = divisor.coefficients().len() - 1;
-    degree >= MINIMUM_LENGTH && dividend.coefficients().len() >= degree + MINIMUM_LENGTH
+    let length = dividend.coefficients().len().saturating_sub(degree);
+    let shorter = degree.min(length);
+    if shorter < 64 {
+        return false;
+    }
+    let bits = modulus.bit_length();
+    if bits < 48 {
+        // The quadratic method has one-word products here.
+        return shorter >= 100;
+    }
+    let slot = (2 * bits).div_ceil(64) as usize;
+    let limbs = shorter.saturating_mul(slot);
+    let longest = degree.max(length).saturating_mul(slot);
+    Integer::prefers_native_product(limbs, longest, run)
+        || (bits <= MAXIMUM_PORTABLE_BITS && shorter as u64 >= 3 * bits / 10)
 }
 
 /// The remainder by a monic divisor of no larger degree, with centered

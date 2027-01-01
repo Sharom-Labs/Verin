@@ -218,8 +218,9 @@ pub(super) fn certify(
     if log_derivative::excludes_every_split(input, &reduction.factors, &reduction.possible, run)? {
         return Ok(Some(evidence(prime, count, &reduction.primes)));
     }
-    if let Partition::Pieces(pieces) =
-        lattice::partition(input, &reduction.factors, &reduction.primes, run)?
+    if lattice::comes_first(input)
+        && let Partition::Pieces(pieces) =
+            lattice::partition(input, &reduction.factors, &reduction.primes, run)?
         && let [(_, proof)] = pieces.as_slice()
     {
         return Ok(Some(proof.clone()));
@@ -595,34 +596,31 @@ fn split_with_reduction(
             return finish_trial(trial, reduction, run, progress);
         }
     }
-    let groups = match lattice::partition(&input, factors, primes, run)? {
+    let mut lattice_pending = !lattice::comes_first(&input);
+    let first = if lattice_pending {
+        Partition::Unknown
+    } else {
+        lattice::partition(&input, factors, primes, run)?
+    };
+    let groups = match first {
         Partition::Pieces(pieces) => {
-            if let Some(report) = progress.as_deref_mut() {
-                let mut rest = input;
-                for (part, _) in &pieces[..pieces.len() - 1] {
-                    rest = rest.divide_exact(part, run)?;
-                    report(part, &rest)?;
-                }
-            }
+            report_pieces(input, &pieces, &mut progress, run)?;
             return Ok(pieces);
         }
         Partition::Groups(groups) => Some(groups),
         Partition::Unknown => None,
     };
+    let mut grouped = groups.is_some();
     // Every factor is a union of groups, so the search can take each group
     // as one leaf.
     let count = groups.as_ref().map_or(factors.len(), Vec::len);
     // The number of modular factors of a divisor found from `size` leaves.
-    let leaf_count = |divisor: &IntegerPolynomial, size: usize| {
-        if groups.is_none() {
-            return Ok(size);
+    let leaf_count = |divisor: &IntegerPolynomial, size: usize, grouped: bool| {
+        if grouped {
+            Ok(modular_divisors(divisor, factors, run)?.len())
+        } else {
+            Ok::<_, PolynomialError>(size)
         }
-        let image = ModularPolynomial::from_integer_polynomial(divisor, factors[0].modulus());
-        let mut count = 0;
-        for factor in factors {
-            count += usize::from(image.divide_with_remainder(factor, run)?.1.is_zero());
-        }
-        Ok::<_, PolynomialError>(count)
     };
     let large = input.degree().is_some_and(|degree| degree > 512);
     let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), count) {
@@ -654,7 +652,7 @@ fn split_with_reduction(
                         progress(&divisor, &search.remaining)?;
                     }
                     filter.remove(&indices);
-                    let size = leaf_count(&divisor, indices.len())?;
+                    let size = leaf_count(&divisor, indices.len(), grouped)?;
                     pieces.push((divisor, evidence(prime, size, primes)));
                     if let Some(answer) = binomial::analyze(&search.remaining, run)? {
                         pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
@@ -665,7 +663,7 @@ fn split_with_reduction(
                 }
             }
             if !found {
-                let size = leaf_count(&search.remaining, search.leaves.len())?;
+                let size = leaf_count(&search.remaining, search.leaves.len(), grouped)?;
                 pieces.push((search.remaining, evidence(prime, size, primes)));
                 return Ok(pieces);
             }
@@ -675,11 +673,30 @@ fn split_with_reduction(
     let mut budget = SubsetBudget::new(large);
     while size <= search.leaves.len() / 2 {
         run.check()?;
+        if lattice_pending && subsets(search.leaves.len(), size) > SUBSETS_BEFORE_LATTICE {
+            lattice_pending = false;
+            let rest = modular_divisors(&search.remaining, factors, run)?;
+            match lattice::partition(&search.remaining, &rest, primes, run)? {
+                Partition::Pieces(found) => {
+                    report_pieces(search.remaining, &found, &mut progress, run)?;
+                    pieces.extend(found);
+                    return Ok(pieces);
+                }
+                Partition::Groups(groups) => {
+                    // The leaves are in the order of their modular factors.
+                    search.leaves = merge_leaves(&search.leaves, &groups, &search.modulus, run)?;
+                    grouped = true;
+                    size = 1;
+                    continue;
+                }
+                Partition::Unknown => {}
+            }
+        }
         if let Some(divisor) = search.find(size, &mut budget, run)? {
             if let Some(progress) = progress.as_deref_mut() {
                 progress(&divisor, &search.remaining)?;
             }
-            let found = leaf_count(&divisor, size)?;
+            let found = leaf_count(&divisor, size, grouped)?;
             pieces.push((divisor, evidence(prime, found, primes)));
             if let Some(answer) = binomial::analyze(&search.remaining, run)? {
                 pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
@@ -690,9 +707,53 @@ fn split_with_reduction(
             size += 1;
         }
     }
-    let size = leaf_count(&search.remaining, search.leaves.len())?;
+    let size = leaf_count(&search.remaining, search.leaves.len(), grouped)?;
     pieces.push((search.remaining, evidence(prime, size, primes)));
     Ok(pieces)
+}
+
+/// Subsets of one size from which a lattice is tried first. Scanning a
+/// million takes about as long as a lattice for forty modular factors.
+const SUBSETS_BEFORE_LATTICE: usize = 1 << 20;
+
+/// The number of subsets with `size` of `count` elements, if it fits.
+fn subsets(count: usize, size: usize) -> usize {
+    (0..size).fold(1usize, |total, index| {
+        total.saturating_mul(count - index) / (index + 1)
+    })
+}
+
+/// The modular factors that divide the image of `divisor`, in their order.
+fn modular_divisors(
+    divisor: &IntegerPolynomial,
+    factors: &[ModularPolynomial],
+    run: &Run,
+) -> Result<Vec<ModularPolynomial>, PolynomialError> {
+    let image = ModularPolynomial::from_integer_polynomial(divisor, factors[0].modulus());
+    let mut result = Vec::new();
+    for factor in factors {
+        if image.divide_with_remainder(factor, run)?.1.is_zero() {
+            result.push(factor.clone());
+        }
+    }
+    Ok(result)
+}
+
+/// Reports all but the last of the pieces of `input`, each with the rest.
+fn report_pieces(
+    input: IntegerPolynomial,
+    pieces: &[Piece],
+    progress: &mut Option<&mut super::Progress<'_>>,
+    run: &Run,
+) -> Result<(), PolynomialError> {
+    if let Some(report) = progress.as_deref_mut() {
+        let mut rest = input;
+        for (part, _) in &pieces[..pieces.len() - 1] {
+            rest = rest.divide_exact_fast(part, run)?;
+            report(part, &rest)?;
+        }
+    }
+    Ok(())
 }
 
 /// The products of the leaves in each group.

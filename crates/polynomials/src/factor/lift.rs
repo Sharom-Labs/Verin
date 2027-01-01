@@ -57,7 +57,7 @@ fn remainder(
     {
         return remainder_word(&product, divisor, m as u64, run);
     }
-    if newton::applicable(&product, divisor) {
+    if newton::applicable(&product, divisor, modulus, run) {
         return newton::remainder(&product, divisor, modulus, run);
     }
     let mut coefficients = product.coefficients().to_vec();
