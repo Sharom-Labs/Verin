@@ -244,6 +244,23 @@ Lean branch rules:
 - `Verin.Rules.seriesPowerAsExponential` — `b^w = exp(w·log b)` (the
   definition of `cpow` for `b ≠ 0`).
 
+`SeriesRemainders.lean` and `SeriesComposition.lean` have the recurrence of each step of an
+expansion, which no step cites yet: `seriesIntegerPowerRecurrence`,
+`seriesBranchPowerRecurrence`, `seriesSinhCosh`, `seriesQuotient`, `seriesIntegral` (an
+inverse function from its derivative), and `seriesLaurentProduct`. They also have:
+
+- `seriesCompose`: with an outer remainder `O(s^n)`, an inner displacement `O(δ^m)`, and an
+  inner remainder `O(δ^N)`, the composition is known to order `min(m·n, N)`. `δ` is any
+  quantity tending to zero, so `‖t‖^(1/q)` covers ramified series.
+- `seriesReversion`: a candidate inverse `p` with residual `f(p(s)) - (b + s) = O(s^n)` has
+  error `O(s^n)`. So substitution is a complete certificate for a reversion.
+  `seriesInverseExists` gives the inverse at a simple value.
+- `seriesDerivativeRelation` and `seriesRecurrenceUnique`: a relation `q·y' = p` is a
+  triangular recurrence, and `q(a) ≠ 0` makes its solution unique.
+
+The recurrences are about analytic jets. An expansion whose coefficients contain `log t`
+uses them coefficient by coefficient, and no theorem covers that step.
+
 `lean/Verin/Rules/SeriesValuation.lean` transports `seriesRemainder` and
 `seriesAlong` to weighted errors. Replay (`crates/checking/src/lean/series.rs`)
 proposes an analytic residual after removing the pole or fractional power.
