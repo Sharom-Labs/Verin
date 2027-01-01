@@ -4,11 +4,10 @@
 //! The parameters are the parts free of the index that are not numbers,
 //! sums, products, or integer powers, each read as an independent
 //! indeterminate. An identity found this way holds for every value of them
-//! where it is defined (see [`crate::validity`]). That something does *not* exist is
-//! not proved this way for any single value.
+//! where it is defined (see [`crate::validity`]). That something does *not*
+//! exist is not proved this way for any single value.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Rational};
-use verin_polynomials::MultivariateIntegerPolynomial;
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, NodeView, Rational};
 use verin_rewriting::binder;
 
 use crate::build;
@@ -241,61 +240,6 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
                 Err(_) => return Err(crate::internal("a parameter was not collected")),
             },
         })
-    }
-
-    pub fn constant(&self, a: &Constant) -> Result<Expr, Error> {
-        let numerator = self.parameter_polynomial(&a.numerator)?;
-        let denominator = self.parameter_polynomial(&a.denominator)?;
-        if denominator == build::integer(self.ctx(), 1)? {
-            return Ok(numerator);
-        }
-        build::divide(self.ctx(), numerator, denominator)
-    }
-
-    pub fn parameter_polynomial(&self, p: &MultivariateIntegerPolynomial) -> Result<Expr, Error> {
-        polynomial_expression(self.ctx(), &self.parameters.expressions, p)
-    }
-
-    pub fn polynomial(&self, p: &Polynomial<Constant>) -> Result<Expr, Error> {
-        let ctx = self.ctx();
-        let mut terms = Vec::new();
-        for (power, c) in p.coefficients().iter().enumerate() {
-            if self.f.constants.is_zero(c) {
-                continue;
-            }
-            let c = self.constant(c)?;
-            terms.push(match power {
-                0 => c,
-                1 => build::multiply(ctx, &[c, self.n])?,
-                _ => build::multiply(ctx, &[c, build::power(ctx, self.n, power as i64)?])?,
-            });
-        }
-        build::add(ctx, &terms)
-    }
-
-    /// A function of the index, without divisions by the parameters that it
-    /// does not need.
-    pub fn fraction(&self, a: &Fraction<Constant>) -> Result<Expr, Error> {
-        let form = crate::validity::cleared(self.f.constants, a)?;
-        let ctx = self.ctx();
-        let numerator = build::multiply(
-            ctx,
-            &[
-                self.parameter_polynomial(&form.factor.numerator)?,
-                self.polynomial(&form.numerator)?,
-            ],
-        )?;
-        let denominator = build::multiply(
-            ctx,
-            &[
-                self.parameter_polynomial(&form.factor.denominator)?,
-                self.polynomial(&form.denominator)?,
-            ],
-        )?;
-        if denominator == build::integer(ctx, 1)? {
-            return Ok(numerator);
-        }
-        build::divide(ctx, numerator, denominator)
     }
 
     /// Whether `e` is a rational function of the index here.
@@ -637,28 +581,4 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         }
         Ok(Some(total))
     }
-}
-
-/// A polynomial in `variables` as an expression.
-pub fn polynomial_expression(
-    ctx: &Ctx<'_>,
-    variables: &[Expr],
-    p: &MultivariateIntegerPolynomial,
-) -> Result<Expr, Error> {
-    let mut terms = Vec::with_capacity(p.terms().len());
-    for (monomial, value) in p.terms() {
-        let mut factors = Vec::new();
-        if *value != Integer::ONE || monomial.total_degree() == 0 {
-            factors.push(ctx.integer(value.clone())?);
-        }
-        for (variable, &exponent) in variables.iter().zip(monomial.exponents()) {
-            match exponent {
-                0 => {}
-                1 => factors.push(*variable),
-                _ => factors.push(build::power(ctx, *variable, i64::from(exponent))?),
-            }
-        }
-        terms.push(build::multiply(ctx, &factors)?);
-    }
-    build::add(ctx, &terms)
 }

@@ -6,10 +6,11 @@
 //! `root_of`, which needs a polynomial without parameters.
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, Rational, Value as Argument};
+use verin_polynomials::MultivariateIntegerPolynomial;
 
 use crate::build;
 use crate::difference_field::{Element, Tower};
-use crate::field::{ConstantField, Field};
+use crate::field::{ConstantField, Field, Fraction};
 use crate::infinite::hypergeometric::{Condition, Value};
 use crate::infinite::rational::PolygammaSum;
 use crate::infinite::telescoped::LimitValue;
@@ -22,6 +23,61 @@ use crate::sequence::Sequence;
 const STEPS: i64 = 64;
 
 impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
+    pub fn constant(&self, a: &Constant) -> Result<Expr, Error> {
+        let numerator = self.parameter_polynomial(&a.numerator)?;
+        let denominator = self.parameter_polynomial(&a.denominator)?;
+        if denominator == build::integer(self.ctx(), 1)? {
+            return Ok(numerator);
+        }
+        build::divide(self.ctx(), numerator, denominator)
+    }
+
+    pub fn parameter_polynomial(&self, p: &MultivariateIntegerPolynomial) -> Result<Expr, Error> {
+        polynomial_expression(self.ctx(), &self.parameters.expressions, p)
+    }
+
+    pub fn polynomial(&self, p: &Polynomial<Constant>) -> Result<Expr, Error> {
+        let ctx = self.ctx();
+        let mut terms = Vec::new();
+        for (power, c) in p.coefficients().iter().enumerate() {
+            if self.f.constants.is_zero(c) {
+                continue;
+            }
+            let c = self.constant(c)?;
+            terms.push(match power {
+                0 => c,
+                1 => build::multiply(ctx, &[c, self.n])?,
+                _ => build::multiply(ctx, &[c, build::power(ctx, self.n, power as i64)?])?,
+            });
+        }
+        build::add(ctx, &terms)
+    }
+
+    /// A function of the index, without divisions by the parameters that it
+    /// does not need.
+    pub fn fraction(&self, a: &Fraction<Constant>) -> Result<Expr, Error> {
+        let form = crate::validity::cleared(self.f.constants, a)?;
+        let ctx = self.ctx();
+        let numerator = build::multiply(
+            ctx,
+            &[
+                self.parameter_polynomial(&form.factor.numerator)?,
+                self.polynomial(&form.numerator)?,
+            ],
+        )?;
+        let denominator = build::multiply(
+            ctx,
+            &[
+                self.parameter_polynomial(&form.factor.denominator)?,
+                self.polynomial(&form.denominator)?,
+            ],
+        )?;
+        if denominator == build::integer(ctx, 1)? {
+            return Ok(numerator);
+        }
+        build::divide(ctx, numerator, denominator)
+    }
+
     /// The roots of a monic irreducible polynomial.
     pub fn roots(&self, modulus: &Polynomial<Constant>) -> Result<Option<Vec<Expr>>, Error> {
         let (k, ctx) = (self.f.constants, self.ctx());
@@ -524,4 +580,28 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
         let c = self.polynomial_at(c, root)?;
         Ok(Some(build::multiply(ctx, &[c, build::add(ctx, &terms)?])?))
     }
+}
+
+/// A polynomial in `variables` as an expression.
+fn polynomial_expression(
+    ctx: &Ctx<'_>,
+    variables: &[Expr],
+    p: &MultivariateIntegerPolynomial,
+) -> Result<Expr, Error> {
+    let mut terms = Vec::with_capacity(p.terms().len());
+    for (monomial, value) in p.terms() {
+        let mut factors = Vec::new();
+        if *value != Integer::ONE || monomial.total_degree() == 0 {
+            factors.push(ctx.integer(value.clone())?);
+        }
+        for (variable, &exponent) in variables.iter().zip(monomial.exponents()) {
+            match exponent {
+                0 => {}
+                1 => factors.push(*variable),
+                _ => factors.push(build::power(ctx, *variable, i64::from(exponent))?),
+            }
+        }
+        terms.push(build::multiply(ctx, &factors)?);
+    }
+    build::add(ctx, &terms)
 }

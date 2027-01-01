@@ -378,6 +378,9 @@ fn telescoped<'c, 'w>(
     let mut own = Validity::default();
     own.add_limit(k, &found.telescoper)?;
     own.add_constant(k, &limit.constant)?;
+    for coefficient in limit.terms.values() {
+        own.add_constant(k, coefficient)?;
+    }
     let needed = limit.terms.keys().map(Vec::len).max().unwrap_or(0);
     let mut sums = Vec::with_capacity(needed);
     for (index, difference) in tower.sums()[..needed].iter().enumerate() {
