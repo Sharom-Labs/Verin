@@ -47,6 +47,7 @@ result that you already have is affected.
 - Assuming `0 ∈ {0, 1/a}` lost the condition `a ≠ 0`.
 - `distribute_piecewise` skipped a test that is false only where it has a value: with `x`
   real, `1 +` (`1` if `x^-2 < 0`, otherwise `2`) became 3, also at 0.
+- Putting `1/a` in for `x` in `1` with the condition `x ≠ 0` gave `1` without `a ≠ 0`.
 - A condition of a later operand of `And`, `Or`, or `Implies` became one of the whole, so
   a piecewise value was undefined also where an earlier operand decides its test. A rule
   could also fire at a point where only an unread operand is undefined.
