@@ -515,6 +515,7 @@ fn a_planted_gcd_with_many_terms_in_four_variables() {
         assert_eq!(gcd.multiply(&cofactor_left, &run).unwrap(), a);
         assert_eq!(gcd.multiply(&cofactor_right, &run).unwrap(), b);
         assert!(gcd == common || gcd == common.negate());
+    }
 }
 
 #[test]
