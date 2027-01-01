@@ -5,7 +5,7 @@ use verin_calculus::asymptotics::check::{Verdict, verify};
 
 use super::{complete, expansion, verdict};
 use crate::engine::*;
-use crate::support::{parse, with_ctx};
+use crate::support::{declare, parse, with_ctx};
 
 #[test]
 fn expansions_of_exp_log_functions_are_proved() {
@@ -62,4 +62,23 @@ fn what_is_not_followed_is_not_accepted() {
             "{input}"
         );
     }
+}
+
+/// Without `a ≠ 0` the statements are false for `a = 0`, or say nothing.
+#[test]
+fn a_lost_condition_is_noticed() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("a", "Reals")]);
+        for input in ["1/(a*x + 1)", "(x/a + 1)*(a/x + 2)"] {
+            let mut certificate =
+                complete(expansion(ctx, input, Approach::Infinity, 3)).certificate;
+            assert_eq!(verify(ctx, &certificate)?, Verdict::Holds, "{input}");
+            certificate.conditions.clear();
+            assert!(
+                matches!(verify(ctx, &certificate)?, Verdict::NotCovered(_)),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
 }

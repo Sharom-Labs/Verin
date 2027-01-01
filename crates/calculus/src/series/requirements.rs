@@ -450,6 +450,11 @@ impl Defined {
         Ok(())
     }
 
+    /// The expressions added so far.
+    pub(crate) fn nonzero(&self) -> &[Expr] {
+        &self.nonzero
+    }
+
     /// Drops the conditions `u ≠ 0` that follow.
     fn remove_from(&self, ctx: &Ctx<'_>, conditions: &mut Vec<Expr>) -> Result<(), Error> {
         let mut open = Vec::with_capacity(conditions.len());

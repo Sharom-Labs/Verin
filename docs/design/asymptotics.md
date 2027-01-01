@@ -100,7 +100,10 @@ be zero: the statement stays true.
 `check.rs` reads the function again in plain truncated sums of monomials,
 without the nested series, the search for a scale, or retries. It returns
 `Holds`, `Fails`, or `NotCovered`. It covers exp-log functions; it doesn't
-cover special functions or cancellation past all powers, and says so.
+cover special functions or cancellation past all powers, and says so. A
+leading coefficient that may vanish, or a parameter with a restricted domain,
+needs a condition in the certificate. Expansions of integrals are checked up
+to their coefficients `cₖ`; the terms written from them are not compared.
 
 ## Oscillation
 
@@ -134,7 +137,9 @@ variables, at a rational point.
 - **Otherwise incomplete**, such as
   `x⁴y⁴/(x²y² + (x² + y²)³)`, which tends to 0.
 
-Both certificates are checked from the expression alone.
+Both certificates are checked from the expression alone. A limit at a pole is
+claimed for real variables only, and nonexistence only for variables that take
+all real values: `x·y/(x + y) → 0` for positive `x` and `y`.
 
 ## Integrals with a large parameter
 

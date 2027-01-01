@@ -22,6 +22,7 @@ use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, IdMap, NodeView, Rati
 use super::Certificate;
 use super::constants::{self, Zero, whole};
 use crate::limit::outcome::{Stop, constant_sign, is_fatal, is_real};
+use crate::series::requirements::{Defined, provably_nonzero};
 
 /// Terms kept of a sum, beyond those of the claim.
 const EXTRA: usize = 24;
@@ -31,7 +32,7 @@ const BUDGET: u32 = 400_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
     /// The terms and the remainder are proved, under the conditions that the
-    /// expansion states.
+    /// certificate states.
     Holds,
     /// The scale is not one, or a term is wrong.
     Fails(&'static str),
@@ -91,6 +92,8 @@ struct Reader<'c, 'w> {
     symbols: Vec<Expr>,
     /// The logarithms of the elements, where given.
     logarithms: Vec<Option<Sum>>,
+    /// What the certificate's conditions say.
+    stated: Defined,
     length: usize,
     spent: u32,
     memo: IdMap<Expr, Sum>,
@@ -98,10 +101,15 @@ struct Reader<'c, 'w> {
 
 /// Whether the certificate's statement is proved by reading its function.
 pub fn verify(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Verdict, Error> {
+    let mut stated = Defined::default();
+    for &condition in &certificate.conditions {
+        stated.add_condition(ctx, condition)?;
+    }
     let mut reader = Reader {
         ctx,
         symbols: certificate.elements.iter().rev().map(|(s, _)| *s).collect(),
         logarithms: Vec::new(),
+        stated,
         length: (certificate.terms.len() + EXTRA).min(LARGEST_LENGTH),
         spent: 0,
         memo: IdMap::default(),
@@ -137,6 +145,18 @@ impl Reader<'_, '_> {
             },
             cut: None,
         })
+    }
+
+    /// A parameter's domain must be stated: arithmetic may cancel it.
+    fn defined(&self, e: Expr) -> Result<(), Halt> {
+        let mut needed = Defined::default();
+        needed.add_value(self.ctx, e)?;
+        for &u in needed.nonzero() {
+            if !provably_nonzero(self.ctx, u)? && !self.stated.is_nonzero(self.ctx, u)? {
+                return Err(not_covered("a parameter whose domain is not stated"));
+            }
+        }
+        Ok(())
     }
 
     fn monomial(&self, exponents: &[(Expr, Rational)]) -> Result<Exponents, Halt> {
@@ -284,10 +304,16 @@ impl Reader<'_, '_> {
         let Some((monomial, c)) = a.terms.first().cloned() else {
             return Err(not_covered("a leading term beyond the terms that are kept"));
         };
-        // A parameter that may vanish is covered by the expansion's own
-        // condition; here the coefficient must simply not be undecided.
-        if constants::zero(self.ctx, c)? == Zero::Unknown {
-            return Err(not_covered("a leading coefficient that is undecided"));
+        match constants::zero(self.ctx, c)? {
+            Zero::Unknown => {
+                return Err(not_covered("a leading coefficient that is undecided"));
+            }
+            Zero::Where if !self.stated.is_nonzero(self.ctx, c)? => {
+                return Err(not_covered(
+                    "a leading coefficient that may vanish, without a stated condition",
+                ));
+            }
+            _ => {}
         }
         let rest = Sum {
             terms: a.terms[1..].to_vec(),
@@ -324,6 +350,7 @@ impl Reader<'_, '_> {
             varies |= ctx.has_free_symbol(e, symbol)?;
         }
         if !varies {
+            self.defined(e)?;
             return self.constant(e);
         }
         let (function, arguments) = match ctx.view(e)? {

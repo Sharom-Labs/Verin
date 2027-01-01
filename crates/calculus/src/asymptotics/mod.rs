@@ -124,6 +124,8 @@ pub struct Certificate {
     /// Whether the remainder is `o` of that monomial, which is then the last
     /// term's, and not `O` of it.
     pub smaller_than_last: bool,
+    /// The conditions on the parameters under which this is claimed.
+    pub conditions: Vec<Expr>,
 }
 
 #[derive(Clone, Debug)]
@@ -230,13 +232,14 @@ fn expansion(
     let germ = engine.read(f, &mut IdMap::default())?;
     // The leading term is proved to be one; what follows need not be.
     if engine.leading(germ)?.is_none() {
+        let certificate = certificate(engine, f, &[], None, false);
         return Ok(Answer::Complete(Box::new(Expansion {
             scale: Vec::new(),
             terms: Vec::new(),
             remainder: Remainder::Zero,
             conditions: std::mem::take(&mut engine.conditions),
             special_functions: std::mem::take(&mut engine.used),
-            certificate: certificate(engine, f, &[], None, false),
+            certificate,
         })));
     }
     // One more term than asked for gives the remainder.
@@ -336,6 +339,7 @@ fn certificate(
             .collect(),
         remainder: bound.map(|term| term.monomial.0.clone()),
         smaller_than_last,
+        conditions: engine.conditions.clone(),
     }
 }
 
