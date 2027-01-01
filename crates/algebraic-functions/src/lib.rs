@@ -43,7 +43,7 @@ pub use function_field::{Element, FunctionField};
 pub use ideal::Ideal;
 pub use integrate::integrate;
 pub use lattice::Coordinates;
-pub use model::{AlgebraicIntegrand, Model, Preparation};
+pub use model::AlgebraicIntegrand;
 pub use outcome::{
     ElementaryIntegral, IncompleteReason, Integral, Limits, LogarithmTerm, Obstruction,
     OrderModulo, TorsionEvidence,

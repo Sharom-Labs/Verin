@@ -29,7 +29,7 @@ pub struct ElementaryIntegral<'r> {
     /// its modulus can be taken for `s`: the identity holds for each.
     pub constants: NumberField<'r>,
     pub algebraic: MonomialCoordinates<Rational>,
-    /// The coefficient of the monomial 1, which always has an
+    /// The integrand's trace over ℚ(x) divided by the degree. It has an
     /// elementary integral. It is left to the integrator of rational
     /// functions.
     pub rational: Fraction<Rational>,

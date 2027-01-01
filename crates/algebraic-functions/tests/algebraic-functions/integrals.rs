@@ -1,0 +1,253 @@
+//! Whole integrals of one root. Every elementary answer is checked by its
+//! derivative in `support::integral`.
+
+use verin_algebraic_functions::{
+    AlgebraicIntegrand, Fraction, IncompleteReason, Integral, Limits, Obstruction, RationalField,
+    TorsionEvidence, integrate, polynomial, verify,
+};
+use verin_execution::Run;
+
+use crate::support::{Generator, integral, over_root, p, q, rational};
+
+#[test]
+fn integrals_without_logarithms() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // ∫ x²/√(x³ + 1) dx = (2/3) √(x³ + 1).
+    let integrand = over_root(&k, &[0, 0, 1], &[1], &[1, 0, 0, 1]);
+    let Integral::Elementary(found) = integral(k, &integrand) else {
+        panic!("the integral is elementary");
+    };
+    assert!(found.logarithms.is_empty());
+    assert_eq!(found.algebraic, vec![Fraction::zero(&k), q(&k, &[2], &[3])]);
+}
+
+#[test]
+fn integrals_on_rational_curves() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    for (numerator, denominator, f) in [
+        (&[1_i64][..], &[1_i64][..], &[1_i64, 0, 1][..]),
+        (&[1][..], &[1][..], &[1, 0, -1][..]),
+        (&[1][..], &[1, 1][..], &[0, 1][..]),
+        (&[1, 0, 1][..], &[1][..], &[1, 0, 1][..]),
+        (&[1][..], &[-1, 1][..], &[3, 2, 1][..]),
+    ] {
+        let found = integral(k, &over_root(&k, numerator, denominator, f));
+        let Integral::Elementary(found) = found else {
+            panic!("the integral is elementary");
+        };
+        assert!(found.logarithms.iter().all(|term| term.order == 1));
+    }
+}
+
+#[test]
+fn the_field_of_the_residues_is_imaginary_for_an_inverse_sine() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let Integral::Elementary(found) = integral(k, &over_root(&k, &[1], &[1], &[1, 0, -1])) else {
+        panic!("the integral is elementary");
+    };
+    assert_eq!(found.constants.modulus(), &p(&k, &[1, 0, 1]));
+    assert_eq!(found.logarithms.len(), 1);
+}
+
+#[test]
+fn a_logarithm_with_a_third() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // ∫ dx/(x √(x³ + 1)): the two points over 0 differ by a class of order
+    // 3.
+    let Integral::Elementary(found) = integral(k, &over_root(&k, &[1], &[0, 1], &[1, 0, 0, 1]))
+    else {
+        panic!("the integral is elementary");
+    };
+    assert_eq!(found.logarithms.len(), 1);
+    assert_eq!(found.logarithms[0].order, 3);
+    assert_eq!(
+        found.logarithms[0].coefficient.coefficient(&k, 0).abs(),
+        rational(1, 3, &k)
+    );
+}
+
+#[test]
+#[ignore = "slow: a function of degree 8"]
+fn a_logarithm_with_an_eighth() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // ∫ x dx/√(x⁴ + 10 x² − 96 x − 71) (Chebyshev; Davenport 1981).
+    let Integral::Elementary(found) =
+        integral(k, &over_root(&k, &[0, 1], &[1], &[-71, -96, 10, 0, 1]))
+    else {
+        panic!("the integral is elementary");
+    };
+    assert_eq!(found.logarithms.len(), 1);
+    assert_eq!(found.logarithms[0].order, 8);
+}
+
+#[test]
+fn the_same_integrand_with_another_constant_is_not_elementary() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // 72 in place of 71: orders 3 modulo 7 and 13 modulo 11.
+    let found = integral(k, &over_root(&k, &[0, 1], &[1], &[-72, -96, 10, 0, 1]));
+    let Integral::NotElementary(Obstruction::NotTorsion(TorsionEvidence::DifferentOrders {
+        first,
+        second_prime,
+        second_order,
+    })) = found
+    else {
+        panic!("the divisor is not torsion");
+    };
+    assert_eq!((first.prime, first.order), (7, 3));
+    assert_eq!((second_prime, second_order), (11, None));
+}
+
+#[test]
+fn a_logarithm_on_a_curve_of_genus_two() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // (3 x⁵ + 2)/(√(x⁵ − 1) (x⁵ − x² − 1)) is the derivative of
+    // log ((x − √(x⁵ − 1))/(x + √(x⁵ − 1))) up to sign.
+    let integrand = over_root(
+        &k,
+        &[2, 0, 0, 0, 0, 3],
+        &[-1, 0, -1, 0, 0, 1],
+        &[-1, 0, 0, 0, 0, 1],
+    );
+    let Integral::Elementary(found) = integral(k, &integrand) else {
+        panic!("the integral is elementary");
+    };
+    assert_eq!(found.logarithms.len(), 1);
+    assert_eq!(found.logarithms[0].order, 1);
+}
+
+#[test]
+fn differentials_of_the_first_and_second_kind() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let cubic = [1, 0, 0, 1];
+    let first = integral(k, &over_root(&k, &[1], &[1], &cubic));
+    assert!(matches!(
+        first,
+        Integral::NotElementary(Obstruction::FirstKind)
+    ));
+    let second = integral(k, &over_root(&k, &[0, 1], &[1], &cubic));
+    assert!(matches!(
+        second,
+        Integral::NotElementary(Obstruction::SecondKind)
+    ));
+}
+
+#[test]
+fn a_cube_root_and_a_fourth_root() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // (x³ − x)^(−1/3) = y²/(x³ − x) and 1/((x − 1) x^(1/3)) = y²/(x (x − 1)).
+    for (radicand, below) in [
+        (&[0_i64, -1, 0, 1][..], &[0_i64, -1, 0, 1][..]),
+        (&[0, 1][..], &[0, -1, 1][..]),
+    ] {
+        let zero = Fraction::zero(&k);
+        let integrand = AlgebraicIntegrand::with_root(
+            &k,
+            3,
+            q(&k, radicand, &[1]),
+            vec![zero.clone(), zero, q(&k, &[1], below)],
+        )
+        .unwrap();
+        assert!(matches!(integral(k, &integrand), Integral::Elementary(_)));
+    }
+}
+
+#[test]
+fn a_radicand_with_a_denominator_and_multiple_factors() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // √((x + 1)³/(x − 1)).
+    let integrand = AlgebraicIntegrand::with_root(
+        &k,
+        2,
+        q(&k, &[1, 3, 3, 1], &[-1, 1]),
+        vec![q(&k, &[1], &[0, 1]), q(&k, &[1], &[1])],
+    )
+    .unwrap();
+    let Integral::Elementary(found) = integral(k, &integrand) else {
+        panic!("the integral is elementary");
+    };
+    // The term without a root is handed back.
+    assert_eq!(found.rational, q(&k, &[1], &[0, 1]));
+}
+
+#[test]
+fn a_changed_answer_fails_the_check() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let integrand = over_root(&k, &[1], &[0, 1], &[1, 0, 0, 1]);
+    let Integral::Elementary(mut found) = integral(k, &integrand) else {
+        panic!("the integral is elementary");
+    };
+    let coefficient = &mut found.logarithms[0].coefficient;
+    *coefficient = polynomial::scale(&k, coefficient, &rational(2, 1, &k)).unwrap();
+    assert!(!verify(k, &integrand, &found).unwrap());
+    found.logarithms.clear();
+    assert!(!verify(k, &integrand, &found).unwrap());
+}
+
+#[test]
+fn what_is_not_decided_has_a_reason() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // y² = 4 x²: two lines.
+    let integrand = over_root(&k, &[1], &[1], &[0, 0, 4]);
+    assert!(matches!(
+        integral(k, &integrand),
+        Integral::Incomplete(IncompleteReason::CurveNotIrreducible { components: 2 })
+    ));
+    let integrand = over_root(&k, &[1], &[1], &[1, 0, -1]);
+    let limits = Limits {
+        residue_field_degree: 1,
+        ..Limits::default()
+    };
+    assert!(matches!(
+        integrate(k, &integrand, &limits).unwrap(),
+        Integral::Incomplete(IncompleteReason::ResidueFieldDegree {
+            needed: 2,
+            limit: 1
+        })
+    ));
+}
+
+#[test]
+fn derivatives_of_random_algebraic_functions_are_integrated() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let mut random = Generator::new(61);
+    for _ in 0..6 {
+        let radicand = random.nonzero_polynomial(&k, 3);
+        let found = AlgebraicIntegrand::with_root(
+            &k,
+            2,
+            Fraction::from_polynomial(&k, radicand),
+            vec![Fraction::zero(&k); 2],
+        )
+        .unwrap();
+        let algebra = verin_algebraic_functions::Algebra::new(&k, &found.extensions).unwrap();
+        let mut g = algebra.zero(&k);
+        g[1] = Fraction::new(
+            &k,
+            random.nonzero_polynomial(&k, 1),
+            random.nonzero_polynomial(&k, 2),
+        )
+        .unwrap();
+        let integrand = AlgebraicIntegrand {
+            coefficients: algebra.derivative(&k, &g).unwrap(),
+            ..found
+        };
+        // A radicand that is a constant times a square is not decided.
+        assert!(!matches!(
+            integral(k, &integrand),
+            Integral::NotElementary(_)
+        ));
+    }
+}

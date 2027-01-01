@@ -9,13 +9,13 @@ mod root;
 
 use verin_arithmetic::Rational;
 
-use crate::algebra::{Extension, MonomialCoordinates};
+use crate::algebra::{Algebra, Extension, MonomialCoordinates};
 use crate::derivation::BasisDerivatives;
 use crate::error::{Error, Result};
 use crate::field::{Field, NumberField, RationalField};
 use crate::fraction::Fraction;
 use crate::function_field::{Element, FunctionField};
-use crate::outcome::{IncompleteReason, Limits};
+use crate::outcome::IncompleteReason;
 use crate::polynomial::Polynomial;
 
 /// The differential `Σ coefficients[i] eᵢ dx`, where the `eᵢ` are the
@@ -50,7 +50,7 @@ impl AlgebraicIntegrand {
     }
 
     /// The number of monomials, and a check of the shape.
-    fn dimension(&self) -> Result<usize> {
+    pub(crate) fn dimension(&self) -> Result<usize> {
         let mut dimension: usize = 1;
         for extension in &self.extensions {
             dimension = dimension.saturating_mul(extension.degree);
@@ -66,6 +66,30 @@ impl AlgebraicIntegrand {
         Ok(dimension)
     }
 
+    /// The integrand as a rational function, its trace over ℚ(x) divided by
+    /// the degree, and a rest of trace zero.
+    ///
+    /// The integral of the first is always elementary, so this changes
+    /// nothing about the second; and the rest has the fewest residues: those
+    /// over one point add up to zero.
+    pub(crate) fn without_trace(
+        &self,
+        k: &RationalField<'_>,
+    ) -> Result<(Fraction<Rational>, AlgebraicIntegrand)> {
+        let trace = if self.as_root().is_some() {
+            self.coefficients[0].clone()
+        } else {
+            let degree = i64::try_from(self.coefficients.len())
+                .map_err(|_| Error::Internal("a degree overflowed"))?;
+            Algebra::new(k, &self.extensions)?
+                .trace(k, &self.coefficients)?
+                .scale(&k.inverse(&k.integer(degree)?)?, k)?
+        };
+        let mut rest = self.clone();
+        rest.coefficients[0] = rest.coefficients[0].add(&trace.negate(k)?, k)?;
+        Ok((trace, rest))
+    }
+
     /// Degree and radicand, if there is one function and it is a root.
     fn as_root(&self) -> Option<(usize, &Fraction<Rational>)> {
         let [extension] = self.extensions.as_slice() else {
@@ -79,12 +103,12 @@ impl AlgebraicIntegrand {
 
 /// The differential on its curve. With a `center` `a` the curve's
 /// coordinate is `t = 1/(x − a)`; without one it is `x`.
-pub struct Model<'r> {
-    pub field: FunctionField<RationalField<'r>>,
-    pub derivatives: BasisDerivatives<Rational>,
+pub(crate) struct Model<'r> {
+    pub(crate) field: FunctionField<RationalField<'r>>,
+    pub(crate) derivatives: BasisDerivatives<Rational>,
     /// The differential divided by `dt` or `dx`.
-    pub integrand: Element<Rational>,
-    pub center: Option<Rational>,
+    pub(crate) integrand: Element<Rational>,
+    pub(crate) center: Option<Rational>,
     basis: BasisInMonomials,
 }
 
@@ -96,29 +120,22 @@ struct BasisInMonomials {
     dimension: usize,
 }
 
-pub enum Preparation<'r> {
-    /// No algebraic function occurs.
-    Rational,
+pub(crate) enum Preparation<'r> {
+    /// The integrand is zero.
+    Zero,
     Ready(Box<Model<'r>>),
     Incomplete(IncompleteReason),
 }
 
 impl<'r> Model<'r> {
-    /// The model of all terms of `integrand` but the one of the monomial 1.
-    pub fn new(
+    /// The model of an integrand of trace zero.
+    pub(crate) fn new(
         k: RationalField<'r>,
         integrand: &AlgebraicIntegrand,
-        limits: &Limits,
     ) -> Result<Preparation<'r>> {
-        let dimension = integrand.dimension()?;
-        if integrand.coefficients.iter().skip(1).all(Fraction::is_zero) {
-            return Ok(Preparation::Rational);
-        }
-        if dimension > limits.field_degree {
-            return Ok(Preparation::Incomplete(IncompleteReason::FieldDegree {
-                needed: dimension,
-                limit: limits.field_degree,
-            }));
+        integrand.dimension()?;
+        if integrand.coefficients.iter().all(Fraction::is_zero) {
+            return Ok(Preparation::Zero);
         }
         match integrand.as_root() {
             Some((degree, radicand)) => root::prepare(k, degree, radicand, &integrand.coefficients),
@@ -128,7 +145,7 @@ impl<'r> Model<'r> {
 
     /// The coordinates of an element in the monomials, over an extension of
     /// the constants, in `x`.
-    pub fn in_monomials(
+    pub(crate) fn in_monomials(
         &self,
         constants: &NumberField<'r>,
         element: &Element<Polynomial<Rational>>,
@@ -140,7 +157,7 @@ impl<'r> Model<'r> {
     }
 
     /// The same over ℚ.
-    pub fn rational_in_monomials(
+    pub(crate) fn rational_in_monomials(
         &self,
         element: &Element<Rational>,
     ) -> Result<MonomialCoordinates<Rational>> {

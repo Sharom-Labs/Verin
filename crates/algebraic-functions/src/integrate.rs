@@ -30,19 +30,23 @@ pub fn integrate<'r>(
     integrand: &AlgebraicIntegrand,
     limits: &Limits,
 ) -> Result<Integral<'r>> {
-    let model = match Model::new(k, integrand, limits)? {
-        Preparation::Rational => None,
+    let needed = integrand.dimension()?;
+    if needed > limits.field_degree {
+        return Ok(Integral::Incomplete(IncompleteReason::FieldDegree {
+            needed,
+            limit: limits.field_degree,
+        }));
+    }
+    let (rational, rest) = integrand.without_trace(&k)?;
+    let model = match Model::new(k, &rest)? {
+        Preparation::Zero => None,
         Preparation::Ready(model) => Some(model),
         Preparation::Incomplete(reason) => return Ok(Integral::Incomplete(reason)),
     };
     let mut answer = ElementaryIntegral {
         constants: NumberField::rational(k),
-        algebraic: vec![Fraction::zero(&k); integrand.coefficients.len()],
-        rational: integrand
-            .coefficients
-            .first()
-            .cloned()
-            .unwrap_or_else(|| Fraction::zero(&k)),
+        algebraic: vec![Fraction::zero(&k); needed],
+        rational,
         logarithms: Vec::new(),
     };
     if let Some(model) = model {

@@ -111,6 +111,20 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Algebra<E> {
         Ok(result)
     }
 
+    /// The trace over `K(x)`: for a field, the sum over its embeddings.
+    pub fn trace<K: Field<Element = E>>(&self, k: &K, a: &[Fraction<E>]) -> Result<Fraction<E>> {
+        let mut trace = Fraction::zero(k);
+        for (c, row) in a.iter().zip(&self.products) {
+            if c.is_zero() {
+                continue;
+            }
+            for (index, product) in row.iter().enumerate() {
+                trace = trace.add(&c.multiply(&product[index], k)?, k)?;
+            }
+        }
+        Ok(trace)
+    }
+
     /// The same algebra over a larger field of constants.
     pub(crate) fn with_constants<L: Field>(
         &self,

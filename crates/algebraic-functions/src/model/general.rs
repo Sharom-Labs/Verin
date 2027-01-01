@@ -68,7 +68,7 @@ pub(super) fn prepare<'r>(
     )?;
     let mut in_plane: Rationals = Vec::with_capacity(original.dimension());
     for (index, c) in integrand.coefficients.iter().enumerate() {
-        if index == 0 || c.is_zero() {
+        if c.is_zero() {
             in_plane.push(Fraction::zero(&k));
             continue;
         }

@@ -18,7 +18,8 @@ struct Differential {
     coefficients: Vec<Fraction<Rational>>,
 }
 
-/// `Σ coefficients[j] yʲ dx` over `j ≥ 1`, of which one is not zero.
+/// `Σ integrand[j] yʲ dx`, not zero, where `integrand[0]` is: that is the
+/// trace.
 pub(super) fn prepare<'r>(
     k: RationalField<'r>,
     degree: usize,
