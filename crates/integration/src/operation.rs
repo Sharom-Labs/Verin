@@ -961,6 +961,23 @@ impl Integrator<'_, '_> {
     /// A new candidate is admitted only after the independent derivative
     /// checker confirms it, without turning sampled evidence into a proof.
     pub(crate) fn checked_candidate(&self, input: Expr, result: Expr) -> Result<bool, Error> {
+        self.candidate_passes(&[Value::Expr(input), Value::Expr(self.variable)], result)
+    }
+
+    /// The same without an exact comparison that would take long. The check
+    /// at points remains.
+    pub(crate) fn checked_soon(&self, input: Expr, result: Expr) -> Result<bool, Error> {
+        let inputs = [
+            Value::Expr(input),
+            Value::Expr(self.variable),
+            Value::Nothing,
+            Value::Nothing,
+            Value::Text("candidate".into()),
+        ];
+        self.candidate_passes(&inputs, result)
+    }
+
+    fn candidate_passes(&self, inputs: &[Value], result: Expr) -> Result<bool, Error> {
         use verin_kernel::{ErrorKind, EvidenceLevel};
         let ctx = self.ctx;
         let Some(operation) = ctx.operation("integrate") else {
@@ -969,11 +986,7 @@ impl Integrator<'_, '_> {
         let Some(check) = ctx.registry().checkers(operation).first() else {
             return Ok(false);
         };
-        match check(
-            ctx,
-            &[Value::Expr(input), Value::Expr(self.variable)],
-            &Value::Expr(result),
-        ) {
+        match check(ctx, inputs, &Value::Expr(result)) {
             Ok(level) => Ok(level <= EvidenceLevel::NumericallyChecked),
             Err(error) if matches!(error.kind, ErrorKind::ClaimRefuted { .. }) => Ok(false),
             Err(error) => Err(error),

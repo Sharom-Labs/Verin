@@ -377,3 +377,22 @@ fn checks_of_large_values_end() {
         });
     }
 }
+
+/// The answer is found at once, but the exact comparison of its derivative
+/// with the expanded integrand would take minutes.
+#[test]
+#[ignore = "slow: a large integrand"]
+fn a_large_answer_is_checked_in_bounded_time() {
+    with_plain_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let f = parse(ctx, "(-3)*cot(cot(x))^2/(cot(cot(x))-3*cot(cot(x))^2)");
+        let f = ctx.force(ctx.derivative(f, x, DerivativeOptions::default())?)?;
+        let f = ctx.force(ctx.expand(f, Default::default())?)?;
+        let f = match ctx.view(f)? {
+            NodeView::Guarded { value, .. } => value,
+            _ => f,
+        };
+        ctx.force(ctx.integrate(f, x, IntegrateOptions::default())?)?;
+        Ok(())
+    });
+}

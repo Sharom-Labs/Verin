@@ -248,7 +248,7 @@ fn integrate(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>
         Err(Stop::Failed(error)) => return Err(error),
     };
     let answer = i.with_derivative_guards(integral.value)?;
-    if !i.checked_candidate(e, answer)? {
+    if !i.checked_soon(e, answer)? {
         return Ok(None);
     }
     if integral.conditions.is_empty() {

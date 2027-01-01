@@ -187,7 +187,8 @@ pub(super) fn affine(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error
     let symbol = matches!(ctx.view(b.variable)?, NodeView::Symbol(_));
     let mut factors = vec![];
     for f in rest {
-        if !symbol || dep.mentions(ctx, f)? {
+        let number = matches!(ctx.view(f)?, NodeView::Integer(_) | NodeView::Rational(_));
+        if dep.mentions(ctx, f)? || !(symbol || number) {
             factors.push(f)
         } else {
             scale = b.multiply(&[scale, f])?;
