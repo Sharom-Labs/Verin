@@ -10,7 +10,7 @@ use std::cmp::Ordering;
 
 use crate::node::Node;
 use crate::store::{PendingEntry, SymbolKey};
-use crate::{Ctx, Expr, FunctionId, NodeKind, PendingId, SymbolId, Truth, Value};
+use crate::{Certificate, Ctx, Expr, FunctionId, NodeKind, PendingId, SymbolId, Truth, Value};
 
 fn rank(node: &Node) -> u8 {
     match node {
@@ -171,6 +171,10 @@ fn value_rank(value: &Value) -> u8 {
 
 /// Lexicographic; a proper prefix comes first.
 fn compare_values(ctx: &Ctx<'_>, xs: &[Value], ys: &[Value]) -> Ordering {
+    let kind = |certificate: &Certificate| {
+        let descriptor = ctx.registry().certificate_kind_descriptor(certificate.kind);
+        descriptor.map(|kind| kind.name.as_str())
+    };
     for (x, y) in xs.iter().zip(ys) {
         let order = value_rank(x)
             .cmp(&value_rank(y))
@@ -181,10 +185,9 @@ fn compare_values(ctx: &Ctx<'_>, xs: &[Value], ys: &[Value]) -> Ordering {
                 (Value::Text(x), Value::Text(y)) => x.cmp(y),
                 (Value::Expr(x), Value::Expr(y)) => compare(ctx, *x, *y),
                 (Value::List(xs), Value::List(ys)) => compare_values(ctx, xs, ys),
-                (Value::Certificate(x), Value::Certificate(y)) => x
-                    .kind
-                    .0
-                    .cmp(&y.kind.0)
+                // By name: numbers follow the order of registration.
+                (Value::Certificate(x), Value::Certificate(y)) => kind(x)
+                    .cmp(&kind(y))
                     .then_with(|| compare(ctx, x.claim, y.claim))
                     .then_with(|| compare_lists(ctx, &x.payload, &y.payload))
                     .then_with(|| x.cites.cmp(&y.cites)),
