@@ -71,14 +71,14 @@ fn q_harmonic_numbers_do_not_telescope() {
     });
 }
 
-/// The factors `1 - q⁴⁰⁰ x` and `1 - x` are too far apart to go on, which is
-/// not the same as having no recurrence.
+/// `q^(400 k)` telescopes, but powers of `x` down to `x⁻⁴⁰⁰` are possible,
+/// which is above the limit. That is not the same as having no recurrence.
 #[test]
 fn a_limit_is_not_an_absence() {
     with_functions(&["m", "q"], |f, read| {
         let base = Base::new(f, place(f, read, "q"))?;
         let term = DoubleTerm {
-            across: read("(1 - q^400*n)/(1 - n)"),
+            across: read("q^400"),
             along: f.one(),
             position: place(f, read, "m"),
         };
