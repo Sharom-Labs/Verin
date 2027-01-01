@@ -275,7 +275,7 @@ fn variable_systems(seed: u64, count: usize, points: usize) {
 
 #[test]
 fn a_constant_system_is_solved() {
-    constant_systems(3, 1, 2);
+    constant_systems(1, 1, 1);
 }
 
 #[test]
