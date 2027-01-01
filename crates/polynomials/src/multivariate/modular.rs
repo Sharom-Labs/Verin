@@ -337,6 +337,75 @@ impl ModularMultivariate {
         self.with_terms(terms)
     }
 
+    /// `self` with `x_variable = value`.
+    pub(crate) fn evaluate_variable(&self, variable: usize, value: u64) -> ModularMultivariate {
+        let degree = self.degree_in(variable) as usize;
+        if degree == 0 {
+            return self.clone();
+        }
+        // Few distinct powers occur in a sparse polynomial; raise each once.
+        let mut powers = BTreeMap::new();
+        let mut terms = Vec::with_capacity(self.terms.len());
+        for (exponents, coefficient) in &self.terms {
+            let exponent = exponents[variable];
+            let power = *powers
+                .entry(exponent)
+                .or_insert_with(|| self.modulus.power(value, u64::from(exponent)));
+            let coefficient = self.modulus.multiply(*coefficient, power);
+            if coefficient != 0 {
+                let mut exponents = exponents.clone();
+                exponents[variable] = 0;
+                terms.push((exponents, coefficient));
+            }
+        }
+        ModularMultivariate::from_terms(self.modulus, self.variable_count, terms)
+    }
+
+    /// The coefficients of `1, x_variable - point, (x_variable - point)^2,
+    /// ...`, as many as the degree plus one.
+    pub(crate) fn expand_at(
+        &self,
+        variable: usize,
+        point: u64,
+        run: &Run,
+    ) -> Result<Vec<ModularMultivariate>, PolynomialError> {
+        let shifted = self.translate(variable, point, run)?;
+        let mut terms = vec![Vec::new(); shifted.degree_in(variable) as usize + 1];
+        for (mut exponents, value) in shifted.terms {
+            let power = std::mem::take(&mut exponents[variable]);
+            terms[power as usize].push((exponents, value));
+        }
+        // The terms of one power agree in `variable`, so the order survives.
+        Ok(terms
+            .into_iter()
+            .map(|terms| self.with_terms(terms))
+            .collect())
+    }
+
+    /// The inverse of [`expand_at`](Self::expand_at), for a nonempty
+    /// expansion.
+    pub(crate) fn contract_at(
+        expansion: &[ModularMultivariate],
+        variable: usize,
+        point: u64,
+        run: &Run,
+    ) -> Result<ModularMultivariate, PolynomialError> {
+        let first = &expansion[0];
+        let mut terms = Vec::new();
+        for (power, coefficient) in expansion.iter().enumerate() {
+            for (exponents, value) in &coefficient.terms {
+                let mut exponents = exponents.clone();
+                exponents[variable] = power as u32;
+                terms.push((exponents, *value));
+            }
+        }
+        ModularMultivariate::from_terms(first.modulus, first.variable_count, terms).translate(
+            variable,
+            first.modulus.negate(point),
+            run,
+        )
+    }
+
     /// The terms of degree at most `degree` in `variable`.
     pub(crate) fn truncate(&self, variable: usize, degree: u32) -> ModularMultivariate {
         let mut terms = Vec::new();

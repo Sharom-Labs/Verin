@@ -492,3 +492,28 @@ fn sparse_inputs_can_have_large_affordable_cofactors() {
         assert_eq!(l.terms().len(), if b == "x - 1" { 20000 } else { 100000 });
     }
 }
+
+/// A gcd whose leading coefficient in the main variable is one term and
+/// whose other coefficients have enough terms for the quadratic
+/// interpolation. Consecutive integers, and so the cofactors, are coprime.
+#[test]
+#[ignore = "slow: sparse images of a gcd with many terms"]
+fn a_planted_gcd_with_many_terms_in_four_variables() {
+    let run = run();
+    let mut generator = Generator::new(8802);
+    for _ in 0..20 {
+        let body = generator.sparse_polynomial(4, 60, 6);
+        let common = body.add(&sparse(4, "x^9*y")).unwrap();
+        let left = generator
+            .sparse_polynomial(4, 12, 4)
+            .add(&sparse(4, "x^5*z + 3"))
+            .unwrap();
+        let right = left.add(&sparse(4, "1")).unwrap();
+        let a = common.multiply(&left, &run).unwrap();
+        let b = common.multiply(&right, &run).unwrap();
+        let (gcd, cofactor_left, cofactor_right) = a.gcd(&b, &run).unwrap();
+        assert_eq!(gcd.multiply(&cofactor_left, &run).unwrap(), a);
+        assert_eq!(gcd.multiply(&cofactor_right, &run).unwrap(), b);
+        assert!(gcd == common || gcd == common.negate());
+    }
+}

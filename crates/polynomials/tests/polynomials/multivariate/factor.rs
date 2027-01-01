@@ -451,3 +451,66 @@ fn linear_in_one_variable_does_not_require_a_dense_projection_in_another() {
         assert_eq!(assert_factors(&input).factors, vec![(input, 1)]);
     }
 }
+
+/// Sparse factors in four variables whose leading coefficients in every
+/// variable vanish at zero, so the lift starts from a point with no zero
+/// coordinate. The first is linear in `y`, the second a quadratic in `y`
+/// without linear term whose end coefficients have no square product up to
+/// sign, and the third linear in `w`, each primitive: all irreducible.
+#[test]
+fn sparse_factors_in_four_variables() {
+    let _test = verin_test_support::start();
+    let factors = [
+        sparse(4, "x^3*y + 5*z^2*w + y*w - 7"),
+        sparse(4, "x^2*z^3 + x*y^2*w - 3*w^2 + 2"),
+        sparse(4, "x^2*w + x*y*z + z^4 + 5*y^3"),
+    ];
+    let input = product(&[&factors[0], &factors[1], &factors[2]]);
+    let factorization = assert_factors(&input);
+    assert_eq!(factorization.content, integer(1));
+    assert_eq!(factorization.factors.len(), 3);
+    for factor in factors {
+        assert!(factorization.factors.contains(&(factor, 1)));
+    }
+}
+
+/// One coefficient changed: the univariate images may still split, but the
+/// product check at every stage must reject the lift.
+#[test]
+fn a_perturbed_product_is_irreducible() {
+    let _test = verin_test_support::start();
+    // Linear in z with coprime coefficients x*y + 1 and x^3 + y^3 + 2.
+    let input = sparse(3, "x*y*z + z + x^3 + y^3 + 2");
+    assert_eq!(assert_factors(&input).factors, vec![(input, 1)]);
+}
+
+#[test]
+#[ignore = "slow: lifting random sparse factors in several variables"]
+fn random_sparse_products_split_at_least_into_their_factors() {
+    let mut generator = Generator::new(8801);
+    for _ in 0..200 {
+        let count = 3 + generator.below(2) as usize;
+        let a = generator.sparse_polynomial(count, 7, 5);
+        let b = generator.sparse_polynomial(count, 7, 5);
+        let c = generator.sparse_polynomial(count, 4, 3);
+        let input = product(&[&a, &b, &c]);
+        let factorization = assert_factors(&input);
+        let pieces: usize = [&a, &b, &c]
+            .iter()
+            .map(|factor| {
+                let factorization = assert_factors(factor);
+                factorization
+                    .factors
+                    .iter()
+                    .map(|(_, multiplicity)| *multiplicity)
+                    .sum::<usize>()
+            })
+            .sum();
+        let found: usize = factorization
+            .factors
+            .iter()
+            .map(|(_, multiplicity)| *multiplicity)
+            .sum();
+        assert_eq!(found, pieces);
+    }
+}

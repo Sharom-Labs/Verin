@@ -11,7 +11,8 @@
 //! monic, `g` need not be), so each power of `x_0` gives
 //! `Σ c_t t(β) = m_β h_β[e]`, with one scale fixed to 1. The unknowns of
 //! one power meet only the scales, so each power is eliminated alone;
-//! when one term leads in `x_0` the scales are known outright. A small
+//! when one term leads in `x_0` the scales are known outright, and each
+//! power needs only quadratic time (Zippel 1990). A small
 //! gcd needs a few univariate gcds instead of the dense grid over every
 //! variable.
 //!
@@ -26,6 +27,9 @@ use verin_number_theory::Modulus;
 
 use super::modular::evaluation_point;
 use crate::multivariate::modular::ModularMultivariate;
+use crate::multivariate::sparse_interpolation::{
+    advance, solve_power_sums, term_values, univariate_image,
+};
 use crate::{ModularPolynomial, PolynomialError};
 
 type Image = (
@@ -37,6 +41,10 @@ type Image = (
 /// Unknown coefficients beyond which the linear algebra costs more than
 /// the dense image.
 const MAXIMUM_TERMS: usize = 2048;
+
+/// Unknowns of one power from which the quadratic solver replaces
+/// elimination (to be measured).
+const POWER_SUM_WIDTH: usize = 8;
 
 /// Points tried beyond the count the unknowns need.
 const EXTRA_POINTS: usize = 4;
@@ -98,8 +106,8 @@ pub(super) fn sparse_image(
             advance(&mut values, &form_base, modulus);
         }
         tried += 1;
-        let left = univariate(a, &left_values, modulus);
-        let right = univariate(b, &right_values, modulus);
+        let left = univariate_image(a, &left_values, modulus);
+        let right = univariate_image(b, &right_values, modulus);
         if left.degree() != Some(left_degree) || right.degree() != Some(right_degree) {
             if tried > 4 * limit {
                 return Ok(None);
@@ -115,7 +123,7 @@ pub(super) fn sparse_image(
             continue;
         }
         let solution = if single_lead {
-            solve_scaled(&groups, &points, unknowns, modulus, run)?
+            solve_scaled(&groups, &points, tried, unknowns, modulus, run)?
         } else {
             solve_blocks(&groups, &points, unknowns, modulus, run)?
         };
@@ -223,9 +231,11 @@ fn solve_blocks(
 /// The coefficients when the leading coefficient in `x_0` is one term
 /// `t` (taken as 1): the image at a point is then `t(β)` times the monic
 /// univariate gcd, and each power's coefficients solve their own system.
+/// `tried` counts the powers of `β` used or skipped so far.
 fn solve_scaled(
     groups: &[Vec<usize>],
     points: &[(Vec<u64>, ModularPolynomial)],
+    tried: usize,
     unknowns: usize,
     modulus: Modulus,
     run: &Run,
@@ -235,6 +245,22 @@ fn solve_scaled(
     for (power, group) in groups.iter().enumerate() {
         run.check()?;
         let width = group.len();
+        // At consecutive powers of one point, starting with the first, the
+        // system is a transposed Vandermonde system in the monomials' values.
+        if tried == points.len() && width >= POWER_SUM_WIDTH {
+            let nodes: Vec<u64> = group.iter().map(|&term| points[0].0[term]).collect();
+            let sums: Vec<u64> = points
+                .iter()
+                .map(|(values, image)| modulus.multiply(values[lead], image.coefficient(power)))
+                .collect();
+            let Some(found) = solve_power_sums(&nodes, &sums, modulus, run)? else {
+                return Ok(None);
+            };
+            for (&term, value) in group.iter().zip(found) {
+                solution[term] = value;
+            }
+            continue;
+        }
         let mut rows: Vec<Vec<u64>> = points
             .iter()
             .map(|(values, image)| {
@@ -287,39 +313,6 @@ fn reduce(
         }
     }
     Ok(Some(width))
-}
-
-/// Each term's monomial without `x_0` at `beta` (`x_i = beta[i - 1]`).
-fn term_values(p: &ModularMultivariate, beta: &[u64], modulus: Modulus) -> Vec<u64> {
-    p.terms
-        .iter()
-        .map(|(exponents, _)| {
-            let mut value = 1;
-            for (point, &exponent) in beta.iter().zip(&exponents[1..]) {
-                if exponent > 0 {
-                    value = modulus.multiply(value, modulus.power(*point, u64::from(exponent)));
-                }
-            }
-            value
-        })
-        .collect()
-}
-
-/// From the values at `β^j` to those at `β^(j + 1)`.
-fn advance(values: &mut [u64], base: &[u64], modulus: Modulus) {
-    for (value, step) in values.iter_mut().zip(base) {
-        *value = modulus.multiply(*value, *step);
-    }
-}
-
-/// `p` in `x_0`, each term's other variables already evaluated.
-fn univariate(p: &ModularMultivariate, values: &[u64], modulus: Modulus) -> ModularPolynomial {
-    let mut coefficients = vec![0u64; p.degree_in(0) as usize + 1];
-    for ((exponents, coefficient), value) in p.terms.iter().zip(values) {
-        let slot = &mut coefficients[exponents[0] as usize];
-        *slot = modulus.add(*slot, modulus.multiply(*coefficient, *value));
-    }
-    ModularPolynomial::new(modulus, coefficients)
 }
 
 /// The unique solution of the system (rows of `columns` coefficients and
