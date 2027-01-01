@@ -530,6 +530,11 @@ impl Integrator<'_, '_> {
                             known_before.push(found);
                             return builder.add(&known_before).map(Some);
                         }
+                        let mut left = vec![rest];
+                        crate::risch::integrate_terms(self, &mut left, &mut known_before)?;
+                        if left.is_empty() {
+                            return builder.add(&known_before).map(Some);
+                        }
                     }
                     return Ok(finished);
                 }
@@ -625,17 +630,40 @@ impl Integrator<'_, '_> {
                     }
                 }
             }
+            // With a retry, the caller runs Rubi before the general tower.
+            if search.rubi_coordinates {
+                self.by_general_tower(depth, input, &mut remaining, &mut known)?;
+            }
             if !known.is_empty() && !remaining.is_empty() {
                 known.push(self.unevaluated(builder.add(&remaining)?)?);
             }
-        } else if !known.is_empty() {
-            known.push(self.unevaluated(rest)?);
+        } else {
+            let mut remaining = vec![rest];
+            if self.method == Method::Risch {
+                remaining = unknown.to_vec();
+                self.by_general_tower(depth, input, &mut remaining, &mut known)?;
+            }
+            if !known.is_empty() && !remaining.is_empty() {
+                known.push(self.unevaluated(builder.add(&remaining)?)?);
+            }
         }
         if known.is_empty() {
             Ok(None)
         } else {
             builder.add(&known).map(Some)
         }
+    }
+
+    /// The tower algorithm for what every other method left.
+    fn by_general_tower(
+        &self,
+        depth: u32,
+        input: Expr,
+        remaining: &mut Vec<Expr>,
+        known: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
+        crate::risch::integrate_terms(self, remaining, known)
+            .map_err(|error| self.partial(depth, input, error, known, [remaining, &[], &[]]))
     }
 
     fn partial(
