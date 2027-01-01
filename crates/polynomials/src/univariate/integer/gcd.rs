@@ -200,13 +200,17 @@ pub(super) fn combine(
             residues.coefficient(index),
             remainder_u64(&current, prime_value),
         );
+        index += 1;
+        if difference == 0 {
+            coefficients.push(current);
+            continue;
+        }
         let t = prime.multiply(difference, inverse);
         let mut value = current.add(&modulus.multiply(&Integer::from_u64(t), run)?);
         if value > half {
             value = value.subtract(&product);
         }
         coefficients.push(value);
-        index += 1;
     }
     Ok(IntegerPolynomial::new(coefficients))
 }

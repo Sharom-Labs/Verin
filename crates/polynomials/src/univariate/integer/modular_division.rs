@@ -19,9 +19,13 @@ use crate::univariate::transform;
 use crate::{ModularPolynomial, PolynomialError};
 
 /// From this many coefficients in both the divisor and the quotient, the
-/// images by Newton's iteration beat the quadratic division (to be
-/// measured).
-const MINIMUM_LENGTH: usize = 192;
+/// images beat the quadratic division for coefficients of a few words.
+const MINIMUM_LENGTH: usize = 24;
+
+/// Combining the images costs the square of the number of primes, so wide
+/// coefficients need longer operands: one coefficient more for this many bits
+/// of the dividend's.
+const BITS_PER_LENGTH: u64 = 14;
 
 /// `dividend / divisor`, [`PolynomialError::NotDivisible`] when a remainder
 /// or the contents prove the division inexact, or `None` to divide
@@ -35,6 +39,21 @@ pub(super) fn divide_exact(
     if divisor_length < MINIMUM_LENGTH || length < divisor_length + MINIMUM_LENGTH {
         return Ok(None);
     }
+    let shorter = divisor_length.min(length - divisor_length) as u64;
+    if maximum_bits(dividend) > BITS_PER_LENGTH * shorter {
+        return Ok(None);
+    }
+    // Most wrong divisors fail at an end of the coefficient lists.
+    let leading = divisor.leading_coefficient();
+    let lowest = divisor.coefficient(0);
+    for (part, whole) in [
+        (&leading, dividend.leading_coefficient()),
+        (&lowest, dividend.coefficient(0)),
+    ] {
+        if !part.is_zero() && !whole.divide_floor(part, run)?.1.is_zero() {
+            return Err(PolynomialError::NotDivisible);
+        }
+    }
     // By Gauss's lemma contents multiply, so an integral quotient needs
     // the divisor's content to divide the dividend's. When it does, a
     // quotient over the rationals is integral.
@@ -45,7 +64,6 @@ pub(super) fn divide_exact(
             return Err(PolynomialError::NotDivisible);
         }
     }
-    let leading = divisor.leading_coefficient();
     let mut image = IntegerPolynomial::zero();
     let mut modulus = Integer::ONE;
     for prime in transform::field_primes() {
@@ -58,8 +76,7 @@ pub(super) fn divide_exact(
         };
         let dividend_image = ModularPolynomial::from_integer_polynomial(dividend, field);
         let divisor_image = ModularPolynomial::from_integer_polynomial(divisor, field);
-        let (quotient, remainder) =
-            dividend_image.divide_with_remainder_fast(&divisor_image, run)?;
+        let (quotient, remainder) = dividend_image.divide_with_remainder(&divisor_image, run)?;
         if !remainder.is_zero() {
             return Err(PolynomialError::NotDivisible);
         }
@@ -87,21 +104,22 @@ fn is_bounded(
     quotient: &IntegerPolynomial,
     modulus: &Integer,
 ) -> bool {
-    let bits = |polynomial: &IntegerPolynomial| {
-        polynomial
-            .coefficients()
-            .iter()
-            .map(Integer::bit_length)
-            .max()
-            .unwrap_or(0)
-    };
     let terms = divisor
         .coefficients()
         .len()
         .min(quotient.coefficients().len());
     let count_bits = u64::from(usize::BITS - terms.leading_zeros());
-    let product_bits = bits(quotient) + bits(divisor) + count_bits;
+    let product_bits = maximum_bits(quotient) + maximum_bits(divisor) + count_bits;
     // Each of the two parts is below 2^widest, their difference below
     // 2^(widest + 1), and the modulus at least 2^(bit length - 1).
-    product_bits.max(bits(dividend)) + 1 < modulus.bit_length()
+    product_bits.max(maximum_bits(dividend)) + 1 < modulus.bit_length()
+}
+
+fn maximum_bits(polynomial: &IntegerPolynomial) -> u64 {
+    polynomial
+        .coefficients()
+        .iter()
+        .map(Integer::bit_length)
+        .max()
+        .unwrap_or(0)
 }

@@ -21,9 +21,8 @@ use verin_number_theory::remainder_u64;
 use field::{FIELDS, Field, PRIME_BITS};
 use reconstruct::Reconstruction;
 
-/// Below this many coefficients in the shorter factor no transform is tried
-/// (to be measured).
-pub(super) const MINIMUM_LENGTH: usize = 64;
+/// Below this many coefficients in the shorter factor no transform wins.
+const MINIMUM_LENGTH: usize = 28;
 
 /// Longest transform: 2^24 coefficients of eight bytes, twice or three times
 /// per prime.
@@ -94,31 +93,48 @@ pub(super) fn multiply_integers(
     Ok(Some(result))
 }
 
-/// Whether [`multiply_residues`] is expected to need fewer operations than
-/// the schoolbook product, for factors of these lengths (to be measured).
+/// Whether [`multiply_residues`] is expected to need fewer instructions than
+/// the schoolbook product, for factors of these lengths.
 pub(super) fn prefers_residues(short: usize, long: usize, modulus: u64) -> bool {
     if short < MINIMUM_LENGTH {
         return false;
     }
-    let Some(length) = short.checked_add(long - 1).filter(|&n| n <= MAXIMUM_SIZE) else {
-        return false;
-    };
-    let count = if Field::with_prime(modulus).is_some() {
-        Some(1)
+    // Beyond the longest transform the caller has another fast method.
+    let length = short.saturating_add(long - 1).min(MAXIMUM_SIZE);
+    let transforms = if Field::with_prime(modulus).is_some() {
+        transform_cost(length, 1)
     } else {
-        residue_primes(short, modulus)
+        let Some(count) = residue_primes(short, modulus) else {
+            return false;
+        };
+        transform_cost(length, count as u64) + 150 * (count * length) as u64
     };
-    let Some(count) = count else {
-        return false;
-    };
-    let transforms = transform_cost(length, count as u64) + 6 * (count * length) as u64;
-    transforms < (short as u64).saturating_mul(2 * long as u64)
+    // The schoolbook product reduces a sum once in 2^(128 - 2 width)
+    // products, and once for every coefficient.
+    let product = 16 + (40u64 >> (128 - 2 * residue_bits(modulus)).min(63));
+    let schoolbook = (short as u64)
+        .saturating_mul(long as u64)
+        .saturating_mul(product)
+        .saturating_add(100 * length as u64);
+    transforms + transforms / 8 < schoolbook
+}
+
+/// The number of primes for long products modulo `modulus`, zero when its
+/// own field has the roots.
+pub(super) fn residue_primes_beyond_own(modulus: u64) -> usize {
+    if Field::with_prime(modulus).is_some() {
+        return 0;
+    }
+    residue_primes(1024, modulus).unwrap_or(usize::MAX)
+}
+
+fn residue_bits(modulus: u64) -> u64 {
+    u64::from(u64::BITS - (modulus - 1).leading_zeros())
 }
 
 /// The number of primes for a product of reduced residues.
 fn residue_primes(short: usize, modulus: u64) -> Option<usize> {
-    let width = u64::from(u64::BITS - (modulus - 1).leading_zeros());
-    prime_count(2 * width + count_bits(short))
+    prime_count(2 * residue_bits(modulus) + count_bits(short))
 }
 
 /// The product modulo `modulus`, any positive word, of two nonempty lists
@@ -224,24 +240,30 @@ fn count_bits(count: usize) -> u64 {
     u64::from(usize::BITS - count.leading_zeros())
 }
 
-/// Compares estimated word products: three transforms of `count` images
-/// and the combination, against one product of packed integers. The
-/// constants are operation counts of the inner loops, to be replaced by
-/// measured crossovers.
+// The costs below are instructions, fitted to counts of the release build on
+// a 64-bit ARM processor for 16 to 4,096 coefficients of 8 to 960 bits. They
+// are within about a fifth of the counts, and the crossovers are flat.
+
+/// Whether transforms are expected to beat Kronecker substitution with
+/// `slot` words for a coefficient.
 fn is_faster(short: usize, long: usize, count: usize, slot: usize, run: &Run) -> bool {
     let (short_limbs, long_limbs) = (short.saturating_mul(slot), long.saturating_mul(slot));
-    if Integer::prefers_native_product(short_limbs, long_limbs, run) {
-        // The native library has its own fast Fourier transform.
-        return false;
-    }
+    let length = (short + long) as u64;
     let count = count as u64;
-    let transforms = transform_cost(short + long - 1, count);
-    let combination = 3 * count * count * (short + long) as u64;
-    transforms.saturating_add(combination) < packed_cost(short_limbs, long_limbs)
+    // Reading, combining, and writing a coefficient.
+    let conversion = (80 * count * count + 100) * length;
+    let transforms = transform_cost(short + long - 1, count) + conversion;
+    let product = if Integer::prefers_native_product(short_limbs, long_limbs, run) {
+        native_cost(short_limbs, long_limbs)
+    } else {
+        packed_cost(short_limbs, long_limbs)
+    };
+    // The margin keeps the estimate's error from costing time.
+    transforms + transforms / 8 < product.saturating_add(800 * length)
 }
 
-/// Word products of `count` convolutions: three transforms each, three
-/// products per butterfly, and the pointwise work.
+/// The cost of `count` convolutions: three transforms each, three word
+/// products per butterfly, the pointwise work, and the table of roots.
 fn transform_cost(length: usize, count: u64) -> u64 {
     let mut size = length.next_power_of_two() as u64;
     let depth = u64::from(size.ilog2());
@@ -249,11 +271,11 @@ fn transform_cost(length: usize, count: u64) -> u64 {
         size = size / 4 * 3;
     }
     let butterflies = 3 * (size / 2) * depth;
-    count * (3 * butterflies + 8 * size)
+    count * (6 * (3 * butterflies + 8 * size) + 70 * length as u64 + 5000)
 }
 
-/// Word products of Karatsuba's method with a schoolbook base of 32 limbs,
-/// the longer factor cut into pieces of the shorter one's length.
+/// The cost of Karatsuba's method with a schoolbook base of 32 limbs, the
+/// longer factor cut into pieces of the shorter one's length.
 fn packed_cost(short: usize, long: usize) -> u64 {
     let pieces = long.div_ceil(short) as u64;
     let mut limbs = short as u64;
@@ -267,7 +289,17 @@ fn packed_cost(short: usize, long: usize) -> u64 {
     products
         .saturating_mul(limbs * limbs)
         .saturating_add(additions)
-        .saturating_mul(pieces)
+        .saturating_mul(24 * pieces)
+}
+
+/// The cost of GMP's product of at least 128 by at most 8,192 limbs. For a
+/// limb of the longer factor it grows with the logarithm of the shorter
+/// one, here interpolated between powers of two.
+fn native_cost(short: usize, long: usize) -> u64 {
+    let (short, long) = (short as u64, long as u64);
+    let log = short.ilog2();
+    let scaled_log = 280 * u64::from(log) + ((280 * (short - (1 << log))) >> log);
+    long * scaled_log.saturating_sub(1700)
 }
 
 /// Accounts for the working memory of `count` images, if it is within the

@@ -4,7 +4,6 @@ use verin_execution::Run;
 
 use super::{ModularPolynomial, fast, word};
 use crate::PolynomialError;
-use crate::univariate::transform;
 
 // Inverse 0 is the sentinel for nonunits, including for composite moduli.
 const fn small_inverses() -> [[u8; 64]; 64] {
@@ -117,12 +116,7 @@ impl ModularPolynomial {
         run: &Run,
     ) -> Result<ModularPolynomial, PolynomialError> {
         self.check_modulus(other)?;
-        let shorter = self.coefficients.len().min(other.coefficients.len());
-        let longer = self.coefficients.len().max(other.coefficients.len());
-        if transform::prefers_residues(shorter, longer, self.modulus.value()) {
-            return fast::product(self, other, run);
-        }
-        self.multiply(other, run)
+        fast::product(self, other, run)
     }
 
     pub(crate) fn divide_exact_fast(
@@ -131,23 +125,12 @@ impl ModularPolynomial {
         run: &Run,
     ) -> Result<Self, PolynomialError> {
         self.check_modulus(divisor)?;
-        let (quotient, remainder) = fast::divide(self, divisor, run)?;
+        let (quotient, remainder) = self.divide_with_remainder(divisor, run)?;
         if remainder.is_zero() {
             Ok(quotient)
         } else {
             Err(PolynomialError::NotDivisible)
         }
-    }
-
-    /// Division with remainder, by Newton's iteration when the divisor and
-    /// the quotient are long.
-    pub(crate) fn divide_with_remainder_fast(
-        &self,
-        divisor: &Self,
-        run: &Run,
-    ) -> Result<(Self, Self), PolynomialError> {
-        self.check_modulus(divisor)?;
-        fast::divide(self, divisor, run)
     }
 
     /// Fast GCD and an optional relation from a degree-preserving prime image.
@@ -188,7 +171,7 @@ impl ModularPolynomial {
                 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61
             );
         }
-        if length > fast::GCD_CUTOFF && modulus > 1 && verin_number_theory::is_prime_u64(modulus) {
+        if length > fast::cutoffs(modulus).gcd && verin_number_theory::is_prime_u64(modulus) {
             return fast::gcd(self, other, run);
         }
         if modulus <= (1 << 26) && length <= 4096 {
@@ -285,7 +268,10 @@ impl ModularPolynomial {
         self.check_modulus(other)?;
         let modulus = self.modulus;
         let length = self.coefficients().len().max(other.coefficients().len());
-        if length > fast::EXTENDED_CUTOFF && verin_number_theory::is_prime_u64(modulus.value()) {
+        if length > fast::SHORTEST_CUTOFF
+            && length > fast::cutoffs(modulus.value()).extended
+            && verin_number_theory::is_prime_u64(modulus.value())
+        {
             return fast::extended_gcd(self, other, run);
         }
         let mut old_r = self.clone();

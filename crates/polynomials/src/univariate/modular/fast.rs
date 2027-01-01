@@ -15,55 +15,66 @@ mod convolution;
 type Result<T> = std::result::Result<T, PolynomialError>;
 
 const HALF_CUTOFF: usize = 96;
-pub(super) const GCD_CUTOFF: usize = 2048;
-/// From this length the half-GCD computes Bézout cofactors faster than
-/// Euclid's algorithm with its quadratic updates (to be measured).
-pub(super) const EXTENDED_CUTOFF: usize = 768;
-pub(super) const QUOTIENT_CUTOFF: usize = 96;
+
+/// Lengths from which the methods built on fast products beat the quadratic
+/// ones, by instruction counts of the release build.
+pub(super) struct Cutoffs {
+    /// Of the divisor and of the quotient, for Newton's iteration.
+    newton: usize,
+    /// Of the longer input, for Bézout cofactors by the half-GCD.
+    pub(super) extended: usize,
+    /// Of the longer input, for a gcd alone.
+    pub(super) gcd: usize,
+}
+
+/// The shortest of them all.
+pub(super) const SHORTEST_CUTOFF: usize = 48;
+
+/// Products cost more in a field that needs more primes for them.
+pub(super) fn cutoffs(modulus: u64) -> Cutoffs {
+    let (newton, extended, gcd) = if modulus == crate::univariate::GCD_TRANSFORM_PRIME {
+        (800, SHORTEST_CUTOFF, 2048)
+    } else if modulus <= 61 {
+        // Quadratic methods with delayed reductions are fast here.
+        (450, 800, 4096)
+    } else {
+        match transform::residue_primes_beyond_own(modulus) {
+            0 => (320, 128, 3000),
+            1 => (450, 256, 4096),
+            2 => (800, 450, 6500),
+            _ => (1000, 400, 12_000),
+        }
+    };
+    Cutoffs {
+        newton,
+        extended,
+        gcd,
+    }
+}
 
 pub(super) fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
-    if a.modulus().value() != crate::univariate::GCD_TRANSFORM_PRIME
-        && a.coefficients().len().min(b.coefficients().len()) < 24
-    {
-        return a.multiply(b, run);
+    let modulus = a.modulus();
+    let (x, y) = (a.coefficients(), b.coefficients());
+    let (short, long) = (x.len().min(y.len()), x.len().max(y.len()));
+    if short == 0 {
+        return Ok(Poly::zero(modulus));
     }
-    if a.is_zero() || b.is_zero() {
-        return Ok(Poly::zero(a.modulus()));
+    // For small moduli the convolution has a cheaper field of its own.
+    let mut product = convolution::multiply(x, y, modulus.value(), run)?;
+    if product.is_none() {
+        if !transform::prefers_residues(short, long, modulus.value()) {
+            return a.multiply(b, run);
+        }
+        product = transform::multiply_residues(x, y, modulus.value(), run)?;
     }
-    // The convolution below has its own fields for small moduli.
-    let wide = a.modulus().value() >= 1 << 32;
-    if wide && let Some(product) = transformed(a, b, run)? {
-        return Ok(product);
-    }
-    if let Some(coefficients) =
-        convolution::multiply(a.coefficients(), b.coefficients(), a.modulus().value(), run)?
-    {
-        let length = super::normalized_length(&coefficients);
-        let mut coefficients = coefficients;
-        coefficients.truncate(length);
-        return Ok(Poly::from_normalized(a.modulus(), coefficients));
-    }
-    if !wide && let Some(product) = transformed(a, b, run)? {
-        return Ok(product);
+    if let Some(mut coefficients) = product {
+        coefficients.truncate(super::normalized_length(&coefficients));
+        return Ok(Poly::from_normalized(modulus, coefficients));
     }
     let left = a.to_symmetric_integer_polynomial();
     let right = b.to_symmetric_integer_polynomial();
     let value = left.multiply_fast(&right, run)?;
-    Ok(Poly::from_integer_polynomial(&value, a.modulus()))
-}
-
-/// The product by transforms in 62-bit fields, when they are expected to
-/// be faster than the schoolbook product.
-fn transformed(a: &Poly, b: &Poly, run: &Run) -> Result<Option<Poly>> {
-    let (x, y, modulus) = (a.coefficients(), b.coefficients(), a.modulus().value());
-    if !transform::prefers_residues(x.len().min(y.len()), x.len().max(y.len()), modulus) {
-        return Ok(None);
-    }
-    let Some(mut coefficients) = transform::multiply_residues(x, y, modulus, run)? else {
-        return Ok(None);
-    };
-    coefficients.truncate(super::normalized_length(&coefficients));
-    Ok(Some(Poly::from_normalized(a.modulus(), coefficients)))
+    Ok(Poly::from_integer_polynomial(&value, modulus))
 }
 
 fn prefix(p: &Poly, n: usize) -> Poly {
@@ -88,19 +99,19 @@ fn reversed(p: &Poly, n: usize) -> Poly {
     )
 }
 
-pub(super) fn divide(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
+/// `(quotient, remainder)` for a dividend at least as long as the divisor,
+/// or `None` when the quadratic method for a general modulus is the best.
+pub(super) fn divide(a: &Poly, b: &Poly, run: &Run) -> Result<Option<(Poly, Poly)>> {
     let m = a.modulus();
-    if b.coefficients().len() < QUOTIENT_CUTOFF
-        || a.coefficients()
-            .len()
-            .saturating_add(1)
-            .saturating_sub(b.coefficients().len())
-            < QUOTIENT_CUTOFF
-    {
-        if m.value() == crate::univariate::GCD_TRANSFORM_PRIME {
-            return divide_native(a, b, run);
+    let length = a.coefficients().len() + 1 - b.coefficients().len();
+    let short = b.coefficients().len().min(length);
+    if short < SHORTEST_CUTOFF || short < cutoffs(m.value()).newton {
+        if m.value() == crate::univariate::GCD_TRANSFORM_PRIME
+            && b.coefficients().len() * length >= 100
+        {
+            return divide_native(a, b, run).map(Some);
         }
-        return a.divide_with_remainder(b, run);
+        return Ok(None);
     }
     let k = a.coefficients().len() - b.coefficients().len() + 1;
     let inv = m
@@ -127,7 +138,7 @@ pub(super) fn divide(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly)> {
     );
     let remainder = a.subtract(&product(b, &quotient, run)?)?;
     debug_assert!(remainder.degree() < b.degree());
-    Ok((quotient, remainder))
+    Ok(Some((quotient, remainder)))
 }
 
 /// Short long-division steps in the native transform field. Centered
@@ -253,7 +264,7 @@ fn half(a: &Poly, b: &Poly, run: &Run) -> Result<Matrix> {
     if degree <= HALF_CUTOFF {
         let (mut a, mut b) = (a.clone(), b.clone());
         while b.degree().is_some_and(|d| d >= middle) {
-            let (q, r) = divide(&a, &b, run)?;
+            let (q, r) = a.divide_with_remainder(&b, run)?;
             mat = mat.step(&q, run)?;
             (a, b) = (b, r);
         }
@@ -264,7 +275,7 @@ fn half(a: &Poly, b: &Poly, run: &Run) -> Result<Matrix> {
     let Some(degree_d) = d.degree().filter(|&n| n >= middle) else {
         return Ok(mat);
     };
-    let (q, e) = divide(&c, &d, run)?;
+    let (q, e) = c.divide_with_remainder(&d, run)?;
     mat = mat.step(&q, run)?;
     if e.degree().is_none_or(|n| n < middle) {
         return Ok(mat);
@@ -279,10 +290,11 @@ pub(super) fn gcd(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
     } else {
         (b.clone(), a.clone())
     };
+    let cutoff = cutoffs(a.modulus().value()).gcd;
     while let Some(d) = b.degree() {
         run.check()?;
         let n = a.degree().expect("degree order");
-        if n < GCD_CUTOFF {
+        if n < cutoff {
             return a.gcd_only(&b, run);
         }
         if d >= n.div_ceil(2) && d < n {
@@ -291,7 +303,7 @@ pub(super) fn gcd(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
                 break;
             }
         }
-        let (_, r) = divide(&a, &b, run)?;
+        let (_, r) = a.divide_with_remainder(&b, run)?;
         (a, b) = (b, r);
     }
     a.make_monic()
@@ -320,7 +332,7 @@ pub(super) fn extended_gcd(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly,
                 break;
             }
         }
-        let (q, r) = divide(&x, &y, run)?;
+        let (q, r) = x.divide_with_remainder(&y, run)?;
         total = total.step(&q, run)?;
         (x, y) = (y, r);
     }
@@ -352,7 +364,7 @@ pub(super) fn gcd_with_relation(
         return Ok((a.clone(), None));
     };
     let (a, b, initial) = if a.degree() == b.degree() {
-        let (q, r) = divide(a, b, run)?;
+        let (q, r) = a.divide_with_remainder(b, run)?;
         (b.clone(), r, Some(q))
     } else {
         (a.clone(), b.clone(), None)
