@@ -91,7 +91,7 @@ impl<E: Clone + PartialEq + std::fmt::Debug> AlgebraicIntegrand<E> {
     }
 
     /// Degree and radicand, if there is one function and it is a root.
-    fn as_root(&self) -> Option<(usize, &Fraction<E>)> {
+    pub(crate) fn as_root(&self) -> Option<(usize, &Fraction<E>)> {
         let [extension] = self.extensions.as_slice() else {
             return None;
         };

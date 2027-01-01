@@ -152,17 +152,22 @@ pub fn multiply<K: Field>(
     if a.is_zero() || b.is_zero() {
         return Ok(Polynomial::zero());
     }
+    // The checkpoints are in the outer loop, so it is the shorter one.
+    let (short, long) = if a.coefficients.len() <= b.coefficients.len() {
+        (a, b)
+    } else {
+        (b, a)
+    };
     let mut result = vec![k.zero(); a.coefficients.len() + b.coefficients.len() - 1];
-    for (i, x) in a.coefficients.iter().enumerate() {
+    for (i, x) in short.coefficients.iter().enumerate() {
         if k.is_zero(x) {
             continue;
         }
         k.run().check()?;
-        for (j, y) in b.coefficients.iter().enumerate() {
-            if k.is_zero(y) {
-                continue;
+        for (slot, y) in result[i..].iter_mut().zip(&long.coefficients) {
+            if !k.is_zero(y) {
+                *slot = k.add(slot, &k.multiply(x, y)?)?;
             }
-            result[i + j] = k.add(&result[i + j], &k.multiply(x, y)?)?;
         }
     }
     Ok(Polynomial::new(k, result))

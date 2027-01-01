@@ -1,10 +1,11 @@
 //! The integral of an algebraic function: each step with what it proves.
 
 use crate::certificate;
+use crate::confirmation::{Residual, is_confirmed};
 use crate::constants::{Splitting, splitting_field};
 use crate::derivation::{BasisDerivatives, OrdinaryDerivation};
 use crate::error::{Error, Result};
-use crate::field::{AlgebraicExtension, BaseField, Field};
+use crate::field::{AlgebraicExtension, BaseField, Field, IntegerRelations};
 use crate::fraction::Fraction;
 use crate::function_field::{Element, FunctionField};
 use crate::hermite;
@@ -65,7 +66,13 @@ pub fn integrate<K: BaseField>(
                 constants,
                 logarithms,
             } => in_monomials(&model, rational.clone(), &algebraic, constants, &logarithms)?,
-            Found::Obstruction(obstruction) => return Ok(Integral::NotElementary(obstruction)),
+            Found::Obstruction(obstruction, differential) => {
+                let confirmed = confirmed(&rest, &model, &differential, limits)?;
+                return Ok(match confirmed {
+                    Ok(()) => Integral::NotElementary(obstruction),
+                    Err(reason) => Integral::Incomplete(reason),
+                });
+            }
             Found::Incomplete(reason) => return Ok(Integral::Incomplete(reason)),
         };
         if let Some(found) = checked(k, integrand, answer)? {
@@ -77,6 +84,47 @@ pub fn integrate<K: BaseField>(
 
 const WRONG: Error =
     Error::Internal("an algebraic integral does not differentiate to its integrand");
+
+/// Confirms by the second proof that `integrand` has no elementary integral,
+/// or says why not.
+fn confirmed<K: BaseField>(
+    integrand: &AlgebraicIntegrand<K::Element>,
+    model: &Model<K>,
+    differential: &Element<K::Element>,
+    limits: &Limits,
+) -> Result<std::result::Result<(), IncompleteReason>> {
+    let limit = limits.confirmation_prime;
+    let unconfirmed = IncompleteReason::Confirmation { limit };
+    if limit == 0 {
+        return Ok(Err(unconfirmed));
+    }
+    let k = model.field.constants();
+    let poles = match poles_by_factor(&model.field, differential, limits)? {
+        Ok(poles) => poles,
+        Err(reason) => return Ok(Err(reason)),
+    };
+    let factors = residue_factors(&poles);
+    let splitting = match splitting_field(k, &factors, limits.residue_field_degree)? {
+        Ok(splitting) => splitting,
+        Err(needed) => {
+            return Ok(Err(IncompleteReason::ResidueFieldDegree {
+                needed,
+                limit: limits.residue_field_degree,
+            }));
+        }
+    };
+    let relations = residue_relations(&splitting.field, &values(&factors, &splitting))?;
+    let of_vector = |basis: &Vec<K::Element>| Polynomial::new(k, basis.clone());
+    let basis: Vec<Polynomial<K::Element>> = relations.basis.iter().map(of_vector).collect();
+    let residual = Residual {
+        curve: &model.field,
+        center: model.center.as_ref(),
+        constants: &splitting.field,
+        basis: &basis,
+    };
+    let confirmed = is_confirmed(integrand, &residual, limit)?;
+    Ok(confirmed.then_some(()).ok_or(unconfirmed))
+}
 
 /// The integral in the algebra of the integrand.
 fn in_monomials<K: BaseField>(
@@ -121,7 +169,9 @@ enum Found<K: Field> {
         constants: AlgebraicExtension<K>,
         logarithms: Vec<Logarithm<K::Element>>,
     },
-    Obstruction(Obstruction),
+    /// With the differential that is left after the Hermite reduction, which
+    /// has the residues of the integrand.
+    Obstruction(Obstruction, Element<K::Element>),
     Incomplete(IncompleteReason),
 }
 
@@ -154,7 +204,7 @@ fn on_curve<K: BaseField>(
         .degree_at_infinity(&rest)
         .is_some_and(|order| order > -2)
     {
-        return Ok(Found::Obstruction(Obstruction::SecondKind));
+        return Ok(Found::Obstruction(Obstruction::SecondKind, rest));
     }
     let algebraic = reduction.rational;
     if rest.is_zero() {
@@ -168,16 +218,11 @@ fn on_curve<K: BaseField>(
         Ok(poles) => poles,
         Err(reason) => return Ok(Found::Incomplete(reason)),
     };
-    let mut residue_factors: Vec<Polynomial<K::Element>> = Vec::new();
-    for factor in poles.iter().flat_map(|found| &found.residues) {
-        if !residue_factors.contains(factor) {
-            residue_factors.push(factor.clone());
-        }
-    }
+    let residue_factors = residue_factors(&poles);
     if residue_factors.is_empty() {
         // No residue: a differential without poles, which is the
         // derivative of something elementary only if it is zero.
-        return Ok(Found::Obstruction(Obstruction::FirstKind));
+        return Ok(Found::Obstruction(Obstruction::FirstKind, rest));
     }
     let splitting = match splitting_field(k, &residue_factors, limits.residue_field_degree)? {
         Ok(splitting) => splitting,
@@ -196,7 +241,9 @@ fn on_curve<K: BaseField>(
     let constants = splitting.field;
     let classes = match classes(model, &constants, &residues, limits)? {
         Ok(classes) => classes,
-        Err(Refused::Obstruction(obstruction)) => return Ok(Found::Obstruction(obstruction)),
+        Err(Refused::Obstruction(obstruction)) => {
+            return Ok(Found::Obstruction(obstruction, residues.differential));
+        }
         Err(Refused::Incomplete(reason)) => return Ok(Found::Incomplete(reason)),
     };
     let extended = Extended::new(model, &residues.differential, constants)?;
@@ -209,7 +256,12 @@ fn on_curve<K: BaseField>(
             &classes,
         )?;
         match compared {
-            Comparison::Fails => return Ok(Found::Obstruction(Obstruction::FirstKind)),
+            Comparison::Fails => {
+                return Ok(Found::Obstruction(
+                    Obstruction::FirstKind,
+                    residues.differential,
+                ));
+            }
             Comparison::NotPrincipal(index, second) => {
                 let first = classes[index].order.clone();
                 let evidence = TorsionEvidence::DifferentOrders {
@@ -217,14 +269,19 @@ fn on_curve<K: BaseField>(
                     second,
                     second_order: None,
                 };
-                return Ok(Found::Obstruction(Obstruction::NotTorsion(evidence)));
+                return Ok(Found::Obstruction(
+                    Obstruction::NotTorsion(evidence),
+                    residues.differential,
+                ));
             }
             Comparison::Holds | Comparison::Nothing => {}
         }
     }
     let logarithms = match logarithms(model, &extended, &classes, construction)? {
         Ok(logarithms) => logarithms,
-        Err(obstruction) => return Ok(Found::Obstruction(obstruction)),
+        Err(obstruction) => {
+            return Ok(Found::Obstruction(obstruction, residues.differential));
+        }
     };
     // The caller's check by the derivative proves everything at once.
     if construction == Construction::Modular {
@@ -259,7 +316,38 @@ fn on_curve<K: BaseField>(
     // which inverting its derivative records.
     let modulus = extended.field.constants().modulus();
     polynomial::inverse_modulo(k, &polynomial::derivative(k, modulus)?, modulus)?;
-    Ok(Found::Obstruction(Obstruction::FirstKind))
+    Ok(Found::Obstruction(
+        Obstruction::FirstKind,
+        residues.differential,
+    ))
+}
+
+/// The distinct irreducible polynomials of the residues.
+fn residue_factors<E: Clone + PartialEq>(poles: &[PolesByFactor<E>]) -> Vec<Polynomial<E>> {
+    let mut factors: Vec<Polynomial<E>> = Vec::new();
+    for factor in poles.iter().flat_map(|found| &found.residues) {
+        if !factors.contains(factor) {
+            factors.push(factor.clone());
+        }
+    }
+    factors
+}
+
+/// Relations over ℤ between the residue values, as vectors over the base.
+fn residue_relations<K: BaseField>(
+    constants: &AlgebraicExtension<K>,
+    values: &[Pair<Polynomial<K::Element>>],
+) -> Result<IntegerRelations<K::Element>> {
+    let k = constants.base();
+    let coordinates: Vec<Vec<K::Element>> = values
+        .iter()
+        .map(|(_, value)| {
+            (0..constants.degree())
+                .map(|power| value.coefficient(k, power))
+                .collect()
+        })
+        .collect();
+    k.integer_relations(&coordinates)
 }
 
 /// The residue values above each irreducible factor of the denominator
@@ -393,16 +481,7 @@ fn classes<'a, K: BaseField>(
     limits: &Limits,
 ) -> Result<std::result::Result<Vec<ResidueClass<'a, K>>, Refused>> {
     let k = constants.base();
-    let coordinates: Vec<Vec<K::Element>> = residues
-        .values
-        .iter()
-        .map(|(_, value)| {
-            (0..constants.degree())
-                .map(|power| value.coefficient(k, power))
-                .collect()
-        })
-        .collect();
-    let relations = k.integer_relations(&coordinates)?;
+    let relations = residue_relations(constants, &residues.values)?;
     let mut classes = Vec::with_capacity(relations.basis.len());
     for (index, basis) in relations.basis.iter().enumerate() {
         let row = relations.multiplicities.iter();

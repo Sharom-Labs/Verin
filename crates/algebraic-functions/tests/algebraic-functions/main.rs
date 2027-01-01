@@ -9,6 +9,7 @@ mod support;
 use verin_test_support as _;
 
 mod algebra;
+mod confirmation;
 mod constants;
 mod curves;
 mod divisors;

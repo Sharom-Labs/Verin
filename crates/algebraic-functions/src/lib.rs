@@ -11,6 +11,7 @@
 
 mod algebra;
 mod certificate;
+mod cleared;
 mod constants;
 mod derivation;
 mod error;
@@ -29,6 +30,7 @@ mod real;
 mod riemann_roch;
 mod superelliptic;
 
+pub mod confirmation;
 pub mod hermite;
 pub mod legendre;
 pub mod parametric;

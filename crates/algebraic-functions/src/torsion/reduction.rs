@@ -113,6 +113,12 @@ impl<'a, K: BaseField> GoodReductions<'a, K> {
         })
     }
 
+    /// Without the primes up to `prime`.
+    pub(crate) fn above_prime(mut self, prime: u64) -> Self {
+        self.next = self.next.max(prime.saturating_add(1));
+        self
+    }
+
     /// The reductions at the places of `L` above one place of the base
     /// that have degree 1; empty if a condition fails. There are
     /// `[L : K]` of them exactly when the place splits completely.

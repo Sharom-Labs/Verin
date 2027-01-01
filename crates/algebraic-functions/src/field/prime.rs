@@ -96,11 +96,16 @@ impl Field for PrimeField<'_> {
     }
 
     fn add(&self, a: &u64, b: &u64) -> Result<u64> {
-        Ok((a + b) % self.prime)
+        let sum = a + b;
+        Ok(if sum >= self.prime {
+            sum - self.prime
+        } else {
+            sum
+        })
     }
 
     fn subtract(&self, a: &u64, b: &u64) -> Result<u64> {
-        Ok((a + self.prime - b) % self.prime)
+        Ok(if a >= b { a - b } else { a + self.prime - b })
     }
 
     fn multiply(&self, a: &u64, b: &u64) -> Result<u64> {

@@ -110,6 +110,9 @@ pub enum IncompleteReason {
     TorsionOrder { place: Place, limit: usize },
     /// Too few primes of good reduction below the limit.
     GoodPrimes { limit: u64 },
+    /// A proof that no elementary integral exists was not confirmed by the
+    /// second one with primes up to the limit.
+    Confirmation { limit: u64 },
 }
 
 /// Bounds on the work, each reported when it is reached. They are no part
@@ -123,6 +126,9 @@ pub struct Limits {
     pub divisor_degree: usize,
     pub torsion_order: usize,
     pub prime: u64,
+    /// For the second proof that no elementary integral exists. With 0 only
+    /// integrals are found, and nothing is proved.
+    pub confirmation_prime: u64,
 }
 
 impl Default for Limits {
@@ -134,6 +140,7 @@ impl Default for Limits {
             divisor_degree: 1_000,
             torsion_order: 250,
             prime: 1_000,
+            confirmation_prime: 2_000,
         }
     }
 }

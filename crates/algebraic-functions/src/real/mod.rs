@@ -10,7 +10,7 @@
 mod conjugation;
 
 use crate::algebra::{Algebra, MonomialCoordinates, over_common_denominator};
-use crate::certificate::{Cleared, cleared};
+use crate::cleared::Cleared;
 use crate::error::Result;
 use crate::field::{AlgebraicExtension, BaseField, Field};
 use crate::fraction::Fraction;
@@ -67,7 +67,7 @@ pub fn real_logarithms<K: BaseField>(
     };
     let reals = conjugation.fixed.clone();
     let radicand = conjugation.radicand()?;
-    let algebra = cleared(k, &reals, &Algebra::new(k, &integrand.extensions)?)?;
+    let algebra = Cleared::new(k, &Algebra::new(k, &integrand.extensions)?)?.embedded(&reals);
     let half = k.inverse(&k.integer(2)?)?;
     let mut logarithms = Vec::new();
     let mut arctangents = Vec::new();
