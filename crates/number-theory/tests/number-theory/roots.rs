@@ -55,6 +55,30 @@ fn integer_roots_bracket_the_value() {
 }
 
 #[test]
+fn an_index_above_the_bit_length_is_answered_at_once() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let big = Integer::ONE.shift_left(64);
+    let cases = [
+        (integer(0), integer(0), true),
+        (integer(1), integer(1), true),
+        (integer(5), integer(1), false),
+        (big.clone(), integer(1), false),
+    ];
+    for (n, root, exact) in cases {
+        for index in [65, 4_000_000_000, u32::MAX] {
+            let found = integer_root(&n, index, &run).unwrap();
+            assert_eq!(found, (root.clone(), exact), "{n} {index}");
+        }
+    }
+    let found = integer_root(&big.negate(), u32::MAX, &run).unwrap();
+    assert_eq!(found, (integer(-1), false));
+    // One below the bit length the root is 2, and exact.
+    let found = integer_root(&big, 64, &run).unwrap();
+    assert_eq!(found, (integer(2), true));
+}
+
+#[test]
 fn exact_roots_are_recognized() {
     let _test = verin_test_support::start();
     let run = run();

@@ -7,7 +7,9 @@
 
 use std::cell::RefCell;
 
-use verin_kernel::{Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView, Truth};
+use verin_kernel::{
+    Ctx, Error, ErrorKind, EvidenceLevel, Expr, FactBits, IdMap, IdSet, NodeView, Truth,
+};
 
 use super::super::evaluate::Evaluation;
 use super::super::gaussian::Gaussian;
@@ -98,6 +100,31 @@ impl InVariable {
         }
     }
 
+    /// Whether an atom that can be undefined somewhere, such as `log(y)`,
+    /// dropped out of `value`: a result without it is claimed where the
+    /// inputs have no value, which comparing polynomials does not show.
+    pub(crate) fn loses_domain(&self, ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+        let mut partial = Vec::new();
+        for &atom in &self.atoms.list {
+            if matches!(ctx.view(atom)?, NodeView::Symbol(_))
+                || !ctx.facts(atom)?.bits.contains(FactBits::HAS_PARTIAL)
+            {
+                continue;
+            }
+            // A constant such as `√2` is defined once and for all.
+            let mut symbols = IdSet::default();
+            ctx.collect_free_symbols(atom, &mut symbols)?;
+            if !symbols.is_empty() {
+                partial.push(atom);
+            }
+        }
+        if partial.is_empty() {
+            return Ok(false);
+        }
+        let kept = Atoms::of(ctx, &[value])?;
+        Ok(partial.iter().any(|&atom| kept.index_of(atom).is_none()))
+    }
+
     pub(crate) fn width(&self) -> usize {
         self.atoms.list.len()
     }
@@ -116,8 +143,9 @@ pub(crate) struct Expected<'a> {
 
 /// Decides the claim: `VerinProved` when the expected polynomials, computed
 /// exactly, equal the results' readings and the results keep exactly the
-/// inputs' guards; otherwise at sample points, where `at_point` gives the
-/// expected values from the atoms' values (`None` skips the point).
+/// inputs' guards and every atom with a domain; otherwise at sample
+/// points, where `at_point` gives the expected values from the atoms'
+/// values (`None` skips the point).
 pub(crate) fn decide(
     ctx: &Ctx<'_>,
     claim: &Expected<'_>,
@@ -135,7 +163,10 @@ pub(crate) fn decide(
             let (value, guards) = split(ctx, result)?;
             guards_kept &= guards.len() <= claim.given.len()
                 && guards.iter().all(|guard| claim.given.contains(guard))
-                && claim.given.iter().all(|guard| guards.contains(guard));
+                && claim.given.iter().all(|guard| guards.contains(guard))
+                // A result the checker adds itself is not among the roots
+                // and claims nothing about where the inputs are defined.
+                && !(claim.roots.contains(&result) && reading.loses_domain(ctx, value)?);
             match reading.polynomial(ctx, value)? {
                 Some(read) if &read == expected => {}
                 Some(_) => {

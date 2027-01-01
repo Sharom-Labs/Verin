@@ -5,7 +5,6 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 use super::{Reading, power};
 use crate::certificates::record;
 use crate::error::{from_polynomial, invalid_arguments};
-use crate::operations::with_guards;
 
 /// `a`, `b`, and `variable`.
 fn three_expressions(operation: &str, arguments: &[Value]) -> Result<(Expr, Expr, Expr), Error> {
@@ -58,7 +57,7 @@ pub(crate) fn pseudo_remainder_operation(
         _ => (left_content.clone(), left.clone()),
     };
     let result = reading.expression(ctx, &scale, &remainder)?;
-    let output = with_guards(ctx, result, &reading.guards)?;
+    let output = reading.guarded(ctx, result)?;
     if ctx.recording() {
         let quotient = match quotient {
             Some(quotient) => quotient,
@@ -127,7 +126,7 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
         } else {
             reading.expression_with(&mut builder, &scale, element)?
         };
-        items.push(Value::Expr(with_guards(ctx, expression, &reading.guards)?));
+        items.push(Value::Expr(reading.guarded(ctx, expression)?));
     }
     if ctx.recording() {
         let mut payload = vec![a, b, variable];

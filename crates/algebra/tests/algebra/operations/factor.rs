@@ -96,3 +96,31 @@ fn factoring_a_zero_polynomial_in_logarithms_keeps_their_domain() {
         Ok(())
     });
 }
+
+#[test]
+fn a_logarithm_that_drops_out_keeps_its_domain() {
+    use verin_kernel::ErrorKind;
+    with_checked_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        // The logarithm cancels from a numerator, and from a denominator.
+        for (input, at_two) in [
+            ("(log(x) + 1)**2 - log(x)**2 - 2*log(x)", "1"),
+            ("y/((log(x) + 1)**2 - log(x)**2 - 2*log(x))", "y"),
+        ] {
+            let value = ctx.force(factor(ctx, parse(ctx, input))?)?;
+            let at = |point| verin_rewriting::substitute(ctx, value, &[(x, parse(ctx, point))]);
+            assert_eq!(at("2")?, parse(ctx, at_two), "{input}");
+            assert!(
+                matches!(at("0").unwrap_err().kind, ErrorKind::Undefined { .. }),
+                "{input}"
+            );
+        }
+        // One that stays in a factor needs no condition besides its own.
+        let value = ctx.force(factor(ctx, parse(ctx, "log(x)**2 - 1"))?)?;
+        assert!(!matches!(
+            ctx.view(value)?,
+            verin_kernel::NodeView::Guarded { .. }
+        ));
+        Ok(())
+    });
+}

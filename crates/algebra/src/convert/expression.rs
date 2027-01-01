@@ -34,6 +34,11 @@ pub(crate) fn to_expression(
     Builder::new(ctx, generators)?.rational(polynomial)
 }
 
+/// Powers below this exponent are remembered by position. A larger one is
+/// built where it is used: the table's size must not follow an exponent,
+/// which can be anything up to 2^32 in `x**4000000000`.
+const REMEMBERED_POWERS: usize = 1 << 12;
+
 /// Builds expressions over one set of generators, remembering the powers
 /// it has built.
 pub(crate) struct Builder<'a, 'w> {
@@ -496,7 +501,7 @@ impl<'a, 'w> Builder<'a, 'w> {
         Ok((class, expression))
     }
 
-    /// `x_index ** exponent`, built once.
+    /// `x_index ** exponent`, built once when the exponent is small.
     fn power(&mut self, index: usize, exponent: u32) -> Result<Expr, Error> {
         let generator = self.generators.expressions[index];
         if exponent == 1 {
@@ -511,10 +516,12 @@ impl<'a, 'w> Builder<'a, 'w> {
             generator,
             self.ctx.integer(Integer::from_i64(i64::from(exponent)))?,
         )?;
-        if powers.len() <= slot {
-            powers.resize(slot + 1, None);
+        if slot < REMEMBERED_POWERS {
+            if powers.len() <= slot {
+                powers.resize(slot + 1, None);
+            }
+            powers[slot] = Some(power);
         }
-        powers[slot] = Some(power);
         Ok(power)
     }
 
