@@ -751,6 +751,12 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             return Ok(Evaluation::Unknown);
         }
         let value = self.polynomial(&sampled.terms, &values)?;
+        // Not a value of the function: the point says nothing.
+        if let Some(interval) = sampled.interval
+            && self.within(&value, interval)? != Truth::True
+        {
+            return Ok(Evaluation::Unknown);
+        }
         Ok(match &value {
             Evaluation::Value(exact) if sampled.admits(exact) == Some(false) => Evaluation::Unknown,
             Evaluation::Approximate(_) if sampled.signed() => Evaluation::Unknown,
