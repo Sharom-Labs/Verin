@@ -133,19 +133,34 @@ impl Ball {
     /// or `Greater` when all pairs agree, `Equal` only when both are the
     /// same single point, and `None` when the balls cannot decide.
     pub fn compare(&self, other: &Ball) -> Option<Ordering> {
-        let difference = Scaled::of(&self.midpoint).add(&Scaled::of(&other.midpoint).negate());
-        let spread = Scaled::of(&self.radius).add(&Scaled::of(&other.radius));
-        // self - other ranges over [difference - spread, difference + spread].
-        if difference.add(&spread.negate()).signum() > 0 {
+        if self.is_exact() && other.is_exact() {
+            return Some(self.midpoint.cmp(&other.midpoint));
+        }
+        if self.lower_end()? > other.upper_end()? {
             return Some(Ordering::Greater);
         }
-        if difference.add(&spread).signum() < 0 {
+        if self.upper_end()? < other.lower_end()? {
             return Some(Ordering::Less);
         }
-        if difference.signum() == 0 && spread.signum() == 0 {
-            return Some(Ordering::Equal);
-        }
         None
+    }
+
+    /// The lower end, or a number just below it if its exact digits would
+    /// fill the memory.
+    fn lower_end(&self) -> Option<Dyadic> {
+        Some(self.negate().upper_end()?.negate())
+    }
+
+    fn upper_end(&self) -> Option<Dyadic> {
+        const PRECISION: u64 = 1 << 16;
+        let exact = self.midpoint.add(&self.radius);
+        exact
+            .or_else(|_| {
+                self.midpoint
+                    .add_rounded(&self.radius, PRECISION, Rounding::TowardPositiveInfinity)
+                    .map(|(end, _)| end)
+            })
+            .ok()
     }
 
     pub fn negate(&self) -> Ball {

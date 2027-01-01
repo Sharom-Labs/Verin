@@ -84,6 +84,8 @@ result that you already have is affected.
 
 ### Errors, endless loops, and memory
 
+- Numerical checks at points where a part of the expression is as large as `exp(2^60)`
+  could exhaust the memory or end the process. They now stay undecided.
 - Modular gcds of high degree could run forever, and the heuristic gcd and resultants of
   polynomials with huge exponents exhausted the memory.
 - Groebner bases in nine or more variables failed.

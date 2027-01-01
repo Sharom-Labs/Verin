@@ -155,3 +155,19 @@ pub fn holds(ball: &Ball, value: &str) -> bool {
         Some(std::cmp::Ordering::Less | std::cmp::Ordering::Greater)
     )
 }
+
+/// The ends `exp(±2^60)` have too many digits for an exact sum, which once
+/// asked for 2^57 bytes.
+#[test]
+fn an_exponential_over_a_very_wide_interval_is_enclosed() {
+    with_ctx(|ctx| {
+        for precision in [64, 4_096] {
+            for radius in [20, 58] {
+                let ball = Region::real(interval(ctx, "0", radius));
+                let value = single(ctx, "exp", &ball, precision)?;
+                assert!(holds(&value.real, "0") && holds(&value.real, "1000"));
+            }
+        }
+        Ok(())
+    });
+}

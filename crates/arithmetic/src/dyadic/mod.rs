@@ -28,6 +28,9 @@ pub struct Dyadic {
     exponent: i64,
 }
 
+/// The longest shift of an exact sum: 8 MB.
+const MOST_ALIGNED_BITS: u64 = 1 << 26;
+
 impl Dyadic {
     pub const ZERO: Dyadic = Dyadic {
         mantissa: Integer::ZERO,
@@ -108,8 +111,13 @@ impl Dyadic {
         )
     }
 
-    /// The exact sum.
+    /// The exact sum. [`ArithmeticError::NotDetermined`] if the exponents are
+    /// so far apart that it would fill the memory, as for `2^(2^50) + 1`.
     pub fn add(&self, other: &Dyadic) -> Result<Dyadic, ArithmeticError> {
+        let gap = self.exponent.abs_diff(other.exponent);
+        if gap > MOST_ALIGNED_BITS && !self.is_zero() && !other.is_zero() {
+            return Err(ArithmeticError::NotDetermined);
+        }
         Scaled::of(self).add(&Scaled::of(other)).into_dyadic()
     }
 

@@ -29,10 +29,6 @@ impl Scaled {
         }
     }
 
-    pub(crate) fn signum(&self) -> i32 {
-        self.mantissa.signum()
-    }
-
     /// The exact sum, aligned at the smaller exponent.
     pub(crate) fn add(&self, other: &Scaled) -> Scaled {
         if self.mantissa.is_zero() {

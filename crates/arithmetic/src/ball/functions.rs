@@ -3,7 +3,6 @@
 use verin_execution::Run;
 
 use super::{Ball, bounds};
-use crate::dyadic::Scaled;
 use crate::{ArithmeticError, Dyadic, Rounding};
 
 impl Ball {
@@ -12,17 +11,14 @@ impl Ball {
     /// a ball with both negative and nonnegative numbers is
     /// [`ArithmeticError::NotDetermined`]. Cancellable.
     pub fn square_root(&self, precision: u64, run: &Run) -> Result<Ball, ArithmeticError> {
-        let midpoint = Scaled::of(&self.midpoint);
-        let radius = Scaled::of(&self.radius);
-        let upper_sign = midpoint.add(&radius).signum();
-        let lower_sign = midpoint.add(&radius.negate()).signum();
-        if upper_sign < 0 {
+        let lower_sign = self.midpoint.cmp(&self.radius);
+        if self.midpoint < self.radius.negate() {
             return Err(ArithmeticError::SquareRootOfNegative);
         }
-        if lower_sign < 0 {
+        if lower_sign.is_lt() {
             return Err(ArithmeticError::NotDetermined);
         }
-        if lower_sign == 0 {
+        if lower_sign.is_eq() {
             // The ball is [0, b]: its roots are [0, sqrt(b)], held by the
             // ball with midpoint and radius h / 2 for h >= sqrt(b).
             if self.midpoint.is_zero() {

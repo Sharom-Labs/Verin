@@ -348,3 +348,28 @@ fn hard_integrands_are_given_up() {
         Ok(())
     });
 }
+
+/// The derivative of each of these answers is compared with the integrand at
+/// points where a part is as large as `exp(2^60)`. Exact sums of such numbers
+/// once filled the memory.
+#[test]
+#[ignore = "slow: large integrands"]
+fn checks_of_large_values_end() {
+    for input in [
+        "1/2*tan(2*log(exp(tan(x^2))^2-2)-3*log(tan(x^2)^2-2)+1/tan(x^2))*exp(tan(x^2))\
+         +2*log(2*tan(x^2)^2+2/3)",
+        "tanh(a*x)^2*x/(x+log(tanh(a*x)^2))*sinh(1/log(tanh(a*x)^2))+2*log(2-x)-2*arctan(x)",
+    ] {
+        with_plain_ctx(|ctx| {
+            let x = parse(ctx, "x");
+            let f = ctx.derivative(parse(ctx, input), x, DerivativeOptions::default())?;
+            let f = ctx.force(ctx.together(f, Default::default())?)?;
+            let f = match ctx.view(f)? {
+                NodeView::Guarded { value, .. } => value,
+                _ => f,
+            };
+            ctx.force(ctx.integrate(f, x, IntegrateOptions::default())?)?;
+            Ok(())
+        });
+    }
+}
