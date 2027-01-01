@@ -249,7 +249,7 @@ second replay of its steps finds the cofactors modulo primes: the rows of a
 step are a linear system for its new polynomials, and the expressions of the
 rows are known. They are lifted like the basis. Then `Σ c_k f_k` is multiplied
 out over the rationals and compared with the element, so the identity does
-not rest on the lift. If the cofactors have more than about 30 million terms,
+not rest on the lift. If the cofactors have more than about 8 million terms,
 Buchberger's algorithm goes on.
 
 The other two ways were to expand the exact equations of the proof, which

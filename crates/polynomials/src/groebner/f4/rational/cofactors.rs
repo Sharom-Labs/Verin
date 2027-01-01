@@ -32,8 +32,9 @@ use super::lift::{Further, lifted};
 use super::primes::{Primes, residue, work_of_residues};
 use super::trace::{Trace, replay};
 
-/// The most terms of cofactors to keep for one prime.
-const MOST_TERMS: usize = 1 << 25;
+/// The most terms of cofactors to keep for one prime, with those of the rows of
+/// the step at hand: about 1 GiB with their monomials.
+const MOST_TERMS: usize = 1 << 23;
 
 /// Work for a term of a product, which goes through two hash tables.
 const WORK_PER_TERM: u64 = 32;
@@ -250,6 +251,8 @@ impl Expressions<'_> {
         // row: `r_i - Σ x_ik u_k`.
         let mut matrix = Vec::with_capacity(size);
         let mut rests: Vec<HashMap<(u32, u32), u32>> = Vec::with_capacity(size);
+        // All rows of the step are held at once, so they count together.
+        let mut held = self.terms;
         for (index, &row) in step.useful.iter().enumerate() {
             let factors =
                 step.matrix
@@ -265,9 +268,13 @@ impl Expressions<'_> {
                 if factor != 0 {
                     let row = step.matrix.reducing_row(column);
                     self.subtract(field, &mut rest, step, column as u32, row, factor, pace)?;
+                    if held + rest.len() > MOST_TERMS {
+                        return Ok(false);
+                    }
                 }
             }
-            if rest.len() > MOST_TERMS {
+            held += rest.len();
+            if held > MOST_TERMS {
                 return Ok(false);
             }
             rests.push(rest);

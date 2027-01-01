@@ -70,7 +70,9 @@ impl MultivariateIntegerPolynomial {
     /// Exactly one case applies at each point, with rational, real, or complex
     /// coordinates, and its basis generates the same ideal as the polynomials
     /// do there. Each case applies at some point with algebraic coordinates,
-    /// though perhaps at no real one. There can be very many cases.
+    /// though perhaps at no real one. There can be very many cases. Without any
+    /// polynomial the ring is not known, and there is no case; the polynomial
+    /// 0 gives the one case of the ideal 0.
     pub fn groebner_basis_cases(
         polynomials: &[MultivariateIntegerPolynomial],
         parameters: usize,
