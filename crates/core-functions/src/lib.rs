@@ -20,15 +20,13 @@ mod rounded;
 pub use rounded::arithmetic as rounded_arithmetic;
 pub use rounded::function as rounded_function;
 
-// Whether a condition has a truth value everywhere, which `decide` leaves open.
-#[doc(hidden)]
-pub use piecewise::condition_is_total;
-
 // Shared sufficient test, not an existential or universal quantifier.
 #[doc(hidden)]
 pub use full_exact::evaluate_exact_call;
 #[doc(hidden)]
 pub use piecewise::register_piecewise_distribution;
+// `condition_is_total`: whether a condition has a truth value everywhere,
+// which `decide` leaves open.
 #[doc(hidden)]
 pub use piecewise::{condition_is_total, decide};
 

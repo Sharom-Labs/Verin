@@ -29,8 +29,6 @@ pub use distribute::register as register_piecewise_distribution;
 mod facts;
 mod logic;
 
-pub use decide::condition_is_total;
-
 use crate::buffer::Buffer;
 use verin_kernel::{
     BuiltinFunction, Construction, Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor,
