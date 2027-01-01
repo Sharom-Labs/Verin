@@ -27,7 +27,7 @@
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdSet, NodeView, Value};
 
-use crate::guards::{generator_guards, has_domain_property};
+use crate::guards::{generator_guards_besides, has_domain_property, mentions};
 
 /// The per-function property (`PropertyValue::Flag(true)`) of a head whose
 /// call is defined exactly where all its arguments are, as an explicit
@@ -273,18 +273,29 @@ impl<'a> Input<'a> {
         conditions.extend(source.conditions);
         let shown = entries(ctx, shown)?;
         if !source.parts.is_empty() {
-            conditions.extend(generator_guards(ctx, &source.parts, &shown.parts)?);
+            conditions.extend(generator_guards_besides(
+                ctx,
+                &source.parts,
+                &shown.parts,
+                &self.bound,
+            )?);
         }
         conditions.retain(|condition| !shown.conditions.contains(condition));
         for (values, unless) in &self.unless {
             let needed = entries(ctx, values)?;
             let mut missing = needed.conditions;
             if !needed.parts.is_empty() {
-                missing.extend(generator_guards(ctx, &needed.parts, &shown.parts)?);
+                missing.extend(generator_guards_besides(
+                    ctx,
+                    &needed.parts,
+                    &shown.parts,
+                    &self.bound,
+                )?);
             }
             for condition in missing {
                 // Before the disjunction: `unless` may be about the range.
-                if !shown.conditions.contains(&condition) && !self.is_bound(ctx, condition)? {
+                if !shown.conditions.contains(&condition) && !mentions(ctx, condition, &self.bound)?
+                {
                     conditions
                         .push(ctx.construct_builtin(BuiltinFunction::Or, &[*unless, condition])?);
                 }
@@ -292,20 +303,11 @@ impl<'a> Input<'a> {
         }
         let mut kept = Vec::with_capacity(conditions.len());
         for condition in conditions {
-            if !self.is_bound(ctx, condition)? {
+            if !mentions(ctx, condition, &self.bound)? {
                 kept.push(condition);
             }
         }
         Ok(kept)
-    }
-
-    fn is_bound(&self, ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
-        for &symbol in &self.bound {
-            if ctx.has_free_symbol(condition, symbol)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     /// The result `value`, defined only where all arguments are and the

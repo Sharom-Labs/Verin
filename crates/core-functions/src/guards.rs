@@ -578,15 +578,35 @@ pub fn generator_guards(
     input: &[Expr],
     output: &[Expr],
 ) -> Result<Vec<Expr>, Error> {
+    generator_guards_besides(ctx, input, output, &[])
+}
+
+/// [`generator_guards`] without the conditions that mention a symbol in
+/// `bound`, which aren't even constructed.
+pub(crate) fn generator_guards_besides(
+    ctx: &Ctx<'_>,
+    input: &[Expr],
+    output: &[Expr],
+    bound: &[Expr],
+) -> Result<Vec<Expr>, Error> {
     let read = |expressions: &[Expr]| {
         let Some((&first, rest)) = expressions.split_first() else {
             return Ok(None);
         };
         domain(ctx, first, rest, true, None, &Kept::default())
     };
-    let Some(source) = read(input)? else {
+    let Some(mut source) = read(input)? else {
         return Ok(Vec::new());
     };
+    if !bound.is_empty() {
+        for found in [
+            &mut source.conditions,
+            &mut source.requirements,
+            &mut source.opaque,
+        ] {
+            drop_mentioning(ctx, found, bound)?;
+        }
+    }
     if source.is_everywhere() {
         return Ok(Vec::new());
     }
@@ -629,6 +649,28 @@ pub fn generator_guards(
         }
     }
     Ok(guards)
+}
+
+fn drop_mentioning(ctx: &Ctx<'_>, found: &mut Vec<Expr>, bound: &[Expr]) -> Result<(), Error> {
+    let mut kept = 0;
+    for index in 0..found.len() {
+        if !mentions(ctx, found[index], bound)? {
+            found[kept] = found[index];
+            kept += 1;
+        }
+    }
+    found.truncate(kept);
+    Ok(())
+}
+
+/// Whether `e` mentions one of the `symbols`.
+pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, symbols: &[Expr]) -> Result<bool, Error> {
+    for &symbol in symbols {
+        if ctx.has_free_symbol(e, symbol)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The expression that is nonzero exactly where `function(argument)` is
