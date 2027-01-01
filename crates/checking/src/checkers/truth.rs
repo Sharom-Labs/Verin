@@ -166,16 +166,10 @@ impl Evaluator<'_, '_> {
             return Ok(Truth::Unknown);
         };
         if Some(function) == self.ctx.registry().function("Interval")
-            && let [lo, hi, left_open, right_open] = *arguments
+            && let Ok(interval) = <[Expr; 4]>::try_from(arguments)
         {
             let member = self.value(member)?;
-            let lower = self.interval_end(&member, lo, left_open, Ordering::Less)?;
-            let upper = self.interval_end(&member, hi, right_open, Ordering::Greater)?;
-            return Ok(match (lower, upper) {
-                (Truth::False, _) | (_, Truth::False) => Truth::False,
-                (Truth::True, Truth::True) => Truth::True,
-                _ => Truth::Unknown,
-            });
+            return self.within(&member, interval);
         }
         let Some(descriptor) = self.ctx.registry().function_descriptor(function) else {
             return Ok(Truth::Unknown);
@@ -217,6 +211,22 @@ impl Evaluator<'_, '_> {
         })
     }
 
+    /// Whether a value lies in `Interval(lo, hi, left_open, right_open)`,
+    /// given by its arguments.
+    pub(crate) fn within(
+        &mut self,
+        member: &Evaluation,
+        [lo, hi, left_open, right_open]: [Expr; 4],
+    ) -> Result<Truth, Error> {
+        let lower = self.interval_end(member, lo, left_open, Ordering::Less)?;
+        let upper = self.interval_end(member, hi, right_open, Ordering::Greater)?;
+        Ok(match (lower, upper) {
+            (Truth::False, _) | (_, Truth::False) => Truth::False,
+            (Truth::True, Truth::True) => Truth::True,
+            _ => Truth::Unknown,
+        })
+    }
+
     fn interval_end(
         &mut self,
         member: &Evaluation,
@@ -224,6 +234,23 @@ impl Evaluator<'_, '_> {
         open: Expr,
         outside: Ordering,
     ) -> Result<Truth, Error> {
+        // Values are finite, so an infinite end excludes no real one.
+        let real = match member {
+            Evaluation::Value(value) => value.is_real(),
+            Evaluation::Approximate(value) => value.is_real(),
+            _ => false,
+        };
+        let infinite = if outside == Ordering::Less {
+            BuiltinFunction::NegativeInfinity
+        } else {
+            BuiltinFunction::Infinity
+        };
+        if real
+            && matches!(self.ctx.view(endpoint)?, NodeView::Call { function, arguments: [] }
+                if function == infinite.id())
+        {
+            return Ok(Truth::True);
+        }
         let endpoint = self.value(endpoint)?;
         if matches!(member, Evaluation::Undefined) || endpoint == Evaluation::Undefined {
             return Ok(Truth::False);
@@ -256,6 +283,9 @@ pub(crate) fn satisfies(value: &Gaussian, domain: StandardDomain, bits: FactBits
         real
     } else if domain.contains(StandardDomain::COMPLEXES) {
         true
+    } else if domain.contains(StandardDomain::EXTENDED_REALS) {
+        // A finite member of the extended reals.
+        real
     } else {
         return None;
     };

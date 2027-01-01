@@ -6,7 +6,7 @@ use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, 
 use super::closed::{self, Request};
 use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
-use super::points::{Sampler, symbols, symbols_and_functions};
+use super::points::{Sampler, symbols, symbols_and_functions, with_interval_ends};
 use verin_kernel::Truth;
 
 /// Stop after this many points agree.
@@ -112,6 +112,7 @@ fn sample(
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
+    let symbols = with_interval_ends(ctx, symbols)?;
     let mut sampler = Sampler::new(seed);
     let mut agreed = 0;
     let closed_exact = closed && request.is_none();
@@ -177,7 +178,7 @@ pub(crate) fn at_some_point(
     roots: &[Expr],
     mut property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<bool, Error>,
 ) -> Result<bool, Error> {
-    let symbols = symbols(ctx, roots)?;
+    let symbols = with_interval_ends(ctx, symbols(ctx, roots)?)?;
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
@@ -208,7 +209,7 @@ pub(crate) fn refuted(
     what: &str,
 ) -> Result<Error, Error> {
     let mut equations = Vec::new();
-    for (id, symbol) in symbols(ctx, roots)? {
+    for (id, symbol) in with_interval_ends(ctx, symbols(ctx, roots)?)? {
         if let Some(value) = point.get(&id) {
             let value = expression(ctx, value)?;
             equations.push(ctx.claim_call(BuiltinFunction::Equal, &[symbol, value])?);

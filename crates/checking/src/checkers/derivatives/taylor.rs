@@ -303,6 +303,11 @@ impl Taylor {
         {
             return Ok(self.filled(Evaluation::Unknown));
         }
+        if let Some(interval) = sampled.interval
+            && evaluator.within(&total[0], interval)? != Truth::True
+        {
+            return Ok(self.filled(Evaluation::Unknown));
+        }
         Ok(total)
     }
 

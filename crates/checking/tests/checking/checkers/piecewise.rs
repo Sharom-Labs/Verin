@@ -74,6 +74,35 @@ fn a_claim_choosing_the_wrong_branch_is_refuted() {
 }
 
 #[test]
+fn an_undefined_part_after_an_undecided_one_does_not_refute() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Integers");
+        let (one, two) = (int(ctx, 1), int(ctx, 2));
+        // A cosine is never above 2, so the implication holds without
+        // asking its second part, which is undefined at many integers.
+        // Exactly, the cosine is not decided.
+        let cosine = ctx.construct(
+            ctx.registry().function("cos").unwrap(),
+            &[ctx.add(x, fraction(ctx, 1, 2))?],
+        )?;
+        let never = ctx.claim_call(BuiltinFunction::Greater, &[cosine, two])?;
+        let mut product = one;
+        for k in -6..=6 {
+            product = ctx.multiply(product, ctx.add(x, int(ctx, k))?)?;
+        }
+        let reciprocal = ctx.power(product, int(ctx, -1))?;
+        let partial = ctx.claim_call(BuiltinFunction::Greater, &[reciprocal, int(ctx, 0)])?;
+        let condition = ctx.claim_call(BuiltinFunction::Implies, &[never, partial])?;
+        let value = piecewise(ctx, &[one, condition, two, truth(ctx)])?;
+        let right = ctx.claim_call(BuiltinFunction::Equal, &[one, value])?;
+        assert!(!is_refuted(check_claim(ctx, right)));
+        let wrong = ctx.claim_call(BuiltinFunction::Equal, &[two, value])?;
+        assert!(is_refuted(check_claim(ctx, wrong)));
+        Ok(())
+    });
+}
+
+#[test]
 fn interval_membership_checks_the_bounds_and_open_endpoints() {
     with_ctx(|ctx| {
         let one = int(ctx, 1);

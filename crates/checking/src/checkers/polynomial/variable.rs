@@ -26,7 +26,8 @@ pub(crate) struct InVariable {
 }
 
 impl InVariable {
-    /// `None` when `variable` is not an atom (a sum, a number, `I`).
+    /// `None` when `variable` is not an atom (a sum, a number, `I`), or
+    /// when an atom may be infinite or need not commute.
     pub(crate) fn new(
         ctx: &Ctx<'_>,
         roots: &[Expr],
@@ -40,6 +41,9 @@ impl InVariable {
         // that is not a symbol (`√2`, `sin(y)`) can be related to the
         // coefficients' atoms, so degrees in it are not decided (R1).
         if atoms.hides(ctx, variable)? || !matches!(ctx.view(variable)?, NodeView::Symbol(_)) {
+            return Ok(None);
+        }
+        if !crate::scalars::finite_symbols(ctx, &atoms.list)? {
             return Ok(None);
         }
         Ok(atoms.index_of(variable).map(|variable| InVariable {
