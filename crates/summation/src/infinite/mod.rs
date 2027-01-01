@@ -1,0 +1,16 @@
+//! Infinite sums: whether they converge, and their values.
+//!
+//! - [`growth`]: how the terms of a product or sum behave, exactly;
+//! - [`convergence`]: tests that decide, for hypergeometric terms, and a
+//!   comparison for sums with harmonic numbers and the like;
+//! - [`rational`]: rational summands, by polygamma functions at every root
+//!   of the denominator;
+//! - [`hypergeometric`]: the classical theorems with their conditions;
+//! - [`telescoped`]: the limit of a telescoper.
+
+pub mod convergence;
+pub mod growth;
+pub mod hypergeometric;
+pub mod rational;
+pub mod telescoped;
+mod theorems;

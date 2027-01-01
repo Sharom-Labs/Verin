@@ -1,0 +1,342 @@
+//! Sums of expressions: what the `sum` operation would call.
+//!
+//! The summand is read into a tower of sums and products over the rational
+//! functions of the index. An indefinite sum is then a question of
+//! telescoping. An infinite one is tried by the theorem that fits: rational
+//! summands have values by polygamma functions, a telescoper has a limit,
+//! and a hypergeometric series may have one of the classical values.
+
+use verin_kernel::{Ctx, Error, Expr};
+
+use crate::difference_field::{Element, Telescoper, Tower};
+use crate::field::{ConstantField, Field, FunctionField, ParameterField, integer_roots};
+use crate::infinite::convergence::{Convergence, of_element, of_ratio};
+use crate::infinite::hypergeometric::{Condition, Theorem, closed_form, series_of};
+use crate::infinite::rational::{RationalSum, alternating_rational_sum, rational_sum};
+use crate::infinite::telescoped::telescoped_sum;
+use crate::reading::{Constant, Constants, Reader, Summand, parameters};
+use crate::shift::shift_fraction;
+
+/// The most terms added one by one before a formula starts.
+const PREFIX: i64 = 1 << 10;
+
+/// What must hold for the value to be the sum.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Requirement {
+    Nonzero(Expr),
+    /// No integer from `from` on is a root of this polynomial in the index:
+    /// the terms are defined.
+    NoIntegerRoot {
+        polynomial: Expr,
+        from: i64,
+    },
+    Hypothesis(Condition<Expr>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Method {
+    Telescoping,
+    Polygamma,
+    Theorem(Theorem),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Answer {
+    pub value: Expr,
+    pub requirements: Vec<Requirement>,
+    pub method: Method,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Indefinite {
+    /// `Σ_{j=from}^{n-1} f(j)` as an expression in `n`, for `n ≥ from`.
+    Value(Answer),
+    /// No polynomial in the sums and products of the summand, and in new
+    /// products of this kind, is a telescoper: a theorem if `proved`.
+    NoTelescoper { proved: bool },
+    /// The term at this index is not defined.
+    Undefined { index: i64 },
+    /// The summand is not of a form that is read.
+    Unsupported,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Infinite {
+    /// `Σ_{j≥from} f(j)`, in the order of the index.
+    Value(Answer),
+    /// The partial sums have no finite limit.
+    Divergent,
+    Undefined {
+        index: i64,
+    },
+    /// Nothing was decided about the value; whether the sum converges may
+    /// be.
+    Undecided {
+        converges: Option<bool>,
+    },
+    Unsupported,
+}
+
+/// `Σ_{j=from}^{n-1} f(j)` for the summand `f(n)`.
+pub fn indefinite_sum(
+    ctx: &Ctx<'_>,
+    summand: Expr,
+    n: Expr,
+    from: i64,
+) -> Result<Indefinite, Error> {
+    let read = with_summand(ctx, summand, n, from, |reader, tower, summand| {
+        let g = match tower.telescoper(&summand.element)? {
+            Telescoper::Found(g) => g,
+            Telescoper::Absent { proved } => return Ok(Indefinite::NoTelescoper { proved }),
+        };
+        let start = reader.f.constant(&tower.initial_value(&g)?);
+        let value = g.subtract(reader.f, &tower.rational(start))?;
+        Ok(
+            match reader.element_expression(tower, &value, &summand.sums)? {
+                Some(value) => Indefinite::Value(Answer {
+                    value,
+                    requirements: requirements(reader, summand, from)?,
+                    method: Method::Telescoping,
+                }),
+                None => Indefinite::Unsupported,
+            },
+        )
+    })?;
+    Ok(match read {
+        Read::Done(answer) => answer,
+        Read::Undefined(index) => Indefinite::Undefined { index },
+        Read::Unsupported => Indefinite::Unsupported,
+    })
+}
+
+/// `Σ_{j≥from} f(j)` for the summand `f(n)`.
+pub fn infinite_sum(ctx: &Ctx<'_>, summand: Expr, n: Expr, from: i64) -> Result<Infinite, Error> {
+    let read = with_summand(ctx, summand, n, from, |reader, tower, summand| {
+        let found = infinite_element(reader, tower, &summand.element)?;
+        Ok(match found {
+            Found::Value(value, method, hypotheses) => {
+                let mut all = requirements(reader, summand, from)?;
+                for hypothesis in &hypotheses {
+                    all.push(Requirement::Hypothesis(reader.condition(hypothesis)?));
+                }
+                Infinite::Value(Answer {
+                    value,
+                    requirements: all,
+                    method,
+                })
+            }
+            Found::Divergent => Infinite::Divergent,
+            Found::Undecided(converges) => Infinite::Undecided { converges },
+        })
+    })?;
+    Ok(match read {
+        Read::Done(answer) => answer,
+        Read::Undefined(index) => Infinite::Undefined { index },
+        Read::Unsupported => Infinite::Unsupported,
+    })
+}
+
+enum Read<T> {
+    Done(T),
+    Undefined(i64),
+    Unsupported,
+}
+
+/// Reads the summand into a new tower for `body`.
+fn with_summand<'c, 'w, T>(
+    ctx: &'c Ctx<'w>,
+    summand: Expr,
+    n: Expr,
+    from: i64,
+    body: impl for<'f> FnOnce(
+        &Reader<'f, 'f, 'c, 'w>,
+        &Tower<'f, Constants<'c, 'w>>,
+        &Summand,
+    ) -> Result<T, Error>,
+) -> Result<Read<T>, Error> {
+    let summand = ctx.force_tree(summand)?;
+    let Some(found) = parameters(ctx, n, &[summand])? else {
+        return Ok(Read::Unsupported);
+    };
+    let constants = ParameterField::new(ctx, found.expressions.len());
+    constants.recording.set(true);
+    let functions = FunctionField::new(&constants);
+    let reader = Reader::new(&functions, n, &found);
+    let mut tower = Tower::new(&functions, from);
+    let Some(summand) = reader.summand(&mut tower, summand)? else {
+        return Ok(Read::Unsupported);
+    };
+    for divisor in &summand.divisors {
+        if let Some(index) = integer_roots(&constants, divisor)?
+            .into_iter()
+            .find(|root| *root >= from)
+        {
+            return Ok(Read::Undefined(index));
+        }
+    }
+    Ok(Read::Done(body(&reader, &tower, &summand)?))
+}
+
+/// What the reading and the algorithms divided by.
+fn requirements(
+    reader: &Reader<'_, '_, '_, '_>,
+    summand: &Summand,
+    from: i64,
+) -> Result<Vec<Requirement>, Error> {
+    let k = reader.f.constants;
+    let mut found = Vec::new();
+    for divisor in &summand.divisors {
+        if !divisor.coefficients().iter().all(|c| k.is_constant(c)) {
+            found.push(Requirement::NoIntegerRoot {
+                polynomial: reader.polynomial(divisor)?,
+                from,
+            });
+        }
+    }
+    for e in reader.recorded()? {
+        found.push(Requirement::Nonzero(e));
+    }
+    Ok(found)
+}
+
+enum Found {
+    Value(Expr, Method, Vec<Condition<Constant>>),
+    Divergent,
+    Undecided(Option<bool>),
+}
+
+/// The sum of an element of the tower over all indices of the tower.
+fn infinite_element<'c, 'w>(
+    reader: &Reader<'_, '_, 'c, 'w>,
+    tower: &Tower<'_, Constants<'c, 'w>>,
+    e: &Element<Constant>,
+) -> Result<Found, Error> {
+    let f = reader.f;
+    let k = f.constants;
+    k.check()?;
+    // One term without sums is a hypergeometric term.
+    let single = {
+        let mut terms = e.terms();
+        match (terms.next(), terms.next()) {
+            (Some((key, value)), None) if key.sums.is_empty() => Some((key, value)),
+            (None, _) => {
+                let zero = reader.constant(&k.zero())?;
+                return Ok(Found::Value(zero, Method::Telescoping, Vec::new()));
+            }
+            _ => None,
+        }
+    };
+    let Some((key, value)) = single else {
+        let converges = of_element(tower, e)?.converges();
+        return Ok(match telescoped(reader, tower, e)? {
+            Some(value) => Found::Value(value, Method::Telescoping, Vec::new()),
+            None => Found::Undecided(converges),
+        });
+    };
+    if key.products.is_empty() {
+        let found = if key.sign {
+            alternating_rational_sum(f, value, tower.from)?
+        } else {
+            rational_sum(f, value, tower.from)?
+        };
+        return Ok(match found {
+            RationalSum::Value(sum) => match reader.polygamma_sum(&sum)? {
+                Some(value) => Found::Value(value, Method::Polygamma, Vec::new()),
+                None => Found::Undecided(Some(true)),
+            },
+            // A leading coefficient with parameters can vanish.
+            RationalSum::Divergent if k.is_generic() => Found::Undecided(None),
+            RationalSum::Divergent => Found::Divergent,
+            RationalSum::Undefined { .. } => Found::Undecided(None),
+        });
+    }
+
+    let ratio = f.multiply(
+        &tower.quotient(key)?,
+        &f.divide(&shift_fraction(f, value, 1)?, value)?,
+    )?;
+    let convergence = of_ratio(f, &ratio)?;
+    let mut hypotheses = Vec::new();
+    match &convergence {
+        Convergence::Divergent(_) if !k.is_generic() => return Ok(Found::Divergent),
+        Convergence::Divergent(_) | Convergence::Undecided => {
+            // A theorem can still bring a condition on the argument.
+        }
+        Convergence::Where {
+            negative_real_part, ..
+        } => hypotheses.push(Condition::PositiveRealPart(k.negate(negative_real_part)?)),
+        Convergence::Absolute(_) | Convergence::Conditional(_) => {}
+    }
+    if convergence.converges() == Some(true)
+        && let Some(value) = telescoped(reader, tower, e)?
+    {
+        return Ok(Found::Value(value, Method::Telescoping, hypotheses));
+    }
+
+    // Past the last zero of the term, the first value is not zero.
+    let start = integer_roots(k, &value.numerator)?
+        .last()
+        .map_or(tower.from, |root| tower.from.max(root.saturating_add(1)));
+    let undecided = Found::Undecided(convergence.converges());
+    let Some(skipped) = start
+        .checked_sub(tower.from)
+        .filter(|skipped| *skipped <= PREFIX)
+    else {
+        return Ok(undecided);
+    };
+    let Some(series) = series_of(f, &ratio, start)? else {
+        return Ok(undecided);
+    };
+    let Some(closed) = closed_form(k, &series)? else {
+        return Ok(undecided);
+    };
+    let values = tower.values(e, skipped as usize + 1)?;
+    let Some((first, before)) = values.split_last() else {
+        return Ok(undecided);
+    };
+    let mut prefix = k.zero();
+    for value in before {
+        prefix = k.add(&prefix, value)?;
+    }
+    let ctx = reader.ctx();
+    let value = crate::build::add(
+        ctx,
+        &[
+            reader.constant(&prefix)?,
+            crate::build::multiply(
+                ctx,
+                &[reader.constant(first)?, reader.series_value(&closed.value)?],
+            )?,
+        ],
+    )?;
+    hypotheses.retain(|hypothesis| !closed.conditions.contains(hypothesis));
+    hypotheses.extend(closed.conditions);
+    Ok(Found::Value(
+        value,
+        Method::Theorem(closed.theorem),
+        hypotheses,
+    ))
+}
+
+/// The limit of a telescoper, with the values of the sums in it that have
+/// one without conditions.
+fn telescoped<'c, 'w>(
+    reader: &Reader<'_, '_, 'c, 'w>,
+    tower: &Tower<'_, Constants<'c, 'w>>,
+    e: &Element<Constant>,
+) -> Result<Option<Expr>, Error> {
+    let Some(limit) = telescoped_sum(tower, e)? else {
+        return Ok(None);
+    };
+    let needed = limit.terms.keys().map(Vec::len).max().unwrap_or(0);
+    let mut sums = Vec::with_capacity(needed);
+    for difference in &tower.sums()[..needed] {
+        // Sums that do not occur are written too, which costs little: the
+        // earlier ones are simpler than the summand.
+        match infinite_element(reader, tower, difference)? {
+            Found::Value(value, _, hypotheses) if hypotheses.is_empty() => sums.push(value),
+            _ => return Ok(None),
+        }
+    }
+    reader.limit_value(&limit, &sums)
+}

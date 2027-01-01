@@ -820,6 +820,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "verin-summation"
+version = "0.0.1"
+dependencies = [
+ "verin-algebra",
+ "verin-api",
+ "verin-core-functions",
+ "verin-elementary-functions",
+ "verin-execution",
+ "verin-incomplete",
+ "verin-kernel",
+ "verin-parsing",
+ "verin-polynomials",
+ "verin-printing",
+ "verin-rewriting",
+ "verin-sets",
+ "verin-test-support",
+]
+
+[[package]]
 name = "verin-test-counters"
 version = "0.0.1"
 
