@@ -132,7 +132,6 @@ fn a_ratio_with_poles_far_out_is_undecided() {
         "exp(-x)/cos(x)",
         "exp(-x)/(1 + sin(x))",
         "exp(-x)*log(1 + sin(x))",
-        "exp(x)*bessel_first_kind(x, 0)",
         "gamma_function(-x)*exp(-x)",
     ] {
         let got = limit_declared(&[("x", "Reals")], input, UP, LimitSide::Both);

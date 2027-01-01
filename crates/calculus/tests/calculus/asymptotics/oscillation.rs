@@ -1,0 +1,122 @@
+//! Limits superior and inferior, and nonexistence by two sequences.
+
+use verin_calculus::asymptotics::oscillation::{
+    LimitPoints, LimitPointsAnswer, limit_points, verify,
+};
+use verin_calculus::asymptotics::{Approach, oscillation};
+
+use super::equal;
+use crate::engine::*;
+use crate::limit::real_limit;
+use crate::support::{declare, parse, with_ctx};
+
+fn found(ctx: &Ctx<'_>, input: &str) -> Option<LimitPoints> {
+    declare(ctx, &[("x", "Reals")]);
+    let (e, x) = (parse(ctx, input), parse(ctx, "x"));
+    match limit_points(ctx, e, x, Approach::Infinity).unwrap() {
+        LimitPointsAnswer::Found(points) => Some(*points),
+        LimitPointsAnswer::Undecided { .. } => None,
+    }
+}
+
+#[test]
+fn bounds_that_are_attained() {
+    with_ctx(|ctx| {
+        for (input, low, high) in [
+            ("sin(x)", "-1", "1"),
+            ("sin(x) + cos(x)", "-sqrt(2)", "sqrt(2)"),
+            ("sin(x)^2", "0", "1"),
+            ("sin(x)*cos(x) + 3 + 1/x", "5/2", "7/2"),
+            // Phases of different growth are independent.
+            ("sin(x) + sin(x^2)", "-2", "2"),
+            ("sin(x + 1/x) + cos(x)/log(x)", "-1", "1"),
+        ] {
+            let points = found(ctx, input).unwrap();
+            assert!(equal(ctx, points.inferior, parse(ctx, low)), "{input}");
+            assert!(equal(ctx, points.superior, parse(ctx, high)), "{input}");
+            assert!(points.witness.is_some(), "{input}");
+            assert!(verify(ctx, &points)?, "{input}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_wrong_bound_is_not_verified() {
+    with_ctx(|ctx| {
+        let mut points = found(ctx, "sin(x) + cos(x)").unwrap();
+        points.superior = parse(ctx, "2");
+        assert!(!verify(ctx, &points)?);
+        Ok(())
+    });
+}
+
+/// `J₀(x) ~ √(2/(πx))·cos(x - π/4)` (DLMF 10.17.3).
+#[test]
+fn the_amplitude_of_a_bessel_function() {
+    with_ctx(|ctx| {
+        let points = found(ctx, "sqrt(x)*bessel_first_kind(x, 0)").unwrap();
+        let square = ctx.multiply(points.superior, points.superior)?;
+        assert!(equal(ctx, square, parse(ctx, "2/pi")));
+        Ok(())
+    });
+}
+
+/// Waves of one growth need the extrema of a trigonometric polynomial, or
+/// Kronecker's theorem.
+#[test]
+fn waves_of_one_growth_are_undecided() {
+    with_ctx(|ctx| {
+        for input in [
+            "sin(x) + sin(2*x)",
+            "sin(x) + sin(sqrt(2)*x)",
+            "x*(1 + sin(x))",
+            "1/(2 + sin(x))",
+        ] {
+            assert!(found(ctx, input).is_none(), "{input}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn limits_of_oscillating_functions() {
+    for (input, answer) in [
+        ("x + sin(x)", "∞"),
+        ("x*(2 + sin(x))", "∞"),
+        ("x*sin(1/x) + sin(x)/x", "1"),
+        ("bessel_first_kind(x, 0)", "0"),
+        (
+            "x*sin(x)",
+            "no_limit(x·sin(x), x, ∞, oscillation_bounds(-∞, ∞))",
+        ),
+    ] {
+        let got = real_limit(input, "infinity", LimitSide::Both);
+        assert_eq!(got, answer, "{input}");
+    }
+}
+
+/// The zeros of `J₀` lie arbitrarily far out.
+#[test]
+fn a_growing_factor_does_not_hide_the_zeros() {
+    let got = real_limit(
+        "exp(x)*bessel_first_kind(x, 0)",
+        "infinity",
+        LimitSide::Both,
+    );
+    assert!(got.starts_with("no_limit("), "{got}");
+}
+
+#[test]
+fn an_undecided_answer_gives_a_reason() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let (e, x) = (parse(ctx, "floor(x)*sin(x)"), parse(ctx, "x"));
+        let answer = oscillation::limit_points(ctx, e, x, Approach::Infinity)?;
+        assert!(matches!(
+            answer,
+            LimitPointsAnswer::Undecided { reason } if !reason.is_empty()
+        ));
+        Ok(())
+    });
+}
