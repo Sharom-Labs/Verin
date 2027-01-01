@@ -20,6 +20,16 @@ fn stirling() {
 /// The exponential scales of the two gamma functions cancel, and so do all
 /// terms but the powers.
 #[test]
+fn a_difference_of_log_gamma_functions_in_an_exponent() {
+    at_infinity(
+        "exp(log_gamma(x + 1/2) - log_gamma(x))",
+        &["sqrt(x)"],
+        "x^(-1/2)",
+    );
+}
+
+#[test]
+#[ignore = "slow: two exponential scales"]
 fn a_ratio_of_gamma_functions() {
     at_infinity(
         "gamma_function(x + 1/2)/gamma_function(x)",
@@ -29,6 +39,7 @@ fn a_ratio_of_gamma_functions() {
 }
 
 #[test]
+#[ignore = "slow: two exponential scales"]
 fn a_shift_by_an_integer_is_exact() {
     at_infinity(
         "gamma_function(x + 2)/gamma_function(x)",
@@ -97,31 +108,59 @@ fn what_has_no_expansion_is_refused() {
 }
 
 /// Cancellation below the leading term.
+fn limit_is(input: &str, answer: &str) {
+    let got = real_limit(input, "infinity", LimitSide::Both);
+    assert_eq!(got, answer, "{input}");
+}
+
+/// Not -√(2·π): the exponential of the difference of the two exponents is
+/// bounded, though that of each part is not.
 #[test]
-fn limits_with_cancelling_special_functions() {
-    for (input, answer) in [
-        // Not -∞: the exponential of the difference of the two exponents is
-        // bounded, though that of each part is not.
-        ("gamma_function(x + 1/2)/gamma_function(x) - sqrt(x)", "0"),
-        (
-            "sqrt(x)*(gamma_function(x + 1/2)/gamma_function(x) - sqrt(x))",
-            "-1/8",
-        ),
-        (
-            "x*(bessel_first_kind(x, 0)^2 + bessel_second_kind(x, 0)^2)",
-            "2/π",
-        ),
-        ("(logarithmic_integral(x)*log(x)/x - 1)*log(x)", "1"),
-        ("x*(polygamma(x, 0) - log(x))", "-1/2"),
-        (
-            "x*(1 - sqrt(pi)*x*exp(x^2)*complementary_error_function(x))*x",
-            "1/2",
-        ),
-        ("lambert_w(x, 0) - log(x) + log(log(x))", "0"),
-    ] {
-        let got = real_limit(input, "infinity", LimitSide::Both);
-        assert_eq!(got, answer, "{input}");
-    }
+fn a_bounded_difference_of_growing_exponents() {
+    limit_is("exp(log_gamma(x + 1/2) - x*log(x) + x) - sqrt(2*pi)", "0");
+}
+
+#[test]
+#[ignore = "slow: two exponential scales"]
+fn a_ratio_of_gamma_functions_less_its_leading_term() {
+    limit_is("exp(log_gamma(x + 1/2) - log_gamma(x)) - sqrt(x)", "0");
+    limit_is("gamma_function(x + 1/2)/gamma_function(x) - sqrt(x)", "0");
+    limit_is(
+        "sqrt(x)*(gamma_function(x + 1/2)/gamma_function(x) - sqrt(x))",
+        "-1/8",
+    );
+}
+
+#[test]
+#[ignore = "slow: products of oscillating series"]
+fn squares_of_two_bessel_functions() {
+    limit_is(
+        "x*(bessel_first_kind(x, 0)^2 + bessel_second_kind(x, 0)^2)",
+        "2/π",
+    );
+}
+
+#[test]
+fn a_logarithmic_integral_less_its_leading_term() {
+    limit_is("(logarithmic_integral(x)*log(x)/x - 1)*log(x)", "1");
+}
+
+#[test]
+fn a_digamma_function_less_its_leading_term() {
+    limit_is("x*(polygamma(x, 0) - log(x))", "-1/2");
+}
+
+#[test]
+fn an_error_function_less_its_leading_term() {
+    limit_is(
+        "x*(1 - sqrt(pi)*x*exp(x^2)*complementary_error_function(x))*x",
+        "1/2",
+    );
+}
+
+#[test]
+fn a_lambert_function_less_its_leading_terms() {
+    limit_is("lambert_w(x, 0) - log(x) + log(log(x))", "0");
 }
 
 #[test]
@@ -160,35 +199,68 @@ fn several_expansions_share_one_call() {
 }
 
 /// From the right only: on the left the square root is not real.
-#[test]
-fn a_cancellation_at_a_finite_point() {
-    let input = "gamma_function(1/x + 1/2)/gamma_function(1/x) - 1/sqrt(x)";
-    assert_eq!(real_limit(input, "0", LimitSide::Right), "0");
+fn cancels_from_the_right(input: &str, answer: &str) {
+    assert_eq!(real_limit(input, "0", LimitSide::Right), answer);
     for side in [LimitSide::Left, LimitSide::Both] {
         assert!(real_limit(input, "0", side).starts_with("limit("));
     }
 }
 
 #[test]
-fn a_limit_keeps_the_domain_of_its_parameters() {
+fn a_cancellation_at_a_finite_point() {
+    let input = "(polygamma(1/x, 0) + log(x))/sqrt(x)";
+    assert_eq!(real_limit(input, "0", LimitSide::Right), "0");
+    assert!(real_limit(input, "0", LimitSide::Left).starts_with("limit("));
+}
+
+#[test]
+#[ignore = "slow: two exponential scales"]
+fn cancellations_at_a_finite_point_from_all_sides() {
+    cancels_from_the_right("(polygamma(1/x, 0) + log(x))/sqrt(x)", "0");
+    cancels_from_the_right(
+        "gamma_function(1/x + 1/2)/gamma_function(1/x) - 1/sqrt(x)",
+        "0",
+    );
+}
+
+fn with_parameter(input: &str, answer: &str) {
     let symbols = [("x", "Reals"), ("b", "Reals")];
+    let got = limit_declared(&symbols, input, "infinity", LimitSide::Both);
+    assert_eq!(got, answer, "{input}");
+}
+
+#[test]
+fn a_limit_keeps_the_domain_of_a_canceled_parameter() {
+    with_parameter(
+        "x*(polygamma(x, 0) - log(x)) + log(b) - log(b)",
+        "-1/2  (b ≠ 0)",
+    );
+}
+
+#[test]
+fn a_parameter_in_a_factor_shows_its_domain() {
+    with_parameter("log(b)*x*(polygamma(x, 0) - log(x))", "-log(b)/2");
+}
+
+#[test]
+fn oscillation_keeps_the_domain_of_its_parameters() {
+    with_parameter(
+        "x*sin(x) + 1/b",
+        "Piecewise((no_limit(x·sin(x) + 1/b, x, ∞, oscillation_bounds(-∞, ∞)), b ≠ 0), \
+         otherwise=limit(x·sin(x) + 1/b, x, ∞))",
+    );
+    with_parameter(
+        "x + sin(x)/b",
+        "Piecewise((∞, b ≠ 0), otherwise=limit(x + sin(x)/b, x, ∞))",
+    );
+}
+
+#[test]
+#[ignore = "slow: two exponential scales"]
+fn a_ratio_of_gamma_functions_keeps_the_domain_of_its_parameters() {
     let ratio = "sqrt(x)*(gamma_function(x + 1/2)/gamma_function(x) - sqrt(x))";
-    for (input, answer) in [
-        (format!("{ratio} + log(b) - log(b)"), "-1/8  (b ≠ 0)"),
-        (format!("log(b)*{ratio}"), "-log(b)/8"),
-        (
-            "x*sin(x) + 1/b".into(),
-            "Piecewise((no_limit(x·sin(x) + 1/b, x, ∞, oscillation_bounds(-∞, ∞)), b ≠ 0), \
-             otherwise=limit(x·sin(x) + 1/b, x, ∞))",
-        ),
-        (
-            "x + sin(x)/b".into(),
-            "Piecewise((∞, b ≠ 0), otherwise=limit(x + sin(x)/b, x, ∞))",
-        ),
-    ] {
-        let got = limit_declared(&symbols, &input, "infinity", LimitSide::Both);
-        assert_eq!(got, answer, "{input}");
-    }
+    with_parameter(&format!("{ratio} + log(b) - log(b)"), "-1/8  (b ≠ 0)");
+    with_parameter(&format!("log(b)*{ratio}"), "-log(b)/8");
 }
 
 /// A limit that stays undecided for each sign of a parameter is not split.

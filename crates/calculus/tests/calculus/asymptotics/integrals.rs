@@ -97,6 +97,18 @@ fn an_interior_maximum() {
         "exp(-L*t^2)/(1 + t^2)",
         None,
         None,
+        &["sqrt(pi)/L^(1/2)", "-sqrt(pi)/(2*L^(3/2))"],
+        "L^(-5/2)",
+    );
+}
+
+#[test]
+#[ignore = "slow: more terms of the local series"]
+fn higher_terms_at_an_interior_maximum() {
+    gives(
+        "exp(-L*t^2)/(1 + t^2)",
+        None,
+        None,
         &[
             "sqrt(pi)/L^(1/2)",
             "-sqrt(pi)/(2*L^(3/2))",

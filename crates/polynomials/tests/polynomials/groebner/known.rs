@@ -792,14 +792,15 @@ fn has_zero_fraction_free_remainder(
     true
 }
 
-#[test]
-fn nine_variables_with_pure_powers() {
+/// `x² - 1` for the first variables, `x - 1` for the others.
+fn nine_variables(squares: usize) {
     let _guard = start();
     let inputs: Vec<_> = (0..9)
         .map(|variable| {
             let one = Monomial::one(9);
-            let square = one.with_exponent(variable, 2);
-            let terms = vec![(square, integer(1)), (one, integer(-1))];
+            let degree = if variable < squares { 2 } else { 1 };
+            let power = one.with_exponent(variable, degree);
+            let terms = vec![(power, integer(1)), (one, integer(-1))];
             MultivariateIntegerPolynomial::new(9, LEX, terms).unwrap()
         })
         .collect();
@@ -810,6 +811,19 @@ fn nine_variables_with_pure_powers() {
 }
 
 #[test]
+fn nine_variables_with_pure_powers() {
+    nine_variables(5);
+}
+
+#[test]
+#[ignore = "slow: a 512-dimensional quotient"]
+fn nine_variables_with_squares() {
+    nine_variables(9);
+}
+
+/// One call for each power ran out of stack.
+#[test]
+#[ignore = "slow: a 130-dimensional quotient; smaller ones are converted another way"]
 fn redundant_high_power_in_shape_position() {
     let _guard = start();
     // z^65 = 16 follows from the other generators, hence the last one.

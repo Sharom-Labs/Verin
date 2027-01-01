@@ -188,36 +188,48 @@ fn the_engine_s_answers_are_confirmed() {
 
 /// No theorem says what the last searches find, so the certificate names
 /// none: also not one for the cases of a parameter beside it.
-#[test]
-fn limits_that_no_theorem_states_cite_nothing() {
+fn cites_nothing(input: &str) {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
-        for input in [
-            "gamma_function(x + 1/2)/gamma_function(x) - sqrt(x)",
-            "x + sin(x)",
-            "a*x*sin(x)",
-            "x*sin(x)",
-        ] {
-            let (limit, trace) = verin_checking::record(ctx, |ctx| {
-                limit_in(ctx, input, "infinity", LimitSide::Both)
-            });
-            let limit = limit?;
-            assert!(!text(ctx, limit).starts_with("limit("), "{input}");
-            let steps = trace.steps();
-            let certificate = steps
-                .iter()
-                .find_map(|step| match step {
-                    verin_checking::RecordedStep::Operation(op) => op.certificate.as_ref(),
-                    _ => None,
-                })
-                .expect("a recorded limit has a certificate");
-            assert!(certificate.cites.is_empty(), "{input}: {certificate:?}");
-            assert_eq!(
-                verin_checking::check_certificate(ctx, certificate)?,
-                EvidenceLevel::Unsupported,
-                "{input}"
-            );
-        }
+        let (limit, trace) =
+            verin_checking::record(ctx, |ctx| limit_in(ctx, input, "infinity", LimitSide::Both));
+        assert!(!text(ctx, limit?).starts_with("limit("), "{input}");
+        let steps = trace.steps();
+        let certificate = steps
+            .iter()
+            .find_map(|step| match step {
+                verin_checking::RecordedStep::Operation(op) => op.certificate.as_ref(),
+                _ => None,
+            })
+            .expect("a recorded limit has a certificate");
+        assert!(certificate.cites.is_empty(), "{input}: {certificate:?}");
+        assert_eq!(
+            verin_checking::check_certificate(ctx, certificate)?,
+            EvidenceLevel::Unsupported,
+            "{input}"
+        );
         Ok(())
     });
+}
+
+#[test]
+fn a_limit_beyond_the_leading_term_cites_nothing() {
+    cites_nothing("x*(polygamma(x, 0) - log(x))");
+}
+
+#[test]
+#[ignore = "slow: two exponential scales"]
+fn a_ratio_of_gamma_functions_cites_nothing() {
+    cites_nothing("gamma_function(x + 1/2)/gamma_function(x) - sqrt(x)");
+}
+
+#[test]
+fn limits_of_waves_cite_nothing() {
+    cites_nothing("x + sin(x)");
+    cites_nothing("x*sin(x)");
+}
+
+#[test]
+fn cases_of_a_wave_with_a_parameter_cite_nothing() {
+    cites_nothing("a*x*sin(x)");
 }

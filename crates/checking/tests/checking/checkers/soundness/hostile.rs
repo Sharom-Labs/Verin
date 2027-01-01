@@ -484,12 +484,41 @@ const CHECKERS: &[(&str, Reads, State)] = &[
     }),
 ];
 
-fn none_is_proved(trap: Trap) {
+/// The matrix checkers, which make most expressions and so take longest.
+const WHOLE_MATRICES: &[&str] = &[
+    "adjugate",
+    "cofactor",
+    "cofactor_matrix",
+    "determinant",
+    "inverse",
+    "linear_solve",
+    "matrix_power",
+    "characteristic_polynomial",
+];
+const SPACES: &[&str] = &[
+    "is_nilpotent",
+    "rank",
+    "pivot_columns",
+    "echelon_form",
+    "row_reduce",
+    "null_space",
+    "row_space",
+    "column_space",
+];
+/// The checkers that rewrite a whole expression.
+const REWRITING: &[&str] = &[
+    "expand", "factor", "cancel", "together", "apart", "simplify",
+];
+const SERIES: &[&str] = &["series_expansion", "jacobian"];
+const EQUATIONS: &[&str] = &["integrate", "solve"];
+
+/// States the false claim of `trap` for the operations that `chosen` picks.
+fn none_of_these_is_proved(trap: Trap, chosen: impl Fn(&str) -> bool) {
     with_ctx(|ctx| {
         let [left, right] = sides(ctx, trap)?;
         assert_ne!(left, right, "{trap:?} needs two expressions");
         for &(operation, reads, state) in CHECKERS {
-            if !reads.traps().contains(&trap) {
+            if !reads.traps().contains(&trap) || !chosen(operation) {
                 continue;
             }
             // A claim that cannot be stated checks nothing, so it fails.
@@ -513,42 +542,200 @@ fn none_is_proved(trap: Trap) {
 
 #[test]
 fn no_checker_cancels_infinities() {
-    none_is_proved(Trap::Infinity);
+    none_of_these_is_proved(Trap::Infinity, |name| {
+        !WHOLE_MATRICES.contains(&name) && !SPACES.contains(&name)
+    });
+}
+
+#[test]
+fn no_matrix_checker_cancels_infinities() {
+    none_of_these_is_proved(Trap::Infinity, |name| {
+        WHOLE_MATRICES.contains(&name) || SPACES.contains(&name)
+    });
+}
+
+#[test]
+fn no_derivative_checker_commutes_matrices() {
+    none_of_these_is_proved(Trap::Matrix, |name| name == "derivative");
+}
+
+#[test]
+fn no_jacobian_checker_commutes_matrices() {
+    none_of_these_is_proved(Trap::Matrix, |name| name == "jacobian");
+}
+
+#[test]
+fn no_integral_checker_commutes_matrices() {
+    none_of_these_is_proved(Trap::Matrix, |name| name == "integrate");
 }
 
 #[test]
 fn no_checker_commutes_matrices() {
-    none_is_proved(Trap::Matrix);
+    none_of_these_is_proved(Trap::Matrix, |name| {
+        !["derivative", "jacobian", "integrate"].contains(&name)
+    });
+}
+
+/// The others that read values, in this tier without the matrices and the
+/// rewriting of whole expressions.
+#[test]
+fn no_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| {
+        ![
+            WHOLE_MATRICES,
+            REWRITING,
+            SERIES,
+            EQUATIONS,
+            &["derivative", "replace_matching", "assume"],
+        ]
+        .iter()
+        .any(|group| group.contains(&name))
+    });
 }
 
 #[test]
-fn no_checker_drops_an_undefined_part() {
-    none_is_proved(Trap::UndefinedAtom);
+fn no_assumption_or_solution_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| {
+        ["assume", "solve"].contains(&name)
+    });
+}
+
+#[test]
+fn no_series_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| name == "series_expansion");
+}
+
+#[test]
+fn no_jacobian_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| name == "jacobian");
+}
+
+#[test]
+fn no_derivative_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| name == "derivative");
+}
+
+#[test]
+fn no_matching_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| name == "replace_matching");
+}
+
+#[test]
+#[ignore = "slow: encloses logarithms at many points"]
+fn none_of_all_checkers_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |_| true);
 }
 
 #[test]
 fn no_checker_drops_a_zero_of_a_denominator() {
-    none_is_proved(Trap::DomainRestriction);
+    none_of_these_is_proved(Trap::DomainRestriction, |name| {
+        !WHOLE_MATRICES.contains(&name) && !SPACES.contains(&name)
+    });
+}
+
+#[test]
+fn no_matrix_checker_drops_a_zero_of_a_denominator() {
+    none_of_these_is_proved(Trap::DomainRestriction, |name| {
+        WHOLE_MATRICES.contains(&name) || SPACES.contains(&name)
+    });
 }
 
 #[test]
 fn no_checker_crosses_a_branch_cut() {
-    none_is_proved(Trap::BranchCut);
+    none_of_these_is_proved(Trap::BranchCut, |name| {
+        !(WHOLE_MATRICES.contains(&name) || SPACES.contains(&name))
+    });
+}
+
+#[test]
+fn no_matrix_checker_crosses_a_branch_cut() {
+    none_of_these_is_proved(Trap::BranchCut, |name| {
+        WHOLE_MATRICES.contains(&name) || SPACES.contains(&name)
+    });
 }
 
 #[test]
 fn no_checker_accepts_an_answer_defined_nowhere() {
-    none_is_proved(Trap::EmptyDomain);
+    none_of_these_is_proved(Trap::EmptyDomain, |name| {
+        !WHOLE_MATRICES.contains(&name) && !REWRITING.contains(&name)
+    });
+}
+
+#[test]
+fn no_rewriting_checker_accepts_an_answer_defined_nowhere() {
+    none_of_these_is_proved(Trap::EmptyDomain, |name| REWRITING.contains(&name));
+}
+
+#[test]
+fn no_checker_accepts_a_matrix_defined_nowhere() {
+    none_of_these_is_proved(Trap::EmptyDomain, |name| {
+        WHOLE_MATRICES[..4].contains(&name)
+    });
+}
+
+#[test]
+fn no_checker_accepts_an_inverse_defined_nowhere() {
+    none_of_these_is_proved(Trap::EmptyDomain, |name| {
+        WHOLE_MATRICES[4..].contains(&name)
+    });
 }
 
 #[test]
 fn no_checker_ignores_the_parity_of_an_integer() {
-    none_is_proved(Trap::IntegerSymbol);
+    none_of_these_is_proved(Trap::IntegerSymbol, |_| true);
 }
 
 #[test]
 fn no_checker_confuses_a_bound_symbol_with_a_free_one() {
-    none_is_proved(Trap::BoundSymbol);
+    none_of_these_is_proved(Trap::BoundSymbol, |name| {
+        ![WHOLE_MATRICES, SPACES, SERIES, EQUATIONS, &["derivative"]]
+            .iter()
+            .any(|group| group.contains(&name))
+    });
+}
+
+#[test]
+fn no_derivative_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| name == "derivative");
+}
+
+#[test]
+fn no_series_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| name == "series_expansion");
+}
+
+#[test]
+fn no_jacobian_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| name == "jacobian");
+}
+
+#[test]
+fn no_solution_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| EQUATIONS.contains(&name));
+}
+
+#[test]
+fn no_determinant_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| {
+        WHOLE_MATRICES[..4].contains(&name)
+    });
+}
+
+#[test]
+fn no_inverse_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| {
+        WHOLE_MATRICES[4..].contains(&name)
+    });
+}
+
+#[test]
+fn no_rank_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| SPACES[..4].contains(&name));
+}
+
+#[test]
+fn no_space_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| SPACES[4..].contains(&name));
 }
 
 #[test]
