@@ -22,6 +22,8 @@ result that you already have is affected.
   numerically checked.
 - `(x^2 - 1)/(x - 1) = x + 1` without its condition passed the numerical check. Claims of
   equal values are now also tried at their poles, where these are easy to find.
+- The checks of matrix results passed over points where the input has no value: `[1]` was
+  accepted as the echelon form of `[1/x]`. They now also look at such points.
 - Two different claims could share the text under which Lean's verdict is stored.
 
 ### Wrong answers corrected
