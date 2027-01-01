@@ -93,11 +93,33 @@ pub fn solve(
             return Ok(answer);
         }
     };
+    // The cases cover the line together, so that the answer is complete
+    // only when each of them was solved and proved.
+    let mut all = true;
+    let mut exceptions: Vec<Expr> = Vec::new();
     for basis in found {
         let method = basis.method;
         let found = with_right_side(solver, equation, coefficients, right, basis, real)?;
+        answer.completeness = Completeness::NotProved;
         solver.accept(equation, method, found, &mut answer)?;
+        match &answer.completeness {
+            Completeness::Complete { nonzero } => {
+                for e in nonzero {
+                    if !exceptions.contains(e) {
+                        exceptions.push(*e);
+                    }
+                }
+            }
+            Completeness::NotProved => all = false,
+        }
     }
+    answer.completeness = if all {
+        Completeness::Complete {
+            nonzero: exceptions,
+        }
+    } else {
+        Completeness::NotProved
+    };
     Ok(answer)
 }
 

@@ -85,6 +85,8 @@ followed.
 - Generic parameters: a claim that no solution exists is made only when every
   parameter is a symbol, and it holds outside the listed exceptions.
 - The symmetry search has `ξ` and `η` polynomial of total degree at most two.
+- A method that offers several branches of a root loses its completeness claim
+  when one of them is not proved.
 - Initial values on an unevaluated integral are not imposed.
 - Singular points at infinity and irregular points have no series.
 
