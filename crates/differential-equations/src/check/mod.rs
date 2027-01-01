@@ -6,8 +6,8 @@
 //!
 //! - where the formula and its derivatives exist (a logarithm's argument,
 //!   a point on a branch cut): from the guards of `derivative`;
-//! - where the equation is defined at the solution (its denominators):
-//!   from the guards of the substitution;
+//! - where the equation is defined at the solution: its denominators and
+//!   the arguments of its logarithms, and the guards of the substitution;
 //! - where the identity holds: `√(w²) = w` needs `w ≥ 0`
 //!   ([`identity::vanishing`]);
 //! - where the value is real, for an equation between real functions.
@@ -25,7 +25,7 @@ use verin_kernel::{Ctx, Error, Expr, Truth};
 use crate::build;
 use crate::problem::{Equation, Family, Relation, Solver};
 
-pub use identity::{Statement, Vanishing, vanishing};
+pub use identity::{Statement, Vanishing, vanishing, vanishing_where};
 
 /// What was proved, in a form that a certificate can state.
 ///
@@ -83,15 +83,22 @@ fn verify_relation(
         Relation::Explicit(value) => {
             let value = build::unguard(ctx, value, &mut conditions)?;
             if equation.is_real(ctx)? {
-                let real = reality::condition(ctx, value)?;
+                let real = reality::condition(ctx, value, equation.x, &family.constants)?;
                 build::add_condition(ctx, &mut conditions, real)?;
             }
             (equation.x, vec![value])
         }
         Relation::Implicit(_) => (equation.x, vec![equation.y()]),
-        Relation::Parametric { x, y, .. } => {
+        Relation::Parametric { parameter, x, y } => {
             let x = build::unguard(ctx, x, &mut conditions)?;
-            (x, vec![build::unguard(ctx, y, &mut conditions)?])
+            let y = build::unguard(ctx, y, &mut conditions)?;
+            if equation.is_real(ctx)? {
+                for value in [x, y] {
+                    let real = reality::condition(ctx, value, parameter, &family.constants)?;
+                    build::add_condition(ctx, &mut conditions, real)?;
+                }
+            }
+            (x, vec![y])
         }
     };
     let along = Along::new(ctx, equation, family.relation, &mut conditions)?;
@@ -109,6 +116,16 @@ fn verify_relation(
         let condition = build::unguard(ctx, condition, &mut conditions)?;
         build::add_condition(ctx, &mut conditions, condition)?;
     }
+    let mut divisors = Vec::new();
+    build::divisors(ctx, equation.left, &mut divisors)?;
+    for divisor in divisors {
+        let Some(divisor) = build::substitute(ctx, divisor, &replacements)? else {
+            return Ok(Verdict::Fails);
+        };
+        let divisor = build::unguard(ctx, divisor, &mut conditions)?;
+        let nonzero = build::nonzero(ctx, divisor)?;
+        build::add_condition(ctx, &mut conditions, nonzero)?;
+    }
     let Some(residual) = build::substitute(ctx, equation.left, &replacements)? else {
         return Ok(Verdict::Fails);
     };
@@ -119,7 +136,7 @@ fn verify_relation(
     };
     let residual = build::unguard(ctx, residual, &mut conditions)?;
 
-    let identity = match vanishing(ctx, residual) {
+    let identity = match vanishing_where(ctx, residual, &conditions) {
         Ok(found) => found,
         Err(error) if crate::is_recoverable(&error) && !crate::is_undefined(&error) => {
             Vanishing::Unknown

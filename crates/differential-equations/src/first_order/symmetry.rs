@@ -58,7 +58,7 @@ pub fn infinitesimals(
         k: &k,
         atoms: &atoms,
     };
-    let relations = Relations::new(&reader)?;
+    let relations = Relations::new(&reader, &[])?;
     let read = |e: Expr| relations.reduce(&reader.read(e)?);
     let (slope_value, by_x, by_y) = (read(slope)?, read(by_x)?, read(by_y)?);
     let (px, py) = (read(x)?, read(y)?);
@@ -191,7 +191,7 @@ fn equations(
             let mut rest = monomial.clone();
             for (atom, moves) in moving.iter().enumerate() {
                 if *moves {
-                    key.push(u32::from(monomial.exponents()[atom]));
+                    key.push(monomial.exponents()[atom]);
                     rest = rest.with_exponent(atom, 0);
                 }
             }

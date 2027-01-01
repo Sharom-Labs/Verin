@@ -1,8 +1,8 @@
 //! Building and reading expressions through `ctx`.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Rational, StandardDomain, Truth,
-    Value,
+    BuiltinFunction as F, Ctx, Error, Expr, IdSet, Integer, NodeView, Rational, StandardDomain,
+    Truth, Value,
 };
 
 pub fn integer(ctx: &Ctx<'_>, value: i64) -> Result<Expr, Error> {
@@ -290,4 +290,72 @@ pub fn mentions_part(ctx: &Ctx<'_>, e: Expr, part: Expr) -> Result<bool, Error> 
         }
     }
     Ok(false)
+}
+
+/// Adds what must not vanish for `e` to be defined: the bases of its
+/// negative powers and the arguments of its logarithms. The branches of a
+/// piecewise value are left out, since each has its own condition.
+pub fn divisors(ctx: &Ctx<'_>, e: Expr, found: &mut Vec<Expr>) -> Result<(), Error> {
+    let mut seen = IdSet::default();
+    let mut stack = vec![e];
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function != F::Piecewise.id() => {
+                let divisor = match *arguments {
+                    [base, exponent] if function == F::Power.id() => rational_value(ctx, exponent)?
+                        .is_some_and(|value| value.signum() < 0)
+                        .then_some(base),
+                    [argument] if function == F::Log.id() => Some(argument),
+                    _ => None,
+                };
+                if let Some(divisor) = divisor
+                    && !found.contains(&divisor)
+                {
+                    found.push(divisor);
+                }
+                stack.extend_from_slice(arguments);
+            }
+            NodeView::Guarded { value, .. } => stack.push(value),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Whether a formula made from antiderivatives keeps every real solution
+/// with real constants, as far as its form shows it: `log(x)` in place of
+/// `log|x|` gives none for `x < 0`.
+pub fn keeps_real_solutions(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    ctx.check()?;
+    if is_real(ctx, e)? {
+        return Ok(true);
+    }
+    let parts = match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => return keeps_real_solutions(ctx, value),
+        NodeView::Call {
+            function,
+            arguments,
+        } if [F::Add, F::Multiply, F::Power, F::Exp, F::Sin, F::Cos]
+            .iter()
+            .any(|builtin| function == builtin.id()) =>
+        {
+            arguments
+        }
+        // An unevaluated integral is real where its integrand is.
+        NodeView::Call { arguments, .. } if is_call(ctx, e, "integral")? => &arguments[..1],
+        _ => return Ok(false),
+    };
+    for &part in parts {
+        if !keeps_real_solutions(ctx, part)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

@@ -6,8 +6,16 @@ use crate::build;
 
 /// A condition that is equivalent to `e` being real, where `e` is defined:
 /// `b ≥ 0` for a root of a real `b` that is the only part not known to be
-/// real, and otherwise `e ∈ ℝ` itself.
-pub(super) fn condition(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+/// real, `r = 0` for `ⅈ r` with a real `r`, and otherwise `e ∈ ℝ` itself.
+///
+/// `ⅈ r` with an `r` that depends on `variable` and on no constant is real
+/// at single points at most: there the condition is `False`.
+pub(super) fn condition(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    variable: Expr,
+    constants: &[Expr],
+) -> Result<Expr, Error> {
     if build::is_real(ctx, e)? {
         return build::truth(ctx, true);
     }
@@ -28,7 +36,7 @@ pub(super) fn condition(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
             }
         }
         if let [only] = others.as_slice() {
-            return condition(ctx, *only);
+            return condition(ctx, *only, variable, constants);
         }
     }
     if let Some(factors) = build::arguments_of(ctx, e, F::Multiply)? {
@@ -44,7 +52,22 @@ pub(super) fn condition(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
         if numbers > 0
             && let [only] = others.as_slice()
         {
-            return condition(ctx, *only);
+            return condition(ctx, *only, variable, constants);
+        }
+        let unit = build::imaginary_unit(ctx)?;
+        if factors.contains(&unit) {
+            let rest: Vec<Expr> = factors.iter().copied().filter(|f| *f != unit).collect();
+            let rest = build::multiply(ctx, &rest)?;
+            if build::is_real(ctx, rest)? {
+                let mut is_free = false;
+                for &constant in constants {
+                    is_free = is_free || build::mentions(ctx, rest, constant)?;
+                }
+                if !is_free && build::mentions(ctx, rest, variable)? {
+                    return build::truth(ctx, false);
+                }
+                return build::equal(ctx, rest, build::integer(ctx, 0)?);
+            }
         }
     }
     let reals = build::call(ctx, "Reals", &[])?;

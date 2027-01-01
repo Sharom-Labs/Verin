@@ -13,7 +13,7 @@
 //! keeps what a checker needs to repeat it. Failure proves nothing.
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, Truth};
-use verin_number_theory::integer_square_root;
+use verin_number_theory::{NumberTheoryError, integer_square_root};
 use verin_polynomials::{Monomial, MultivariateIntegerPolynomial as Polynomial};
 
 use super::atoms::{Atom, AtomReader, Atoms, power, undefined};
@@ -76,14 +76,17 @@ pub(crate) struct Relations<'a, 'c, 'w> {
     pub(crate) atoms: &'a Atoms,
     /// The reduced base of each root, by atom.
     bases: Vec<Option<ParameterFraction>>,
+    /// Conditions that hold at every point of interest.
+    assumed: &'a [Expr],
 }
 
 impl<'a, 'c, 'w> Relations<'a, 'c, 'w> {
-    pub(crate) fn new(reader: &AtomReader<'a, 'c, 'w>) -> Result<Self, Error> {
+    pub(crate) fn new(reader: &AtomReader<'a, 'c, 'w>, assumed: &'a [Expr]) -> Result<Self, Error> {
         let mut relations = Relations {
             k: reader.k,
             atoms: reader.atoms,
             bases: vec![None; reader.atoms.atoms.len()],
+            assumed,
         };
         for (position, atom) in reader.atoms.atoms.iter().enumerate() {
             if let Atom::Root { base, .. } = atom {
@@ -173,8 +176,12 @@ impl<'a, 'c, 'w> Relations<'a, 'c, 'w> {
         if factorization.factors.iter().any(|(_, n)| n % 2 == 1) {
             return Ok(None);
         }
-        let (content, exact) = integer_square_root(&factorization.content.abs(), run)
-            .map_err(|error| crate::internal(&error.to_string()))?;
+        let (content, exact) = integer_square_root(&factorization.content.abs(), run).map_err(
+            |error| match error {
+                NumberTheoryError::Interrupted(interrupt) => interrupt.into(),
+                other => crate::internal(&other.to_string()),
+            },
+        )?;
         if !exact {
             return Ok(None);
         }
@@ -248,10 +255,74 @@ impl<'a, 'c, 'w> Relations<'a, 'c, 'w> {
         build::divide(ctx, above, below)
     }
 
-    /// `Some(true)` when the facts say `value ≥ 0`, so that it is the
-    /// principal root of its square; `Some(false)` when `-value ≥ 0`.
+    /// Whether `e ≥ 0` by its facts or the assumed conditions, which also
+    /// make the principal root of an assumed `b ≥ 0` not negative.
+    fn is_nonnegative(&self, e: Expr) -> Result<bool, Error> {
+        let ctx = self.k.ctx;
+        if let Some(&[base, exponent]) = build::arguments_of(ctx, e, F::Power)?
+            && build::rational_value(ctx, exponent)?.is_some()
+            && self.is_nonnegative(base)?
+        {
+            return Ok(true);
+        }
+        if !build::is_real(ctx, e)? {
+            return Ok(false);
+        }
+        let bound = build::nonnegative(ctx, e)?;
+        if build::decide(ctx, bound)? == Truth::True || self.assumed.contains(&bound) {
+            return Ok(true);
+        }
+        let strict = ctx.construct_builtin(F::Greater, &[e, build::integer(ctx, 0)?])?;
+        Ok(self.assumed.contains(&strict))
+    }
+
+    /// The sign of `value` from those of its factors: `Some(true)` for
+    /// `value ≥ 0`, `Some(false)` for `value ≤ 0`.
+    fn sign_of_factors(&self, value: &ParameterFraction) -> Result<Option<bool>, Error> {
+        let ctx = self.k.ctx;
+        let atoms = (0..self.atoms.atoms.len())
+            .map(|position| self.atoms.expression(ctx, position))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut positive = true;
+        for p in [&value.numerator, &value.denominator] {
+            if p.is_zero() {
+                return Ok(None);
+            }
+            let factorization = p.factor(ctx.run()).map_err(crate::polynomial_error)?;
+            if factorization.content.is_negative() {
+                positive = !positive;
+            }
+            for (factor, multiplicity) in &factorization.factors {
+                let e = polynomial_expression(ctx, &atoms, factor)?;
+                if self.is_nonnegative(e)? {
+                    continue;
+                }
+                if multiplicity % 2 == 0 {
+                    if build::is_real(ctx, e)? {
+                        continue;
+                    }
+                    return Ok(None);
+                }
+                if !self.is_nonnegative(build::negate(ctx, e)?)? {
+                    return Ok(None);
+                }
+                positive = !positive;
+            }
+        }
+        Ok(Some(positive))
+    }
+
+    /// `Some(true)` when `value ≥ 0` is known, so that it is the principal
+    /// root of its square; `Some(false)` when `-value ≥ 0` is.
+    ///
+    /// Without the assumed conditions, the lower half of the circle would
+    /// pass for a solution that only the upper half is, under a condition
+    /// such as `√(1/(1 - x²)) = -1/√(1 - x²)` that no real point satisfies.
     fn known_sign(&self, value: &ParameterFraction) -> Result<Option<bool>, Error> {
         let ctx = self.k.ctx;
+        if let Some(sign) = self.sign_of_factors(value)? {
+            return Ok(Some(sign));
+        }
         for (sign, value) in [(true, value.clone()), (false, self.k.negate(value)?)] {
             let e = match self.expression(&value) {
                 Ok(e) => e,
@@ -312,6 +383,11 @@ impl<'a, 'c, 'w> Relations<'a, 'c, 'w> {
 
 /// Whether `e` is zero, and where.
 pub fn vanishing(ctx: &Ctx<'_>, e: Expr) -> Result<Vanishing, Error> {
+    vanishing_where(ctx, e, &[])
+}
+
+/// Whether `e` is zero, and where, at points that satisfy `assumed`.
+pub fn vanishing_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<Vanishing, Error> {
     let mut atoms = Atoms::new(ctx)?;
     atoms.collect(ctx, e)?;
     let k = ParameterField::new(ctx, atoms.atoms.len());
@@ -320,7 +396,7 @@ pub fn vanishing(ctx: &Ctx<'_>, e: Expr) -> Result<Vanishing, Error> {
         atoms: &atoms,
     };
     let value = reader.read(e)?;
-    let relations = Relations::new(&reader)?;
+    let relations = Relations::new(&reader, assumed)?;
     let reduced = relations.reduce(&value)?;
 
     let mut conditions = atoms.conditions.clone();
