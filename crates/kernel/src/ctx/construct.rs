@@ -516,20 +516,21 @@ impl<'w> Ctx<'w> {
     }
 
     /// Canonical order, when `run` marks the arguments of one flattened
-    /// call, which are sorted already (as in `s + t` for a long sum `s`):
-    /// the few others are inserted by binary search instead of sorting all.
-    /// Equal arguments are the same handle, so the result is the sort's.
-    /// When the flattened call is settled (and no assumed facts are in
-    /// scope), returns where the others went.
+    /// call. Those of a settled call are sorted already (as in `s + t` for a
+    /// long sum `s`; those of a [`claim_call`](Self::claim_call) may not
+    /// be): the few others are inserted by binary search instead of sorting
+    /// all. Equal arguments are the same handle, so the result is the
+    /// sort's. Unless assumed facts are in scope, returns where the others
+    /// went.
     fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>, added: &mut Option<Added>) {
         let Some(Run { call, start, len }) = run else {
             return self.sort(arguments);
         };
         let extra = arguments.len() - len;
-        if len < MIN_RUN || extra > MAX_EXTRA {
+        if len < MIN_RUN || extra > MAX_EXTRA || !self.store().is_settled(call.index(), SETTLED) {
             return self.sort(arguments);
         }
-        self.insert_into_run(arguments, call, start, len, added)
+        self.insert_into_run(arguments, start, len, added)
     }
 
     /// `sort_with_run` for a long run and a few others. Out of line, so the
@@ -538,7 +539,6 @@ impl<'w> Ctx<'w> {
     fn insert_into_run(
         &self,
         arguments: &mut [Expr],
-        call: Expr,
         start: usize,
         len: usize,
         added: &mut Option<Added>,
@@ -564,7 +564,7 @@ impl<'w> Ctx<'w> {
             arguments[at] = other;
             positions.positions[index] = at;
         }
-        if self.assumed.is_none() && self.store().is_settled(call.index(), SETTLED) {
+        if self.assumed.is_none() {
             *added = Some(positions);
         }
     }
