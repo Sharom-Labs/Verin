@@ -70,7 +70,7 @@ fn deferred_results_belong_to_their_own_call() {
             })
             .collect::<Result<Vec<_>, Error>>()?;
         // Forced last to first: no result may come from a neighbor.
-        for (k, &e) in (1..=MEMBERS).zip(&deferred).rev() {
+        for (k, &e) in (1..=MEMBERS).rev().zip(deferred.iter().rev()) {
             let expected = ctx.add(square(ctx, x)?, integer(ctx, -k * k)?)?;
             assert_eq!(ctx.force(e)?, expected, "k = {k}");
         }
