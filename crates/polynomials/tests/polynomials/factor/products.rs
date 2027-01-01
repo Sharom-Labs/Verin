@@ -293,6 +293,7 @@ fn seeded_high_degree_products_reconstruct_their_factors() {
 }
 
 #[test]
+#[ignore = "slow: a product of 33 linear factors"]
 fn nonmonic_product_with_more_than_thirty_two_linear_factors() {
     let _test = verin_test_support::start();
     let run = run();

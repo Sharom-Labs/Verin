@@ -1,12 +1,40 @@
 use verin_declarations::{
-    Area, CallStyle, Certification, Claim, LazyForm, Type, operations, validate,
+    Area, CallStyle, Certification, Claim, LazyForm, Operation, Type, operations, validate,
 };
 
+fn is_valid(operations: &[&Operation]) {
+    let problems = validate(operations);
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
 #[test]
+fn the_first_half_of_the_seed_is_valid() {
+    let _test = verin_test_support::start();
+    let operations = operations();
+    is_valid(&operations[..operations.len() / 2]);
+}
+
+#[test]
+fn the_second_half_of_the_seed_is_valid() {
+    let _test = verin_test_support::start();
+    let operations = operations();
+    is_valid(&operations[operations.len() / 2..]);
+}
+
+#[test]
+fn no_name_of_the_seed_is_declared_twice() {
+    let _test = verin_test_support::start();
+    let operations = operations();
+    let names: std::collections::HashSet<&str> =
+        operations.iter().map(|operation| operation.name).collect();
+    assert_eq!(names.len(), operations.len());
+}
+
+#[test]
+#[ignore = "slow: every declaration at once"]
 fn the_seed_is_valid() {
     let _test = verin_test_support::start();
-    let problems = validate(&operations());
-    assert!(problems.is_empty(), "{problems:#?}");
+    is_valid(&operations());
 }
 
 #[test]

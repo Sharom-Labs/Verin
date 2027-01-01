@@ -512,8 +512,18 @@ fn wide_products_match_reference_at_balanced_crossovers() {
 }
 
 #[test]
-fn wide_lopsided_products_match_reference_at_block_crossovers() {
-    check_wide_products(&[(237, 160), (238, 160), (319, 160), (320, 160), (354, 224)]);
+fn wide_lopsided_products_match_reference_at_the_first_block_crossover() {
+    check_wide_products(&[(237, 160), (238, 160)]);
+}
+
+#[test]
+fn wide_lopsided_products_match_reference_at_the_second_block_crossover() {
+    check_wide_products(&[(319, 160), (320, 160)]);
+}
+
+#[test]
+fn wide_lopsided_products_match_reference_between_block_crossovers() {
+    check_wide_products(&[(354, 224)]);
 }
 
 #[test]
@@ -609,15 +619,10 @@ fn wide_dense_and_sparse_products_preserve_exact_carries() {
     );
 }
 
-#[test]
-fn wide_scaled_products_are_directed_and_within_two_grid_units() {
+fn scaled_products_are_directed(rows: &[(usize, usize, u64)]) {
     let mut generator = Generator::new(10);
     let run = run();
-    for (len_a, len_b, shift) in [
-        (100, 98, 6208),
-        (301, 298, 64 * 297 + 63),
-        (512, 920, 64 * 510 + 7),
-    ] {
+    for &(len_a, len_b, shift) in rows {
         let a = from_limbs(
             false,
             &(0..len_a).map(|_| generator.next_u64()).collect::<Vec<_>>(),
@@ -632,6 +637,16 @@ fn wide_scaled_products_are_directed_and_within_two_grid_units() {
         let scaled = estimate.abs().shift_left(shift);
         assert!(scaled <= exact && exact < scaled.add(&Integer::ONE.shift_left(shift + 1)));
     }
+}
+
+#[test]
+fn wide_scaled_products_are_directed_and_within_two_grid_units() {
+    scaled_products_are_directed(&[(100, 98, 6208), (301, 298, 64 * 297 + 63)]);
+}
+
+#[test]
+fn wider_scaled_products_are_directed_and_within_two_grid_units() {
+    scaled_products_are_directed(&[(512, 920, 64 * 510 + 7)]);
 }
 
 #[test]

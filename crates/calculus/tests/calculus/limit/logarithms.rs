@@ -11,8 +11,22 @@ fn quotients_of_logarithms_at_infinity() {
     wrong(&[
         ("log(x + 1)/log(x)", "infinity", both, "1"),
         ("log(x^2 + 1)/log(x)", "infinity", both, "2"),
+    ]);
+}
+
+#[test]
+fn quotients_by_a_sum_with_a_logarithm_at_infinity() {
+    let both = LimitSide::Both;
+    wrong(&[
         ("log(x)/(log(x) + 1)", "infinity", both, "1"),
         ("log(x)/(log(x)^2 + 1)", "infinity", both, "0"),
+    ]);
+}
+
+#[test]
+fn a_reciprocal_logarithm_at_infinity() {
+    let both = LimitSide::Both;
+    wrong(&[
         ("1/log(x)", "infinity", both, "0"),
         ("1/log(x)", "-infinity", both, "0"),
     ]);

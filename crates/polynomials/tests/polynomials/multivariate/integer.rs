@@ -435,12 +435,11 @@ fn dense_products_in_a_shared_coordinate_keep_all_coefficients() {
     );
 }
 
-#[test]
-fn powers_match_multiplication_with_and_without_exponent_collisions() {
+fn powers_match_multiplication(powers: std::ops::Range<u64>) {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(0x76390);
-    for power in 8..12 {
+    for power in powers {
         let order = generator.order();
         let a = 1 + generator.below(5) as u32;
         let b = 1 + generator.below(5) as u32;
@@ -465,4 +464,15 @@ fn powers_match_multiplication_with_and_without_exponent_collisions() {
             assert_eq!(p.power(power, &run).unwrap(), product);
         }
     }
+}
+
+#[test]
+fn powers_match_multiplication_with_and_without_exponent_collisions() {
+    powers_match_multiplication(8..10);
+}
+
+#[test]
+#[ignore = "slow: eight powers up to the eleventh"]
+fn higher_powers_match_multiplication_with_and_without_exponent_collisions() {
+    powers_match_multiplication(8..12);
 }

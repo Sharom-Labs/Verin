@@ -216,11 +216,14 @@ fn contains(ctx: &Ctx<'_>, set: Expr, point: &[Expr]) -> Result<Option<bool>, Er
 
 /// Regular tier: short rows.
 #[test]
-fn exponential_factors() {
+fn an_exponential_has_no_zero() {
+    check(TABLE, name, verdict, |name| name.starts_with("exp(x) = 0,"));
+}
+
+#[test]
+fn an_exponential_factor_has_no_zero() {
     check(TABLE, name, verdict, |name| {
-        ["exp(x) = 0,", "x*exp(x) = 0,"]
-            .iter()
-            .any(|row| name.starts_with(row))
+        name.starts_with("x*exp(x) = 0,")
     });
 }
 

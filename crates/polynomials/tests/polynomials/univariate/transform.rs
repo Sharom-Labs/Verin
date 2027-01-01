@@ -36,6 +36,13 @@ fn long_integer_products_match_schoolbook() {
             a.multiply_schoolbook(&b, &run).unwrap()
         );
     }
+}
+
+#[test]
+fn a_long_integer_square_matches_schoolbook() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut generator = Generator::new(7301);
     let a = long(&mut generator, 33, 1);
     assert_eq!(
         a.multiply_fast(&a, &run).unwrap(),
@@ -265,13 +272,13 @@ fn modular_divisions_multiply_back() {
     }
 }
 
-/// Lengths on both sides of the smallest ones for which transforms and modular exact division are chosen.
-#[test]
-fn products_and_quotients_agree_around_the_shortest_transforms() {
+/// Lengths on both sides of the smallest ones for which transforms and
+/// modular exact division are chosen.
+fn products_and_quotients_agree(rows: &[(usize, usize)]) {
     let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7319);
-    for (left, right) in [(23, 21), (28, 26)] {
+    for &(left, right) in rows {
         let limbs = 1;
         let a = long(&mut generator, left, limbs);
         let b = long(&mut generator, right, limbs);
@@ -282,6 +289,16 @@ fn products_and_quotients_agree_around_the_shortest_transforms() {
             assert_refused_division(&product, &b);
         }
     }
+}
+
+#[test]
+fn products_and_quotients_agree_below_the_shortest_transforms() {
+    products_and_quotients_agree(&[(23, 21)]);
+}
+
+#[test]
+fn products_and_quotients_agree_at_the_shortest_transforms() {
+    products_and_quotients_agree(&[(28, 26)]);
 }
 
 /// A constant added to a product leaves a remainder, which both divisions have to notice.
