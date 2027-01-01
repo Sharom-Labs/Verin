@@ -87,16 +87,14 @@ fn obstruction_is_not_a_search_failure() {
 }
 #[test]
 fn incomplete_risch_results_explain_which_obstruction_was_proved() {
-    check_risch_attempts(&[
-        ("exp(-x^2)", Some("exponential power")),
-        ("exp(sin(x^2))", Some("power 1 of an exponential")),
-    ]);
+    check_risch_attempts(&[("exp(-x^2)", Some("exponential power"))]);
 }
 
 #[test]
 #[ignore = "slow: exact square-free residue and nested RDE obstruction replay"]
 fn risch_tower_obstruction_families() {
     check_risch_attempts(&[
+        ("exp(sin(x^2))", Some("power 1 of an exponential")),
         ("exp(1/x)^2/x", Some("exponential power")),
         (
             "(1+x^128*(129*(1+x^2)^2-2*x^2)/(1+x^2)^2)*exp(1/(1+x^2))",

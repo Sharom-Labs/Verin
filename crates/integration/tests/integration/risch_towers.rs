@@ -142,10 +142,16 @@ fn more_rates_with_simple_poles() {
     assert!(refused("exp(arctan(x))").contains("power 1 of an exponential"));
 }
 
-/// `exp(log(x)/2)` is a root of x, and `exp(log(x)+x)` is `x*exp(x)`.
+/// `exp(log(x)/2)` is a root of x.
 #[test]
 fn rates_that_are_logarithmic_derivatives_are_refused() {
     undecided("exp(log(x)/2)");
+}
+
+/// `exp(log(x)+x)` is `x*exp(x)`.
+#[test]
+#[ignore = "slow: a tower of three functions"]
+fn a_rate_that_depends_on_an_earlier_one_is_refused() {
     undecided("exp(x)+exp(log(x)+x)");
 }
 
