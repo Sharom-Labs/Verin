@@ -146,6 +146,9 @@ impl Expander<'_, '_> {
         if !real(a)? {
             return Ok(false);
         }
+        if e == self.place.variable {
+            return Ok(true);
+        }
         let t = crate::limit::conditions::symbol_in(ctx, "Reals", REAL_PATH_SYMBOL)?;
         let x = ctx.add(a, t)?;
         match verin_rewriting::substitute_exact(ctx, e, &[(self.place.variable, x)]) {
