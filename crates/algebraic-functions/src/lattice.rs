@@ -4,6 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::field::Field;
+use crate::linear;
 use crate::polynomial::{self, Polynomial, extended_gcd};
 
 /// The coordinates of one element.
@@ -130,7 +131,7 @@ fn combine<K: Field>(
 
 /// The inverse of a triangular Hermite form times its determinant: column
 /// `j` of the result solves `form · v = determinant · e_j`.
-pub(crate) fn scaled_inverse<K: Field>(
+fn scaled_inverse<K: Field>(
     k: &K,
     form: &[Coordinates<K::Element>],
     determinant: &Polynomial<K::Element>,
@@ -156,8 +157,28 @@ pub(crate) fn scaled_inverse<K: Field>(
     Ok(inverse)
 }
 
+/// The lattice `{ v | rows · v is a polynomial vector }`, as the Hermite form
+/// of its multiple by the second value. The span of the rows must contain
+/// `modulus · K[x]^size`, and the lattice then contains `K[x]^size`.
+///
+/// With the Hermite form `H` of the rows, these are the columns of `H⁻¹`.
+pub(crate) fn polynomial_preimage<K: Field>(
+    k: &K,
+    rows: &[Coordinates<K::Element>],
+    size: usize,
+    modulus: &Polynomial<K::Element>,
+) -> Result<(Vec<Coordinates<K::Element>>, Polynomial<K::Element>)> {
+    let form = hermite_form_modulo(k, rows, size, modulus)?;
+    let determinant = determinant(k, &form)?;
+    // `form[i]` is a row of H with zeros after its entry i. The columns of
+    // Hᵀ⁻¹ solve `Hᵀ v = e`; H⁻¹ is the transpose of that matrix.
+    let columns = linear::transpose(&scaled_inverse(k, &form, &determinant)?);
+    let preimage = hermite_form_modulo(k, &columns, size, &determinant)?;
+    Ok((preimage, determinant))
+}
+
 /// The product of the diagonal.
-pub(crate) fn determinant<K: Field>(
+fn determinant<K: Field>(
     k: &K,
     form: &[Coordinates<K::Element>],
 ) -> Result<Polynomial<K::Element>> {

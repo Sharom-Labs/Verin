@@ -166,8 +166,7 @@ impl<K: Field> FunctionField<K> {
     ///
     /// For `J = denominator · I` with the basis `a₁, …, aₙ`, the condition
     /// on the coordinates of `z` is that `A z` is a polynomial vector, `A`
-    /// the multiplication matrices of the `aᵢ` above each other. With the
-    /// Hermite form `H` of the rows of `A`, these are the columns of `H⁻¹`.
+    /// the multiplication matrices of the `aᵢ` above each other.
     pub fn invert_ideal(&self, a: &Ideal<K::Element>) -> Result<Ideal<K::Element>> {
         let k = self.constants();
         let size = self.degree();
@@ -177,17 +176,8 @@ impl<K: Field> FunctionField<K> {
         }
         // `J` contains its first diagonal entry m, so the rows of m · 1 are
         // in the span of the rows of A.
-        let form = lattice::hermite_form_modulo(k, &rows, size, &a.columns[0][0])?;
-        let determinant = lattice::determinant(k, &form)?;
-        // `form[i]` is a row of H with zeros after its entry i. The columns
-        // of Hᵀ⁻¹ solve `Hᵀ v = e`; H⁻¹ is the transpose of that matrix.
-        let transposed = lattice::scaled_inverse(k, &form, &determinant)?;
-        let columns: Vec<Coordinates<K::Element>> = (0..size)
-            .map(|j| transposed.iter().map(|column| column[j].clone()).collect())
-            .collect();
-        // O ⊆ J⁻¹, so the columns span a module containing
-        // `determinant · K[x]ⁿ`.
-        let inverse = lattice::hermite_form_modulo(k, &columns, size, &determinant)?;
+        let (inverse, determinant) =
+            lattice::polynomial_preimage(k, &rows, size, &a.columns[0][0])?;
         let mut scaled = Vec::with_capacity(size);
         for column in &inverse {
             let mut entries = Vec::with_capacity(size);

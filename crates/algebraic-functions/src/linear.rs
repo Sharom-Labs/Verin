@@ -74,3 +74,42 @@ pub(crate) fn determinant<K: Field>(
         None => Polynomial::zero(),
     })
 }
+
+/// A matrix with polynomial entries times a polynomial: the inverse of
+/// another one.
+pub(crate) struct Inverse<E> {
+    /// `columns / determinant` is the inverse.
+    pub(crate) columns: Vec<Vec<Polynomial<E>>>,
+    pub(crate) determinant: Polynomial<E>,
+}
+
+/// `None` for a singular matrix.
+pub(crate) fn inverse<K: Field>(
+    k: &K,
+    rows: &[Vec<Polynomial<K::Element>>],
+) -> Result<Option<Inverse<K::Element>>> {
+    let size = rows.len();
+    let mut columns = Vec::with_capacity(size);
+    let mut determinant = Polynomial::one(k);
+    for index in 0..size {
+        let mut right = vec![Polynomial::zero(); size];
+        right[index] = Polynomial::one(k);
+        let Some(found) = solve(k, rows, &right)? else {
+            return Ok(None);
+        };
+        columns.push(found.solution);
+        // The same each time: the pivots don't depend on the right side.
+        determinant = found.determinant;
+    }
+    Ok(Some(Inverse {
+        columns,
+        determinant,
+    }))
+}
+
+/// The transpose of a square matrix.
+pub(crate) fn transpose<E: Clone>(matrix: &[Vec<E>]) -> Vec<Vec<E>> {
+    (0..matrix.len())
+        .map(|index| matrix.iter().map(|line| line[index].clone()).collect())
+        .collect()
+}

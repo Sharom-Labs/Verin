@@ -9,6 +9,7 @@
 //! [`Run`](verin_execution::Run) of their field, and searches have
 //! [`Limits`]; reaching one is never a statement about the integral.
 
+mod algebra;
 mod certificate;
 mod constants;
 mod derivation;
@@ -17,6 +18,7 @@ mod field;
 mod fraction;
 mod function_field;
 mod ideal;
+mod integral_basis;
 mod integrate;
 mod lattice;
 mod linear;
@@ -30,6 +32,7 @@ pub mod polynomial;
 pub mod residues;
 pub mod torsion;
 
+pub use algebra::{Algebra, Extension, MonomialCoordinates};
 pub use certificate::verify;
 pub use constants::{IntegerRelations, Splitting, factor_over, integer_relations, splitting_field};
 pub use derivation::{BasisDerivatives, Derivation, OrdinaryDerivation};

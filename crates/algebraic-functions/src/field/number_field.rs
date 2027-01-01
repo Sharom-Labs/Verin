@@ -7,6 +7,7 @@ use verin_execution::Run;
 
 use super::{Field, RationalField};
 use crate::error::{Error, Result};
+use crate::fraction::Fraction;
 use crate::polynomial::{self, Polynomial};
 
 #[derive(Clone)]
@@ -64,6 +65,15 @@ impl<'r> NumberField<'r> {
         Polynomial::new(
             self,
             p.coefficients().iter().map(|c| self.embed(c)).collect(),
+        )
+    }
+
+    /// A rational function over ℚ as one over this field.
+    pub fn embed_fraction(&self, c: &Fraction<Rational>) -> Result<Fraction<Polynomial<Rational>>> {
+        Fraction::new(
+            self,
+            self.embed_polynomial(c.numerator()),
+            self.embed_polynomial(c.denominator()),
         )
     }
 

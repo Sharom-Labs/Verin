@@ -22,7 +22,7 @@ use crate::torsion::{DivisorPair, Torsion, torsion};
 /// An element of a number field and a polynomial over one.
 type Algebraic = Polynomial<Rational>;
 
-/// Integrates `Σ cⱼ(x) yʲ` with `yⁿ = f(x)` over ℚ.
+/// Integrates an algebraic function with coefficients in ℚ.
 ///
 /// An elementary answer has passed [`verify`](crate::verify).
 pub fn integrate<'r>(
@@ -30,14 +30,14 @@ pub fn integrate<'r>(
     integrand: &AlgebraicIntegrand,
     limits: &Limits,
 ) -> Result<Integral<'r>> {
-    let model = match Model::new(k, integrand)? {
+    let model = match Model::new(k, integrand, limits)? {
         Preparation::Rational => None,
         Preparation::Ready(model) => Some(model),
         Preparation::Incomplete(reason) => return Ok(Integral::Incomplete(reason)),
     };
     let mut answer = ElementaryIntegral {
         constants: NumberField::rational(k),
-        algebraic: vec![Fraction::zero(&k); integrand.degree],
+        algebraic: vec![Fraction::zero(&k); integrand.coefficients.len()],
         rational: integrand
             .coefficients
             .first()
@@ -52,11 +52,11 @@ pub fn integrate<'r>(
                 constants,
                 logarithms,
             } => {
-                answer.algebraic = model.rational_in_powers_of_root(&rational)?;
+                answer.algebraic = model.rational_in_monomials(&rational)?;
                 for (coefficient, order, function) in logarithms {
                     answer.logarithms.push(LogarithmTerm {
                         coefficient,
-                        argument: model.in_powers_of_root(&constants, &function)?,
+                        argument: model.in_monomials(&constants, &function)?,
                         order,
                     });
                 }
@@ -211,7 +211,8 @@ impl<'r> Extended<'r> {
         constants: NumberField<'r>,
     ) -> Result<Self> {
         const MISSING: Error = Error::Internal("an embedding of constants is undefined");
-        let image = |value: &Rational| Ok(Some(constants.embed(value)));
+        let image =
+            |value: &Rational| -> Result<Option<Algebraic>> { Ok(Some(constants.embed(value))) };
         let field = model
             .field
             .with_constants(&constants, &image)?

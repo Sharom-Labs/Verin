@@ -261,9 +261,8 @@ impl<K: Field> FunctionField<K> {
             .max()
     }
 
-    /// The discriminant `det Tr(bᵢ bⱼ)` up to sign, whose roots are the
-    /// finite branch points.
-    pub fn discriminant(&self) -> Result<Polynomial<K::Element>> {
+    /// The matrix of the traces of the `bᵢ bⱼ`.
+    pub(crate) fn trace_matrix(&self) -> Result<Vec<Coordinates<K::Element>>> {
         let k = &self.constants;
         let size = self.degree();
         let mut traces = Vec::with_capacity(size);
@@ -287,7 +286,13 @@ impl<K: Field> FunctionField<K> {
             }
             rows.push(row);
         }
-        linear::determinant(k, &rows)
+        Ok(rows)
+    }
+
+    /// The discriminant `det Tr(bᵢ bⱼ)` up to sign, whose roots are the
+    /// finite branch points.
+    pub fn discriminant(&self) -> Result<Polynomial<K::Element>> {
+        linear::determinant(&self.constants, &self.trace_matrix()?)
     }
 
     /// The same basis over another field of constants; `None` when `image`

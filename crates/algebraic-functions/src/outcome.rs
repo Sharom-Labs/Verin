@@ -2,6 +2,7 @@
 
 use verin_arithmetic::Rational;
 
+use crate::algebra::MonomialCoordinates;
 use crate::field::NumberField;
 use crate::fraction::Fraction;
 use crate::polynomial::Polynomial;
@@ -14,19 +15,21 @@ pub enum Integral<'r> {
     Incomplete(IncompleteReason),
 }
 
-/// `Σ algebraic[j] yʲ + ∫ rational dx + Σ (coefficient · log argument)`.
+/// `Σ algebraic[i] eᵢ + ∫ rational dx + Σ (coefficient · log argument)`,
+/// where the `eᵢ` are the monomials in the algebraic functions.
 ///
-/// The derivative of this is the integrand as an identity in the field
-/// `ℚ(s)(x)[y]/(yⁿ − f)`; [`verify`](crate::verify) checks it. It carries
-/// over to functions wherever `y` is a differentiable function with
-/// `yⁿ = f(x)` and no denominator and no argument of a logarithm vanishes.
+/// The derivative of this is the integrand as an identity in the input's
+/// [`Algebra`](crate::Algebra) over `ℚ(s)(x)`;
+/// [`verify`](crate::verify) checks it. It carries over to functions
+/// wherever the algebraic functions are differentiable and satisfy their
+/// equations, and no denominator and no argument of a logarithm vanishes.
 #[derive(Clone)]
 pub struct ElementaryIntegral<'r> {
     /// The field `ℚ(s)` of the coefficients of the logarithms. Any root of
     /// its modulus can be taken for `s`: the identity holds for each.
     pub constants: NumberField<'r>,
-    pub algebraic: Vec<Fraction<Rational>>,
-    /// The part of the integrand without `y`, which always has an
+    pub algebraic: MonomialCoordinates<Rational>,
+    /// The coefficient of the monomial 1, which always has an
     /// elementary integral. It is left to the integrator of rational
     /// functions.
     pub rational: Fraction<Rational>,
@@ -36,8 +39,7 @@ pub struct ElementaryIntegral<'r> {
 #[derive(Clone, Debug)]
 pub struct LogarithmTerm {
     pub coefficient: Polynomial<Rational>,
-    /// The coefficients of the powers of `y`.
-    pub argument: Vec<Fraction<Polynomial<Rational>>>,
+    pub argument: MonomialCoordinates<Polynomial<Rational>>,
     /// The order of the divisor class: the argument's divisor is this
     /// multiple of a divisor given by the residues.
     pub order: usize,
@@ -84,9 +86,12 @@ pub struct OrderModulo {
 /// about the integral.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IncompleteReason {
-    /// The radicand is a constant times a power whose exponent divides the
-    /// root's: the curve is not irreducible over the complex numbers.
-    RadicandIsPower { exponent: usize },
+    /// The algebraic functions are of too high degree over ℚ(x).
+    FieldDegree { needed: usize, limit: usize },
+    /// The equations define several curves over the complex numbers, as
+    /// `y² = 4 x²` and `y² = 2 x²` do: which one is meant depends on the
+    /// branches of the roots.
+    CurveNotIrreducible { components: usize },
     /// The residues generate a field of too high degree.
     ResidueFieldDegree { needed: usize, limit: usize },
     /// The algebra whose elements give the residues is too large.
@@ -105,6 +110,7 @@ pub enum IncompleteReason {
 /// of any proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
+    pub field_degree: usize,
     pub residue_field_degree: usize,
     pub pole_dimension: usize,
     /// For one residue divisor times its multiple.
@@ -116,6 +122,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Limits {
+            field_degree: 16,
             residue_field_degree: 8,
             pole_dimension: 96,
             divisor_degree: 1_000,
