@@ -179,6 +179,12 @@ against the pinned version):
 
 ## Limits
 
+- Translating a variable in the modular image stops, undecided, when it would
+  write more than `2^24` terms. Its memory is linear in the degree.
+- A trial division by a guessed gcd that grows past the quotient's limit
+  counts as unconfirmed, and the next method goes on. A quotient term beyond
+  the difference of the degrees in any variable ends the trial at once.
+- Products modulo a prime whose exponents would pass 32 bits are refused.
 - No parallel work inside one transform; only the primes are spread over the
   threads.
 - Products with coefficients of more than about 1,980 bits stay with
