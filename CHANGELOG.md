@@ -62,6 +62,8 @@ result that you already have is affected.
   polynomials with huge exponents exhausted the memory.
 - Groebner bases in nine or more variables failed.
 - Integers beyond 4,300 digits return to Python, and printed Python code can hold them.
+- The exact check of a sum of two piecewise values raised an error where two branches
+  have conditions that exclude each other.
 - A condition that is undefined at a match, or a name that is not ASCII, raised an
   unrelated error or panicked.
 

@@ -215,3 +215,25 @@ fn a_test_that_may_be_undefined_is_not_passed_over() {
         Ok(())
     });
 }
+
+#[test]
+fn branches_without_a_common_domain_are_not_an_error() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (x, y) = (member(ctx, "x", "Reals"), member(ctx, "y", "Reals"));
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let test = relation(ctx, F::Greater, y, zero);
+        let with = |condition| -> Result<Expr, Error> {
+            let value = ctx.guarded(x, &[condition])?;
+            piecewise(ctx, &[value, test, one, truth(ctx)])
+        };
+        // The first branches are defined for `x > 0` and for `x < 0`, so
+        // their sum is defined nowhere.
+        let positive = with(relation(ctx, F::Greater, x, zero))?;
+        let negative = with(relation(ctx, F::Less, x, zero))?;
+        let sum = ctx.add(positive, negative)?;
+        let other = piecewise(ctx, &[x, test, int(ctx, 2), truth(ctx)])?;
+        assert!(!verin_checking::exact_simplification(ctx, sum, other)?);
+        Ok(())
+    });
+}

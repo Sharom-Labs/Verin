@@ -3,7 +3,9 @@
 //! decided gives no value (never a guess); a condition with an undefined
 //! side, or no condition holding, leaves the value undefined.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, NodeView, Truth};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, FunctionId, NodeView, Truth,
+};
 
 use super::evaluate::{Evaluation, Evaluator};
 
@@ -259,7 +261,11 @@ pub(super) fn zipped_identity(ctx: &Ctx<'_>, input: Expr, result: &[Expr]) -> Re
         // Arithmetic construction is independently justified: here we
         // construct only the two-argument operation, not another piecewise
         // value, and independently compare against the supplied branch.
-        let expected = ctx.construct(op, &[a[0], b[0]])?;
+        let expected = match ctx.construct(op, &[a[0], b[0]]) {
+            Ok(value) => value,
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => return Ok(false),
+            Err(error) => return Err(error),
+        };
         if expected != out[0] && !super::polynomial::exact_identity(ctx, expected, out[0])? {
             return Ok(false);
         }
