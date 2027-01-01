@@ -33,6 +33,10 @@ fn a_result_is_computed_once_across_workspaces() {
 #[test]
 #[ignore = "slow: temporary directory"]
 fn different_arguments_or_result_settings_are_different_entries() {
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let cache = cache(directory.path(), &clock);

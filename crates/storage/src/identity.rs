@@ -1,7 +1,7 @@
 //! The engine build identity: part of every cache key, so one build never
 //! reads another build's results.
 //!
-//! It is a hash of
+//! It is a digest (128 bits of SHA-256) of
 //!
 //! 1. the cache entry format version;
 //! 2. the engine version (`CARGO_PKG_VERSION`);
@@ -15,10 +15,15 @@
 //!    areas never shares results with one that links more);
 //! 5. the Lean rule theorems the checkers accept.
 //!
+//! Nothing compares what two identities were made from, so the digest must be
+//! one that no two builds share; the key of a call, in contrast, only says
+//! which file to open.
+//!
 //! A build without a source stamp has no identity: an edited development
 //! build could otherwise serve answers computed by the code before the
 //! edit. Its cache is unavailable, and `cache_status()` says why.
 
+use verin_execution::Sha256;
 use verin_kernel::Registry;
 
 use crate::entry::ENTRY_VERSION;
@@ -38,16 +43,19 @@ pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 impl BuildIdentity {
     /// The identity of a build with this source stamp and registry.
     pub fn new(source_stamp: &str, registry: &Registry) -> BuildIdentity {
-        let mut hasher = Hasher::new();
-        hasher.word(u64::from(ENTRY_VERSION));
-        hasher.bytes(ENGINE_VERSION.as_bytes());
-        hasher.bytes(source_stamp.as_bytes());
-        hasher.u128(registry.fingerprint());
-        hasher.word(verin_format::theorems::KNOWN_THEOREMS.len() as u64);
+        let mut digest = Sha256::new();
+        let mut part = |bytes: &[u8]| {
+            digest.update(&(bytes.len() as u64).to_le_bytes());
+            digest.update(bytes);
+        };
+        part(&ENTRY_VERSION.to_le_bytes());
+        part(ENGINE_VERSION.as_bytes());
+        part(source_stamp.as_bytes());
+        part(&registry.fingerprint().to_le_bytes());
         for theorem in verin_format::theorems::KNOWN_THEOREMS {
-            hasher.bytes(theorem.as_bytes());
+            part(theorem.as_bytes());
         }
-        BuildIdentity(hasher.finish())
+        BuildIdentity(digest.finish_u128())
     }
 
     /// The identity of this build, or why it has none.
@@ -63,7 +71,8 @@ impl BuildIdentity {
     }
 
     /// The cache key of a call: the kernel's key (operation, arguments,
-    /// result settings) combined with this identity.
+    /// result settings) combined with this identity. It names the file; a
+    /// hit is decided by what the file says it is the answer to.
     pub fn key(&self, call_key: u128) -> u128 {
         let mut hasher = Hasher::new();
         hasher.u128(self.0);

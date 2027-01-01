@@ -66,6 +66,10 @@ fn damaged_entries_are_misses_and_are_replaced() {
 #[test]
 #[ignore = "slow: temporary directory"]
 fn an_entry_at_another_key_is_never_an_answer() {
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let cache = cache(directory.path(), &clock);
@@ -85,7 +89,39 @@ fn an_entry_at_another_key_is_never_an_answer() {
 
 #[test]
 #[ignore = "slow: temporary directory"]
+fn an_entry_for_other_settings_is_never_an_answer() {
+    if SHORT_HASHES {
+        return;
+    }
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let cache = cache(directory.path(), &clock);
+    let path = stored_entry(&cache, &clock, directory.path());
+    let workspace = workspace_with(registry(), &cache);
+    run(&workspace, &clock, |ctx| {
+        let precise = std::sync::Arc::new(Settings {
+            precision_bits: 300,
+            ..Settings::default()
+        });
+        ctx.with_settings(precise, |ctx| call(ctx, "test.double", symbol(ctx, "x")))
+    });
+    let other = entry_files(directory.path())
+        .into_iter()
+        .find(|file| *file != path)
+        .unwrap();
+    // The same call at 300 bits, placed under the key of the default
+    // precision, as if the two keys were one.
+    std::fs::copy(&other, &path).unwrap();
+    assert!(recomputed(&cache, &clock));
+}
+
+#[test]
+#[ignore = "slow: temporary directory"]
 fn eviction_keeps_the_cap_and_the_recently_used() {
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let size_limit = 3_000;
@@ -158,6 +194,10 @@ fn sweeps_remove_abandoned_temporary_files() {
 #[test]
 #[ignore = "slow: temporary directory and threads"]
 fn concurrent_writers_never_give_a_wrong_answer() {
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     // Two caches on one folder stand in for two processes.

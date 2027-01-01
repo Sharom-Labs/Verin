@@ -14,7 +14,9 @@ use verin_kernel::{
 };
 
 use crate::cache::{DiskCache, Opened, lock};
-use crate::entry::{Outcome, StoredResult, WriteOutcome, read_body, verify, write_entry};
+use crate::entry::{
+    Outcome, StoredResult, WriteOutcome, read_body, result_settings, verify, write_entry,
+};
 use crate::hash::Hasher;
 use crate::identity::BuildIdentity;
 
@@ -90,6 +92,7 @@ fn decode(
     match read_body(ctx, entry.body) {
         Ok(stored) => {
             let same = stored.operation == ctx.registry().operation_name(operation)
+                && stored.settings == result_settings(ctx)
                 && stored.arguments == arguments;
             Ok(if same {
                 Found::Answer(stored)

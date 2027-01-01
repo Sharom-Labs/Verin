@@ -1,5 +1,5 @@
-//! A 128-bit hash over bytes, for combining keys with the build identity
-//! and for entry checksums.
+//! A 128-bit hash over bytes, for the names of entry files and for
+//! checksums. Neither decides what a file is the answer to.
 //!
 //! FNV-1a with 128-bit parameters over 64-bit little-endian words (the
 //! last word zero-padded, then the byte length), followed by MurmurHash3's
