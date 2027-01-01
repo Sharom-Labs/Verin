@@ -1,11 +1,9 @@
 # Integration of algebraic functions
 
-**Proposed, and not compiled yet.** The code in `crates/algebraic-functions` follows this page.
-Neither it nor its tests have been built or run: what was checked, and how, is under
-[what has been checked](#what-has-been-checked). `crates/integration/src/algebraic_function`
-reads and writes expressions for it. No method of `integrate` uses it, and nothing here
-changes a public name, default, or text. What the owner has to decide is under
-[open choices](#open-choices).
+**Status (2027-01-01): built and tested.** `integrate` uses it as its last method, for
+[elementary answers only](#use-in-integrate). The proofs that no elementary integral exists
+and the elliptic normal forms have no public name: their interface, and the sentences that a
+user would read, are [open choices](#open-choices).
 
 The page is about the pure algebraic case of Risch's problem: given an algebraic function
 $f$ over $K(x)$, with $K = \mathbb{Q}$ or $K = \mathbb{Q}(a, b, \dots)$ for letters, find an
@@ -14,7 +12,7 @@ elementary function whose derivative is $f$, or prove that there is none. Every 
 | Answer | What it says |
 |---|---|
 | `Elementary` | An integral, checked by its derivative before it is returned |
-| `NotElementary` | A proof by one of three [obstructions](#what-each-step-proves) |
+| `NotElementary` | A proof by one of three [obstructions](#what-each-step-proves), confirmed by a [second proof](#the-second-proof) |
 | `Incomplete` | A limit on work or an unsupported case, with the reason |
 
 ## The theory in one paragraph
@@ -130,9 +128,13 @@ the order $N$ of the class modulo $\mathfrak{p}$ is the only possible order over
    so the function is computed modulo primes below $2^{31}$ that split completely in $L$, and
    lifted by the Chinese remainder theorem and rational reconstruction (Wang 1981). If the
    multiple is not principal modulo one of them, it is not over $L$: **not torsion**.
-4. What was lifted is a candidate. It is proved by step 5: when the differential that is left
-   has no pole at all, the residues agree, and as the $\beta_j$ are independent over
-   $\mathbb{Q}$, every divisor is right. If a pole is left, the function is computed over $L$.
+4. What was lifted is a candidate. The derivative of the whole answer proves it. If that fails,
+   the function is computed over $L$.
+
+Products of ideals over $L$ have huge coefficients, so the divisors stay formal sums
+$\sum n_\rho \delta_\rho$ and are multiplied out only modulo primes. Each $\delta_\rho$ is reduced
+by reducing the differential itself. That this is the reduction of the divisor follows from the
+degrees: over all values $\rho$, zero included, they must still add up to $n \deg D$.
 
 There is no bound on the order in the argument; the limit on the search gives `Incomplete`.
 
@@ -146,6 +148,10 @@ apart, and Abhyankar's lemma (SGA 1, XIII.5) gives a smooth model. The proof is 
 reduced ideal is the ideal of the reduced divisor.
 
 ### 5. The answer
+
+Without letters, the identity $\omega = \sum (\beta_j/N_j)\,du_j/u_j$ is first compared modulo a
+large prime, where the functions are cheap. One failure at a place of good reduction proves that no
+elementary integral exists, before any function over $L$ is computed.
 
 With $N_j D_j = (u_j)$, the differential $h\,dx - \sum (\beta_j/N_j)\,du_j/u_j$ has no poles. It is
 zero, or there is no elementary integral. In the first case
@@ -161,6 +167,21 @@ $$\int f\,dx = g + \sum_j \frac{\beta_j}{N_j} \log u_j + \frac1n \int \mathrm{Tr
 | `FirstKind` | The differential left has no poles and is not zero |
 
 `NotTorsion` carries the places and orders, so the finding can be repeated.
+
+### The second proof
+
+No claim rests on one computation. `confirmation.rs` proves it again, in the input's own algebra of
+monomials, without Hermite reduction, divisors, or orders. In characteristic $p$ with $D = d/dx$, the
+Cartier operator $C$ with $C(h)^p = -D^{p-1}h$ maps $v'$ to 0 and $u'/u$ to itself (Jacobson 1937).
+For $h = v' + \sum c_i\,u_i'/u_i$ with $c_i \in \mathbb{F}_{p^m}$ this gives
+
+$$C^{m+1}(h) = C(h).$$
+
+An elementary integral reduces to such a sum at a prime of good reduction above the
+number of its poles, unless $p$ divides the order $N$ of a class, and $m = [L : K]$ will do. By Weil's
+bound at the smallest good place, over $q$, $N \le (1 + \sqrt q)^{2g}$. When the identity fails at primes
+whose product is larger than these bounds together, there is no elementary integral. If it does not
+fail often enough below `confirmation_prime`, the answer is `Incomplete` and not a claim.
 
 ## Letters
 
@@ -330,9 +351,28 @@ Each is a field of `Limits` and has its own `IncompleteReason`.
 | `divisor_degree` | 1,000 | Degree of the zeros of $N D_j$ |
 | `torsion_order` | 250 | The search at a place |
 | `prime` | 1,000 | The largest prime tried |
+| `confirmation_prime` | 2,000 | The largest prime of the second proof; 0 for integrals only |
+
+Besides these, a field can carry an `Allowance`: a number of products of machine words. Every
+product, common divisor, and factorization takes its cost from it, before it is done. It is counted
+and not timed, so an answer does not depend on the machine. As an operation makes about as many
+words as it costs, or fewer, the allowance bounds memory as well.
 
 Every loop over polynomials checks the `Run`, so cancellation and time limits work as
 elsewhere.
+
+## Use in `integrate`
+
+The method `auto` comes here last, for what the algorithms, Rubi's rules, and the changes of
+coordinates left, so no answer that existed before is changed. The sum of these terms is tried
+first, since it can be elementary when its terms are not. It uses smaller limits (degree 8 for the
+functions and for the residues), the allowance 2,000,000, and no proofs. In 3,000 random cases an
+attempt took at most 0.5 s and 6 MB, half of them less than 30 ms.
+
+An answer must pass the independent derivative check, like that of any other method. It gets the
+domain of the parameters of the integrand, which the reading forgets when they cancel. For
+$\int dx/\sqrt{x^2 + a} = \log|x + \sqrt{x^2 + a}|$ no condition $a \ne 0$ is stated: at $a = 0$ and
+$x < 0$ the logarithm itself has no value, and at $x > 0$ the answer is right.
 
 ## Worked examples
 
@@ -403,9 +443,9 @@ Not covered (`Incomplete`, or not read at all):
 | Linear systems over $K[x]$ | One fraction-free elimination for all right sides |
 | Integral basis | Explicit for one root. Round 2 for towers; the local method of van Hoeij (1994) is **not** built |
 
-With letters, functions of multiples are computed over $L$, and a large order is slow. None of this
-has been timed in Verin. A prototype in another language, with the old torsion step, took more
-than 4 seconds on 16 of 39 random cases.
+With letters, functions of multiples are computed over $L$, and a large order is slow. The derivative
+of a random elementary function with small coefficients is integrated in 5 ms (median, square root of
+degree 3 to 6) to 50 ms (nested roots). With a letter, a third of such cases take more than 2 seconds.
 
 ## Comparison with FriCAS
 
@@ -451,9 +491,8 @@ is not reused here, since none of its steps is one of this algorithm.
 
 ## Open choices
 
-1. **Use in `integrate`.** Whether `auto` and `"risch"` should call this, and in which order
-   with Rubi's rules and the charts. Recommendation: after both, since their answers are
-   shorter, and before giving up.
+1. **The method `"risch"`.** `auto` uses this page's algorithm. Whether `"risch"` should, too.
+   Recommendation: yes, since algebraic functions are a part of Risch's problem.
 2. **Saying "not elementary" to the user.** The `risch` method already records a proof for
    towers. Recommendation: the same record with the three obstructions above; the texts are
    to be approved.
@@ -461,7 +500,8 @@ is not reused here, since none of its steps is one of this algorithm.
    beside `polynomials`, so that each layer is tested alone. It has its own small `Field` and
    `Polynomial`, as `crates/integration` does; merging the two is a change to code that others
    work on, so it is left for later. The alternative is a module of `integration`.
-4. **Limits.** The defaults above are guesses until measured.
+4. **Limits.** Those of `auto` are measured. The larger ones above are for a caller that wants a
+   proof.
 5. **Shorter functions.** Whether to spend work on simplifying $u_j$ before returning them.
 6. **Letters.** How to say "not elementary" when it holds outside some values, and when it holds
    only for independent letters. Recommendation: the first with its conditions as a guard, the
@@ -479,20 +519,32 @@ is not reused here, since none of its steps is one of this algorithm.
 
 ## What has been checked
 
-By script, outside Verin, with 25 to 40 digits:
+**Random cases**, with exact comparison of the derivative in every one:
 
-- every row of the table of normal forms with its first, second, and third kinds, poles inside and
-  outside the interval, and the odd part, by numerical derivatives;
-- the coordinate and the normal form of $1/\sqrt P$ for twelve $P$ at 97 points each: every point with
-  $P > 0$ not too close to a branch point was in exactly one piece, with the right derivative;
-- the orders in Chebyshev's example modulo nine primes: always 8 for $a = 71$, and different ones
-  for $a = 72$;
-- the reduction of an integral of genus 2 to two elliptic ones, by quadrature;
-- the closed forms of the examples with $a$, and of Goursat's two, by derivatives;
-- the elimination of `linear.rs`, on 4,000 small integer matrices.
+| Integrand | Curves | Answers | Result |
+|---|---|---|---|
+| Derivatives of $v + \sum c_i \log u_i$ | one square root | 7,162 | all integrated but 7 reducible curves |
+| The same | one root of degree 3 to 5; two; nested; cubic equations | 12,370 | all integrated but reducible curves (8 %), poles of too high degree, and two stopped at 3 s |
+| The same with $c_i$ in quadratic fields | all of these | NCONJ | the same |
+| Logarithms of functions of order 2 to 10 and 12 | genus 1 | 9,356 | the order was found in every one |
+| Derivatives plus a differential without poles | genus 1 and 2 | NETA | `FirstKind` in every one |
+| Random functions | all of these | NANY | NCLAIM proofs |
+| With a letter | all of these | NLETTER | the answer agreed at NVALUES values that its conditions allow |
 
-Not checked: that anything compiles, every test, every speed claim, and the reduction to $1$, $v^2$,
-and $1/(v^2 - n)$ as a program. Its result is checked at run time before it is returned.
+Nothing elementary was called not elementary, and no proof was refused by the second one. The identity
+of the second proof was also tried on all known derivatives at six primes, and always held.
+
+**At 60 to 150 digits:** the derivatives of 230 answers at 920 complex points, and 49 elliptic normal
+forms of random square roots at 294 points, half of them with complex branch points.
+
+**What these found:**
+
+- common divisors with letters, and products of divisors over $\mathbb{Q}$, grew without bound;
+- with places of degree 1 alone, the second proof could not refute differentials of the second kind on
+  curves such as $y^3 = x^3 + 1$;
+- the derivative check did not know the elliptic integrals.
+
+Not confirmed by that check, and so not returned: about one elliptic normal form in 15.
 
 ## References
 
