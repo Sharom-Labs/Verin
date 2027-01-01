@@ -1,9 +1,16 @@
 //! The stable content hash.
 //!
-//! Definition: FNV-1a with 128-bit parameters, taken over a canonical
-//! serialization into 64-bit words (each step: `state = (state ^ word) *
-//! PRIME`), followed by a fixed bijective finalizer that mixes the high half
-//! into the low half. Every node's serialization starts with a tag word and
+//! Definition: a 128-bit state taken over a canonical serialization into
+//! 64-bit words (each step: `state = swap((state ^ word) * MULTIPLIER)`,
+//! where `swap` exchanges the halves), followed by a fixed bijective
+//! finalizer that mixes the high half into the low half.
+//!
+//! The multiplier is odd, so the low half of a product determines the low
+//! half of the state that gave it, and after the swap the next word cannot
+//! reach it: from one state, two different pairs of words never lead to one
+//! state. (Without the swap, and with a sparse multiplier as in FNV-1a, a
+//! second word can undo the first: pairs of two-word integers then share a
+//! hash.) Every node's serialization starts with a tag word and
 //! contains its children's content hashes (two words each, low half first),
 //! so a node's hash depends only on its structure: never on handles,
 //! creation order, the workspace, or the process. Small fields (tags, flags,
@@ -11,8 +18,8 @@
 //! its bytes packed little-endian, eight per word, the last word padded with
 //! zeros.
 //!
-//! Different expressions can have one content hash, as with any hash, and
-//! with this one they are not hard to find. It only says where to look:
+//! Different expressions can still have one content hash, and who looks for
+//! such a pair can find it: the hash is not cryptographic. It only says where to look:
 //! whoever finds something by it compares the contents. What has no contents
 //! to compare has a [`ContentDigest`] instead.
 //!
@@ -31,7 +38,7 @@ use crate::{Decorations, Settings};
 pub const SHORT_HASHES: bool = cfg!(feature = "short-hashes");
 
 const OFFSET_BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+const MULTIPLIER: u128 = 0x2360_ed05_1fc6_5da4_4385_df64_9fcc_f645;
 
 /// Node tags. Append-only.
 pub(crate) mod tag {
@@ -161,8 +168,9 @@ pub(crate) struct ContentHasher(u128);
 impl Words for ContentHasher {
     #[inline]
     fn u64(&mut self, word: u64) {
-        self.0 ^= u128::from(word);
-        self.0 = self.0.wrapping_mul(PRIME);
+        self.0 = (self.0 ^ u128::from(word))
+            .wrapping_mul(MULTIPLIER)
+            .rotate_left(64);
     }
 }
 
