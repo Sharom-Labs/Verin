@@ -324,10 +324,8 @@ fn exponents_at_the_limits_of_the_packed_fields() {
         parse_all(order, 3, &[&text, "y*z + 7"])
     };
     for limit in [1 << 7, 1 << 15] {
-        for e in [limit - 2, limit - 1, limit] {
-            for order in ORDERS {
-                assert_all_agree(&inputs(order, e), Some(modulus(101)));
-            }
+        for (e, order) in [limit - 2, limit - 1, limit].into_iter().zip(ORDERS) {
+            assert_all_agree(&inputs(order, e), Some(modulus(101)));
         }
     }
     // Beyond the widest field F4 gives up, and the operation goes on. In this

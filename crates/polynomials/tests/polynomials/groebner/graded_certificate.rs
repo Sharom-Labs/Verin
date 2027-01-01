@@ -227,13 +227,17 @@ fn verify(
         actual.iter().map(terms).eq(expected),
         "unexpected exact basis: {actual:?}"
     );
+    actual
+}
+
+/// F4 alone gives the basis that [`verify`] has compared.
+fn verify_f4(input: &[MultivariateIntegerPolynomial], run: &Run) {
     let algorithm = GroebnerAlgorithm::F4;
     let f4 = MultivariateIntegerPolynomial::groebner_basis_by(algorithm, input, None, run)
         .unwrap()
         .expect("F4 gives the basis");
     let public = MultivariateIntegerPolynomial::groebner_basis(input, run).unwrap();
     assert_eq!(f4, public);
-    actual
 }
 
 #[test]
@@ -269,6 +273,7 @@ fn agreeing_unlucky_primes_do_not_erase_a_necessary_s_pair() {
         assert!(!modulo.iter().any(|g| g.leading_term().unwrap().0 == lost));
     }
     let actual = verify(&input, &run);
+    verify_f4(&input, &run);
     assert!(actual.iter().any(|p| p.leading_term().unwrap().0 == lost));
 }
 
@@ -283,6 +288,7 @@ fn small_modular_coefficients_do_not_certify_a_wrong_rational_lift() {
     let numerator = denominator.add(&Integer::from_u64(FIRST_PRIME).shift_left(145));
     let input = with_redundancy(generators(denominator, numerator));
     verify(&input, &run);
+    verify_f4(&input, &run);
 }
 
 #[test]
@@ -335,6 +341,7 @@ fn a_modular_basis_containing_all_inputs_can_fail_an_exact_s_pair() {
     .unwrap();
     assert!(!image.iter().any(|g| g.leading_term().unwrap().0 == z_cubed));
     let exact = verify(&input, &run);
+    verify_f4(&input, &run);
     assert!(exact.iter().any(|g| g.leading_term().unwrap().0 == z_cubed));
 }
 
@@ -402,6 +409,8 @@ fn signed_s_pair_updates_cross_the_fused_span_limit() {
             tail,
         ),
     ] {
-        verify(&cubic_closed_ideal(&q, leading, tail), &run);
+        let input = cubic_closed_ideal(&q, leading, tail);
+        verify(&input, &run);
+        verify_f4(&input, &run);
     }
 }

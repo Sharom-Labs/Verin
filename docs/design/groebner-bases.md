@@ -164,13 +164,15 @@ unique, so no result depends on the algorithm.
 - **What the turns cost.** A system that Buchberger's algorithm solves within
   the head start costs what it did before. Beyond it the result costs up to
   about three times what the better algorithm would have cost alone; see
-  [the measurements](#f4-against-buchbergers-algorithm-alone).
+  [the measurements](#before-f4-and-with-it).
 - **Order of the attempts** over the rationals. Three special methods come
   first: elimination for graphs, bivariate systems, and order conversion. The
   graded basis that order conversion starts from comes from the turns, too.
   The modular matrix batches with an exact certificate, which did graded
-  reverse lexicographic orders with 6 to 11 variables before, are gone: F4
-  was as fast or faster on all systems measured, mostly 4 to 15 times.
+  reverse lexicographic orders with 6 to 11 variables before, are gone. F4 alone
+  was faster on nearly all systems measured, by up to 19 times; the exceptions
+  are small ones, and one with coefficients of 30 bits, which Buchberger's
+  algorithm finishes within its head start.
 - **Interruption.** Every row operation charges its work to one counter,
   which checks the run about every 65,000 units (near 0.1 ms). Limits and
   cancellation reach both algorithms.
@@ -424,10 +426,68 @@ Czichowski in graded order is the closest: large coefficients, where big
 integer products in the fraction-free reduction dominate. These numbers are
 older than F4, which leaves all of these systems to Buchberger's algorithm.
 
-### F4 against Buchberger's algorithm alone
+### Before F4 and with it
 
 Instructions of one call in millions, before F4 and with it, with the two
-algorithms in turns (2027-01-01; random quadrics have dense coefficients of 4
-bits; "over" has more polynomials than variables).
+algorithms in turns (2027-01-01). Quadrics and quartics are random and dense,
+with coefficients of 4 bits if nothing else is said. `>` marks a computation that
+was stopped.
 
-@TABLE@
+**Over the rationals:**
+
+| System | Order | Before | With F4 | Faster |
+|---|---|---|---|---|
+| Katsura 5 | grlex | 178 | 120 | 1.5× |
+| Katsura 5 | grevlex | 67.6 | 70.6 | 1.0× |
+| Katsura 7 | grlex | 27,706 | 1,663 | 17× |
+| Katsura 7 | grevlex | 5,230 | 488 | 11× |
+| Katsura 7 | lex | 22,479 | 17,775 | 1.3× |
+| Katsura 8 | grevlex | 47,671 | 3,160 | 15× |
+| cyclic 6 | grlex | 3,323 | 1,593 | 2.1× |
+| cyclic 6 | grevlex | 228 | 186 | 1.2× |
+| eco 9 | grlex | 10,938 | 1,476 | 7.4× |
+| eco 9 | grevlex | 2,843 | 1,384 | 2.1× |
+| Noonburg 4 | lex | >64,336 | 3,456 | >19× |
+| Noonburg 6 | grevlex | 666 | 334 | 2.0× |
+| 6 quadrics in 6 variables | grevlex | 29,617 | 2,671 | 11× |
+| 9 quadrics in 6 variables, 10 bits | grlex | >87,468 | 1,416 | >62× |
+| graph coloring, 23 edges | lex | 61.3 | 61.5 | 1.0× |
+| 9 quadrics in 6 variables, 10 bits | grevlex | 924 | 1,095 | 0.8× |
+| eco 7 | grevlex | 48.4 | 81.7 | 0.6× |
+| 3 quadrics in 4 variables | grlex | 93.6 | 268 | 0.3× |
+
+The last three are the kind that lose: both algorithms take about as long, or
+Buchberger's algorithm would have been done soon after its head start.
+
+**Modulo 32,003:**
+
+| System | Order | Before | With F4 | Faster |
+|---|---|---|---|---|
+| Katsura 5 | grevlex | 32.7 | 7.8 | 4.2× |
+| Katsura 7 | grevlex | 2,420 | 132 | 18× |
+| Katsura 8 | grevlex | 21,711 | 838 | 26× |
+| cyclic 5 | lex | 2,984 | 125 | 24× |
+| cyclic 6 | grlex | 980 | 45.1 | 22× |
+| eco 8 | grevlex | 495 | 47.0 | 11× |
+| 6 quadrics in 4 variables | lex | 2,404 | 15.0 | 160× |
+| graph coloring, 23 edges | lex | 26.9 | 24.9 | 1.1× |
+| Katsura 4 | lex | 629 | 846 | 0.7× |
+| 2 quartics in 2 variables | lex | 2.4 | 4.2 | 0.6× |
+
+**With cofactors, over the rationals:**
+
+| System | Order | Before | With F4 | Faster |
+|---|---|---|---|---|
+| graph coloring, 23 edges | lex | 307,271 | 684 | 450× |
+| minimal polynomial | lex | 1,396 | 82.7 | 17× |
+| Katsura 4 | lex | 3,326 | 137 | 24× |
+| Katsura 5 | grevlex | 1,846 | 254 | 7.3× |
+| Czichowski | grlex | >399,992 | 293 | >1,366× |
+| cyclic 5 | grevlex | 522 | 203 | 2.6× |
+| eco 7 | grevlex | 5,348 | 706 | 7.6× |
+| 4 quadrics in 4 variables | grevlex | 1,335 | 419 | 3.2× |
+| Noonburg 4 | grevlex | 36.3 | 36.2 | 1.0× |
+| 3 quadrics in 3 variables, 30 bits | grlex | 232 | 289 | 0.8× |
+
+Small systems like a circle and a line, below 0.3 M instructions, cost 1,000 to
+2,000 instructions more than before.

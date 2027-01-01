@@ -82,10 +82,11 @@ pub(super) struct Rival<'r, R: Coefficients> {
 }
 
 impl<'r, R: Coefficients> Rival<'r, R> {
-    pub(super) fn new(computation: Computation<'r, R>) -> Rival<'r, R> {
+    /// A computation that has used up its head start, which `meter` counted.
+    pub(super) fn new(computation: Computation<'r, R>, meter: Meter) -> Rival<'r, R> {
         Rival {
             computation,
-            meter: Meter::with_limit(0),
+            meter,
             end: None,
         }
     }

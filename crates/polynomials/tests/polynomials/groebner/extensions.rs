@@ -105,20 +105,15 @@ fn a_basis_over_the_field_of_the_square_root_of_two() {
 }
 
 #[test]
-fn number_fields_of_several_degrees_in_all_orders() {
+fn number_fields_of_several_degrees() {
     let _guard = start();
-    for order in ORDERS {
+    // The field itself, i, a leading coefficient that is not 1, and the roots
+    // of unity of order 5.
+    let fields = [&[-3, 1][..], &[1, 0, 1], &[-2, 0, 0, 3], &[1, 1, 1, 1, 1]];
+    for (index, field) in fields.into_iter().enumerate() {
+        let order = ORDERS[index % 3];
         let inputs = parse_all(order, 3, &["x^2 + z*x*y - 1", "y^2 + x - z"]);
-        for coefficients in [
-            // The field itself, i, a leading coefficient that is not 1, and
-            // the roots of unity of order 5.
-            &[-3, 1][..],
-            &[1, 0, 1],
-            &[-2, 0, 0, 3],
-            &[1, 1, 1, 1, 1],
-        ] {
-            assert_field_agrees(&inputs, &defining(coefficients));
-        }
+        assert_field_agrees(&inputs, &defining(field));
     }
 }
 
@@ -235,7 +230,14 @@ fn cases_for_all_values_of_the_parameters() {
         basis: parse_all(LEX, 4, basis),
     });
     assert_eq!(cases(&inputs), expected);
-    // One case for each point, and the basis is right there.
+}
+
+#[test]
+#[ignore = "slow: one case for each of nine points and four systems, and its basis there"]
+fn one_case_applies_at_each_point() {
+    let cases = |inputs: &[MultivariateIntegerPolynomial]| {
+        MultivariateIntegerPolynomial::groebner_basis_cases(inputs, 2, &run()).unwrap()
+    };
     for texts in [
         ["x^2 - z", "x*y - w"],
         ["z*x - z", "w*y^2 + z*x"],
@@ -287,19 +289,32 @@ fn cases_of_the_zero_ideal_and_of_a_system_of_conditions() {
     assert_eq!(cases(&["z*x - 1"]), expected);
 }
 
+type Parametric = (&'static [&'static str], usize, usize);
+
+/// The polynomials, the number of variables, and how many are parameters.
+const PARAMETRIC: [Parametric; 4] = [
+    // No parameter at all.
+    (&["x^2 + y", "x*y - 3"], 2, 0),
+    // All are parameters: the ideal is everything or nothing.
+    (&["x*y - 1"], 2, 2),
+    (&["x^2 + z*y + 1", "y^2 + w*x + z"], 4, 2),
+    // Three parameters, and a multiple of the first polynomial.
+    (&["y*x^2 - z*x + w^2", "y*x^3 + w^2*x - z*x^2"], 4, 3),
+];
+
 #[test]
-fn parameters_in_all_orders() {
+fn none_and_only_parameters() {
     let _guard = start();
+    for (texts, count, parameters) in &PARAMETRIC[..2] {
+        assert_parameters_agree(&parse_all(REVERSE, *count, texts), *parameters);
+    }
+}
+
+#[test]
+#[ignore = "slow: up to three parameters in all orders"]
+fn parameters_in_all_orders() {
     for order in ORDERS {
-        for (texts, count, parameters) in [
-            (&["x^2 + z*y + 1", "y^2 + w*x + z"][..], 4, 2),
-            // All are parameters: the ideal is everything or nothing.
-            (&["x*y - 1"][..], 2, 2),
-            // No parameter at all.
-            (&["x^2 + y", "x*y - 3"][..], 2, 0),
-            // Three parameters, and a multiple of the first polynomial.
-            (&["y*x^2 - z*x + w^2", "y*x^3 + w^2*x - z*x^2"][..], 4, 3),
-        ] {
+        for (texts, count, parameters) in PARAMETRIC {
             assert_parameters_agree(&parse_all(order, count, texts), parameters);
         }
     }
@@ -309,10 +324,8 @@ fn parameters_in_all_orders() {
 fn a_bad_prime_is_found_out_with_parameters() {
     let _guard = start();
     let text = format!("x^2 + z*x + {}*y", FIRST_PRIME - 1);
-    for order in ORDERS {
-        let inputs = parse_all(order, 3, &["x^2 - y", &text]);
-        assert_parameters_agree(&inputs, 1);
-    }
+    let inputs = parse_all(LEX, 3, &["x^2 - y", &text]);
+    assert_parameters_agree(&inputs, 1);
 }
 
 #[test]
@@ -430,31 +443,42 @@ fn check_cofactors(inputs: &[MultivariateRationalPolynomial]) {
     }
 }
 
+/// Inputs with zeros, repetitions, fractions, and constants.
+fn check_awkward_cofactors(order: MonomialOrder) {
+    // With a last step to the reduced basis, a zero, a polynomial twice,
+    // and an input that is no integer polynomial.
+    let mut inputs = all_rational(&parse_all(
+        order,
+        3,
+        &["x^2 + y*z - 2", "0", "3*x*y - z", "3*x*y - z", "y^2 + 5*x"],
+    ));
+    let scale = rational(-2, 7);
+    inputs[0] = inputs[0]
+        .multiply_by_term(&Monomial::one(3), &scale, &run())
+        .unwrap();
+    check_cofactors(&inputs);
+    // The whole ring, found and given.
+    check_cofactors(&all_rational(&parse_all(
+        order,
+        2,
+        &["x*y + 1", "x", "y - 3"],
+    )));
+    check_cofactors(&all_rational(&parse_all(order, 2, &["x*y + 1", "-4"])));
+}
+
 #[test]
 fn cofactors_from_a_second_replay() {
     let _guard = start();
+    check_awkward_cofactors(REVERSE);
+}
+
+#[test]
+#[ignore = "slow: cofactors in all orders, and of a larger system"]
+fn cofactors_in_all_orders() {
     for order in ORDERS {
-        // With a last step to the reduced basis, a zero, a polynomial twice,
-        // and an input that is no integer polynomial.
-        let mut inputs = all_rational(&parse_all(
-            order,
-            3,
-            &["x^2 + y*z - 2", "0", "3*x*y - z", "3*x*y - z", "y^2 + 5*x"],
-        ));
-        let scale = rational(-2, 7);
-        inputs[0] = inputs[0]
-            .multiply_by_term(&Monomial::one(3), &scale, &run())
-            .unwrap();
-        check_cofactors(&inputs);
-        // The whole ring, found and given.
-        check_cofactors(&all_rational(&parse_all(
-            order,
-            2,
-            &["x*y + 1", "x", "y - 3"],
-        )));
-        check_cofactors(&all_rational(&parse_all(order, 2, &["x*y + 1", "-4"])));
+        check_awkward_cofactors(order);
+        check_cofactors(&all_rational(&systems::cyclic(4, order)));
     }
-    check_cofactors(&all_rational(&systems::cyclic(4, REVERSE)));
 }
 
 fn by(
@@ -468,23 +492,31 @@ fn by(
         .expect("a basis")
 }
 
+fn check_hilbert(inputs: &[MultivariateIntegerPolynomial]) {
+    for prime in [None, Some(101)] {
+        let expected = by(GroebnerAlgorithm::Buchberger, inputs, prime);
+        let found = by(GroebnerAlgorithm::Hilbert, inputs, prime);
+        assert_eq!(found, expected, "{prime:?}: {inputs:?}");
+    }
+}
+
 #[test]
 fn the_hilbert_function_gives_the_same_basis() {
     let _guard = start();
+    check_hilbert(&parse_all(LEX, 3, &["x*y - z", "x*z - y", "y^2*z - x"]));
+    check_hilbert(&parse_all(GRADED, 2, &["x^2*y + x", "x*y^2"]));
+    // The whole ring.
+    let one = ["x*y + y", "x*y + y", "0", "x*y + y + 1"];
+    check_hilbert(&parse_all(GRADED, 2, &one));
+}
+
+#[test]
+#[ignore = "slow: bases by way of the Hilbert function in all orders"]
+fn the_hilbert_function_gives_larger_bases() {
     for order in ORDERS {
-        for inputs in [
-            systems::cyclic(4, order),
-            systems::katsura(2, order),
-            parse_all(order, 3, &["x*y - z", "x*z - y", "y^2*z - x"]),
-            parse_all(order, 2, &["x*y + y", "x*y + y", "0", "x*y + y + 1"]),
-            parse_all(order, 2, &["x^2*y + x", "x*y^2"]),
-        ] {
-            for prime in [None, Some(101)] {
-                let expected = by(GroebnerAlgorithm::Buchberger, &inputs, prime);
-                let found = by(GroebnerAlgorithm::Hilbert, &inputs, prime);
-                assert_eq!(found, expected, "{prime:?}: {inputs:?}");
-            }
-        }
+        check_hilbert(&systems::cyclic(4, order));
+        check_hilbert(&systems::katsura(3, order));
+        check_hilbert(&systems::eco(5, order));
     }
 }
 

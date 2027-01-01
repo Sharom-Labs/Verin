@@ -73,10 +73,10 @@ result that you already have is affected.
 ### Speed
 
 - Gröbner bases of larger systems use the F4 algorithm: Katsura 7 is 10 to 20 times
-  faster in the graded orders, and some systems that took minutes take less than a second.
-  A few systems of medium size take up to 2.5 times as long.
-- Recording a Gröbner basis of a larger system is 2 to 50 times faster. The recorded
-  cofactors of such a system are other, much shorter ones.
+  faster in the graded orders, and some systems that took more than ten seconds take
+  less than one. A few systems of medium size take up to three times as long.
+- Recording a Gröbner basis of a larger system is mostly 2 to 20 times faster, and far
+  more for some. The recorded cofactors of such a system are different ones than before.
 
 ### Errors, endless loops, and memory
 

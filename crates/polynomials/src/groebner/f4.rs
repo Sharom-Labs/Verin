@@ -37,9 +37,10 @@ use super::buchberger::Computation;
 use super::coefficients::{Coefficients, Integers};
 use super::reduction::Element;
 use super::sparse::Sparse;
+use super::work::Meter;
 use field::{Field, HalfWord, Word};
 use monomials::{FIELD_WIDTHS, Layout};
-use pace::{Contender, Rival};
+use pace::Rival;
 pub(super) use pace::{Pace, Stop};
 
 /// The work that Buchberger's algorithm may do before F4 starts, so that
@@ -132,25 +133,23 @@ pub(super) enum Winner<V, T> {
 /// it. With an `algorithm` only that one, and `None` when F4 gives up.
 pub(super) fn race<R: Coefficients, T>(
     algorithm: Option<GroebnerAlgorithm>,
-    computation: Computation<'_, R>,
+    mut computation: Computation<'_, R>,
     head_start: u64,
     run: &Run,
     by_f4: impl FnOnce(&Pace<'_>) -> Result<Option<T>, Stop>,
 ) -> Result<Option<Winner<R::Value, T>>, PolynomialError> {
-    let mut rival = Rival::new(computation);
-    match algorithm {
-        None => {}
-        Some(GroebnerAlgorithm::Buchberger) => {
-            return rival.finish().map(Winner::Buchberger).map(Some);
-        }
+    let head_start = match algorithm {
+        None => head_start,
+        Some(GroebnerAlgorithm::Buchberger) => u64::MAX,
         Some(GroebnerAlgorithm::F4 | GroebnerAlgorithm::Hilbert) => {
             return Ok(settled(by_f4(&Pace::alone(run)))?.map(Winner::F4));
         }
+    };
+    let meter = Meter::with_limit(head_start);
+    if let Some(basis) = computation.advance(&meter)? {
+        return Ok(Some(Winner::Buchberger(basis)));
     }
-    if rival.advance(head_start)? {
-        return rival.finish().map(Winner::Buchberger).map(Some);
-    }
-    let rival = RefCell::new(rival);
+    let rival = RefCell::new(Rival::new(computation, meter));
     let found = settled(by_f4(&Pace::against(run, &rival, head_start)))?;
     let winner = match found {
         Some(found) => Winner::F4(found),
