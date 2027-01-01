@@ -80,6 +80,8 @@ result that you already have is affected.
 
 ### Errors, endless loops, and memory
 
+- A Ctrl-C that Python code had already handled could also stop the next call, such as
+  one in an `except KeyboardInterrupt:` block.
 - Modular gcds of high degree could run forever, and the heuristic gcd and resultants of
   polynomials with huge exponents exhausted the memory.
 - Groebner bases in nine or more variables failed.
