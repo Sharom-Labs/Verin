@@ -16,9 +16,8 @@ use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::{GaussianInteger, MultivariateGaussianPolynomial as Gaussian};
-use crate::multivariate::gcd::choose_variables;
-use crate::multivariate::gcd::combine;
 use crate::multivariate::gcd::modular::modular_gcd;
+use crate::multivariate::gcd::{MAXIMUM_UNUSABLE_PRIMES, choose_variables, combine};
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
 use crate::multivariate::variables::{restore_variables, select_variables};
 use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
@@ -213,6 +212,7 @@ fn brown(a: &Gaussian, b: &Gaussian, run: &Run) -> Result<Gaussian, PolynomialEr
     let gamma = left_lead.gcd(&right_lead, run)?;
     let mut candidate = FIRST_PRIME_CANDIDATE;
     let mut state: Option<Combination> = None;
+    let mut unusable = 0;
     loop {
         run.check()?;
         let prime = previous_prime(&mut candidate);
@@ -236,7 +236,15 @@ fn brown(a: &Gaussian, b: &Gaussian, run: &Run) -> Result<Gaussian, PolynomialEr
             };
             images.push(gcd.scale(image_of(&gamma, r, modulus)));
         }
-        if images.len() != 2 || images[0].terms[0].0 != images[1].terms[0].0 {
+        if images.len() != 2 {
+            unusable += 1;
+            if unusable == MAXIMUM_UNUSABLE_PRIMES {
+                return Err(PolynomialError::Undecided);
+            }
+            continue;
+        }
+        unusable = 0;
+        if images[0].terms[0].0 != images[1].terms[0].0 {
             continue;
         }
         let lead = images[0].terms[0].0.clone();

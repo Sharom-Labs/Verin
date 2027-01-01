@@ -124,16 +124,22 @@ struct Products<'a> {
 
 impl Products<'_> {
     fn of(&mut self, exponents: &[u32]) -> Result<IntegerPolynomial, PolynomialError> {
-        let Some(i) = exponents.iter().position(|&e| e > 0) else {
-            return Ok(IntegerPolynomial::constant(Integer::ONE));
+        let mut key = exponents.to_vec();
+        let mut missing = Vec::new();
+        let mut product = loop {
+            let Some(i) = key.iter().position(|&e| e > 0) else {
+                break IntegerPolynomial::constant(Integer::ONE);
+            };
+            if let Some(found) = self.memo.get(&key) {
+                break found.clone();
+            }
+            missing.push((key.clone(), i));
+            key[i] -= 1;
         };
-        if let Some(found) = self.memo.get(exponents) {
-            return Ok(found.clone());
+        for (key, i) in missing.into_iter().rev() {
+            product = product.multiply(&self.values[i], self.run)?;
+            self.memo.insert(key, product.clone());
         }
-        let mut smaller = exponents.to_vec();
-        smaller[i] -= 1;
-        let product = self.of(&smaller)?.multiply(&self.values[i], self.run)?;
-        self.memo.insert(exponents.to_vec(), product.clone());
         Ok(product)
     }
 }
