@@ -3,6 +3,7 @@
 
 mod bezout;
 mod digit;
+mod newton;
 mod packed;
 
 use std::cmp::Reverse;
@@ -55,6 +56,9 @@ fn remainder(
         && degree <= 4096
     {
         return remainder_word(&product, divisor, m as u64, run);
+    }
+    if newton::applicable(&product, divisor) {
+        return newton::remainder(&product, divisor, modulus, run);
     }
     let mut coefficients = product.coefficients().to_vec();
     while coefficients.len() > degree {

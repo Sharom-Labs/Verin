@@ -227,3 +227,26 @@ fn transforms_stop_when_the_run_expires() {
         Err(PolynomialError::Interrupted(_))
     ));
 }
+
+/// Values of long polynomials against the closed form of a geometric sum,
+/// at lengths around the blocks of the evaluation.
+#[test]
+fn long_polynomials_evaluate_to_geometric_sums() {
+    let _test = verin_test_support::start();
+    let run = run();
+    for length in [1, 31, 32, 33, 64, 65, 96, 97, 129, 200] {
+        let ones = IntegerPolynomial::new(vec![Integer::ONE; length]);
+        for point in [-3, -1, 0, 1, 2, 10] {
+            // (x - 1) (1 + x + ... + x^(n - 1)) = x^n - 1.
+            let value = ones.evaluate(&integer(point), &run).unwrap();
+            let power = integer(point).power(length as u32, &run).unwrap();
+            assert_eq!(
+                value.multiply(&integer(point - 1), &run).unwrap(),
+                power.subtract(&Integer::ONE)
+            );
+            if point == 1 {
+                assert_eq!(value, integer(length as i64));
+            }
+        }
+    }
+}
