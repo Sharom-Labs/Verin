@@ -23,6 +23,8 @@
 //! build could otherwise serve answers computed by the code before the
 //! edit. Its cache is unavailable, and `cache_status()` says why.
 
+use std::sync::OnceLock;
+
 use verin_execution::Sha256;
 use verin_kernel::Registry;
 
@@ -40,22 +42,34 @@ pub const SOURCE_STAMP: Option<&str> = option_env!("VERIN_SOURCE_STAMP");
 /// The engine version.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The digest of a list of texts, each with its length.
+fn digest_of<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> [u8; 32] {
+    let mut digest = Sha256::new();
+    for part in parts {
+        digest.update(&(part.len() as u64).to_le_bytes());
+        digest.update(part);
+    }
+    digest.finish()
+}
+
 impl BuildIdentity {
     /// The identity of a build with this source stamp and registry.
     pub fn new(source_stamp: &str, registry: &Registry) -> BuildIdentity {
-        let mut digest = Sha256::new();
-        let mut part = |bytes: &[u8]| {
-            digest.update(&(bytes.len() as u64).to_le_bytes());
-            digest.update(bytes);
-        };
-        part(&ENTRY_VERSION.to_le_bytes());
-        part(ENGINE_VERSION.as_bytes());
-        part(source_stamp.as_bytes());
-        part(&registry.fingerprint().to_le_bytes());
-        for theorem in verin_format::theorems::KNOWN_THEOREMS {
-            part(theorem.as_bytes());
-        }
-        BuildIdentity(digest.finish_u128())
+        // One digest for the whole process: the list is part of the program.
+        static THEOREMS: OnceLock<[u8; 32]> = OnceLock::new();
+        let theorems = THEOREMS.get_or_init(|| {
+            let names = verin_format::theorems::KNOWN_THEOREMS;
+            digest_of(names.iter().map(|name| name.as_bytes()))
+        });
+        let digest = digest_of([
+            &ENTRY_VERSION.to_le_bytes()[..],
+            ENGINE_VERSION.as_bytes(),
+            source_stamp.as_bytes(),
+            &registry.fingerprint().to_le_bytes(),
+            theorems,
+        ]);
+        let (half, _) = digest.as_chunks::<16>();
+        BuildIdentity(u128::from_be_bytes(half[0]))
     }
 
     /// The identity of this build, or why it has none.
