@@ -368,8 +368,9 @@ impl<'w> Ctx<'w> {
 
     /// The arguments with guards stripped (their conditions go to `guards`)
     /// and, unless the function holds its arguments, nested calls of an
-    /// associative function flattened and identity elements removed. One
-    /// allocation, sized for the result.
+    /// associative function flattened and identity elements removed. A later
+    /// argument of a connective keeps its guards. One allocation, sized for
+    /// the result.
     fn gather(
         &self,
         function: FunctionId,
@@ -404,7 +405,7 @@ impl<'w> Ctx<'w> {
         let flatten = properties.associative;
         let mut flat = Handles::with_capacity(arguments.len());
         let mut nested_calls = 0;
-        for &argument in arguments {
+        'arguments: for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
             loop {
@@ -413,6 +414,10 @@ impl<'w> Ctx<'w> {
                     conditions,
                 } = &record.node
                 {
+                    if !flat.is_empty() && decides_in_order(function) {
+                        self.gather_later(function, argument, &mut flat)?;
+                        continue 'arguments;
+                    }
                     guards.extend_from_slice(conditions);
                     value = *inner;
                 } else if record.facts.bits.contains(FactBits::PRESENTATION)
@@ -451,6 +456,55 @@ impl<'w> Ctx<'w> {
             *run = None;
         }
         Ok(flat)
+    }
+
+    /// Adds a guarded argument of a connective after the first. It may never
+    /// be read, so its conditions are none of the whole and stay on it.
+    #[cold]
+    #[inline(never)]
+    fn gather_later(
+        &self,
+        function: FunctionId,
+        argument: Expr,
+        flat: &mut Handles,
+    ) -> Result<(), Error> {
+        let mut own = Handles::with_capacity(0);
+        let mut value = argument;
+        loop {
+            let record = self.record_of(value)?;
+            match &record.node {
+                Node::Guarded {
+                    value: inner,
+                    conditions,
+                } => {
+                    own.extend_from_slice(conditions);
+                    value = *inner;
+                }
+                Node::Call { arguments, .. }
+                    if record.facts.bits.contains(FactBits::PRESENTATION)
+                        && !arguments.is_empty() =>
+                {
+                    value = arguments[0];
+                }
+                // `c ∧ (a ∧ b)` reads `a` first, so a condition of the
+                // nested call goes there.
+                Node::Call {
+                    function: inner,
+                    arguments: nested,
+                } if *inner == function
+                    && function != BuiltinFunction::Implies.id()
+                    && !nested.is_empty() =>
+                {
+                    flat.push(self.guarded(nested[0], own.as_slice())?);
+                    flat.extend_from_slice(&nested[1..]);
+                    return Ok(());
+                }
+                _ => {
+                    flat.push(self.guarded(value, own.as_slice())?);
+                    return Ok(());
+                }
+            }
+        }
     }
 
     /// The arguments of a call that binds symbols. A condition on a bound
@@ -997,6 +1051,18 @@ struct Input<'a> {
 enum IdentityValue {
     Integer(i64),
     Expr(Expr),
+}
+
+/// Whether the function reads its arguments from the left and stops at one
+/// that decides the value, as `∧`, `∨`, and `⇒` do.
+fn decides_in_order(function: FunctionId) -> bool {
+    [
+        BuiltinFunction::And,
+        BuiltinFunction::Or,
+        BuiltinFunction::Implies,
+    ]
+    .iter()
+    .any(|connective| connective.id() == function)
 }
 
 fn identity_node(identity: Option<IdentityValue>, e: Expr, node: &Node) -> bool {

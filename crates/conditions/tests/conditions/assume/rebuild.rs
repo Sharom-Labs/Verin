@@ -167,3 +167,20 @@ fn a_fact_about_a_slot_does_not_enter_a_lambda() {
         Ok(())
     });
 }
+
+#[test]
+fn a_later_operand_may_be_undefined_under_the_condition_of_the_first() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (x, y) = (member(ctx, "x", "Reals"), member(ctx, "y", "Reals"));
+        let zero = int(ctx, 0);
+        let vanishes = relation(ctx, F::Equal, x, zero);
+        let first = ctx.guarded(relation(ctx, F::Greater, y, zero), &[vanishes])?;
+        let reciprocal = ctx.power(x, int(ctx, -1))?;
+        let second = relation(ctx, F::Greater, reciprocal, zero);
+        // At `x = 0` and `y = -1` the conjunction is false.
+        let both = ctx.construct_builtin(F::And, &[first, second]);
+        assert!(both.is_ok(), "{both:?}");
+        Ok(())
+    });
+}

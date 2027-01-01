@@ -158,6 +158,20 @@ struct StrictParts {
     truncated: bool,
 }
 
+/// How many arguments a strict call always reads. A connective asks its
+/// later operands only where the earlier ones leave it open.
+pub(crate) fn asked(function: FunctionId, arguments: &[Expr]) -> usize {
+    use BuiltinFunction as F;
+    if [F::And, F::Or, F::Implies]
+        .iter()
+        .any(|connective| connective.id() == function)
+    {
+        arguments.len().min(1)
+    } else {
+        arguments.len()
+    }
+}
+
 /// The parts of `outcome` it is undefined without, breadth first, at most
 /// `limit` of them.
 fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictParts, Error> {
@@ -202,7 +216,7 @@ fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictP
                         .function_descriptor(function)
                         .is_some_and(|descriptor| descriptor.properties.strict())
                 {
-                    pending.extend_from_slice(arguments);
+                    pending.extend_from_slice(&arguments[..asked(function, arguments)]);
                 }
             }
             NodeView::Apply { arguments, .. } => pending.extend_from_slice(arguments),

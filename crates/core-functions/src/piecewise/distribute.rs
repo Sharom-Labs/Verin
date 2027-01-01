@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use crate::guards::asked;
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FunctionId, IdMap, IdSet, IncompleteLimit,
     Integer, NodeView, RegistrationError, RegistryBuilder, Truth, Value,
@@ -348,20 +349,6 @@ impl<'w> Fold<'_, 'w> {
             }
         }
         Ok(result)
-    }
-}
-
-/// How many arguments a strict call always reads. A connective asks its
-/// later operands only where the earlier ones leave it open, so a choice
-/// inside them can't be made for the whole.
-fn asked(function: FunctionId, arguments: &[Expr]) -> usize {
-    if [F::And, F::Or, F::Implies]
-        .iter()
-        .any(|f| f.id() == function)
-    {
-        arguments.len().min(1)
-    } else {
-        arguments.len()
     }
 }
 

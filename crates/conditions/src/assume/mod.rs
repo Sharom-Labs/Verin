@@ -247,8 +247,15 @@ fn check_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<(), Error> {
     ))
 }
 
-/// Splits nested `and`s; drops `true`; `false` raises.
+/// Splits nested `and`s; drops `true`; `false` raises. The condition is taken
+/// to hold, so a guard inside it holds too.
 fn conjuncts(ctx: &Ctx<'_>, condition: Expr, out: &mut Vec<Expr>) -> Result<(), Error> {
+    if let NodeView::Guarded { value, conditions } = ctx.view(condition)? {
+        for &guard in conditions {
+            conjuncts(ctx, guard, out)?;
+        }
+        return conjuncts(ctx, value, out);
+    }
     if let NodeView::Call {
         function,
         arguments,
