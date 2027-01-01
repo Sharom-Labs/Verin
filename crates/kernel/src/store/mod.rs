@@ -80,8 +80,7 @@ pub(crate) struct SymbolRecord {
 
 pub(crate) struct PendingEntry {
     pub(crate) spec: PendingSpec,
-    /// Content key of the specification (the next free one, if another
-    /// specification had that key first); also its node's identity.
+    /// Content key of the specification.
     pub(crate) key: u128,
     /// Set once, when first forced.
     pub(crate) result: OnceLock<Expr>,
@@ -122,6 +121,7 @@ pub(crate) struct Store {
     operators: Mutex<HashMap<String, Expr>>,
     pendings: Arena<PendingEntry, { arena::SPARSE }>,
     /// As `symbol_index`.
+    /// By content key, or the next free one where that is taken.
     pending_index: Mutex<HashMap<u128, Expr>>,
     memory: EngineMemory,
     /// Everything this store added to `memory`, released on drop.
@@ -397,8 +397,8 @@ impl Store {
             .ok()
     }
 
-    /// The pending value of `call`, whose content key is `key`, or the key
-    /// to store it under. Two calls can have one content key, as with any
+    /// The pending value of `call`, whose content key is `key`, or where to
+    /// enter it in the index. Two calls can have one content key, as with any
     /// hash: the calls themselves decide.
     fn find_pending(
         &self,
@@ -429,7 +429,7 @@ impl Store {
         create: impl FnOnce(PendingId, Facts) -> Result<Expr, Error>,
     ) -> Result<Expr, Error> {
         let mut index = lock(&self.pending_index);
-        let key = match self.find_pending(&index, key, &call) {
+        let free = match self.find_pending(&index, key, &call) {
             Ok(existing) => return Ok(existing),
             Err(free) => free,
         };
@@ -465,7 +465,7 @@ impl Store {
             .map_err(|ArenaFull| full("pending values"))?;
         self.account(bytes + chunk_bytes);
         let expr = create(PendingId(slot), facts)?;
-        index.insert(key, expr);
+        index.insert(free, expr);
         Ok(expr)
     }
 }

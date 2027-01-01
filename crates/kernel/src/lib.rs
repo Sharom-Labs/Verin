@@ -79,6 +79,8 @@ pub use function::{
     FunctionDescriptor, FunctionId, FunctionProperties, Identity, SymbolBinding, TOTAL,
 };
 pub use handle::{Expr, WorkspaceId};
+#[doc(hidden)]
+pub use hash::SHORT_HASHES;
 pub use id_map::{IdHash, IdHasher, IdMap, IdSet};
 #[doc(hidden)]
 pub use incomplete::{IncompleteBest, IncompleteLimit, register_incomplete_best};

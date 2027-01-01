@@ -51,6 +51,7 @@ fn settings_keys_exclude_limits_and_threads() {
 }
 
 #[test]
+#[cfg_attr(feature = "short-hashes", ignore = "six-bit hashes")]
 fn content_hashes_are_fixed_values() {
     // A change here changes every cache key: bump the cache format with it.
     with_ctx(|ctx| {
@@ -64,6 +65,7 @@ fn content_hashes_are_fixed_values() {
 }
 
 #[test]
+#[cfg_attr(feature = "short-hashes", ignore = "six-bit hashes")]
 fn different_structure_hashes_differently() {
     with_ctx(|ctx| {
         let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));

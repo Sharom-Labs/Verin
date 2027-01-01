@@ -11,12 +11,24 @@
 //! its bytes packed little-endian, eight per word, the last word padded with
 //! zeros.
 //!
+//! Different expressions can have one content hash, as with any hash, and
+//! with this one they are not hard to find. It only says where to look:
+//! whoever finds something by it compares the contents. What has no contents
+//! to compare has a [`ContentDigest`] instead.
+//!
 //! Changing anything here changes every cache key: bump the cache format.
 
 use verin_arithmetic::Integer;
+use verin_execution::Sha256;
 
 use crate::store::SymbolKey;
 use crate::{Decorations, Settings};
+
+/// Whether this build has content hashes of six bits (the feature
+/// `short-hashes`), under which almost everything collides. For tests: no
+/// result may change.
+#[doc(hidden)]
+pub const SHORT_HASHES: bool = cfg!(feature = "short-hashes");
 
 const OFFSET_BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
 const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
@@ -43,6 +55,7 @@ pub(crate) mod tag {
     pub(crate) const CACHE_KEY: u8 = 18;
     pub(crate) const REGISTRY: u8 = 19;
     pub(crate) const OPERATOR: u8 = 20;
+    pub(crate) const APART: u8 = 21;
 }
 
 /// Value tags, for invocation and pending keys. Append-only.
@@ -57,7 +70,101 @@ pub(crate) mod value_tag {
     pub(crate) const NOTHING: u8 = 7;
 }
 
+/// The canonical serialization, word by word: one definition for the content
+/// hash and for the digest that identities rest on.
+pub(crate) trait Words {
+    fn u64(&mut self, word: u64);
+
+    fn byte(&mut self, byte: u8) {
+        self.u64(u64::from(byte));
+    }
+
+    fn u32(&mut self, value: u32) {
+        self.u64(u64::from(value));
+    }
+
+    fn u128(&mut self, value: u128) {
+        self.u64(value as u64);
+        self.u64((value >> 64) as u64);
+    }
+
+    fn length(&mut self, length: usize) {
+        self.u64(length as u64);
+    }
+
+    fn text(&mut self, text: &str) {
+        self.length(text.len());
+        for chunk in text.as_bytes().chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.u64(u64::from_le_bytes(word));
+        }
+    }
+
+    fn optional_text(&mut self, text: &Option<String>) {
+        match text {
+            None => self.byte(0),
+            Some(text) => {
+                self.byte(1);
+                self.text(text);
+            }
+        }
+    }
+
+    /// Values that fit in an `i64` serialize as that `i64`; others as sign,
+    /// limb count, and the normalized magnitude limbs. Equal values
+    /// serialize identically.
+    fn integer(&mut self, value: &Integer) {
+        match value.to_i64() {
+            Some(v) => {
+                self.byte(tag::SMALL_INTEGER);
+                self.u64(v as u64);
+            }
+            None => {
+                let limbs = value.magnitude_limbs();
+                self.byte(tag::BIG_INTEGER);
+                self.byte(u8::from(value.is_negative()));
+                self.length(limbs.len());
+                for limb in limbs.iter() {
+                    self.u64(*limb);
+                }
+            }
+        }
+    }
+
+    fn decorations(&mut self, decorations: &Decorations) {
+        self.length(decorations.over.len());
+        for mark in &decorations.over {
+            self.byte(*mark as u8);
+        }
+        self.length(decorations.under.len());
+        for mark in &decorations.under {
+            self.byte(*mark as u8);
+        }
+        self.optional_text(&decorations.left_superscript);
+        self.optional_text(&decorations.left_subscript);
+        self.byte(decorations.primes);
+    }
+
+    /// Hashes the settings that can change a result (see
+    /// `Settings::result_key`). Limits, threads, and recording never change a
+    /// result, so values differing only in those share one identity.
+    fn result_settings(&mut self, settings: &Settings) {
+        let (precision_bits, rounding) = settings.result_key();
+        self.u32(precision_bits);
+        self.byte(rounding as u8);
+    }
+}
+
 pub(crate) struct ContentHasher(u128);
+
+impl Words for ContentHasher {
+    #[inline]
+    fn u64(&mut self, word: u64) {
+        self.0 ^= u128::from(word);
+        self.0 = self.0.wrapping_mul(PRIME);
+    }
+}
 
 impl ContentHasher {
     pub(crate) fn new(tag: u8) -> ContentHasher {
@@ -77,98 +184,35 @@ impl ContentHasher {
         self.0
     }
 
-    #[inline]
-    pub(crate) fn u64(&mut self, word: u64) {
-        self.0 ^= u128::from(word);
-        self.0 = self.0.wrapping_mul(PRIME);
-    }
-
-    pub(crate) fn byte(&mut self, byte: u8) {
-        self.u64(u64::from(byte));
-    }
-
-    pub(crate) fn u32(&mut self, value: u32) {
-        self.u64(u64::from(value));
-    }
-
-    pub(crate) fn u128(&mut self, value: u128) {
-        self.u64(value as u64);
-        self.u64((value >> 64) as u64);
-    }
-
-    pub(crate) fn length(&mut self, length: usize) {
-        self.u64(length as u64);
-    }
-
-    pub(crate) fn text(&mut self, text: &str) {
-        self.length(text.len());
-        for chunk in text.as_bytes().chunks(8) {
-            let mut word = [0u8; 8];
-            word[..chunk.len()].copy_from_slice(chunk);
-            self.u64(u64::from_le_bytes(word));
-        }
-    }
-
-    pub(crate) fn optional_text(&mut self, text: &Option<String>) {
-        match text {
-            None => self.byte(0),
-            Some(text) => {
-                self.byte(1);
-                self.text(text);
-            }
-        }
-    }
-
-    /// Values that fit in an `i64` serialize as that `i64`; others as sign,
-    /// limb count, and the normalized magnitude limbs. Equal values
-    /// serialize identically.
-    pub(crate) fn integer(&mut self, value: &Integer) {
-        match value.to_i64() {
-            Some(v) => {
-                self.byte(tag::SMALL_INTEGER);
-                self.u64(v as u64);
-            }
-            None => {
-                let limbs = value.magnitude_limbs();
-                self.byte(tag::BIG_INTEGER);
-                self.byte(u8::from(value.is_negative()));
-                self.length(limbs.len());
-                for limb in limbs.iter() {
-                    self.u64(*limb);
-                }
-            }
-        }
-    }
-
-    pub(crate) fn decorations(&mut self, decorations: &Decorations) {
-        self.length(decorations.over.len());
-        for mark in &decorations.over {
-            self.byte(*mark as u8);
-        }
-        self.length(decorations.under.len());
-        for mark in &decorations.under {
-            self.byte(*mark as u8);
-        }
-        self.optional_text(&decorations.left_superscript);
-        self.optional_text(&decorations.left_subscript);
-        self.byte(decorations.primes);
-    }
-
-    /// Hashes the settings that can change a result (see
-    /// `Settings::result_key`). Limits, threads, and recording never change a
-    /// result, so values differing only in those share one identity.
-    pub(crate) fn result_settings(&mut self, settings: &Settings) {
-        let (precision_bits, rounding) = settings.result_key();
-        self.u32(precision_bits);
-        self.byte(rounding as u8);
-    }
-
     pub(crate) fn finish(self) -> u128 {
         let high = (self.0 >> 64) as u64;
         let low = self.0 as u64;
         let low = mix64(low ^ high.rotate_left(32));
         let high = mix64(high ^ low);
-        (u128::from(high) << 64) | u128::from(low)
+        let hash = (u128::from(high) << 64) | u128::from(low);
+        if SHORT_HASHES { hash & 0x3f } else { hash }
+    }
+}
+
+/// The same serialization under SHA-256: for what is equal exactly when its
+/// digest is, because the contents are not there to compare.
+pub(crate) struct ContentDigest(Sha256);
+
+impl Words for ContentDigest {
+    fn u64(&mut self, word: u64) {
+        self.0.update(&word.to_le_bytes());
+    }
+}
+
+impl ContentDigest {
+    pub(crate) fn new(tag: u8) -> ContentDigest {
+        let mut digest = ContentDigest(Sha256::new());
+        digest.byte(tag);
+        digest
+    }
+
+    pub(crate) fn finish(self) -> u128 {
+        self.0.finish_u128()
     }
 }
 

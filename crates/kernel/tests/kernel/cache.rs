@@ -78,6 +78,7 @@ fn calls_inside_assumed_scopes_bypass_the_cache() {
 }
 
 #[test]
+#[cfg_attr(feature = "short-hashes", ignore = "six-bit hashes")]
 fn cache_keys_follow_structure_and_result_settings_only() {
     let _test = verin_test_support::start();
     let key = |settings: Settings, name: &str| {

@@ -1,3 +1,4 @@
+use super::digest::Invocation;
 use super::hashing::internal;
 use crate::registry::OperationEntry;
 use crate::{Ctx, Error, ErrorKind, OperationId, ResultCache, Step, Value};
@@ -49,7 +50,7 @@ impl<'w> Ctx<'w> {
     /// Calls an operation through the dispatch table. This is how areas call
     /// each other without compiling against each other.
     ///
-    /// The implementation runs with the call's content key as the
+    /// The implementation runs with this call as the
     /// invocation, so fresh symbols it makes depend only on the operation and
     /// its arguments. A step is recorded if recording is on. Operations
     /// registered as cacheable go through the workspace's result cache, if
@@ -91,8 +92,13 @@ impl<'w> Ctx<'w> {
         {
             return self.call_through_cache(cache.as_ref(), entry, operation, arguments);
         }
-        let invocation = self.invocation_key(operation, entry.invocation_prefix, arguments)?;
-        let inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
+        self.check_values(arguments)?;
+        let invocation = Invocation::new(operation, arguments);
+        let inner = self.nested(
+            self.settings.clone(),
+            self.recorder.clone(),
+            Some(&invocation),
+        );
         let output = (entry.implementation)(&inner, arguments)?;
         self.record(|| Step {
             operation,
@@ -144,8 +150,13 @@ impl<'w> Ctx<'w> {
         arguments: &[Value],
         use_checkpoints: bool,
     ) -> Result<Value, Error> {
-        let invocation = self.invocation_key(operation, entry.invocation_prefix, arguments)?;
-        let mut inner = self.nested(self.settings.clone(), self.recorder.clone(), invocation);
+        self.check_values(arguments)?;
+        let invocation = Invocation::new(operation, arguments);
+        let mut inner = self.nested(
+            self.settings.clone(),
+            self.recorder.clone(),
+            Some(&invocation),
+        );
         if use_checkpoints {
             inner.checkpoints.clone_from(&self.checkpoints);
         }

@@ -96,15 +96,15 @@ fn forcing_twice_computes_once() {
 #[test]
 fn calls_with_one_content_key_stay_different_values() {
     with_ctx(|ctx| {
-        let number =
-            |limbs: [u64; 2]| ctx.integer(Integer::from_sign_and_limbs(false, limbs.to_vec()));
-        let (a, b) = (
-            number([5, 7])?,
-            number([0x100_0000_0005, 0x1_fd00_0000_0007])?,
-        );
-        // Different numbers with one hash: the hash is not cryptographic.
-        assert_ne!(a, b);
-        assert_eq!(ctx.content_hash(a), ctx.content_hash(b));
+        // With six-bit hashes two of the numbers share one; otherwise any do.
+        let numbers: Vec<Expr> = (0..65).map(|n| int(ctx, n)).collect();
+        let hash = |e: Expr| ctx.content_hash(e);
+        let pair = numbers.iter().enumerate().find_map(|(i, &a)| {
+            let b = numbers[i + 1..].iter().find(|&&b| hash(a) == hash(b))?;
+            Some((a, *b))
+        });
+        assert_eq!(pair.is_some(), SHORT_HASHES);
+        let (a, b) = pair.unwrap_or((numbers[1], numbers[2]));
         let double = |e| ctx.pending(spec(ctx, "test.double", vec![Value::Expr(e)]));
         let (p, q) = (double(a)?, double(b)?);
         assert_ne!(p, q);
