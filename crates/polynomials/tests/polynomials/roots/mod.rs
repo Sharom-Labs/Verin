@@ -3,6 +3,7 @@
 //! order.
 
 mod clustered_real;
+mod comparison;
 
 use verin_arithmetic::{Integer, Rational};
 use verin_polynomials::{ComplexBox, IntegerPolynomial, RealInterval, RootIsolation};
