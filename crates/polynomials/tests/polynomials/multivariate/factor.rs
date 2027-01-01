@@ -474,13 +474,12 @@ fn sparse_factors_in_four_variables() {
     }
 }
 
-/// One coefficient changed: the univariate images may still split, but the
-/// product check at every stage must reject the lift.
+/// At zero the image splits as `(x - 1) (x + 1)`, and so it does wherever
+/// `1 + y^2 + z^2` is a square, but as a polynomial that is not a square.
 #[test]
-fn a_perturbed_product_is_irreducible() {
+fn an_image_can_split_where_the_polynomial_does_not() {
     let _test = verin_test_support::start();
-    // Linear in z with coprime coefficients x*y + 1 and x^3 + y^3 + 2.
-    let input = sparse(3, "x*y*z + z + x^3 + y^3 + 2");
+    let input = sparse(3, "x^2 - y^2 - z^2 - 1");
     assert_eq!(assert_factors(&input).factors, vec![(input, 1)]);
 }
 

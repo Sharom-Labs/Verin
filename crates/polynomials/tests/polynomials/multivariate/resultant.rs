@@ -419,3 +419,53 @@ fn interrupted_runs_stop() {
     assert!(a.subresultants(&b, 0, &expired_run()).is_err());
     assert!(a.pseudo_remainder(&b, 0, &expired_run()).is_err());
 }
+
+/// With `a = Π (x - r_i)` the resultant is `Π b(r_i)`. The leading
+/// coefficient `y - 2` of `b` vanishes at an interpolation node.
+#[test]
+fn dense_resultant_with_two_parameters() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let roots = [sparse(3, "y"), sparse(3, "z"), sparse(3, "y + z + 1")];
+    let coefficients = ["y - 2", "z + 1", "y*z - 1", "y^2 + z - 3"];
+    let x = sparse(3, "x");
+    let evaluate = |point: &Polynomial| {
+        let mut value = Polynomial::zero(3, MonomialOrder::Lexicographic);
+        for coefficient in coefficients {
+            value = value
+                .multiply(point, &run)
+                .unwrap()
+                .add(&sparse(3, coefficient))
+                .unwrap();
+        }
+        value
+    };
+    let b = evaluate(&x);
+    let mut a = sparse(3, "1");
+    let mut expected = sparse(3, "1");
+    for root in &roots {
+        a = a.multiply(&x.subtract(root).unwrap(), &run).unwrap();
+        expected = expected.multiply(&evaluate(root), &run).unwrap();
+    }
+    assert_eq!(a.resultant(&b, 0, &run).unwrap(), expected);
+    // Both degrees are odd.
+    assert_eq!(b.resultant(&a, 0, &run).unwrap(), expected.negate());
+    // A common factor makes it vanish identically.
+    let factor = sparse(3, "x*y + z - 1");
+    let left = a.multiply(&factor, &run).unwrap();
+    let right = b.multiply(&factor, &run).unwrap();
+    assert!(left.resultant(&right, 0, &run).unwrap().is_zero());
+}
+
+#[test]
+#[ignore = "slow: Sylvester determinants of dense pairs with two parameters"]
+fn dense_pairs_with_two_parameters_match_sylvester_determinants() {
+    let mut generator = Generator::new(8803);
+    for _ in 0..30 {
+        let a = generator.sparse_polynomial(3, 40, 4);
+        let b = generator.sparse_polynomial(3, 40, 3);
+        if degree_in_x(&a) > Some(0) && degree_in_x(&b) > Some(0) {
+            assert_against_sylvester(&a, &b, POINTS.len());
+        }
+    }
+}

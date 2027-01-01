@@ -6,6 +6,7 @@
 //! so the checks are independent recomputations (the pseudo-division
 //! identity, the Sylvester determinant at sample points).
 
+mod grid;
 mod modular;
 mod pseudo_division;
 mod recursive;
@@ -159,6 +160,9 @@ fn resultant_of(
         return Ok(None);
     };
     if let Some(resultant) = modular::resultant(a, b, run)? {
+        return Ok(Some(resultant));
+    }
+    if let Some(resultant) = grid::resultant(a, b, run)? {
         return Ok(Some(resultant));
     }
     let swapped = m < n;
