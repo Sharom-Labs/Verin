@@ -341,6 +341,23 @@ fn no_answer_loses_a_value_where_a_generator_is_constant() {
     });
 }
 
+/// The residues `±sqrt(a)` become one at `a = 0`, and the formula with
+/// arctangents divides by `sqrt(-a)`.
+#[test]
+#[ignore = "slow: letters in the coefficients"]
+fn a_pair_of_residues_needs_its_discriminant() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let input = "2*a*exp(x)/(a-exp(2*x))";
+        let answer = over_tower(ctx, input)?;
+        let TowerIntegral::Elementary { value, nonzero } = answer else {
+            panic!("{answer:?}");
+        };
+        assert!(nonzero.contains(&parse(ctx, "a")), "{nonzero:?}");
+        check_derivative(ctx, input, value, &[("a", "-3/2")])
+    });
+}
+
 /// A proof with letters names where it does not hold.
 #[test]
 #[ignore = "slow: letters in the coefficients"]

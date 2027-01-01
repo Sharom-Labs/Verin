@@ -10,6 +10,7 @@ use super::*;
 use crate::build::{Expressible, logarithms};
 use crate::field::ExtensionField;
 use crate::rational::LogarithmTerm;
+use std::cell::RefCell;
 
 pub(super) struct Writer<'a, 'b, 'c, 'w> {
     k: &'a K<'b, 'w>,
@@ -23,6 +24,9 @@ pub(super) struct Writer<'a, 'b, 'c, 'w> {
     /// The variable itself is real.
     real_variable: bool,
     symbols: Vec<Symbol>,
+    /// What writing the logarithms used as not zero, such as the
+    /// discriminant of a pair of residues.
+    written: RefCell<Vec<Multi>>,
 }
 
 impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
@@ -75,6 +79,7 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
             },
             real_variable: b.real,
             symbols,
+            written: RefCell::new(Vec::new()),
         })
     }
 
@@ -132,6 +137,7 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
                 denominators.push(argument.numerator);
             }
         }
+        denominators.extend(self.written.borrow().iter().cloned());
         for term in &answer.functions {
             for element in term.elements() {
                 denominators.push(element.denominator.clone());
@@ -243,7 +249,12 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
                 parameters: b.parameters.clone(),
                 real: b.real,
             };
-            match logarithms::term_in_tower(k, &local, &term)? {
+            let earlier = k.conditions.take();
+            let written = logarithms::term_in_tower(k, &local, &term);
+            self.written
+                .borrow_mut()
+                .extend(k.conditions.replace(earlier));
+            match written? {
                 Some(value) => terms.push(value),
                 None => return Err(Stop::Unsupported),
             }
