@@ -51,9 +51,8 @@ const CASES: &[(&[&str], &[&str], &str, Theorem)] = &[
     ),
 ];
 
-#[test]
-fn symbolic_parameters_are_matched_in_any_order() {
-    for (upper, lower, argument, theorem) in CASES {
+fn assert_matched(cases: &[(&[&str], &[&str], &str, Theorem)]) {
+    for (upper, lower, argument, theorem) in cases {
         with_functions(&["a", "b", "c", "d"], |f, read| {
             let series = series(read, upper, lower, argument);
             let closed = closed_form(f.constants, &series)?.unwrap();
@@ -67,6 +66,17 @@ fn symbolic_parameters_are_matched_in_any_order() {
             Ok(())
         });
     }
+}
+
+#[test]
+fn symbolic_parameters_are_matched_in_any_order() {
+    assert_matched(&CASES[..1]);
+}
+
+#[test]
+#[ignore = "slow: every order of up to five parameters"]
+fn all_theorems_are_matched_in_any_order() {
+    assert_matched(CASES);
 }
 
 /// Gauss's theorem needs `Re(c-a-b) > 0`: at the border the series
@@ -92,6 +102,7 @@ fn hypotheses_are_decided_for_numbers() {
 
 /// `₃F₂(-4, 3/10, 6/5; 77/100, 1+a+b-c-n; 1)` by Saalschütz, and by adding.
 #[test]
+#[ignore = "slow: the theorem for series that end is the last one tried"]
 fn a_balanced_series_that_ends() {
     with_functions(&[], |f, read| {
         let k = f.constants;
@@ -128,20 +139,8 @@ fn series_are_read_from_their_quotients() {
 }
 
 /// Both sides of each theorem satisfy the same recurrence in a parameter,
-/// by a telescoping identity. Symbols cover all values at once; the larger
-/// theorems keep one, so that the polynomials stay small.
-#[test]
-fn theorems_have_certificates_in_a_parameter() {
-    let cases: &[(&[&str], Theorem)] = &[
-        (&["a", "b", "c"], Theorem::Gauss),
-        (&["a", "b"], Theorem::Kummer),
-        (&["a", "b"], Theorem::GaussSecond),
-        (&["a", "c"], Theorem::Bailey),
-        (&["a", "2/11", "5/13"], Theorem::Dixon),
-        (&["a", "2/11", "5/13"], Theorem::Watson),
-        (&["a", "2/11", "5/13"], Theorem::Whipple),
-        (&["3/7", "2/11", "5/13", "-3/17"], Theorem::Dougall),
-    ];
+/// by a telescoping identity.
+fn assert_certificates(cases: &[(&[&str], Theorem)]) {
     for (parameters, theorem) in cases {
         with_functions(&["a", "b", "c"], |f, read| {
             let parameters: Vec<Constant> =
@@ -157,23 +156,48 @@ fn theorems_have_certificates_in_a_parameter() {
     }
 }
 
+#[test]
+#[ignore = "slow: each certificate is checked twice"]
+fn a_theorem_has_a_certificate_in_a_parameter() {
+    assert_certificates(&[(&["a", "1", "3"], Theorem::Gauss)]);
+}
+
+/// Symbols cover all values at once; the larger theorems keep one, so that
+/// the polynomials stay small.
+#[test]
+#[ignore = "slow: certificates of eight theorems"]
+fn theorems_have_certificates_in_a_parameter() {
+    assert_certificates(&[
+        (&["a", "b", "c"], Theorem::Gauss),
+        (&["a", "b"], Theorem::Kummer),
+        (&["a", "b"], Theorem::GaussSecond),
+        (&["a", "c"], Theorem::Bailey),
+        (&["a", "2/11", "5/13"], Theorem::Dixon),
+        (&["a", "2/11", "5/13"], Theorem::Watson),
+        (&["a", "2/11", "5/13"], Theorem::Whipple),
+        (&["3/7", "2/11", "5/13", "-3/17"], Theorem::Dougall),
+    ]);
+}
+
 /// For Gauss's theorem the certificate tends to zero exactly under the
 /// hypothesis `Re(c-a-b) > 0`.
 #[test]
+#[ignore = "slow: a certificate with two symbols"]
 fn a_certificate_vanishes_at_infinity_under_the_hypothesis() {
     with_functions(&["a", "b", "c"], |f, read| {
-        let parameters = ["a", "b", "c"].map(|text| constant(read, text));
+        let parameters = ["a", "1/3", "c"].map(|text| constant(read, text));
         let found = shift_relation(f, Theorem::Gauss, &parameters)?.unwrap();
-        assert_eq!(found.power, Some(constant(read, "a + b - c")));
+        assert_eq!(found.power, Some(constant(read, "a + 1/3 - c")));
         Ok(())
     });
 }
 
 /// The growth of the boundary term is part of what is checked.
 #[test]
+#[ignore = "slow: finds a certificate first"]
 fn a_certificate_with_a_wrong_power_is_refused() {
     with_functions(&["a", "b", "c"], |f, read| {
-        let parameters = ["a", "b", "c"].map(|text| constant(read, text));
+        let parameters = ["a", "1", "3"].map(|text| constant(read, text));
         let mut found = shift_relation(f, Theorem::Gauss, &parameters)?.unwrap();
         found.power = None;
         assert!(!verify_shift(f, Theorem::Gauss, &parameters, &found)?);

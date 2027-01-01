@@ -12,7 +12,7 @@
 //! expanded, a partial fraction is added up again. The search is never
 //! repeated by the check, and nothing unchecked is returned.
 //!
-//! The work is counted (see [`field::WORK`]). [`sums`] and
+//! The work is counted (see [`field::WORK`]). [`sums`], [`q_series`], and
 //! [`recurrence::initial_values::solve`] say where it is used up; the parts
 //! below them return an error, for which [`field::is_work_limit`] asks.
 //!

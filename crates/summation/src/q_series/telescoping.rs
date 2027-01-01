@@ -15,7 +15,7 @@
 use verin_kernel::Error;
 
 use super::Base;
-use crate::field::{ConstantField, Field, Fraction};
+use crate::field::{ConstantField, Field, Fraction, is_work_limit};
 use crate::linear_algebra;
 use crate::polynomial::{self, Polynomial};
 use crate::reading::Constant;
@@ -37,7 +37,8 @@ pub enum Telescoper {
     Found(Fraction<Constant>),
     /// There is no q-hypergeometric `G`, for `q` an indeterminate; `k`, with
     /// the difference 1, is not q-hypergeometric. `exhaustive`
-    /// is for symbols other than `q` never set: special values can have one.
+    /// is not set for symbols other than `q`, where special values can have one,
+    /// and not where a limit stopped the search.
     Absent { exhaustive: bool },
 }
 
@@ -244,7 +245,12 @@ pub fn telescoper(
 ) -> Result<Telescoper, Error> {
     let f = base.functions;
     let k = f.constants;
-    let found = telescopers(base, ratio, std::slice::from_ref(g))?;
+    let found = match telescopers(base, ratio, std::slice::from_ref(g)) {
+        Err(error) if is_work_limit(&error) => {
+            return Ok(Telescoper::Absent { exhaustive: false });
+        }
+        other => other?,
+    };
     for (y, c) in &found.basis {
         if !k.is_zero(&c[0]) {
             return Ok(Telescoper::Found(f.scale(y, &k.inverse(&c[0])?)?));

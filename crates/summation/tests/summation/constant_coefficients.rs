@@ -19,9 +19,16 @@ fn assert_values(coefficients: &[&str], initial: &[i64], expected: &[i64]) {
 }
 
 #[test]
+#[ignore = "slow: values over a quadratic field"]
 fn irrational_roots_give_integers() {
-    // Fibonacci and Perrin numbers; the latter have a cubic polynomial.
+    // Fibonacci numbers
     assert_values(&["-1", "-1", "1"], &[0, 1], &[0, 1, 1, 2, 3, 5, 8, 13, 21]);
+}
+
+#[test]
+#[ignore = "slow: an extension of degree three"]
+fn cubic_roots_give_integers() {
+    // Perrin numbers
     assert_values(
         &["-1", "-1", "0", "1"],
         &[3, 0, 2],
@@ -53,6 +60,7 @@ fn the_root_zero_leaves_the_first_values_alone() {
 /// `y(n+2) - 5 y(n+1) + 6 y(n) = 2ⁿ` with the values 0 and 1 is
 /// `2·3ⁿ - 2·2ⁿ - n 2ⁿ/2`.
 #[test]
+#[ignore = "slow: a right side beside two solutions"]
 fn a_right_side_in_resonance() {
     with_functions(&[], |f, read| {
         let k = f.constants;

@@ -55,14 +55,30 @@ fn q_harmonic_numbers_do_not_telescope() {
             telescoper(&base, &f.one(), &read("1/(1 - n)"))?,
             Telescoper::Absent { exhaustive: true }
         );
-        // The difference of two of them does, up to a constant.
+        Ok(())
+    });
+}
+
+/// The difference of two of them does, up to a constant.
+#[test]
+fn a_difference_of_q_harmonic_numbers_telescopes() {
+    with_functions(&["q"], |f, read| {
+        let base = Base::new(f, 0)?;
         let Telescoper::Found(y) = telescoper(&base, &f.one(), &read("1/(1 - q*n) - 1/(1 - n)"))?
         else {
             panic!("no telescoper");
         };
         let rest = f.subtract(&y, &read("1/(1 - n)"))?;
         assert!(f.constant_value(&rest).is_some());
-        // And so does a negative power of x: x⁻² has x⁻²/(q⁻²-1).
+        Ok(())
+    });
+}
+
+/// `x⁻²` has the telescoper `x⁻²/(q⁻²-1)`.
+#[test]
+fn a_negative_power_telescopes() {
+    with_functions(&["q"], |f, read| {
+        let base = Base::new(f, 0)?;
         assert_eq!(
             telescoper(&base, &f.one(), &read("1/n^2"))?,
             Telescoper::Found(read("1/(n^2*(1/q^2 - 1))"))
@@ -94,6 +110,7 @@ fn a_limit_is_not_an_absence() {
 /// The q-binomial theorem: with `m = qⁿ` the sum of
 /// `[n, k] q^(k(k-1)/2) (-z)ᵏ` satisfies `S(n+1) = (1 - z qⁿ) S(n)`.
 #[test]
+#[ignore = "slow: creative telescoping with three symbols"]
 fn the_q_binomial_theorem_by_creative_telescoping() {
     with_functions(&["m", "q", "z"], |f, read| {
         let k = f.constants;

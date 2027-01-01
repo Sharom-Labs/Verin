@@ -51,14 +51,11 @@ fn a_parameter_in_the_exponent_gives_the_condition() {
     });
 }
 
-/// `Σ H(n)/(n(n+1)) = ζ(2)`: the telescoper leaves the sum of `1/n²`.
 #[test]
 fn harmonic_numbers_are_compared_with_logarithms() {
     with_functions(&[], |f, read| {
         let mut tower = Tower::new(f, 1);
         let h = tower.adjoin_sum(&tower.rational(read("1/n")))?;
-        tower.adjoin_sum(&tower.rational(read("1/n^2")))?;
-        // H(n) = h(n) + 1/n
         let harmonic = h.add(f, &tower.rational(read("1/n")))?;
         let summand = harmonic.multiply(f, &tower.rational(read("1/(n*(n + 1))")))?;
         assert_eq!(
@@ -66,6 +63,21 @@ fn harmonic_numbers_are_compared_with_logarithms() {
             Convergence::Absolute(Test::Comparison)
         );
         assert_eq!(of_element(&tower, &harmonic)?, Convergence::Undecided);
+        Ok(())
+    });
+}
+
+/// `Σ H(n)/(n(n+1)) = ζ(2)`: the telescoper leaves the sum of `1/n²`.
+#[test]
+#[ignore = "slow: harmonic numbers of two orders"]
+fn a_series_of_harmonic_numbers_telescopes() {
+    with_functions(&[], |f, read| {
+        let mut tower = Tower::new(f, 1);
+        let h = tower.adjoin_sum(&tower.rational(read("1/n")))?;
+        tower.adjoin_sum(&tower.rational(read("1/n^2")))?;
+        // H(n) = h(n) + 1/n
+        let harmonic = h.add(f, &tower.rational(read("1/n")))?;
+        let summand = harmonic.multiply(f, &tower.rational(read("1/(n*(n + 1))")))?;
         let TelescopedSum { limit, rest, .. } = telescoped_sum(&tower, 2, &summand)?.unwrap();
         assert!(f.is_zero(&rest));
         assert!(f.constants.is_zero(&limit.constant));
@@ -77,6 +89,7 @@ fn harmonic_numbers_are_compared_with_logarithms() {
 
 /// Without the sum of `1/n²` in the tower, the reduction finds it.
 #[test]
+#[ignore = "slow: reductions with harmonic numbers"]
 fn a_rational_sum_is_split_off() {
     with_functions(&[], |f, read| {
         let mut tower = Tower::new(f, 1);

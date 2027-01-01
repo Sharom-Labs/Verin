@@ -17,7 +17,7 @@ use verin_polynomials::{Monomial, MultivariateIntegerPolynomial};
 use super::Base;
 use super::telescoping::{telescopers, telescopes};
 use crate::Limit;
-use crate::field::{Field, Fraction};
+use crate::field::{Field, Fraction, is_work_limit};
 use crate::polynomial::Polynomial;
 use crate::polynomial_error;
 use crate::reading::Constant;
@@ -70,6 +70,17 @@ pub enum CreativeTelescoping {
 
 /// A recurrence of the lowest order that is found, at most `order`.
 pub fn creative_telescoping(
+    base: &Base<'_, '_, '_, '_>,
+    term: &DoubleTerm,
+    order: usize,
+) -> Result<CreativeTelescoping, Error> {
+    match search(base, term, order) {
+        Err(error) if is_work_limit(&error) => Ok(CreativeTelescoping::Undecided(Limit::Work)),
+        other => other,
+    }
+}
+
+fn search(
     base: &Base<'_, '_, '_, '_>,
     term: &DoubleTerm,
     order: usize,

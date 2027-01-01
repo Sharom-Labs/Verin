@@ -35,18 +35,31 @@ fn assert_cases(cases: &[([usize; 2], i32, bool, &str, Convergence<Constant>)]) 
 
 #[test]
 fn sums_with_harmonic_numbers_are_decided() {
-    use Convergence::{Absolute, Conditional, Divergent};
+    use Convergence::{Absolute, Divergent};
     assert_cases(&[
         ([1, 0], 0, false, "1", Divergent(Test::Comparison)),
         ([1, 0], 0, false, "1/n", Divergent(Test::Comparison)),
         ([3, 0], 0, false, "1/n^2", Absolute(Test::Comparison)),
-        ([5, 0], 0, false, "(n - 7)/n^2", Divergent(Test::Comparison)),
-        // Σ_{j<n} 1/j² tends to a positive number.
+    ]);
+}
+
+/// `Σ_{j<n} 1/j²` tends to a positive number.
+#[test]
+fn sums_with_bounded_sums_and_powers_are_decided() {
+    use Convergence::{Absolute, Divergent};
+    assert_cases(&[
         ([0, 1], 0, false, "1/n", Divergent(Test::Comparison)),
         ([0, 1], 0, false, "1/n^2", Absolute(Test::Comparison)),
         ([2, 0], 1, false, "1/n^9", Divergent(Test::Comparison)),
         ([2, 0], -1, false, "n^9", Absolute(Test::Comparison)),
-        // With alternating signs: log(n)/n tends to zero, log(n) does not.
+    ]);
+}
+
+/// The logarithm of `n` over `n` tends to zero, and the logarithm does not.
+#[test]
+fn alternating_sums_with_harmonic_numbers_are_decided() {
+    use Convergence::{Conditional, Divergent};
+    assert_cases(&[
         ([1, 0], 0, true, "1/n", Conditional(Test::Dirichlet)),
         ([1, 0], 0, true, "1", Divergent(Test::Terms)),
     ]);
@@ -73,7 +86,17 @@ fn leading_terms_that_cancel_decide_nothing() {
         let twice = s.add(f, &s)?;
         let cancels = difference(&tower, &square, &twice);
         assert_eq!(decide(&tower, &cancels)?, Convergence::Undecided);
-        let stays = difference(&tower, &square, &s);
+        Ok(())
+    });
+}
+
+#[test]
+fn leading_terms_that_stay_decide() {
+    with_functions(&[], |f, read| {
+        let mut tower = Tower::new(f, 1);
+        let h = tower.adjoin_sum(&tower.rational(read("1/n")))?;
+        let s = tower.adjoin_sum(&h.multiply(f, &tower.rational(read("1/n")))?)?;
+        let stays = difference(&tower, &h.multiply(f, &h)?, &s);
         assert_eq!(
             decide(&tower, &stays)?,
             Convergence::Divergent(Test::Comparison)

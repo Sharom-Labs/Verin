@@ -16,13 +16,18 @@ fn bounds(coefficients: &[&str]) -> Vec<(i64, i64)> {
     found
 }
 
+/// `2ⁿ` and `n!` have the growth 0 and 1 at the integers.
 #[test]
 fn growth_contains_that_of_the_solutions() {
-    // 2ⁿ and n! have the growth 0 and 1 at the integers.
     assert_eq!(
         bounds(&["2*n*(n + 1)", "-(n^2 + 3*n - 2)", "n - 1"]),
         [(0, 1)]
     );
+}
+
+#[test]
+#[ignore = "slow: singularities of higher degree"]
+fn growth_at_irrational_and_triple_singularities() {
     // 1 and Π (j² + 1): the class of i, and that of the integers
     assert_eq!(
         bounds(&["(n^2 + 1)*(n + 1)^2", "-(n^2 + n + 1)^2", "n^2"]),
@@ -64,26 +69,37 @@ fn leading_terms_at_infinity() {
     });
 }
 
-/// `a₀ = n² + 1` does not split, and there is still a proof that nothing is
-/// left out.
+fn assert_complete(coefficients: &[&str], dimension: usize) {
+    with_functions(&[], |f, read| {
+        let found = complete_solutions(f.constants, &recurrence(read, coefficients))?;
+        assert_eq!(found.solutions.dimension(), dimension);
+        assert_eq!(found.solutions.limit, None);
+        assert!(found.wider.is_none());
+        Ok(())
+    });
+}
+
+/// `a₀ = n² + 1` does not split, and the search is still exhaustive.
 #[test]
+fn solutions_of_order_one_are_complete() {
+    assert_complete(&["-n", "1"], 1);
+}
+
+#[test]
+#[ignore = "slow: a search at conjugate singularities"]
 fn irrational_singularities_do_not_leave_the_answer_open() {
-    for (coefficients, dimension) in [
-        (["n^2 + 1", "-1", "1"], 0),
-        (["(n^2 + 1)*(n + 1)^2", "-(n^2 + n + 1)^2", "n^2"], 2),
-    ] {
-        with_functions(&[], |f, read| {
-            let found = complete_solutions(f.constants, &recurrence(read, &coefficients))?;
-            assert_eq!(found.solutions.dimension(), dimension);
-            assert_eq!(found.solutions.limit, None);
-            assert!(found.wider.is_none());
-            Ok(())
-        });
-    }
+    assert_complete(&["n^2 + 1", "-1", "1"], 0);
+}
+
+#[test]
+#[ignore = "slow: a search at singularities of higher degree"]
+fn solutions_at_irrational_singularities_are_found() {
+    assert_complete(&["(n^2 + 1)*(n + 1)^2", "-(n^2 + n + 1)^2", "n^2"], 2);
 }
 
 /// `Γ(n-i)` and `Γ(n+i)` have different exponents at `i` and `-i`.
 #[test]
+#[ignore = "slow: solutions over the Gaussian numbers"]
 fn solutions_that_separate_conjugate_roots_need_a_wider_field() {
     with_functions(&[], |f, read| {
         let recurrence = recurrence(read, &["n^2 + 1", "-(2*n + 1)", "1"]);

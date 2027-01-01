@@ -4,9 +4,11 @@
 mod engine;
 mod support;
 
+mod attack;
 mod constant_coefficients;
 mod convergence;
 mod difference_field;
+mod evaluate;
 mod expressions;
 mod hypergeometric;
 mod initial_values;

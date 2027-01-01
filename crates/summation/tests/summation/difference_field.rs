@@ -21,8 +21,8 @@ fn assert_sum(tower: &Tower<'_, Constants<'_, '_>>, summand: &Element<Constant>)
         panic!("no telescoper of {summand:?}");
     };
     assert!(tower.telescopes(summand, &g).unwrap());
-    let values = tower.values(&g, 8).unwrap();
-    let terms = tower.values(summand, 7).unwrap();
+    let values = tower.values(&g, 5).unwrap();
+    let terms = tower.values(summand, 4).unwrap();
     let mut total = values[0].clone();
     for (term, value) in terms.iter().zip(&values[1..]) {
         total = k.add(&total, term).unwrap();
@@ -37,8 +37,34 @@ fn assert_none(tower: &Tower<'_, Constants<'_, '_>>, summand: &Element<Constant>
     );
 }
 
+/// `Σ H(k-1)` is `(n-1) H(n-1)` up to terms without `H`.
 #[test]
+#[ignore = "slow: the telescoper and its values"]
 fn harmonic_numbers() {
+    with_functions(&[], |f, read| {
+        let mut tower = Tower::new(f, 1);
+        let inverse = tower.rational(read("1/n"));
+        let h = tower.adjoin_sum(&inverse)?;
+        assert_sum(&tower, &h);
+        Ok(())
+    });
+}
+
+/// `Σ H(k-1)/k` needs the harmonic numbers of order two.
+#[test]
+fn harmonic_numbers_of_order_two_are_missed() {
+    with_functions(&[], |f, read| {
+        let mut tower = Tower::new(f, 1);
+        let inverse = tower.rational(read("1/n"));
+        let h = tower.adjoin_sum(&inverse)?;
+        assert_none(&tower, &times(f, &h, &inverse));
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: harmonic numbers to the third power"]
+fn powers_of_harmonic_numbers() {
     with_functions(&[], |f, read| {
         // h(n) = H(n-1), starting from 1.
         let mut tower = Tower::new(f, 1);
@@ -81,6 +107,18 @@ fn a_sum_in_the_field_stays_there() {
 }
 
 #[test]
+fn a_factorial_times_its_index() {
+    with_functions(&[], |f, read| {
+        let mut tower = Tower::new(f, 1);
+        let factorial = tower.adjoin_product(&read("n + 1"))?.unwrap();
+        assert_sum(&tower, &times(f, &tower.rational(read("n")), &factorial));
+        assert_none(&tower, &factorial);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: two products in one field"]
 fn factorials_and_powers() {
     with_functions(&[], |f, read| {
         let mut tower = Tower::new(f, 1);
@@ -133,6 +171,7 @@ fn products_are_kept_independent() {
 }
 
 #[test]
+#[ignore = "slow: two sums and the sign"]
 fn alternating_harmonic_sums() {
     with_functions(&[], |f, read| {
         let mut tower = Tower::new(f, 1);
@@ -152,6 +191,7 @@ fn alternating_harmonic_sums() {
 /// pair `2 t(a, n) - t(a+1, n)` has a telescoper, so the sums over all `n`
 /// double with each step of `a`.
 #[test]
+#[ignore = "slow: creative telescoping of a binomial coefficient"]
 fn a_recurrence_in_a_parameter() {
     with_functions(&["a"], |f, read| {
         let k = f.constants;

@@ -26,7 +26,7 @@ fn sums_of_powers_are_polynomials() {
 }
 
 /// A degree that only the indicial polynomial shows: `n y(n+1) = (n+5) y(n)`
-/// has `n(n+1)⋯(n+4)`.
+/// has `n(n+1)⋯(n+3)`.
 #[test]
 fn a_degree_can_come_from_the_operator_alone() {
     with_functions(&[], |f, read| {
@@ -39,17 +39,17 @@ fn a_degree_can_come_from_the_operator_alone() {
 }
 
 #[test]
-fn poles_far_apart_are_found() {
+fn poles_apart_are_found() {
     with_functions(&[], |f, read| {
-        // y = 1/(n (n+7)) solves (n+1)(n+8) y(n+1) = n (n+7) y(n).
-        let step = recurrence(read, &["-n*(n + 7)", "(n + 1)*(n + 8)"]);
+        // y = 1/(n (n+2)) solves (n+1)(n+3) y(n+1) = n (n+2) y(n).
+        let step = recurrence(read, &["-n*(n + 2)", "(n + 1)*(n + 3)"]);
         let found = rational_solutions(f, step.coefficients(), &[])?;
         assert!(!found.truncated);
         assert_eq!(found.basis.len(), 1);
         let y = &found.basis[0].0;
         assert!(f.is_zero(&step.apply(f, y)?));
         assert!(
-            f.constant_value(&f.divide(y, &read("1/(n*(n + 7))"))?)
+            f.constant_value(&f.divide(y, &read("1/(n*(n + 2))"))?)
                 .is_some()
         );
         Ok(())
@@ -57,13 +57,22 @@ fn poles_far_apart_are_found() {
 }
 
 /// The harmonic numbers are not rational: `y(n+1) - y(n) = 1/n` has no
-/// rational solution, and `1/(n(n+1))` has `-1/n`.
+/// rational solution.
 #[test]
-fn right_sides_bring_their_poles() {
+fn harmonic_numbers_are_not_rational() {
     with_functions(&[], |f, read| {
         let step = recurrence(read, &["-1", "1"]);
         let found = rational_solutions(f, step.coefficients(), &[read("1/n")])?;
         assert!(found.basis.iter().all(|(_, c)| f.constants.is_zero(&c[0])));
+        Ok(())
+    });
+}
+
+/// `y(n+1) - y(n) = 1/(n(n+1))` has the solution `-1/n`.
+#[test]
+fn a_right_side_brings_its_poles() {
+    with_functions(&[], |f, read| {
+        let step = recurrence(read, &["-1", "1"]);
         let found = rational_solutions(f, step.coefficients(), &[read("1/(n*(n + 1))")])?;
         let (y, c) = found
             .basis

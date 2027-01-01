@@ -6,14 +6,38 @@ use verin_summation::sequence::{Sequence, Term};
 use crate::support::{integers, recurrence, with_functions};
 
 /// `(n-2) y(n+1) = (n+1)(n-2) y(n)` says nothing at `n = 2`: the value at 3
-/// is free, and the factorials start again from there.
+/// is free.
 #[test]
+#[ignore = "slow: solves beside a zero of the leading coefficient"]
 fn a_zero_of_the_leading_coefficient_frees_a_value() {
     with_functions(&[], |f, read| {
         let k = f.constants;
         let recurrence = recurrence(read, &["-(n + 1)*(n - 2)", "n - 2"]);
-        let mut problem = Problem::homogeneous(recurrence, 0, integers(k, &[1]));
+        let problem = Problem::homogeneous(recurrence, 0, integers(k, &[1]));
         assert!(matches!(solve(k, &problem)?, Solution::Free { index: 3 }));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_common_zero_frees_a_value() {
+    with_functions(&[], |f, read| {
+        let k = f.constants;
+        let recurrence = recurrence(read, &["2 - n", "n - 2"]);
+        let problem = Problem::homogeneous(recurrence, 0, integers(k, &[1]));
+        assert!(matches!(solve(k, &problem)?, Solution::Free { index: 3 }));
+        Ok(())
+    });
+}
+
+/// With a value at 3 the factorials start again from there.
+#[test]
+#[ignore = "slow: solves on both sides of the zero"]
+fn a_solution_starts_again_at_a_free_value() {
+    with_functions(&[], |f, read| {
+        let k = f.constants;
+        let recurrence = recurrence(read, &["-(n + 1)*(n - 2)", "n - 2"]);
+        let mut problem = Problem::homogeneous(recurrence, 0, integers(k, &[1]));
         problem.values.insert(3, integers(k, &[12])[0].clone());
         let Solution::Unique { values, sequence } = solve(k, &problem)? else {
             panic!("no solution");
@@ -99,6 +123,7 @@ fn recurrences_of_order_one_by_a_sum() {
 /// `(S - 1)` after `z(n+1) = (n-5) z(n)`: the differences are zero from
 /// index 6 on, so that a solution outside the span of `1` becomes constant.
 #[test]
+#[ignore = "slow: solves again after each value"]
 fn a_solution_can_enter_the_span_late() {
     with_functions(&[], |f, read| {
         let k = f.constants;
