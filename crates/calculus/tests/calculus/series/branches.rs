@@ -200,3 +200,25 @@ fn a_remainder_keeps_the_logarithm_of_the_first_dropped_term() {
         Ok(())
     });
 }
+
+/// Also where the known terms of a sum or a product meet the remainder.
+#[test]
+fn sums_and_products_keep_the_logarithms_they_drop() {
+    use SeriesExpansionSide::Right;
+    with_ctx(|ctx| {
+        let logarithm = series(ctx, "log(x + x^2)", "0", "0", Right)?;
+        assert_eq!(text(ctx, logarithm), "log(x) + O(x, x → 0⁺)");
+        let smooth = series(ctx, "1/(1 - x)", "0", "-1", Right)?;
+        let sum = ctx.series_add(logarithm, smooth, Default::default())?;
+        // log(x)·log(x) meets the remainder O(x)/x.
+        let pole = series(ctx, "1/x + log(x + x^2)", "0", "0", Right)?;
+        let product = ctx.series_multiply(logarithm, pole, Default::default())?;
+        for (value, expected) in [
+            (sum, "O(log(x), x → 0⁺)"),
+            (product, "log(x)/x + O(log(x)², x → 0⁺)"),
+        ] {
+            assert_eq!(text(ctx, value), expected);
+        }
+        Ok(())
+    });
+}

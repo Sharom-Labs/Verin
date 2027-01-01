@@ -272,11 +272,10 @@ impl Expander<'_, '_> {
         let mut result = recurrences::log_one_plus(&self.arithmetic, &r, bound)?;
         let constant = self.branch_logarithm(&u, cut)?;
         if !constant.is_zero() {
-            result = Series::add(&self.arithmetic, &result, &Series::constant(constant))?;
-        }
-        if v != 0 {
-            // A log t coefficient: the log degree bounds coefficients too.
-            result.coefficient_logs = result.coefficient_logs.max(1);
+            let mut constant = Series::constant(constant);
+            // `v log t`, which the sum may drop.
+            constant.coefficient_logs = u32::from(v != 0);
+            result = Series::add(&self.arithmetic, &result, &constant)?;
         }
         Ok(result.truncated_to(bound))
     }

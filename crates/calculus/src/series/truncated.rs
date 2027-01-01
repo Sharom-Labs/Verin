@@ -225,6 +225,15 @@ impl Series {
         }
     }
 
+    /// The logarithms a remainder at `order` needs for the coefficient
+    /// dropped there.
+    fn dropped_logs(&self, order: i64) -> u32 {
+        match self.at_ref(order) {
+            Some(Coefficient::Symbolic(_)) => self.coefficient_logs,
+            _ => 0,
+        }
+    }
+
     /// The series with the remainder moved down to `order` (units of
     /// `1/q`), dropping the coefficients at or beyond it. The first one
     /// dropped decides the remainder's logarithms: `log t` is no `O(1)`.
@@ -232,9 +241,7 @@ impl Series {
         if order >= self.order {
             return self;
         }
-        if self.at_ref(order).is_some_and(Coefficient::is_symbolic) {
-            self.logs = self.logs.max(self.coefficient_logs);
-        }
+        self.logs = self.logs.max(self.dropped_logs(order));
         let keep = (order - self.start).max(0) as usize;
         self.coefficients.truncate(keep);
         self.order = order;
@@ -296,7 +303,9 @@ impl Series {
             start: start.min(end),
             coefficients,
             order,
-            logs: a.logs.max(b.logs),
+            logs: [a.logs, b.logs, a.dropped_logs(order), b.dropped_logs(order)]
+                .into_iter()
+                .fold(0, u32::max),
             coefficient_logs: a.coefficient_logs.max(b.coefficient_logs),
         }
         .normalized())
@@ -317,7 +326,13 @@ impl Series {
             std::mem::swap(self, &mut other);
         }
         self.order = self.order.min(other.order);
-        self.logs = self.logs.max(other.logs);
+        for logs in [
+            other.logs,
+            self.dropped_logs(self.order),
+            other.dropped_logs(self.order),
+        ] {
+            self.logs = self.logs.max(logs);
+        }
         self.coefficient_logs = self.coefficient_logs.max(other.coefficient_logs);
         let mut length = other.coefficients.len();
         if !self.is_exact() {
@@ -415,6 +430,18 @@ impl Series {
             });
         };
         let order = sum_orders(a.order, vb).min(sum_orders(b.order, va));
+        // Two known coefficients may also meet at the remainder's exponent.
+        let meets_at_order = || {
+            a.coefficients.iter().enumerate().any(|(i, x)| {
+                b.at_ref(order - a.start - i as i64)
+                    .is_some_and(|y| x.is_symbolic() || y.is_symbolic())
+            })
+        };
+        let logs = if logs < coefficient_logs && order < EXACT && meets_at_order() {
+            coefficient_logs
+        } else {
+            logs
+        };
         let start = va + vb;
         let length = if order >= EXACT {
             a.coefficients.len() + b.coefficients.len() - 1
