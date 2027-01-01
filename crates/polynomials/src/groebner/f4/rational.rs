@@ -5,7 +5,10 @@
 //! coefficients can be told from their residues ([`lift`]). [`proof`] proves
 //! what results: no answer depends on a prime being lucky.
 
+mod fractions;
 mod lift;
+pub(super) mod number_field;
+pub(super) mod parameters;
 mod primes;
 mod proof;
 mod remainders;
@@ -13,6 +16,7 @@ mod trace;
 
 use verin_arithmetic::Integer;
 
+use super::super::certify::homogeneous;
 use super::super::sparse::Sparse;
 use super::monomials::{FIELD_WIDTHS, Layout};
 use super::pace::{Pace, Stop};
@@ -45,13 +49,7 @@ pub(super) fn basis(
         one.push(&vec![0; width], Integer::ONE);
         return Ok(Some(vec![one]));
     }
-    let Some(generators) = inputs
-        .iter()
-        .map(|p| homogeneous(p))
-        .collect::<Option<Vec<_>>>()
-    else {
-        return Ok(None);
-    };
+    let generators: Vec<Sparse<Integer>> = inputs.iter().map(|p| homogeneous(p)).collect();
     let variables = width - 1;
     for bits in FIELD_WIDTHS {
         let layout = Layout::homogeneous(variables, bits, order);
@@ -62,25 +60,6 @@ pub(super) fn basis(
         }
     }
     Ok(None)
-}
-
-/// The polynomial with powers of a new, last variable that give all terms
-/// the same degree. The terms stay in order, see [`Layout::homogeneous`].
-fn homogeneous(polynomial: &Sparse<Integer>) -> Option<Sparse<Integer>> {
-    let top = (0..polynomial.len())
-        .map(|index| polynomial.row(index)[0])
-        .max()?;
-    let width = polynomial.width + 1;
-    let mut result = Sparse::with_capacity(width, polynomial.len());
-    let mut row = vec![0; width];
-    for index in 0..polynomial.len() {
-        let own = polynomial.row(index);
-        row[..width - 1].copy_from_slice(own);
-        row[0] = top;
-        row[width - 1] = top - own[0];
-        result.push(&row, polynomial.coefficients[index].clone());
-    }
-    Some(result)
 }
 
 /// With how many primes to try again what `primes` did not suffice for. A

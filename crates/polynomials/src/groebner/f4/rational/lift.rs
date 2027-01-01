@@ -26,13 +26,25 @@ pub(super) struct Candidate {
     pub(super) primes: Vec<Modulus>,
 }
 
-/// The basis modulo several primes.
+/// The values modulo several primes.
 struct Images {
     primes: Vec<Modulus>,
-    /// For each prime the coefficients of the basis polynomials, one after
-    /// the other, without the leading ones.
+    /// For each prime the values of all groups, one after the other.
     values: Vec<Vec<u32>>,
 }
+
+/// What the computation modulo some further primes gave.
+pub(super) enum Further {
+    /// For each prime the values to lift, one polynomial after the other.
+    Images(Vec<(Modulus, Vec<u32>)>),
+    /// One of the primes does not fit the first one, or the other way round.
+    Misfit,
+    /// There are no primes left.
+    Exhausted,
+}
+
+/// Numbers over a common denominator: that first, without a common factor.
+pub(super) type Lifted = Vec<Vec<Integer>>;
 
 /// `None` when there are not enough primes, or too many that do not fit the
 /// first one.
@@ -42,45 +54,76 @@ pub(super) fn candidate(
     primes: &mut Primes<'_>,
     pace: &Pace<'_>,
 ) -> Result<Option<Candidate>, Stop> {
-    let mut images = Images {
-        primes: Vec::new(),
-        values: Vec::new(),
-    };
     let sizes: Vec<usize> = trace
         .steps
         .iter()
         .flat_map(|step| &step.columns)
         .map(|columns| columns.len() - 1)
         .collect();
-    let mut found: Vec<Vec<Integer>> = Vec::new();
-    // The coefficients of the polynomials found.
+    let further = || -> Result<Further, Stop> {
+        let Some(batch) = primes.batch(pace)? else {
+            return Ok(Further::Exhausted);
+        };
+        let Some(image) = trace.repeat(generators, batch, pace)? else {
+            return Ok(Further::Misfit);
+        };
+        // The leading coefficients are 1.
+        let basis = &image[trace.engine.inputs..];
+        let values = |lane: usize| -> Vec<u32> {
+            let tails = basis.iter().flat_map(|polynomial| &polynomial[1..]);
+            tails.map(|coefficient| coefficient[lane]).collect()
+        };
+        let images = batch.into_iter().enumerate();
+        Ok(Further::Images(
+            images.map(|(lane, prime)| (prime, values(lane))).collect(),
+        ))
+    };
+    let Some((mut found, primes)) = lifted(&sizes, further, pace)? else {
+        return Ok(None);
+    };
+    let mut polynomials = generators.to_vec();
+    polynomials.append(&mut found);
+    Ok(Some(Candidate {
+        polynomials,
+        primes,
+    }))
+}
+
+/// Groups of rational numbers, of the sizes `sizes`, from their images modulo
+/// primes, each group over its own denominator. They fit all the images;
+/// nothing else is known about them. `None` as for [`candidate`]. Each call
+/// of `further` gives the images for [`LANES`] primes.
+pub(super) fn lifted(
+    sizes: &[usize],
+    mut further: impl FnMut() -> Result<Further, Stop>,
+    pace: &Pace<'_>,
+) -> Result<Option<(Lifted, Vec<Modulus>)>, Stop> {
+    let mut images = Images {
+        primes: Vec::new(),
+        values: Vec::new(),
+    };
+    let mut found: Lifted = Vec::new();
+    // The values of the groups found.
     let mut start = 0;
     let mut misfits = 0;
     let mut enough = LANES;
     loop {
         pace.check()?;
-        let Some(batch) = primes.batch(pace)? else {
-            return Ok(None);
-        };
-        let Some(image) = trace.repeat(generators, batch, pace)? else {
-            // One of these primes does not fit the first one, or the other
-            // way round.
-            misfits += 1;
-            if misfits > 1 && images.primes.len() < LANES * misfits {
-                return Ok(None);
+        match further()? {
+            Further::Exhausted => return Ok(None),
+            Further::Misfit => {
+                misfits += 1;
+                if misfits > 1 && images.primes.len() < LANES * misfits {
+                    return Ok(None);
+                }
+                continue;
             }
-            continue;
-        };
-        let basis = &image[trace.engine.inputs..];
-        for (lane, prime) in batch.into_iter().enumerate() {
-            images.primes.push(prime);
-            images.values.push(
-                basis
-                    .iter()
-                    .flat_map(|polynomial| &polynomial[1..])
-                    .map(|coefficient| coefficient[lane])
-                    .collect(),
-            );
+            Further::Images(new) => {
+                for (prime, values) in new {
+                    images.primes.push(prime);
+                    images.values.push(values);
+                }
+            }
         }
         if images.primes.len() < enough {
             continue;
@@ -94,19 +137,14 @@ pub(super) fn candidate(
         let remainders = Remainders::new(&images.primes, 0, pace)?;
         while found.len() < sizes.len() {
             let size = sizes[found.len()];
-            let Some(polynomial) = images.lift(&remainders, start..start + size, pace)? else {
+            let Some(group) = images.lift(&remainders, start..start + size, pace)? else {
                 break;
             };
             start += size;
-            found.push(polynomial);
+            found.push(group);
         }
         if found.len() == sizes.len() {
-            let mut polynomials = generators.to_vec();
-            polynomials.append(&mut found);
-            return Ok(Some(Candidate {
-                polynomials,
-                primes: images.primes,
-            }));
+            return Ok(Some((found, images.primes)));
         }
     }
 }
@@ -135,9 +173,9 @@ impl Images {
         Ok(true)
     }
 
-    /// The coefficients of a polynomial as integers without a common factor,
-    /// the leading one first, from the residues of the monic one: `None` if
-    /// there are too few primes.
+    /// The values of a group as integers without a common factor, with their
+    /// denominator first: `None` if there are too few primes. For a monic
+    /// polynomial these are its coefficients after a multiplication.
     fn lift(
         &self,
         remainders: &Remainders,

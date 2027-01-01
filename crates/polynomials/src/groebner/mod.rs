@@ -15,6 +15,10 @@
 //! requested it runs over the rationals instead, carrying for each element
 //! its expression in the inputs.
 //!
+//! Over a number field ([`number_field`]) and over rational functions in
+//! parameters ([`parameters`]) the same two algorithms work one after the
+//! other, and [`certify`] proves what F4 finds.
+//!
 //! Like factorization, this is a search algorithm: its results are
 //! checked, not verified. A reduced basis is checkable by Buchberger's
 //! criterion (every S-polynomial reduces to zero), by reducing each input
@@ -22,6 +26,7 @@
 
 mod algorithm;
 mod buchberger;
+mod certify;
 mod coefficients;
 mod convert;
 mod f4;
@@ -29,8 +34,10 @@ mod fglm;
 mod graded;
 mod graph;
 mod lifting;
+mod number_field;
 mod packed;
 mod pairs;
+mod parameters;
 mod reduction;
 mod shape;
 mod sparse;
@@ -48,6 +55,7 @@ use crate::{
 pub use algorithm::GroebnerAlgorithm;
 use buchberger::reduced_basis;
 use coefficients::{Coefficients, Integers, Rationals, Residues};
+pub use parameters::ParametricGroebnerBasis;
 use reduction::{Divisor, Divisors, Element, reduce};
 use sparse::{Sparse, mask};
 

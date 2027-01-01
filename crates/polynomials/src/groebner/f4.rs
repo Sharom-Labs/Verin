@@ -15,6 +15,7 @@
 //! turns ([`pace`]), and the first one to finish gives the basis.
 
 mod engine;
+mod extension;
 mod field;
 mod hilbert;
 mod matrix;
@@ -27,10 +28,12 @@ use verin_arithmetic::Integer;
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
-use crate::{MonomialOrder, PolynomialError};
+use crate::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError, RationalPolynomial};
 
 use super::buchberger::Computation;
 use super::coefficients::Integers;
+use super::number_field::NumberField;
+use super::parameters::ParameterPolynomials;
 use super::reduction::Element;
 use super::sparse::Sparse;
 use field::{Field, HalfWord, Word};
@@ -40,7 +43,7 @@ use pace::{Outcome, Pace, Rival, Stop};
 /// The work that Buchberger's algorithm may do before F4 starts, so that
 /// small systems never pay for both. See [`Meter`](super::work::Meter) for
 /// the unit, about a nanosecond.
-const LEAST_HEAD_START: u64 = 1 << 22;
+pub(super) const LEAST_HEAD_START: u64 = 1 << 22;
 
 /// The same when a coefficient of the input has more than
 /// [`SHORT_COEFFICIENT`] bits: some tenths of a second.
@@ -155,8 +158,43 @@ pub(super) fn rational_basis_alone(
     order: MonomialOrder,
     run: &Run,
 ) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
-    match rational::basis(inputs, width, order, &Pace::alone(run)) {
-        Ok(basis) => Ok(basis),
+    settled(rational::basis(inputs, width, order, &Pace::alone(run)))
+}
+
+/// The reduced, monic basis over a number field by F4, by decreasing leading
+/// monomial; `None` when it gives up. `defining` has integer coefficients,
+/// the constant first. The order is not the graded lexicographic one.
+pub(super) fn number_field_basis(
+    field: &NumberField<'_>,
+    inputs: &[Sparse<RationalPolynomial>],
+    width: usize,
+    order: MonomialOrder,
+    defining: &[Integer],
+) -> Result<Option<Vec<Sparse<RationalPolynomial>>>, PolynomialError> {
+    let pace = Pace::alone(field.run);
+    settled(rational::number_field::basis(
+        field, inputs, width, order, defining, &pace,
+    ))
+}
+
+/// The same over the rational functions in parameters, with the elements free
+/// of fractions and of common factors.
+pub(super) fn parametric_basis(
+    ring: &ParameterPolynomials<'_>,
+    inputs: &[Sparse<MultivariateIntegerPolynomial>],
+    width: usize,
+    order: MonomialOrder,
+) -> Result<Option<Vec<Sparse<MultivariateIntegerPolynomial>>>, PolynomialError> {
+    let pace = Pace::alone(ring.run);
+    settled(rational::parameters::basis(
+        ring, inputs, width, order, &pace,
+    ))
+}
+
+/// What a computation without a rival gives.
+fn settled<T>(result: Result<Option<T>, Stop>) -> Result<Option<T>, PolynomialError> {
+    match result {
+        Ok(result) => Ok(result),
         Err(Stop::Failed(error)) => Err(error),
         Err(Stop::Overflow | Stop::Overtaken) => Ok(None),
     }
