@@ -161,7 +161,7 @@ impl Pass<'_, '_, '_> {
                 function,
                 arguments,
             } => {
-                if function == self.functions.rule || function == self.functions.pattern_variable {
+                if function == self.functions.rule || self.functions.is_placeholder(function) {
                     return Ok(e);
                 }
                 if let Some(scope) = self.ctx.symbol_scope(function, arguments)? {

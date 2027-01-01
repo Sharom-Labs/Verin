@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use verin_kernel::*;
-use verin_rewriting::{Order, ReplaceOptions, replace_matching};
+use verin_rewriting::{Order, ReplaceOptions, operation_count, replace_matching};
 
 use crate::support::*;
 
@@ -119,4 +119,23 @@ fn each_rewrite_is_recorded_citing_library_theorems() {
     let rewrites: Vec<&Step> = steps.iter().filter(|step| step.rule.is_some()).collect();
     assert_eq!(rewrites.len(), 2);
     assert_eq!(rewrites[0].rule.as_ref().unwrap().0, "Verin.Rules.example");
+}
+
+#[test]
+fn a_sequence_placeholder_is_not_entered() {
+    with_ctx(|ctx| {
+        // Its `minimum` is no argument of the expression, and it counts as
+        // no operation.
+        let tail = call(
+            ctx,
+            "sequence_pattern_variable",
+            &[int(ctx, 77), int(ctx, 0)],
+        );
+        let subject = call(ctx, "f", &[int(ctx, 0), tail]);
+        let rules = rule_set(ctx, &[rule(ctx, int(ctx, 0), int(ctx, 1))]);
+        let result = replace_matching(ctx, subject, &rules, ReplaceOptions::default())?;
+        assert_eq!(result, call(ctx, "f", &[int(ctx, 1), tail]));
+        assert_eq!(operation_count(ctx, tail, false)?.to_i64(), Some(0));
+        Ok(())
+    });
 }
