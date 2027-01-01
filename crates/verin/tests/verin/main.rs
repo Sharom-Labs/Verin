@@ -8,6 +8,7 @@ mod extended_domains;
 mod hash_collisions;
 mod known_answers;
 mod limits;
+mod lost_conditions;
 mod numbers;
 mod printing;
 

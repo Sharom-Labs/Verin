@@ -1,7 +1,10 @@
 # Keeping conditions
 
-**Status (2026-12-31): written, not compiled or run.** The table was made by
-reading the code. Names are internal; nothing here changes a public name.
+**Status (2027-01-01): built and tested.** The tables record how the code read
+before the mechanism below. They were made by reading, so "open" there is a
+question. The generic test at the end has since tried every declared operation
+on short inputs, which doesn't close the questions about methods that only long
+inputs reach. Names are internal; nothing here changes a public name.
 
 A result may be defined only where its input is, or must carry the condition
 that says where. Construction already guarantees this for its own rules
@@ -162,6 +165,17 @@ attached the right conditions and weren't changed.
 before there is a result. They now call `keep_entry_domains`, which is right
 but can be forgotten.
 
+Sums, products, limits, and series run inside `keeping` too. `bind` names the
+variable that an operation binds, whose conditions say nothing about the
+result. `needed_unless` states a condition only where the value is used, as
+for the terms of a range that may be empty. No sum is known to have lost a
+condition: there the types only protect. Limits and series had lost the domain
+of parameters, in `1/x + 1/y` at infinity and in `1 + x⁹/y` up to `x⁵`.
+
+The parts of a decomposition (`decomposition.factor`, `eigenvector_matrix`,
+`jordan.p`) and the evidence that a limit doesn't exist (`no_limit.left`) exist
+where the whole result does, and say so.
+
 ## Checking the domain
 
 The matrix checkers compared values at points where the result's guards hold
@@ -183,3 +197,66 @@ with a value where the input has none is refuted, with the point.
 - The checker of `subresultants` refuted a right answer if one argument is 0
   and the other states a condition for a part that canceled. It now gives no
   verdict there. A result that lost such a condition isn't proved.
+
+## The generic test
+
+`crates/verin/tests/verin/lost_conditions.rs` goes through every declared
+operation, builds arguments from its signature, and puts a value that doesn't
+exist at `y = 0` into each place that can hold an expression: `1/y` and
+`log(y)`, alone, in a sum, in a polynomial that is identically 1, and in
+matrices and vectors, and the conditions `y⁻² < 0`, `0 ∈ {0, 1/y}`, and
+`1/y ≠ 0`. It substitutes `y = 0` into the result. A value there is a lost
+condition.
+
+A new operation is covered as soon as it is declared. Three lists allow
+exceptions, each with its reason: results defined more widely on purpose
+(`entry`, `substitute`, `solution_values`), answers without room for a
+condition (`degree`, `always`), and operations that it can't reach (`is_prime`
+takes an integer). An entry that isn't needed fails the test.
+
+Operations that read a result of another one (a factor, a part of a
+transform, a solution) are called by hand in the table `WRITTEN`, on objects
+listed in `OBJECTS`. An entry added to the first list is a finding, not a
+formality. The readers of a solution are there because
+`solution_definedness` states the domain of the equations separately.
+
+The test only sees poles at one point and short inputs. It can't tell when a
+result is a call whose domain isn't known, and counts that as not compared. It is marked slow, as the test over all
+functions in `definedness.rs`.
+
+## Open choices
+
+1. **Should `entry`, `row`, and `column` keep the other entries'
+   conditions?** `entry(0, 1)` of `[[1/x, 2]]` gives 2. A call is defined
+   where its arguments are, so the strict answer is `2  (x ≠ 0)`.
+   Recommendation: keep the plain 2 and say so in the documentation.
+   A matrix is a container that the caller wrote, and reading one entry
+   makes no claim about the others.
+   Changing it would put conditions on every entry that is read in a loop.
+2. **What should a bare answer do when the input isn't defined everywhere?**
+   This concerns `degree`, `is_in_ideal`, `is_zero_dimensional`,
+   `is_invertible`, `is_diagonalizable`, and `pivot_columns`. They can
+   answer where the input is defined, refuse, or return an expression that
+   can carry a condition.
+   Recommendation: `Unknown` for the truth values that have it, and the
+   existing [proposal](pivot-columns-conditions-proposal.md) for
+   `pivot_columns`. `degree` describes the written polynomial and can stay.
+3. **Should registration take only operations of the form
+   `fn(&Ctx, Input) -> Answer`?** Then no operation could forget, and the
+   exceptions would be written where they are registered.
+   Recommendation: yes, area by area.
+4. **Should the readers of a solution state where the equations are defined?**
+   `solution_values` of `x/y = 1/y` gives `[[1]]`, and `y ≠ 0` only comes from
+   `solution_definedness`.
+   Recommendation: keep the plain values and say so in their documentation.
+5. **Should `linear_solve` answer conditionally for
+   `[[1], [1]]·v = [[x], [1]]`?** It has a solution only at `x = 1`.
+   No condition is lost today, so this is a question of scope.
+   Recommendation: leave it as it is.
+
+## Limits
+
+- Operations marked open in the tables above can still lose a condition. So
+  can callers of `verin_core_functions::decide`.
+- A condition that mentions a binder's own variable is handled in
+  `conditions` and the kernel, not here.
