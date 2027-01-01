@@ -9,7 +9,8 @@ fn each_form_is_solved_by_its_method() {
         ("p - y", Method::LinearFirstOrder),
         ("p + y/x - x^2", Method::LinearFirstOrder),
         ("x*p - a*y", Method::LinearFirstOrder),
-        ("p - x*y^2", Method::Separable),
+        ("p - x*y^2", Method::Bernoulli),
+        ("p - x*(1 + y^2)", Method::Separable),
         ("p - 1 - y^2", Method::Separable),
         ("p - y/x - x^2*y^3", Method::Bernoulli),
         ("p - (x^2 + y^2)/(x*y)", Method::Bernoulli),
@@ -42,7 +43,11 @@ fn lagrange_gives_a_curve() {
 #[test]
 fn lost_solutions_are_kept() {
     with_ctx(|ctx| {
-        let cases: [(&str, &[&str]); 2] = [("p - y*(1 - y)", &["0", "1"]), ("p - x*y^2", &["0"])];
+        let cases: [(&str, &[&str]); 3] = [
+            ("p - (y - 1)*(y - 2)", &["1", "2"]),
+            ("p - y/x - x^2*y^3", &["0"]),
+            ("p - x*y^2", &["0"]),
+        ];
         for (left, expected) in cases {
             let answer = answer(ctx, left);
             for value in expected {

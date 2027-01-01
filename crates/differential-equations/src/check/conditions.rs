@@ -26,11 +26,7 @@ pub(super) fn shortened(
     }
     let mut kept: Vec<Expr> = Vec::new();
     for (index, &condition) in plain.iter().enumerate() {
-        let others: Vec<Expr> = kept
-            .iter()
-            .chain(&plain[index + 1..])
-            .copied()
-            .collect();
+        let others: Vec<Expr> = kept.iter().chain(&plain[index + 1..]).copied().collect();
         if !is_implied(ctx, condition, &others, formulas)? {
             kept.push(condition);
         }

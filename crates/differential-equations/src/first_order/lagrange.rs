@@ -3,12 +3,12 @@
 
 use verin_kernel::{Error, Expr};
 
-use crate::services::zeros;
 use super::{complete_if_real, linear, not_applicable};
 use crate::build;
 use crate::problem::{
     Candidates, Equation, Family, Found, Kind, Method, Outcome, Relation, Solver,
 };
+use crate::services::zeros;
 
 /// The equation as `divisor · (y - x a(p) - b(p)) = 0`.
 struct Form {

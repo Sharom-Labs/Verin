@@ -27,10 +27,16 @@ pub(crate) fn split(
         family.conditions = conditions;
         let mut open = vec![family.clone()];
         let mut pieces = Vec::new();
+        let mut is_covered = true;
         while let Some(part) = open.pop() {
             solver.ctx.check()?;
-            let Some(part) = settled(solver, equation, part)? else {
-                continue;
+            let part = match settled(solver, equation, part)? {
+                Settled::Family(part) => *part,
+                Settled::Contradiction => continue,
+                Settled::Undefined => {
+                    is_covered = false;
+                    continue;
+                }
             };
             let mut next = alternatives(solver, equation, &part)?;
             if next.is_empty() {
@@ -47,24 +53,51 @@ pub(crate) fn split(
             // The first branch is taken next.
             open.extend(next.into_iter().rev());
         }
+        if !is_covered {
+            // The formula has no value in one of the cases, so that the
+            // conditions of the others say what is missing.
+            for piece in &mut pieces {
+                piece.case.clear();
+            }
+        }
         done.append(&mut pieces);
     }
     Ok(done)
 }
 
+/// What an expression is for some values of its parameters.
+pub(crate) struct Case {
+    pub(crate) value: Expr,
+    pub(crate) conditions: Vec<Expr>,
+    /// See [`Family::case`].
+    case: Vec<Expr>,
+}
+
+impl Case {
+    /// The family found with this value.
+    pub(crate) fn family(&self, family: Family) -> Family {
+        let mut family = family.with_conditions(&self.conditions);
+        family.case.extend_from_slice(&self.case);
+        family
+    }
+}
+
 /// The cases of an expression `e` by the parameters in the conditions of
-/// its piecewise values, which don't depend on `moving`: in each, what `e`
-/// is there.
+/// its piecewise values: in each, what `e` is there.
 pub(crate) fn cases(
     solver: &Solver<'_, '_>,
     equation: &Equation,
     e: Expr,
-) -> Result<Vec<(Expr, Vec<Expr>)>, Error> {
+) -> Result<Vec<Case>, Error> {
     let family = Family::explicit(e, &[], Kind::Particular, Method::Separable);
     let mut found = Vec::new();
     for piece in split(solver, equation, vec![family])? {
         if let Relation::Explicit(e) = piece.relation {
-            found.push((e, piece.case));
+            found.push(Case {
+                value: e,
+                conditions: piece.conditions,
+                case: piece.case,
+            });
         }
     }
     Ok(found)
@@ -91,7 +124,12 @@ fn alternatives(
             let gap = build::unguard(ctx, gap, &mut Vec::new())?;
             let mut factors = Vec::new();
             build::split_product(ctx, gap, &mut factors)?;
-            factors.retain(|factor| !matches!(ctx.view(*factor), Ok(NodeView::Integer(_) | NodeView::Rational(_))));
+            factors.retain(|factor| {
+                !matches!(
+                    ctx.view(*factor),
+                    Ok(NodeView::Integer(_) | NodeView::Rational(_))
+                )
+            });
             if factors.len() < 2 {
                 continue;
             }
@@ -225,14 +263,22 @@ pub(crate) fn assignment(
     Ok(None)
 }
 
+enum Settled {
+    Family(Box<Family>),
+    /// Its conditions contradict each other.
+    Contradiction,
+    /// A formula or a condition has no value there.
+    Undefined,
+}
+
 /// `family` with equations between parameters and constants solved and put
-/// into its formulas, or `None` when its conditions contradict each other.
+/// into its formulas.
 /// A constant with a value is no longer one of the family's constants.
 fn settled(
     solver: &Solver<'_, '_>,
     equation: &Equation,
     mut family: Family,
-) -> Result<Option<Family>, Error> {
+) -> Result<Settled, Error> {
     let ctx = solver.ctx;
     for index in 0..family.conditions.len() {
         // `a² ≤ 0` is `a = 0`, and so are `a ≤ 0` and `a ≥ 0` together.
@@ -249,15 +295,17 @@ fn settled(
         {
             continue;
         }
-        let Some((symbol, value)) = solved(solver, condition)? else {
-            continue;
+        let (symbol, value) = match solved(solver, condition)? {
+            Solved::Value(symbol, value) => (symbol, value),
+            Solved::Never => return Ok(Settled::Contradiction),
+            Solved::Open => continue,
         };
         let at = [(symbol, value)];
         let mut replaced = Vec::new();
         for formula in formulas(family.relation) {
             match build::substitute(ctx, formula, &at)? {
                 Some(formula) => replaced.push(formula),
-                None => return Ok(None),
+                None => return Ok(Settled::Undefined),
             }
         }
         family.relation = with_formulas(family.relation, &replaced);
@@ -265,7 +313,7 @@ fn settled(
             if other != index {
                 match build::substitute(ctx, family.conditions[other], &at)? {
                     Some(condition) => replace_condition(&mut family, other, condition),
-                    None => return Ok(None),
+                    None => return Ok(Settled::Undefined),
                 }
             }
         }
@@ -281,14 +329,15 @@ fn settled(
     }
     for &condition in &family.conditions {
         if build::decide(ctx, condition)?.refuted()
+            || build::decide(ctx, build::bound_on_factors(ctx, condition)?)?.refuted()
             || family
                 .conditions
                 .contains(&build::negation(ctx, condition)?)
         {
-            return Ok(None);
+            return Ok(Settled::Contradiction);
         }
     }
-    Ok(Some(family))
+    Ok(Settled::Family(Box::new(family)))
 }
 
 /// Puts another condition in place of one, in the case of the family too.
@@ -301,24 +350,36 @@ fn replace_condition(family: &mut Family, index: usize, condition: Expr) {
     }
 }
 
-/// `symbol = value` equivalent to an equation between parameters.
-fn solved(solver: &Solver<'_, '_>, condition: Expr) -> Result<Option<(Expr, Expr)>, Error> {
+enum Solved {
+    /// It says that the symbol has this value.
+    Value(Expr, Expr),
+    /// It holds for no values.
+    Never,
+    Open,
+}
+
+/// An equation between parameters, solved for one of them.
+fn solved(solver: &Solver<'_, '_>, condition: Expr) -> Result<Solved, Error> {
     let ctx = solver.ctx;
-    if let Some(found) = assignment(solver, condition)? {
-        return Ok(Some(found));
+    if let Some((symbol, value)) = assignment(solver, condition)? {
+        return Ok(Solved::Value(symbol, value));
     }
     let Some(&[a, b]) = build::arguments_of(ctx, condition, F::Equal)? else {
-        return Ok(None);
+        return Ok(Solved::Open);
     };
     let gap = build::subtract(ctx, a, b)?;
     for symbol in verin_rewriting::free_symbols(ctx, gap)? {
         let roots = solver.services.solve(ctx, gap, symbol)?;
-        if roots.complete
-            && let [root] = roots.values.as_slice()
-            && build::arguments_of(ctx, root.condition, F::True)?.is_some()
-        {
-            return Ok(Some((symbol, root.value)));
+        if !roots.complete {
+            continue;
+        }
+        match roots.values.as_slice() {
+            [] => return Ok(Solved::Never),
+            [root] if build::arguments_of(ctx, root.condition, F::True)?.is_some() => {
+                return Ok(Solved::Value(symbol, root.value));
+            }
+            _ => {}
         }
     }
-    Ok(None)
+    Ok(Solved::Open)
 }

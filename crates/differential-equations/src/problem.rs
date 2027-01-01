@@ -454,7 +454,16 @@ impl<'a, 'w> Solver<'a, 'w> {
         let mut exceptions = Vec::new();
         let mut cases = Vec::new();
         let mut outcome = Outcome::NotFound("no candidate");
-        for mut family in pieces::split(self, equation, candidates.families)? {
+        let pieces = match pieces::split(self, equation, candidates.families) {
+            Ok(pieces) => pieces,
+            Err(error) if crate::is_recoverable(&error) => {
+                let outcome = Outcome::NotFound("the cases of a candidate are out of reach");
+                answer.attempts.push(Attempt { method, outcome });
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        };
+        for mut family in pieces {
             match check::verify(self, equation, &family)? {
                 Verdict::Holds(certificate) => {
                     family.conditions.clone_from(&certificate.conditions);
@@ -481,8 +490,7 @@ impl<'a, 'w> Solver<'a, 'w> {
             if all
                 && answer.completeness == Completeness::NotProved
                 && self.cases_cover_the_line(&cases)?
-            {
-                if let Completeness::Complete { nonzero } = candidates.completeness {
+                && let Completeness::Complete { nonzero } = candidates.completeness {
                     for e in nonzero {
                         build::add_nonzero(self.ctx, &mut exceptions, e)?;
                     }
@@ -490,7 +498,6 @@ impl<'a, 'w> Solver<'a, 'w> {
                         nonzero: exceptions,
                     };
                 }
-            }
         }
         answer.attempts.push(Attempt { method, outcome });
         Ok(proved)

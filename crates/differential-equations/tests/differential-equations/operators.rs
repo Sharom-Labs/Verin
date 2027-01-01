@@ -46,7 +46,7 @@ fn rational_solutions_include_the_right_side() {
         assert!(found.basis.iter().all(|(_, c)| f.constants.is_zero(&c[0])));
         let with = operator(f, read, &["-2", "0", "x^2"]);
         let right = read("4");
-        let found = rational_solutions(f, &with, &[right.clone()])?;
+        let found = rational_solutions(f, &with, std::slice::from_ref(&right))?;
         assert_eq!(found.basis.len(), 3);
         for (y, c) in &found.basis {
             assert_eq!(apply(f, &with, y)?, f.scale(&right, &c[0])?);

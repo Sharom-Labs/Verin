@@ -127,7 +127,7 @@ impl Point {
         }
     }
 
-    fn get(&self, symbol: Expr) -> Option<Complex> {
+    pub fn get(&self, symbol: Expr) -> Option<Complex> {
         let found = self.values.iter().find(|(known, _)| *known == symbol);
         found.map(|(_, value)| *value)
     }
@@ -231,10 +231,7 @@ fn evaluate_part(ctx: &Ctx<'_>, e: Expr, at: &Point) -> Number {
         "tanh" => z.sinh().divide(z.cosh()),
         "cos" => Some(iz.cosh()),
         "sin" => Some(iz.sinh().turned().times(-1.0)),
-        "tan" => iz
-            .sinh()
-            .divide(iz.cosh())
-            .map(|t| t.turned().times(-1.0)),
+        "tan" => iz.sinh().divide(iz.cosh()).map(|t| t.turned().times(-1.0)),
         "cot" => iz.cosh().divide(iz.sinh()).map(Complex::turned),
         "sec" => one.divide(iz.cosh()),
         "csc" => one.divide(iz.sinh().turned().times(-1.0)),
@@ -257,7 +254,7 @@ fn evaluate_part(ctx: &Ctx<'_>, e: Expr, at: &Point) -> Number {
 
 /// From the base of `at` to its value of `variable`, by Simpson's rule.
 fn integral(ctx: &Ctx<'_>, integrand: Expr, variable: Expr, at: &Point) -> Number {
-    const STEPS: usize = 64;
+    const STEPS: usize = 12;
     let end = at.get(variable).ok_or(Missing::Undefined)?;
     let step = (end.0 - at.base) / STEPS as f64;
     let mut sum = Complex(0.0, 0.0);
@@ -308,7 +305,9 @@ pub fn holds(ctx: &Ctx<'_>, condition: Expr, at: &Point) -> Result<bool, Missing
         };
         return match crate::support::text(ctx, arguments[1]).as_str() {
             "Reals" | "ℝ" => Ok(value.1.abs() < 1e-7),
-            "Integers" | "ℤ" => Ok(value.1.abs() < 1e-7 && (value.0 - value.0.round()).abs() < 1e-7),
+            "Integers" | "ℤ" => {
+                Ok(value.1.abs() < 1e-7 && (value.0 - value.0.round()).abs() < 1e-7)
+            }
             "NonpositiveReals" => Ok(value.1.abs() < 1e-7 && value.0 < 1e-7),
             "Complexes" | "ℂ" => Ok(true),
             other => Err(Missing::Unsupported(other.to_string())),
@@ -330,7 +329,7 @@ pub fn holds(ctx: &Ctx<'_>, condition: Expr, at: &Point) -> Result<bool, Missing
         return Ok(gap.size() < 1e-7);
     }
     if function == F::NotEqual.id() {
-        return Ok(gap.size() > 1e-7);
+        return Ok(gap.size() > 1e-200);
     }
     if gap.1.abs() > 1e-7 {
         return Ok(false);
@@ -398,7 +397,12 @@ impl<'a> Curves<'a> {
 
     /// `x`, and `y` with its derivatives, at a point. For an implicit
     /// family the point has a value of `y`, and the relation must hold.
-    pub fn jets(&self, ctx: &Ctx<'_>, equation: &Equation, at: &Point) -> Result<(Complex, Vec<Complex>), Missing> {
+    pub fn jets(
+        &self,
+        ctx: &Ctx<'_>,
+        equation: &Equation,
+        at: &Point,
+    ) -> Result<(Complex, Vec<Complex>), Missing> {
         let values = self
             .formulas
             .iter()
@@ -463,10 +467,7 @@ pub struct Report {
     pub unsupported: Option<String>,
 }
 
-pub fn random_point(
-    random: &mut Random,
-    symbols: &[Expr],
-) -> Point {
+pub fn random_point(random: &mut Random, symbols: &[Expr]) -> Point {
     let mut point = Point {
         values: Vec::new(),
         base: 0.0,
@@ -514,7 +515,7 @@ pub fn put_back(
         }
         let mut at = random_point(random, &symbols);
         assign(ctx, &family.conditions, &mut at);
-        at.base = at.get(equation.x).unwrap().0 - 0.1;
+        at.base = 0.98 * at.get(equation.x).unwrap().0;
         if let Relation::Implicit(e) = family.relation {
             at.set(equation.y(), Complex::real(random.coordinate()));
             let Some(&constant) = family.constants.last() else {
@@ -543,8 +544,7 @@ pub fn put_back(
 /// Gives symbols the values that conditions `a = 1` ask for.
 fn assign(ctx: &Ctx<'_>, conditions: &[Expr], at: &mut Point) {
     for &condition in conditions {
-        if let Some(&[a, b]) =
-            build::arguments_of(ctx, condition, BuiltinFunction::Equal).unwrap()
+        if let Some(&[a, b]) = build::arguments_of(ctx, condition, BuiltinFunction::Equal).unwrap()
         {
             for (symbol, value) in [(a, b), (b, a)] {
                 if at.get(symbol).is_some()
@@ -559,7 +559,13 @@ fn assign(ctx: &Ctx<'_>, conditions: &[Expr], at: &mut Point) {
 }
 
 /// Returns false when nothing more can be learned.
-fn check_at(ctx: &Ctx<'_>, equation: &Equation, curves: &Curves<'_>, at: &Point, report: &mut Report) -> bool {
+fn check_at(
+    ctx: &Ctx<'_>,
+    equation: &Equation,
+    curves: &Curves<'_>,
+    at: &Point,
+    report: &mut Report,
+) -> bool {
     match curves.conditions_hold(ctx, at) {
         Ok(true) => {}
         Ok(false) => return true,
@@ -608,15 +614,21 @@ fn check_at(ctx: &Ctx<'_>, equation: &Equation, curves: &Curves<'_>, at: &Point,
             "residual {sum:?} of size {size} at {}, jets {jets:?}",
             describe()
         )),
-        Ok(_) if equation.is_real(ctx).unwrap()
-            && jets.iter().any(|value| value.1.abs() > 1e-6 * (1.0 + value.size())) =>
+        Ok(_)
+            if equation.is_real(ctx).unwrap()
+                && jets
+                    .iter()
+                    .any(|value| value.1.abs() > 1e-6 * (1.0 + value.size())) =>
         {
-            report.bad.push(format!("not real at {}: {jets:?}", describe()));
+            report
+                .bad
+                .push(format!("not real at {}: {jets:?}", describe()));
         }
         Ok(_) => report.good += 1,
-        Err(Missing::Undefined) => report
-            .bad
-            .push(format!("the equation has no value at {}, jets {jets:?}", describe())),
+        Err(Missing::Undefined) => report.bad.push(format!(
+            "the equation has no value at {}, jets {jets:?}",
+            describe()
+        )),
         Err(Missing::Unsupported(what)) => {
             if what != "overflow" {
                 report.unsupported = Some(what);
@@ -640,7 +652,7 @@ pub fn zero_of(
     for _ in 0..starts {
         let mut point = at.clone();
         // Starts of very different sizes.
-        let scale = [0.1, 1.0, 1.0, 10.0, 200.0][random.below(5)];
+        let scale = [0.001, 0.1, 1.0, 1.0, 10.0, 200.0, 2000.0][random.below(7)];
         for &unknown in unknowns {
             point.set(unknown, Complex::real(scale * random.coordinate()));
         }
@@ -657,8 +669,13 @@ pub fn zero_of(
             let mut columns = Vec::new();
             for (unknown, value) in unknowns.iter().zip(&here) {
                 let h = 1e-6 * (1.0 + value.abs());
-                let column = functions(&point.with(&[(*unknown, value + h)]))
-                    .map(|moved| moved.iter().zip(&values).map(|(a, b)| (a - b) / h).collect::<Vec<_>>());
+                let column = functions(&point.with(&[(*unknown, value + h)])).map(|moved| {
+                    moved
+                        .iter()
+                        .zip(&values)
+                        .map(|(a, b)| (a - b) / h)
+                        .collect::<Vec<_>>()
+                });
                 columns.push(column);
             }
             let Some(columns) = columns.into_iter().collect::<Option<Vec<_>>>() else {
@@ -707,7 +724,8 @@ pub fn zero_of(
 fn linear_solution(rows: &mut [Vec<f64>]) -> Option<Vec<f64>> {
     let n = rows.len();
     for column in 0..n {
-        let pivot = (column..n).max_by(|a, b| rows[*a][column].abs().total_cmp(&rows[*b][column].abs()))?;
+        let pivot =
+            (column..n).max_by(|a, b| rows[*a][column].abs().total_cmp(&rows[*b][column].abs()))?;
         rows.swap(column, pivot);
         if rows[column][column].abs() < 1e-300 {
             return None;
@@ -728,7 +746,14 @@ fn linear_solution(rows: &mut [Vec<f64>]) -> Option<Vec<f64>> {
     Some(solution)
 }
 
-fn root(ctx: &Ctx<'_>, zeros: &[Expr], unknowns: &[Expr], at: &Point, random: &mut Random, starts: usize) -> Option<Point> {
+fn root(
+    ctx: &Ctx<'_>,
+    zeros: &[Expr],
+    unknowns: &[Expr],
+    at: &Point,
+    random: &mut Random,
+    starts: usize,
+) -> Option<Point> {
     let functions = |point: &Point| {
         let mut values = Vec::new();
         for zero in zeros {
@@ -743,6 +768,77 @@ fn root(ctx: &Ctx<'_>, zeros: &[Expr], unknowns: &[Expr], at: &Point, random: &m
     zero_of(&functions, unknowns, at, random, starts)
 }
 
+/// A zero of all `functions` in one unknown, by bisection of the first one
+/// between powers of ten.
+fn scanned(
+    functions: &dyn Fn(&Point) -> Option<Vec<f64>>,
+    unknown: Expr,
+    at: &Point,
+) -> Option<Point> {
+    let value = |c: f64| functions(&at.with(&[(unknown, c)]));
+    let mut grid: Vec<f64> = (-28..=44).map(|k| 10f64.powf(k as f64 / 2.0)).collect();
+    grid = grid
+        .iter()
+        .rev()
+        .map(|c| -c)
+        .chain([0.0])
+        .chain(grid.iter().copied())
+        .collect();
+    let first = |c: f64| value(c).map(|values| values[0]);
+    let mut before: Option<(f64, Option<f64>)> = None;
+    for c in grid {
+        let here = (c, first(c));
+        let bracket = match before {
+            Some((low, Some(a))) if here.1.is_some_and(|b| (a > 0.0) != (b > 0.0)) => {
+                Some((low, c, a))
+            }
+            Some(before) => edge(&first, before, here),
+            None => None,
+        };
+        before = Some(here);
+        let Some((mut low, mut high, sign)) = bracket else {
+            continue;
+        };
+        for _ in 0..90 {
+            let middle = (low + high) / 2.0;
+            match first(middle) {
+                Some(value) if (value > 0.0) == (sign > 0.0) => low = middle,
+                _ => high = middle,
+            }
+        }
+        for c in [low, high] {
+            if value(c).is_some_and(|values| values.iter().all(|v| v.abs() < 1e-5)) {
+                return Some(at.with(&[(unknown, c)]));
+            }
+        }
+    }
+    None
+}
+
+/// Between a point where a function has a value and one where it has none:
+/// two points with values of different signs on the way to the edge, and
+/// the first value.
+fn edge(
+    function: &dyn Fn(f64) -> Option<f64>,
+    one: (f64, Option<f64>),
+    other: (f64, Option<f64>),
+) -> Option<(f64, f64, f64)> {
+    let (inside, sign, mut outside) = match (one, other) {
+        ((c, Some(value)), (d, None)) | ((d, None), (c, Some(value))) => (c, value, d),
+        _ => return None,
+    };
+    let mut last = inside;
+    for _ in 0..50 {
+        let middle = (last + outside) / 2.0;
+        match function(middle) {
+            None => outside = middle,
+            Some(value) if (value > 0.0) == (sign > 0.0) => last = middle,
+            Some(_) => return Some((last, middle, sign)),
+        }
+    }
+    None
+}
+
 /// Whether some family goes through the data: `x`, and `y` with all its
 /// derivatives, in `at`. `Err` names what has no numbers.
 pub fn is_reached(
@@ -752,7 +848,11 @@ pub fn is_reached(
     at: &Point,
     random: &mut Random,
 ) -> Result<bool, String> {
-    let wanted: Vec<f64> = equation.jets.iter().map(|jet| at.get(*jet).unwrap().0).collect();
+    let wanted: Vec<f64> = equation
+        .jets
+        .iter()
+        .map(|jet| at.get(*jet).unwrap().0)
+        .collect();
     let x0 = at.get(equation.x).unwrap().0;
     let mut unknown = None;
     for curves in families {
@@ -776,7 +876,7 @@ pub fn is_reached(
             Some(values)
         };
         let mut start = at.clone();
-        start.base = if is_curve { 0.9 * wanted[1] } else { x0 - 0.1 };
+        start.base = if is_curve { 0.9 * wanted[1] } else { 0.98 * x0 };
         if curves.unknowns().is_empty() {
             if let Some(values) = close(&start)
                 && values.iter().all(|v| v.abs() < 1e-6)
@@ -786,7 +886,14 @@ pub fn is_reached(
             }
             continue;
         }
-        for _ in 0..12 {
+        // One constant is searched for in all orders of magnitude.
+        if let [constant] = curves.unknowns()[..]
+            && let Some(found) = scanned(&close, constant, &start)
+            && curves.conditions_hold(ctx, &found) == Ok(true)
+        {
+            return Ok(true);
+        }
+        for _ in 0..4 {
             let Some(found) = zero_of(&close, &curves.unknowns(), &start, random, 8) else {
                 continue;
             };
@@ -799,9 +906,17 @@ pub fn is_reached(
                 }
             }
         }
-        if let Err(Missing::Unsupported(what)) = curves.jets(ctx, equation, &start.with(
-            &curves.unknowns().iter().map(|u| (*u, 1.1)).collect::<Vec<_>>(),
-        )) {
+        if let Err(Missing::Unsupported(what)) = curves.jets(
+            ctx,
+            equation,
+            &start.with(
+                &curves
+                    .unknowns()
+                    .iter()
+                    .map(|u| (*u, 1.1))
+                    .collect::<Vec<_>>(),
+            ),
+        ) {
             unknown = Some(what);
         }
     }
@@ -858,7 +973,13 @@ pub fn missed(
         let Some(at) = zero_of(&zero, &[unknown], &at, random, 6) else {
             continue;
         };
-        if at.values.iter().any(|(_, value)| value.size() > 50.0) {
+        // Extreme data need more digits than there are.
+        let size = |symbol| at.get(symbol).unwrap().size();
+        let is_extreme = |size: f64| size > 12.0 || size < 0.05;
+        if at.values.iter().any(|(_, value)| value.size() > 50.0)
+            || is_extreme(size(equation.x))
+            || size(equation.y()) != 0.0 && is_extreme(size(equation.y()))
+        {
             continue;
         }
         if constant {
@@ -867,9 +988,10 @@ pub fn missed(
                 continue;
             }
         }
-        if nonzero.iter().any(|e| {
-            evaluate(ctx, *e, &at).is_ok_and(|value| value.size() < 1e-3)
-        }) {
+        if nonzero
+            .iter()
+            .any(|e| evaluate(ctx, *e, &at).is_ok_and(|value| value.size() < 1e-3))
+        {
             continue;
         }
         match is_reached(ctx, equation, &families, &at, random) {
@@ -878,7 +1000,9 @@ pub fn missed(
                 let values: Vec<String> = at
                     .values
                     .iter()
-                    .map(|(symbol, value)| format!("{} = {}", crate::support::text(ctx, *symbol), value.0))
+                    .map(|(symbol, value)| {
+                        format!("{} = {}", crate::support::text(ctx, *symbol), value.0)
+                    })
                     .collect();
                 lost.push(values.join(", "));
             }

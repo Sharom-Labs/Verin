@@ -146,7 +146,9 @@ fn shape(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<Shape, Error> {
                 } else {
                     Shape::Opaque
                 }
-            } else if build::is_call(ctx, e, "sign")? && build::is_real_where(ctx, argument, assumed)? {
+            } else if build::is_call(ctx, e, "sign")?
+                && build::is_real_where(ctx, argument, assumed)?
+            {
                 Shape::Sign(argument)
             } else if (build::is_call(ctx, e, "real_part")? || build::is_call(ctx, e, "conjugate")?)
                 && build::is_real_where(ctx, argument, assumed)?

@@ -41,7 +41,8 @@ pub(super) fn linear_solution(
     if build::is_zero(ctx, b)? {
         return build::multiply(ctx, &[constant, scale]);
     }
-    let integrand = build::divide(ctx, b, scale)?;
+    let integrand = build::rewritten(ctx, "cancel", build::divide(ctx, b, scale)?)?;
+    let integrand = build::unguard(ctx, integrand, &mut Vec::new())?;
     let inner = solver.services.integrate(ctx, integrand, x)?;
     let sum = build::add(ctx, &[constant, inner])?;
     build::multiply(ctx, &[scale, sum])

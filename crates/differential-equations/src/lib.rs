@@ -53,6 +53,7 @@ pub mod variable_system;
 
 mod pieces;
 mod solve;
+mod width;
 
 pub use problem::{Answer, Equation, Family};
 pub use services::{EngineServices, Services};

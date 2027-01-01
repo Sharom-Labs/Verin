@@ -80,7 +80,7 @@ fn rational_solutions_include_right_sides() {
         // y' = y/x + 1/x²: C x - 1/(2 x)
         let a = matrix(read, &[&["1/x"]]);
         let g = vec![read("1/x^2")];
-        let (basis, complete) = rational_solutions(f, &a, &[g.clone()])?;
+        let (basis, complete) = rational_solutions(f, &a, std::slice::from_ref(&g))?;
         assert!(complete);
         assert_eq!(basis.len(), 2);
         for (y, c) in &basis {
@@ -113,7 +113,9 @@ fn a_system_with_variable_coefficients_is_solved() {
             real: true,
         };
         with_solver(ctx, |solver| {
-            let family = variable_system::solve(solver, &system)?.unwrap();
+            let families = variable_system::solve(solver, &system)?.unwrap();
+            assert_eq!(families.len(), 1);
+            let family = &families[0];
             assert!(family.is_general);
             assert_eq!(family.constants.len(), 2);
             Ok(())
@@ -137,7 +139,9 @@ fn rates_that_meet_are_an_exception() {
             real: true,
         };
         with_solver(ctx, |solver| {
-            let family = variable_system::solve(solver, &system)?.unwrap();
+            let families = variable_system::solve(solver, &system)?.unwrap();
+            assert_eq!(families.len(), 1);
+            let family = &families[0];
             assert!(family.is_general);
             let mut is_excluded = false;
             for &e in &family.nonzero {

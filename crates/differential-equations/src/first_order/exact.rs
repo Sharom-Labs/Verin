@@ -68,7 +68,8 @@ pub(super) fn level_sets(
     let ctx = solver.ctx;
     let constant = solver.symbol(branch.real)?;
     let (mut families, mut all) = (Vec::new(), true);
-    for (potential, case) in pieces::cases(solver, branch.equation, potential)? {
+    for case in pieces::cases(solver, branch.equation, potential)? {
+        let potential = case.value;
         let relation = build::subtract(ctx, potential, constant)?;
         let roots = solver.services.solve(ctx, relation, branch.y())?;
         let (explicit, no_loss) = super::families_of_roots(
@@ -81,19 +82,16 @@ pub(super) fn level_sets(
         )?;
         all = all
             && no_loss
-            && (!branch.real || build::is_real_where(ctx, potential, &case)?);
+            && (!branch.real || build::is_real_where(ctx, potential, &case.conditions)?);
         let has_implicit = !roots.complete || explicit.is_empty();
-        families.extend(explicit.into_iter().map(|family| family.in_case(&case)));
+        families.extend(explicit.into_iter().map(|family| case.family(family)));
         if has_implicit {
-            families.push(
-                Family::new(
-                    Relation::Implicit(relation),
-                    &[constant],
-                    Kind::General,
-                    method,
-                )
-                .in_case(&case),
-            );
+            families.push(case.family(Family::new(
+                Relation::Implicit(relation),
+                &[constant],
+                Kind::General,
+                method,
+            )));
         }
     }
     found(if all {

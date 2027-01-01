@@ -28,7 +28,12 @@ pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fo
     let growth = build::divide(ctx, build::derivative(ctx, square, x)?, square)?;
     let damping = build::negate(ctx, build::add(ctx, &[linear, growth])?)?;
     let stiffness = build::multiply(ctx, &[constant, square])?;
-    let coefficients = [stiffness, damping, build::integer(ctx, 1)?];
+    let mut coefficients = [stiffness, damping, build::integer(ctx, 1)?];
+    for c in &mut coefficients {
+        // Guards come from the derivatives; the answer is put back into the
+        // equation as it was.
+        *c = build::unguard(ctx, *c, &mut Vec::new())?;
+    }
     let real = branch.real && linear::are_real(ctx, &coefficients)?;
     let Ok(bases) = linear::bases(solver, x, &coefficients, real)? else {
         return not_found("the linear equation of order two was not solved");

@@ -86,7 +86,7 @@ pub struct EngineServices;
 
 impl Services for EngineServices {
     fn integrate(&self, ctx: &Ctx<'_>, integrand: Expr, variable: Expr) -> Result<Expr, Error> {
-        build::operation(
+        match build::operation(
             ctx,
             "integrate",
             &[
@@ -94,19 +94,17 @@ impl Services for EngineServices {
                 Value::Expr(variable),
                 Value::Text("auto".into()),
             ],
-        )
+        ) {
+            Err(error) if crate::is_recoverable(&error) => {
+                build::call(ctx, "integral", &[integrand, variable])
+            }
+            found => found,
+        }
     }
 
     fn solve(&self, ctx: &Ctx<'_>, e: Expr, unknown: Expr) -> Result<Roots, Error> {
-        let solution = match build::operation(
-            ctx,
-            "solve",
-            &[
-                Value::Expr(e),
-                Value::List(vec![Value::Expr(unknown)]),
-                Value::Nothing,
-            ],
-        ) {
+        let others = [Value::List(vec![Value::Expr(unknown)]), Value::Nothing];
+        let solution = match build::algebraic(ctx, "solve", e, Some(unknown), &others) {
             Ok(solution) => solution,
             Err(error) if crate::is_recoverable(&error) => return Ok(Roots::default()),
             Err(error) => return Err(error),

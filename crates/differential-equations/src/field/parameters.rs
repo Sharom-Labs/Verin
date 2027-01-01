@@ -14,7 +14,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use verin_kernel::{Ctx, Error, Integer, Rational};
+use verin_kernel::{Ctx, Error, ErrorKind, Integer, Rational};
 use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
 
 use super::{ConstantField, Field, factor_square_free_parts};
@@ -34,7 +34,13 @@ pub struct ParameterField<'c, 'w> {
     /// Irreducible-or-not polynomials that must not vanish, without
     /// repeats; constants are never kept.
     pub conditions: RefCell<Vec<Polynomial>>,
+    /// Work that is left, in products of machine words.
+    work: Cell<u64>,
 }
+
+/// The most work in one field: a few seconds, and memory for what it
+/// makes.
+const WORK: u64 = 1_000_000_000;
 
 pub const ORDER: MonomialOrder = MonomialOrder::Lexicographic;
 
@@ -45,7 +51,43 @@ impl<'c, 'w> ParameterField<'c, 'w> {
             count,
             recording: Cell::new(false),
             conditions: RefCell::new(Vec::new()),
+            work: Cell::new(WORK),
         }
+    }
+
+    /// The same field with a share of the work.
+    pub fn with_share(self, share: u64) -> Self {
+        self.work.set(WORK / share);
+        self
+    }
+
+    /// Counts work, and refuses it at the limit.
+    fn spend(&self, work: u64) -> Result<(), Error> {
+        let Some(left) = self.work.get().checked_sub(work) else {
+            self.work.set(0);
+            return Err(Error::new(
+                ErrorKind::RewriteNotFound,
+                "the coefficients grew too large",
+            ));
+        };
+        self.work.set(left);
+        Ok(())
+    }
+
+    fn product(&self, a: &Polynomial, b: &Polynomial) -> Result<Polynomial, Error> {
+        let terms = (a.terms().len() as u64).saturating_mul(b.terms().len() as u64);
+        self.spend(terms.saturating_mul(words(a) * words(b)).saturating_add(1))?;
+        a.multiply(b, self.ctx.run()).map_err(polynomial_error)
+    }
+
+    /// `(g, a/g, b/g)`.
+    fn divided_by_gcd(
+        &self,
+        a: &Polynomial,
+        b: &Polynomial,
+    ) -> Result<(Polynomial, Polynomial, Polynomial), Error> {
+        self.spend(modular_work(a).saturating_add(modular_work(b)))?;
+        a.gcd(b, self.ctx.run()).map_err(polynomial_error)
     }
 
     fn polynomial_constant(&self, value: Integer) -> Polynomial {
@@ -105,7 +147,6 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                 denominator: self.polynomial_constant(Integer::ONE),
             });
         }
-        let run = self.ctx.run();
         let (mut numerator, mut denominator) =
             match (numerator.terms().len(), denominator.terms().len()) {
                 // Only a term can be common when one side is a term: the
@@ -122,7 +163,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                 }
                 _ => {
                     let (_, numerator, denominator) =
-                        numerator.gcd(&denominator, run).map_err(polynomial_error)?;
+                        self.divided_by_gcd(&numerator, &denominator)?;
                     (numerator, denominator)
                 }
             };
@@ -155,7 +196,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                 self.divide_terms(q, &common)?,
             ]);
         }
-        let (g, p, q) = p.gcd(q, self.ctx.run()).map_err(polynomial_error)?;
+        let (g, p, q) = self.divided_by_gcd(p, q)?;
         Ok([g, p, q])
     }
 
@@ -253,6 +294,27 @@ fn common_term(
     Ok((value, Monomial::new(exponents)))
 }
 
+/// Machine words of the longest coefficient.
+fn words(p: &Polynomial) -> u64 {
+    let bits = p.terms().iter().map(|(_, c)| c.bit_length()).max();
+    1 + bits.unwrap_or(0) / 64
+}
+
+/// What a gcd or a factorization of `p` costs: images modulo primes at
+/// points for each variable, as many as its degree.
+fn modular_work(p: &Polynomial) -> u64 {
+    let mut degrees = vec![0u32; p.variable_count()];
+    for (monomial, _) in p.terms() {
+        for (degree, exponent) in degrees.iter_mut().zip(monomial.exponents()) {
+            *degree = (*degree).max(*exponent);
+        }
+    }
+    let points = degrees.iter().map(|degree| u64::from(*degree) + 1).sum();
+    (p.terms().len() as u64)
+        .saturating_mul(points)
+        .saturating_mul(4 * words(p))
+}
+
 fn polynomial_is_one(polynomial: &Polynomial) -> bool {
     matches!(polynomial.terms(), [(monomial, c)] if monomial.total_degree() == 0 && *c == Integer::ONE)
 }
@@ -312,7 +374,6 @@ impl Field for ParameterField<'_, '_> {
         if b.numerator.is_zero() {
             return Ok(a.clone());
         }
-        let run = self.ctx.run();
         if a.denominator == b.denominator {
             let numerator = a.numerator.add(&b.numerator).map_err(polynomial_error)?;
             return self.normalize(numerator, a.denominator.clone());
@@ -321,24 +382,14 @@ impl Field for ParameterField<'_, '_> {
         // = (a b' + b a') / (g a' b'), and only g can share a factor with
         // the new numerator. Smaller gcds than reducing the full product.
         let [common, left_rest, right_rest] = self.cancel(&a.denominator, &b.denominator)?;
-        let left = a
-            .numerator
-            .multiply(&right_rest, run)
-            .map_err(polynomial_error)?;
-        let right = b
-            .numerator
-            .multiply(&left_rest, run)
-            .map_err(polynomial_error)?;
+        let left = self.product(&a.numerator, &right_rest)?;
+        let right = self.product(&b.numerator, &left_rest)?;
         let numerator = left.add(&right).map_err(polynomial_error)?;
         if numerator.is_zero() {
             return Ok(self.zero());
         }
         let [_, numerator, common] = self.cancel(&numerator, &common)?;
-        let denominator = common
-            .multiply(&left_rest, run)
-            .map_err(polynomial_error)?
-            .multiply(&right_rest, run)
-            .map_err(polynomial_error)?;
+        let denominator = self.product(&self.product(&common, &left_rest)?, &right_rest)?;
         Ok(self.reduced(numerator, denominator))
     }
 
@@ -358,13 +409,9 @@ impl Field for ParameterField<'_, '_> {
         if a.numerator.is_zero() || b.numerator.is_zero() {
             return Ok(self.zero());
         }
-        let run = self.ctx.run();
         // Unit denominators leave no factors to cancel.
         if polynomial_is_one(&a.denominator) && polynomial_is_one(&b.denominator) {
-            let numerator = a
-                .numerator
-                .multiply(&b.numerator, run)
-                .map_err(polynomial_error)?;
+            let numerator = self.product(&a.numerator, &b.numerator)?;
             return Ok(ParameterFraction {
                 numerator,
                 denominator: a.denominator.clone(),
@@ -374,10 +421,8 @@ impl Field for ParameterField<'_, '_> {
         // against the other denominator leaves a reduced product.
         let [_, left, right_denominator] = self.cancel(&a.numerator, &b.denominator)?;
         let [_, right, left_denominator] = self.cancel(&b.numerator, &a.denominator)?;
-        let numerator = left.multiply(&right, run).map_err(polynomial_error)?;
-        let denominator = left_denominator
-            .multiply(&right_denominator, run)
-            .map_err(polynomial_error)?;
+        let numerator = self.product(&left, &right)?;
+        let denominator = self.product(&left_denominator, &right_denominator)?;
         Ok(self.reduced(numerator, denominator))
     }
 
@@ -431,9 +476,7 @@ impl ParameterField<'_, '_> {
         }
         let mut common = Polynomial::constant(self.count, order, Integer::ONE);
         for denominator in &denominators {
-            common = common
-                .multiply(denominator, run)
-                .map_err(polynomial_error)?;
+            common = self.product(&common, denominator)?;
         }
         // Variable 0 is t, then the parameters.
         let mut terms = Vec::new();
@@ -441,10 +484,7 @@ impl ParameterField<'_, '_> {
             let scale = common
                 .divide_exact(&c.denominator, run)
                 .map_err(polynomial_error)?;
-            let numerator = c
-                .numerator
-                .multiply(&scale, run)
-                .map_err(polynomial_error)?;
+            let numerator = self.product(&c.numerator, &scale)?;
             for (monomial, value) in numerator.terms() {
                 let mut exponents = vec![power as u32];
                 exponents.extend_from_slice(monomial.exponents());
@@ -452,6 +492,7 @@ impl ParameterField<'_, '_> {
             }
         }
         let whole = Polynomial::new(count, order, terms).map_err(polynomial_error)?;
+        self.spend(modular_work(&whole).saturating_mul(16))?;
         let factorization = whole.factor(run).map_err(polynomial_error)?;
         let mut factors = Vec::new();
         for (factor, _) in factorization.factors {

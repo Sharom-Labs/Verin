@@ -16,7 +16,8 @@ use crate::build;
 use crate::field::{Field, FunctionField, ParameterField};
 use crate::polynomial::Polynomial;
 use crate::problem::{
-    Answer, Attempt, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome, Solver,
+    Answer, Attempt, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome,
+    Solver,
 };
 use crate::reading::{self, Constant, Reader};
 
@@ -59,6 +60,8 @@ pub fn coefficients(
         if !equation.is_free_of_unknown(ctx, c)? {
             return Ok(None);
         }
+        // Where it has no value, the equation has none.
+        let c = build::unguard(ctx, c, &mut Vec::new())?;
         coefficients.push(c);
         at_zero.push((jet, zero));
     }
@@ -120,7 +123,13 @@ pub fn solve(
     let mut method = Method::RationalCoefficients;
     for basis in found {
         method = basis.method;
-        match with_right_side(solver, equation, coefficients, right, basis, real)? {
+        let found = match with_right_side(solver, equation, coefficients, right, basis, real) {
+            Err(error) if crate::is_recoverable(&error) => Err(Outcome::NotFound(
+                "the integrals for the right side are out of reach",
+            )),
+            found => found?,
+        };
+        match found {
             Ok(mut own) => {
                 together.families.append(&mut own.families);
                 together.completeness = together.completeness.and(own.completeness);

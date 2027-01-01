@@ -1,8 +1,8 @@
 //! Building and reading expressions through `ctx`.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, Expr, FactBits, IdSet, Integer, NodeView, Rational, StandardDomain,
-    Value,
+    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, IdSet, Integer, NodeView,
+    Rational, StandardDomain, SymbolOptions, Value,
 };
 use verin_rewriting::Decision;
 
@@ -60,8 +60,30 @@ pub fn power(ctx: &Ctx<'_>, base: Expr, exponent: i64) -> Result<Expr, Error> {
     ctx.power(base, integer(ctx, exponent)?)
 }
 
+/// `√e`, as `|b|` for the square of a real `b`.
 pub fn square_root(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    if let Some(&[base, exponent]) = arguments_of(ctx, e, F::Power)?
+        && let Some(half) = half_of_even(ctx, exponent)?
+        && is_real(ctx, base)?
+    {
+        return ctx.power(magnitude(ctx, base)?, half);
+    }
     ctx.power(e, ratio(ctx, 1, 2)?)
+}
+
+/// `n` for the integer `2 n`.
+fn half_of_even(ctx: &Ctx<'_>, e: Expr) -> Result<Option<Expr>, Error> {
+    let Some(value) = rational_value(ctx, e)?.filter(Rational::is_integer) else {
+        return Ok(None);
+    };
+    let half = value.multiply(
+        &Rational::new(Integer::ONE, Integer::from_i64(2), ctx.run())?,
+        ctx.run(),
+    )?;
+    if !half.is_integer() {
+        return Ok(None);
+    }
+    rational(ctx, &half).map(Some)
 }
 
 /// `ⅈ = (-1)^(1/2)`.
@@ -235,6 +257,18 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Decision, Error> {
     verin_rewriting::decide_condition(ctx, condition)
 }
 
+/// A bound on `e` as one on its product form, in which squares show.
+pub fn bound_on_factors(ctx: &Ctx<'_>, condition: Expr) -> Result<Expr, Error> {
+    for relation in [F::Greater, F::GreaterOrEqual, F::Less, F::LessOrEqual] {
+        if let Some(&[a, b]) = arguments_of(ctx, condition, relation)? {
+            let gap = rewritten(ctx, "factor", subtract(ctx, a, b)?)?;
+            let gap = unguard(ctx, gap, &mut Vec::new())?;
+            return ctx.construct_builtin(relation, &[gap, integer(ctx, 0)?]);
+        }
+    }
+    Ok(condition)
+}
+
 /// The conjunction of `conditions`.
 pub fn conjunction(ctx: &Ctx<'_>, conditions: &[Expr]) -> Result<Expr, Error> {
     match conditions {
@@ -245,13 +279,82 @@ pub fn conjunction(ctx: &Ctx<'_>, conditions: &[Expr]) -> Result<Expr, Error> {
 }
 
 /// Another area's operation that returns an expression.
+///
+/// What is too wide for it is refused, as an error that says so.
 pub fn operation(ctx: &Ctx<'_>, name: &str, arguments: &[Value]) -> Result<Expr, Error> {
+    if name != "derivative"
+        && let Some(&Value::Expr(e)) = arguments.first()
+        && !crate::width::is_narrow(ctx, e)?
+    {
+        return Err(Error::new(
+            ErrorKind::RewriteNotFound,
+            format!("the expression is too large to {name}"),
+        ));
+    }
     match ctx.call_named(name, arguments)? {
         Value::Expr(e) => ctx.force(e),
         _ => Err(crate::internal(&format!(
             "{name} did not return an expression"
         ))),
     }
+}
+
+/// An algebraic operation on `e` in which unevaluated integrals are
+/// symbols: nothing is known about one as a function, and the operations
+/// refuse it. What `unknown` occurs in stays.
+pub fn algebraic(
+    ctx: &Ctx<'_>,
+    name: &str,
+    e: Expr,
+    unknown: Option<Expr>,
+    others: &[Value],
+) -> Result<Expr, Error> {
+    let (mut hidden, mut shown) = (Vec::new(), Vec::new());
+    let mut seen = IdSet::default();
+    let mut stack = vec![e];
+    while let Some(part) = stack.pop() {
+        if !seen.insert(part) {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(part)? {
+            NodeView::Call { arguments, .. } => {
+                let has_unknown = match unknown {
+                    Some(unknown) => mentions(ctx, part, unknown)?,
+                    None => false,
+                };
+                if !is_call(ctx, part, "integral")? {
+                    stack.extend_from_slice(arguments);
+                } else if !has_unknown {
+                    let domain = match is_real_where(ctx, part, &[])? {
+                        true => Some(call(ctx, "Reals", &[])?),
+                        false => None,
+                    };
+                    let options = SymbolOptions {
+                        domain,
+                        ..SymbolOptions::default()
+                    };
+                    let symbol = ctx.fresh_symbol_apart(&[part], 0, options)?;
+                    hidden.push((part, symbol));
+                    shown.push((symbol, part));
+                }
+            }
+            NodeView::Guarded { value, .. } => stack.push(value),
+            _ => {}
+        }
+    }
+    let e = if hidden.is_empty() {
+        e
+    } else {
+        verin_rewriting::substitute_exact(ctx, e, &hidden)?
+    };
+    let mut arguments = vec![Value::Expr(e)];
+    arguments.extend_from_slice(others);
+    let found = operation(ctx, name, &arguments)?;
+    if shown.is_empty() {
+        return Ok(found);
+    }
+    verin_rewriting::substitute(ctx, found, &shown)
 }
 
 /// `∂e/∂variable`, with the conditions under which the rule holds (a point
@@ -271,7 +374,7 @@ pub fn derivative(ctx: &Ctx<'_>, e: Expr, variable: Expr) -> Result<Expr, Error>
 /// `e` in the form `rewrite` (`expand`, `cancel`, `factor`) gives it, or as
 /// it is where that does not apply.
 pub fn rewritten(ctx: &Ctx<'_>, rewrite: &str, e: Expr) -> Result<Expr, Error> {
-    match operation(ctx, rewrite, &[Value::Expr(e)]) {
+    match algebraic(ctx, rewrite, e, None, &[]) {
         Ok(value) => Ok(value),
         Err(error) if crate::is_recoverable(&error) => Ok(e),
         Err(error) => Err(error),
@@ -526,6 +629,18 @@ pub fn is_real_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<bool, E
             arguments,
         } => {
             let is = |builtin: F| function == builtin.id();
+            if is(F::Multiply) {
+                // ⅈ √(4 x) is real for x ≤ 0.
+                let mut turns = 0;
+                for &factor in arguments {
+                    if is_imaginary_where(ctx, factor, assumed)? {
+                        turns += 1;
+                    } else if !is_real_where(ctx, factor, assumed)? {
+                        return Ok(false);
+                    }
+                }
+                return Ok(turns % 2 == 0);
+            }
             if is(F::Power) {
                 match rational_value(ctx, arguments[1])? {
                     Some(n) if n.is_integer() => &arguments[..1],
@@ -543,7 +658,7 @@ pub fn is_real_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<bool, E
                     return Ok(false);
                 }
                 arguments
-            } else if [F::Add, F::Multiply, F::Exp, F::Sin, F::Cos, F::Tan]
+            } else if [F::Add, F::Exp, F::Sin, F::Cos, F::Tan]
                 .iter()
                 .any(|builtin| is(*builtin))
                 || ["sinh", "cosh", "tanh", "arctan", "conjugate"]
@@ -577,6 +692,20 @@ pub fn is_real_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<bool, E
         }
     }
     Ok(true)
+}
+
+/// Whether `e` is `ⅈ`, or an odd power of `√b` with `b ≤ 0`.
+fn is_imaginary_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<bool, Error> {
+    let Some(&[base, exponent]) = arguments_of(ctx, e, F::Power)? else {
+        return Ok(false);
+    };
+    let is_root = rational_value(ctx, exponent)?
+        .is_some_and(|value| *value.denominator() == Integer::from_i64(2));
+    if !is_root {
+        return Ok(false);
+    }
+    let opposite = negate(ctx, base)?;
+    Ok(is_assumed_positive(ctx, opposite, assumed, false)? || is_nonnegative(ctx, opposite)?)
 }
 
 /// Whether the facts say `e ≥ 0` wherever `e` has a value.

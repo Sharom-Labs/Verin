@@ -5,7 +5,7 @@
 //! from the answer, or the theorem of Picard and Lindelöf. Each solution it
 //! returns is checked again, in the equation and at every point.
 
-use verin_kernel::{BuiltinFunction as F, Error, Expr, FactBits, Truth};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, FactBits, NodeView, Truth};
 
 use crate::build;
 use crate::check::{self, Verdict};
@@ -591,10 +591,52 @@ fn is_regular(
     for &jet in &equation.jets {
         parts.push(build::derivative(ctx, equation.left, jet)?);
     }
+    if !is_smooth(ctx, equation.left)? {
+        return Ok(false);
+    }
     for part in parts {
         if ctx.facts(part)?.bits.contains(FactBits::HAS_PARTIAL) {
             return Ok(false);
         }
     }
     Ok(equation.conditions.is_empty())
+}
+
+/// Whether `e` is built of functions that have continuous derivatives
+/// wherever they are defined, unlike `sign` and a piecewise value.
+fn is_smooth(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    let mut stack = vec![e];
+    while let Some(e) = stack.pop() {
+        ctx.check()?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(e)?
+        else {
+            if matches!(ctx.view(e)?, NodeView::Guarded { .. }) {
+                return Ok(false);
+            }
+            continue;
+        };
+        let mut is_known = [
+            F::Add,
+            F::Multiply,
+            F::Power,
+            F::Exp,
+            F::Log,
+            F::Sin,
+            F::Cos,
+            F::Tan,
+        ]
+        .iter()
+        .any(|builtin| function == builtin.id());
+        for name in ["sinh", "cosh", "tanh", "arctan"] {
+            is_known = is_known || build::is_call(ctx, e, name)?;
+        }
+        if !is_known {
+            return Ok(false);
+        }
+        stack.extend_from_slice(arguments);
+    }
+    Ok(true)
 }

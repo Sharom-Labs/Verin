@@ -19,7 +19,8 @@ use verin_kernel::{BuiltinFunction, Error, Expr};
 use crate::build;
 use crate::check::{self, Verdict};
 use crate::problem::{
-    Answer, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome, Solver,
+    Answer, Attempt, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome,
+    Solver,
 };
 use crate::services::Root;
 
@@ -64,7 +65,14 @@ const METHODS: [(Method, Step); 9] = [
 pub fn solve(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Answer, Error> {
     let ctx = solver.ctx;
     let mut answer = Answer::default();
-    for (method, found) in lagrange::solve(solver, equation)? {
+    let found = match lagrange::solve(solver, equation) {
+        Err(error) if crate::is_recoverable(&error) => vec![(
+            Method::Lagrange,
+            Err(Outcome::NotFound("a step of the method does not apply")),
+        )],
+        found => found?,
+    };
+    for (method, found) in found {
         solver.accept(equation, method, found, &mut answer)?;
     }
     if answer.has_general() {
@@ -74,7 +82,16 @@ pub fn solve(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Answer, Err
         values,
         mut singular,
         mut complete,
-    } = slopes::slopes(solver, equation)?;
+    } = match slopes::slopes(solver, equation) {
+        Err(error) if crate::is_recoverable(&error) => {
+            answer.attempts.push(Attempt {
+                method: Method::Discriminant,
+                outcome: Outcome::NotFound("the equation was not solved for y'"),
+            });
+            return Ok(answer);
+        }
+        found => found?,
+    };
     let mut nonzero = Vec::new();
     // Where ∂F/∂y' = 0 branches meet, and a solution can change from one
     // to another. Where F is linear in y', the solved form divides by it:

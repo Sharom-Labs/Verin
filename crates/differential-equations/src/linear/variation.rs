@@ -4,7 +4,12 @@
 use verin_kernel::{Error, Expr};
 
 use crate::build;
-use crate::problem::Solver;
+use crate::pieces;
+use crate::problem::{Equation, Solver};
+
+/// The largest matrix: the determinants are expanded by minors, whose
+/// number grows as the factorial.
+const SIZE: usize = 6;
 
 /// The determinant of a square matrix of expressions, by minors.
 pub fn determinant(solver: &Solver<'_, '_>, matrix: &[Vec<Expr>]) -> Result<Expr, Error> {
@@ -38,7 +43,7 @@ pub fn determinant(solver: &Solver<'_, '_>, matrix: &[Vec<Expr>]) -> Result<Expr
 /// `Σ yᵢ ∫ uᵢ` where the columns `yᵢ` of `matrix` satisfy
 /// `Σ uᵢ columnᵢ = right`: for each `i`, the integral `∫ uᵢ`.
 ///
-/// Returns `None` when the columns are dependent.
+/// Returns `None` when the columns are dependent, or too many.
 pub fn integrals(
     solver: &Solver<'_, '_>,
     x: Expr,
@@ -46,6 +51,9 @@ pub fn integrals(
     right: &[Expr],
 ) -> Result<Option<Vec<Expr>>, Error> {
     let ctx = solver.ctx;
+    if matrix.len() > SIZE {
+        return Ok(None);
+    }
     let plain = |e: Expr| -> Result<Expr, Error> {
         let mut guards = Vec::new();
         build::unguard(ctx, solver.services.simplify(ctx, e)?, &mut guards)
@@ -67,6 +75,51 @@ pub fn integrals(
         found.push(build::unguard(ctx, integral, &mut guards)?);
     }
     Ok(Some(found))
+}
+
+/// Values of the integrals for some values of the parameters.
+pub struct IntegralCase {
+    pub integrals: Vec<Expr>,
+    pub conditions: Vec<Expr>,
+}
+
+/// The `integrals` once for every case of the parameters that they have.
+pub fn cases(
+    solver: &Solver<'_, '_>,
+    x: Expr,
+    integrals: &[Expr],
+) -> Result<Vec<IntegralCase>, Error> {
+    let ctx = solver.ctx;
+    // One expression for all of them: Σ mᵢ Iᵢ.
+    let marks = solver.symbols(integrals.len(), false)?;
+    let mut terms = Vec::with_capacity(marks.len());
+    for (mark, integral) in marks.iter().zip(integrals) {
+        terms.push(build::multiply(ctx, &[*mark, *integral])?);
+    }
+    let whole = build::add(ctx, &terms)?;
+    let unknown = solver.symbol(false)?;
+    let equation = Equation::new(ctx, x, &[unknown], whole)?;
+    let (zero, one) = (build::integer(ctx, 0)?, build::integer(ctx, 1)?);
+    let mut found = Vec::new();
+    for case in pieces::cases(solver, &equation, whole)? {
+        let mut own = Vec::with_capacity(marks.len());
+        for index in 0..marks.len() {
+            let values: Vec<(Expr, Expr)> = marks
+                .iter()
+                .enumerate()
+                .map(|(other, mark)| (*mark, if other == index { one } else { zero }))
+                .collect();
+            let Some(value) = build::substitute(ctx, case.value, &values)? else {
+                return Err(crate::internal("a mark is not a factor of its integral"));
+            };
+            own.push(value);
+        }
+        found.push(IntegralCase {
+            integrals: own,
+            conditions: case.conditions,
+        });
+    }
+    Ok(found)
 }
 
 /// A solution of `lead · y⁽ⁿ⁾ + … = right` for a basis of `n` solutions.

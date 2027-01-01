@@ -4,10 +4,10 @@ use verin_kernel::Error;
 
 use super::{Slope, explicit_values, integrate_slopes, lower};
 use crate::build;
-use crate::services::zeros;
 use crate::problem::{
     Candidates, Equation, Family, Found, Kind, Method, Outcome, Relation, Solver,
 };
+use crate::services::zeros;
 
 /// Without `y`: an equation of lower order for `y'`, and an integral.
 pub(super) fn unknown(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Found, Error> {

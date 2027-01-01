@@ -63,53 +63,51 @@ pub fn solve_by_quadrature(
         x: change.w,
         ..equation.clone()
     };
-    for (elapsed, case) in pieces::cases(solver, &in_w, elapsed)? {
-    let relation = match absorb_logarithms(solver, elapsed)? {
-        // Σ nᵢ log|vᵢ| = m (time + C₁), so Π vᵢ^nᵢ = C exp(m time): one C
-        // stands for exp(m C₁) and for both signs, and for zero too where
-        // that is a solution.
-        Some(Absorbed {
-            above,
-            below,
-            multiple,
-        }) => {
-            let exponent = build::multiply(ctx, &[multiple, time])?;
-            let growth = exponential_up_to_sign(solver, exponent)?;
-            let right = build::multiply(ctx, &[constant, growth, below])?;
-            build::subtract(ctx, above, right)?
-        }
-        None => {
-            all = all && (!real || build::is_real_where(ctx, elapsed, &case)?);
-            build::subtract(ctx, elapsed, build::add(ctx, &[time, constant])?)?
-        }
-    };
-    let roots = solver.services.solve(ctx, relation, change.w)?;
-    let (general, no_loss) = super::families_of_roots(
-        solver,
-        equation,
-        &roots.values,
-        constant,
-        method,
-        &|value| build::substitute(ctx, change.backward, &[(change.w, value)]),
-    )?;
-    all = all && no_loss;
-    families.extend(general.into_iter().map(|family| family.in_case(&case)));
-    if !roots.complete || roots.values.is_empty() {
-        let Some(implicit) = build::substitute(ctx, relation, &[(change.w, change.forward)])?
-        else {
-            all = false;
-            continue;
+    for case in pieces::cases(solver, &in_w, elapsed)? {
+        let elapsed = case.value;
+        let relation = match absorb_logarithms(solver, elapsed)? {
+            // Σ nᵢ log|vᵢ| = m (time + C₁), so Π vᵢ^nᵢ = C exp(m time): one C
+            // stands for exp(m C₁) and for both signs, and for zero too where
+            // that is a solution.
+            Some(Absorbed {
+                above,
+                below,
+                multiple,
+            }) => {
+                let exponent = build::multiply(ctx, &[multiple, time])?;
+                let growth = exponential_up_to_sign(solver, exponent)?;
+                let right = build::multiply(ctx, &[constant, growth, below])?;
+                build::subtract(ctx, above, right)?
+            }
+            None => {
+                all = all && (!real || build::is_real_where(ctx, elapsed, &case.conditions)?);
+                build::subtract(ctx, elapsed, build::add(ctx, &[time, constant])?)?
+            }
         };
-        families.push(
-            Family::new(
+        let roots = solver.services.solve(ctx, relation, change.w)?;
+        let (general, no_loss) = super::families_of_roots(
+            solver,
+            equation,
+            &roots.values,
+            constant,
+            method,
+            &|value| build::substitute(ctx, change.backward, &[(change.w, value)]),
+        )?;
+        all = all && no_loss;
+        families.extend(general.into_iter().map(|family| case.family(family)));
+        if !roots.complete || roots.values.is_empty() {
+            let Some(implicit) = build::substitute(ctx, relation, &[(change.w, change.forward)])?
+            else {
+                all = false;
+                continue;
+            };
+            families.push(case.family(Family::new(
                 Relation::Implicit(implicit),
                 &[constant],
                 Kind::General,
                 method,
-            )
-            .in_case(&case),
-        );
-    }
+            )));
+        }
     }
     if families.is_empty() {
         return not_found("no solution of the separated equation");

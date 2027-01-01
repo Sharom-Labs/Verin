@@ -395,7 +395,7 @@ pub fn vanishing(ctx: &Ctx<'_>, e: Expr) -> Result<Vanishing, Error> {
 pub fn vanishing_where(ctx: &Ctx<'_>, e: Expr, assumed: &[Expr]) -> Result<Vanishing, Error> {
     let mut atoms = Atoms::assuming(ctx, assumed)?;
     atoms.collect(ctx, e)?;
-    let k = ParameterField::new(ctx, atoms.atoms.len());
+    let k = ParameterField::new(ctx, atoms.atoms.len()).with_share(4);
     let reader = AtomReader {
         k: &k,
         atoms: &atoms,

@@ -1,6 +1,6 @@
 //! The equation solved for `y'`, factor by factor.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Truth};
+use verin_kernel::{BuiltinFunction as F, Error, Expr, Truth};
 
 use crate::build;
 use crate::problem::{Equation, Family, Kind, Method, Solver};
@@ -169,7 +169,7 @@ pub(super) fn add_curve(
             is_empty = is_empty
                 || build::arguments_of(ctx, part, F::Equal)?.is_some()
                     && build::mentions(ctx, part, equation.x)?;
-            let part = with_factors(ctx, part)?;
+            let part = build::bound_on_factors(ctx, part)?;
             let fails = build::negation(ctx, part)?;
             is_empty = is_empty || solver.services.always(ctx, fails)? == Truth::True;
         }
@@ -182,16 +182,4 @@ pub(super) fn add_curve(
         );
     }
     Ok(())
-}
-
-/// A bound on `e` as one on its factors, where a square shows.
-fn with_factors(ctx: &Ctx<'_>, condition: Expr) -> Result<Expr, Error> {
-    for relation in [F::Greater, F::GreaterOrEqual, F::Less, F::LessOrEqual] {
-        if let Some(&[a, b]) = build::arguments_of(ctx, condition, relation)? {
-            let gap = build::rewritten(ctx, "factor", build::subtract(ctx, a, b)?)?;
-            let gap = build::unguard(ctx, gap, &mut Vec::new())?;
-            return ctx.construct_builtin(relation, &[gap, build::integer(ctx, 0)?]);
-        }
-    }
-    Ok(condition)
 }

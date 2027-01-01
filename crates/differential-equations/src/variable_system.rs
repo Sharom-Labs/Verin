@@ -16,16 +16,12 @@ use crate::system::{LinearSystem, SystemFamily, verify};
 
 type Entries = Vec<Expr>;
 
-/// The largest system for which the parameters are varied: the determinants
-/// are expanded by minors, whose number grows as the factorial.
-const MINORS: usize = 6;
-
 /// The family of the hyperexponential solutions, general when there are as
-/// many as unknowns. Every one of them passes [`verify`].
+/// many as unknowns, once for each case of the parameters in the integrals. Every one of them passes [`verify`].
 pub fn solve(
     solver: &Solver<'_, '_>,
     system: &LinearSystem,
-) -> Result<Result<SystemFamily, Outcome>, Error> {
+) -> Result<Result<Vec<SystemFamily>, Outcome>, Error> {
     let ctx = solver.ctx;
     let n = system.matrix.len();
     if n == 0 || system.right.len() != n || system.matrix.iter().any(|row| row.len() != n) {
@@ -70,18 +66,17 @@ pub fn solve(
         homogeneous = homogeneous && solver.is_zero(*right)?;
     }
     let particular = if homogeneous {
-        None
+        vec![Particular::default()]
     } else {
-        match particular(solver, system, &columns, is_whole)? {
-            Some(values) => Some(values),
-            None => {
-                return Ok(Err(Outcome::NotFound(
-                    "no solution with the right side was found",
-                )));
-            }
+        let found = particular(solver, system, &columns, is_whole)?;
+        if found.is_empty() {
+            return Ok(Err(Outcome::NotFound(
+                "no solution with the right side was found",
+            )));
         }
+        found
     };
-    if columns.is_empty() && particular.is_none() {
+    if columns.is_empty() && homogeneous {
         return Ok(Err(
             if found.complete_over_extensions && parameters.expressions.is_empty() {
                 Outcome::NoneExists("no solution but zero is hyperexponential")
@@ -91,27 +86,37 @@ pub fn solve(
         ));
     }
     let constants = solver.symbols(columns.len(), real)?;
-    let mut values = Vec::with_capacity(n);
-    for row in 0..n {
-        let mut terms = Vec::with_capacity(columns.len() + 1);
-        for (constant, column) in constants.iter().zip(&columns) {
-            terms.push(build::multiply(ctx, &[*constant, column[row]])?);
+    let mut families = Vec::new();
+    for part in &particular {
+        let mut values = Vec::with_capacity(n);
+        for row in 0..n {
+            let mut terms = Vec::with_capacity(columns.len() + 1);
+            for (constant, column) in constants.iter().zip(&columns) {
+                terms.push(build::multiply(ctx, &[*constant, column[row]])?);
+            }
+            terms.extend(part.values.get(row));
+            values.push(build::add(ctx, &terms)?);
         }
-        terms.extend(particular.as_ref().map(|values| values[row]));
-        values.push(build::add(ctx, &terms)?);
+        let mut family = SystemFamily {
+            values,
+            constants: constants.clone(),
+            conditions: part.conditions.clone(),
+            nonzero: reader.recorded()?,
+            is_general: is_whole,
+        };
+        if !verify(solver, system, &mut family)? {
+            return Ok(Err(Outcome::NotProved));
+        }
+        families.push(family);
     }
-    let mut family = SystemFamily {
-        values,
-        constants,
-        conditions: Vec::new(),
-        nonzero: reader.recorded()?,
-        is_general: is_whole,
-    };
-    Ok(if verify(solver, system, &mut family)? {
-        Ok(family)
-    } else {
-        Err(Outcome::NotProved)
-    })
+    Ok(Ok(families))
+}
+
+/// A solution with the right side where the conditions hold.
+#[derive(Default)]
+struct Particular {
+    values: Entries,
+    conditions: Vec<Expr>,
 }
 
 /// Records where a whole basis stays one for special values of the
@@ -144,13 +149,14 @@ fn record_independence(
 }
 
 /// A rational solution with the right side, or one by variation of
-/// parameters from a whole basis.
+/// parameters from a whole basis, in each case of the integrals. Nothing
+/// when none was found.
 fn particular(
     solver: &Solver<'_, '_>,
     system: &LinearSystem,
     columns: &[Entries],
     is_whole: bool,
-) -> Result<Option<Entries>, Error> {
+) -> Result<Vec<Particular>, Error> {
     let ctx = solver.ctx;
     let n = system.matrix.len();
     let mut all: Entries = system.matrix.iter().flatten().copied().collect();
@@ -178,26 +184,38 @@ fn particular(
                 .iter()
                 .map(|value| reader.fraction(&f.scale(value, &inverse)?))
                 .collect::<Result<Entries, _>>()
-                .map(Some);
+                .map(|values| {
+                    vec![Particular {
+                        values,
+                        conditions: Vec::new(),
+                    }]
+                });
         }
     }
-    if !is_whole || n > MINORS {
-        return Ok(None);
+    if !is_whole {
+        return Ok(Vec::new());
     }
     let rows: Vec<Entries> = (0..n)
         .map(|row| columns.iter().map(|column| column[row]).collect())
         .collect();
     let Some(integrals) = variation::integrals(solver, system.x, &rows, &system.right)? else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
-    let mut values = Vec::with_capacity(n);
-    for row in &rows {
-        let terms = row
-            .iter()
-            .zip(&integrals)
-            .map(|(entry, integral)| build::multiply(ctx, &[*integral, *entry]))
-            .collect::<Result<Vec<_>, _>>()?;
-        values.push(build::add(ctx, &terms)?);
+    let mut found = Vec::new();
+    for case in variation::cases(solver, system.x, &integrals)? {
+        let mut values = Vec::with_capacity(n);
+        for row in &rows {
+            let terms = row
+                .iter()
+                .zip(&case.integrals)
+                .map(|(entry, integral)| build::multiply(ctx, &[*integral, *entry]))
+                .collect::<Result<Vec<_>, _>>()?;
+            values.push(build::add(ctx, &terms)?);
+        }
+        found.push(Particular {
+            values,
+            conditions: case.conditions,
+        });
     }
-    Ok(Some(values))
+    Ok(found)
 }

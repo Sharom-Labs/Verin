@@ -97,7 +97,8 @@ fn verify_relation(
         Relation::Explicit(value) => {
             let value = build::unguard(ctx, value, &mut conditions)?;
             if equation.is_real(ctx)? {
-                let real = reality::condition(ctx, value, equation.x, &family.constants, &conditions)?;
+                let real =
+                    reality::condition(ctx, value, equation.x, &family.constants, &conditions)?;
                 build::add_condition(ctx, &mut conditions, real)?;
             }
             (equation.x, vec![value])
@@ -108,7 +109,8 @@ fn verify_relation(
             let y = build::unguard(ctx, y, &mut conditions)?;
             if equation.is_real(ctx)? {
                 for value in [x, y] {
-                    let real = reality::condition(ctx, value, parameter, &family.constants, &conditions)?;
+                    let real =
+                        reality::condition(ctx, value, parameter, &family.constants, &conditions)?;
                     build::add_condition(ctx, &mut conditions, real)?;
                 }
             }

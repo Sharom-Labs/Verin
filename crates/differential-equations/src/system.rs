@@ -8,6 +8,7 @@ use crate::constant_system::{SystemSolution, characteristic_polynomial, solution
 use crate::field::{Field, FunctionField, ParameterField};
 use crate::linear::characteristic::{Mode, cases, factors};
 use crate::linear::variation;
+use crate::pieces;
 use crate::polynomial::Polynomial;
 use crate::problem::{Outcome, Solver};
 use crate::reading::{self, Constant, Reader};
@@ -105,37 +106,49 @@ pub fn solve(
         for right in &system.right {
             homogeneous = homogeneous && build::is_zero(ctx, *right)?;
         }
-        if !homogeneous {
+        let parts = if homogeneous {
+            vec![variation::IntegralCase {
+                integrals: Vec::new(),
+                conditions: Vec::new(),
+            }]
+        } else {
             let rows: Vec<Vec<Expr>> = (0..n)
                 .map(|row| columns.iter().map(|column| column[row]).collect())
                 .collect();
             let Some(integrals) = variation::integrals(solver, system.x, &rows, &system.right)?
             else {
-                return Ok(Err(Outcome::NotFound("the solutions are dependent")));
+                return Ok(Err(Outcome::NotFound("the parameters were not varied")));
             };
-            for (column, integral) in columns.iter().zip(integrals) {
+            variation::cases(solver, system.x, &integrals)?
+        };
+        for part in parts {
+            let mut values = values.clone();
+            for (column, integral) in columns.iter().zip(&part.integrals) {
                 for (terms, entry) in values.iter_mut().zip(column) {
-                    terms.push(build::multiply(ctx, &[integral, *entry])?);
+                    terms.push(build::multiply(ctx, &[*integral, *entry])?);
                 }
             }
+            let values = values
+                .iter()
+                .map(|terms| build::add(ctx, terms))
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut nonzero = recorded.clone();
+            nonzero.extend(&case.nonzero);
+            let mut family = SystemFamily {
+                values,
+                constants: constants.clone(),
+                conditions: case.conditions.clone(),
+                nonzero,
+                is_general: true,
+            };
+            for &condition in &part.conditions {
+                build::add_condition(ctx, &mut family.conditions, condition)?;
+            }
+            if !verify(solver, system, &mut family)? {
+                return Ok(Err(Outcome::NotProved));
+            }
+            families.push(family);
         }
-        let values = values
-            .iter()
-            .map(|terms| build::add(ctx, terms))
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut nonzero = recorded.clone();
-        nonzero.extend(&case.nonzero);
-        let mut family = SystemFamily {
-            values,
-            constants,
-            conditions: case.conditions,
-            nonzero,
-            is_general: true,
-        };
-        if !verify(solver, system, &mut family)? {
-            return Ok(Err(Outcome::NotProved));
-        }
-        families.push(family);
     }
     Ok(Ok(families))
 }
@@ -236,6 +249,11 @@ pub fn verify(
     family: &mut SystemFamily,
 ) -> Result<bool, Error> {
     let ctx = solver.ctx;
+    // `a = 0` holds in the system too.
+    let mut known = Vec::new();
+    for &condition in &family.conditions {
+        known.extend(pieces::assignment(solver, condition)?);
+    }
     for (index, value) in family.values.iter().enumerate() {
         let slope = build::derivative(ctx, *value, system.x)?;
         let slope = build::unguard(ctx, slope, &mut family.conditions)?;
@@ -245,6 +263,10 @@ pub fn verify(
             terms.push(build::negate(ctx, product)?);
         }
         let residual = build::add(ctx, &terms)?;
+        let Some(residual) = build::substitute(ctx, residual, &known)? else {
+            return Ok(false);
+        };
+        let residual = build::unguard(ctx, residual, &mut family.conditions)?;
         match check::vanishing(ctx, residual) {
             Ok(Vanishing::Under { conditions, .. }) => {
                 for condition in conditions {
