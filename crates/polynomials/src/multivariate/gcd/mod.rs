@@ -23,7 +23,7 @@ pub(crate) use brown::{MAXIMUM_UNUSABLE_PRIMES, combine};
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
-use super::exact_division::divide_exactly;
+use super::exact_division::{confirm_division, divide_exactly};
 use super::variables::{
     degrees, divide_coefficients, is_constant, restore_variables, scale, select_variables,
 };
@@ -385,7 +385,7 @@ fn quadratic_remainder(
     if coefficient.is_zero() {
         return Ok(None);
     }
-    let Some(h) = divide_exactly(&constant, &coefficient, run)? else {
+    let Some(h) = confirm_division(&constant, &coefficient, run)? else {
         return Ok(None);
     };
     let power = Monomial::one(left.variable_count()).with_exponent(x, 1);
@@ -493,7 +493,7 @@ fn divides(
             }
         }
     }
-    divide_exactly(multiple, divisor, run)
+    confirm_division(multiple, divisor, run)
 }
 
 /// For each variable, the gcd of its exponents in all the polynomials

@@ -24,8 +24,10 @@ to three images; stop early if no proper degree survives. Otherwise choose the
 image with fewest factors (first on ties) to limit the search.
 
 For monic layers with many modular leaves, try bounded van Hoeij-style
-recombination before the full subset search. Newton sums of the lifted
-leaves give additive coordinates for every possible factor. A bound on
+recombination before the full subset search; for other leading coefficients,
+only when the search of small subsets has left many. Newton sums of the lifted
+leaves, scaled by powers of the leading coefficient, give additive
+coordinates for every possible factor. A bound on
 root magnitudes bounds the true sums, so rounding scaled sums modulo a
 prime power gives a small interval that every actual factor must satisfy.
 Floating-point LLL proposes integer row operations on the dual lattice.
@@ -37,7 +39,8 @@ that must occur together in every factor. A single group proves
 irreducibility; several groups are accepted only if their lifted products
 all divide exactly and exhaust the input. Overflow, an inconclusive
 partition, or failed reconstruction does not exclude any factors: the
-subset search remains a fallback. Above degree 512, separate limits cap
+subset search remains a fallback, with leaves that were proved to belong
+together multiplied first. Above degree 512, separate limits cap
 subset scans and exact reconstruction trials: a subset rejected by the cheap
 degree or constant test does not consume a reconstruction trial. Both budgets
 reset after an exact split, and exhaustion returns undecided. When the remaining
@@ -116,12 +119,11 @@ univariate modular gcd. Several try two algorithms in turn:
    images stop changing (or are far below the modulus), then `pp(H)` and
    the cofactors must multiply back exactly; otherwise more primes.
 
-Zippel's sparse interpolation was not chosen: it needs a probabilistic
-form assumption plus the leading-coefficient normalization problem
-(Wang's or de Kleine–Monagan–Wittkopf's fix), and the heuristic gcd already
-covers the sparse benchmark inputs. Brown is the robust fallback; a sparse
-algorithm is the next step for dense-in-many-variables inputs that defeat
-the heuristic (exponential in the number of variables).
+Within Brown's algorithm, an image at a further point is first tried by
+Zippel's sparse interpolation with the monomials of an earlier image, with
+unknown scales for the leading coefficient (de Kleine, Monagan, and
+Wittkopf). It is used only when it divides both images exactly; the dense
+image is the fallback.
 
 ## Factorization
 
@@ -155,9 +157,10 @@ by total degree, number of terms, then terms. Steps:
    lift fails, every factor gets the whole `L` (target `L^(r-1) F`; start
    `u_i * L(a) / lc(u_i)`). The factors are then lifted by multivariate
    Hensel lifting modulo a 63-bit prime that keeps `F(x, a)` square-free
-   and the target's leading coefficient at `a` nonzero (coordinates
-   shifted so `a` is zero; one Diophantine equation per power of each
-   variable, base case by partial fractions). With leading coefficients
+   and the target's leading coefficient at `a` nonzero (one
+   Diophantine equation per power of each variable, solved by [sparse
+   interpolation](polynomial-arithmetic.md#sparse-lifting) or else
+   densely, base case by partial fractions). With leading coefficients
    imposed the lift is unique, so the lifts modulo several primes combine
    by the Chinese remainder theorem. When the images stop changing (or are
    far below the modulus), the primitive parts in `x` must multiply back
@@ -176,6 +179,4 @@ evidence of the image: a proper factor of a primitive `G` with
 `lc_x(G)(a) ≠ 0` would split `G(x, a)`). Only the univariate evidence's own
 claims remain unchecked, as in one variable.
 
-Not yet: early factor detection; a sparse (Zippel-style) Diophantine
-solver; updating the Hensel error incrementally instead of re-multiplying
-all factors after each correction (now most of the lifting time).
+Not yet: early factor detection.

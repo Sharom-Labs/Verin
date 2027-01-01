@@ -2,7 +2,7 @@
 
 use verin_execution::Run;
 
-use super::{ModularPolynomial, fast};
+use super::{ModularPolynomial, fast, word};
 use crate::PolynomialError;
 
 // Inverse 0 is the sentinel for nonunits, including for composite moduli.
@@ -106,13 +106,26 @@ impl ModularPolynomial {
         Ok((gcd, left, right))
     }
 
+    /// The product; long factors go through number-theoretic transforms.
+    /// [`Self::multiply`] is always the schoolbook product, which the
+    /// extracted checkers rely on.
+    #[doc(hidden)]
+    pub fn multiply_fast(
+        &self,
+        other: &ModularPolynomial,
+        run: &Run,
+    ) -> Result<ModularPolynomial, PolynomialError> {
+        self.check_modulus(other)?;
+        fast::product(self, other, run)
+    }
+
     pub(crate) fn divide_exact_fast(
         &self,
         divisor: &Self,
         run: &Run,
     ) -> Result<Self, PolynomialError> {
         self.check_modulus(divisor)?;
-        let (quotient, remainder) = fast::divide(self, divisor, run)?;
+        let (quotient, remainder) = self.divide_with_remainder(divisor, run)?;
         if remainder.is_zero() {
             Ok(quotient)
         } else {
@@ -158,11 +171,14 @@ impl ModularPolynomial {
                 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61
             );
         }
-        if length > fast::GCD_CUTOFF && modulus > 1 && verin_number_theory::is_prime_u64(modulus) {
+        if length > fast::cutoffs(modulus).gcd && verin_number_theory::is_prime_u64(modulus) {
             return fast::gcd(self, other, run);
         }
         if modulus <= (1 << 26) && length <= 4096 {
             return self.gcd_delayed(other, run);
+        }
+        if modulus < word::MAXIMUM_MODULUS {
+            return word::gcd(self, other, run);
         }
         let mut larger = self.clone();
         let mut smaller = other.clone();
@@ -251,6 +267,13 @@ impl ModularPolynomial {
     ) -> Result<(ModularPolynomial, ModularPolynomial, ModularPolynomial), PolynomialError> {
         self.check_modulus(other)?;
         let modulus = self.modulus;
+        let length = self.coefficients().len().max(other.coefficients().len());
+        if length > fast::SHORTEST_CUTOFF
+            && length > fast::cutoffs(modulus.value()).extended
+            && verin_number_theory::is_prime_u64(modulus.value())
+        {
+            return fast::extended_gcd(self, other, run);
+        }
         let mut old_r = self.clone();
         let mut r = other.clone();
         let mut old_s = ModularPolynomial::constant(modulus, 1);

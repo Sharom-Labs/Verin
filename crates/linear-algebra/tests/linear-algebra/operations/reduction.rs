@@ -196,8 +196,7 @@ fn rational_reduction_preserves_the_kernel_and_earliest_pivots() {
     });
 }
 
-#[test]
-fn symbolic_reduction_does_not_publish_impossible_pivot_cases() {
+fn feasible_pivot_cases(conditions: &[(&str, Option<i64>)]) {
     with_ctx(|ctx| {
         let a = matrix(ctx, &[&["a", "b"], &["2*a", "2*b"]]);
         let reduction = ctx.row_reduce(a, Default::default())?;
@@ -205,11 +204,7 @@ fn symbolic_reduction_does_not_publish_impossible_pivot_cases() {
         // Exactly three feasible alternatives: a != 0; a = 0 and b != 0;
         // a = b = 0.  Neither 2*a nor 2*b can make an additional pivot.
         assert_eq!(cases.len(), 3, "{}", text(ctx, reduction));
-        for (condition, pivot) in [
-            ("a = 1", Some(0)),
-            ("a = 0 ∧ b = 2", Some(1)),
-            ("a = 0 ∧ b = 0", None),
-        ] {
+        for &(condition, pivot) in conditions {
             let case = ctx.matrix_when(reduction, parse(ctx, condition), Default::default())?;
             assert_eq!(
                 ctx.row_reduction_pivot_columns(case, Default::default())?,
@@ -218,6 +213,21 @@ fn symbolic_reduction_does_not_publish_impossible_pivot_cases() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn symbolic_reduction_does_not_publish_impossible_pivot_cases() {
+    feasible_pivot_cases(&[("a = 1", Some(0))]);
+}
+
+#[test]
+fn symbolic_reduction_selects_the_pivot_of_a_vanishing_column() {
+    feasible_pivot_cases(&[("a = 0 ∧ b = 2", Some(1))]);
+}
+
+#[test]
+fn symbolic_reduction_has_no_pivot_where_all_entries_vanish() {
+    feasible_pivot_cases(&[("a = 0 ∧ b = 0", None)]);
 }
 
 #[test]

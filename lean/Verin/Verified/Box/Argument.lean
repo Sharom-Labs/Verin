@@ -1,6 +1,7 @@
 module
 public import Verin.Verified.Box.Angle
 public import Verin.Verified.Atan.Inclusion
+public import Verin.Verified.Interval.Compare
 @[expose] public section
 open Aeneas Std Result WP verin_arithmetic integer verin_elementary_functions.enclosure
 namespace Verin.Verified.Box
@@ -11,16 +12,12 @@ theorem compareZero {x a} (h : Holds x a) (ha : Regular a) :
   apply compare_ball h origin_input.toHolds ha
   simp [Regular,exponentFit,limit_eq]
 
-theorem endpoint {x b} (h : Holds x b) (hb : Regular b) :
-    ball.Ball.enclosure b ⦃ pair => rational.Rational.signum pair.1
-    ⦃ i => i ≥ 0#i32 → 0 ≤ x ⦄ ⦄ := by
-  apply spec_mono (Enclosure.enclosure h hb); rintro ⟨l,u⟩ ⟨hl,_,e,_⟩
-  apply spec_mono (signum_spec _ hl.num); intro i hi hi'
-  have n : 0 ≤ value l.numerator := by
-    by_contra! neg; rw [Int.sign_eq_neg_one_of_neg neg] at hi; scalar_tac
-  have d := hl.pos
-  have q : 0 ≤ (ratValue l:ℝ) := by unfold ratValue; positivity
-  change (ratValue l:ℝ) = _ at e; rw [e] at q
+theorem endpoint {x b} (h : Holds x b) :
+    core.cmp.impls.PartialOrdShared.le dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic b.radius b.midpoint
+    ⦃ r => r = true → 0 ≤ x ⦄ := by
+  change core.cmp.PartialOrd.le.trait_default dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic b.radius b.midpoint ⦃ _ ⦄
+  apply spec_mono (Interval.cmp_le h.rad.bd h.mid); rintro _ rfl le
+  simp only [decide_eq_true_eq] at le
   linarith [(abs_le.mp h.mem).1]
 
 set_option maxHeartbeats 1800000 in
@@ -50,8 +47,8 @@ theorem argument {k u v run f scale} (tr : Trig.Environment k u v run) (hr : rea
        take_ok (Atan.inclusion atn hr hd.2 p) with t ht
        take_ok (semicircle tr p hp) with q hq
        apply spec_bind (negative_ball hq); intro y hy; exact sub_ball hy ht p lp)
-    | (apply spec_bind (endpoint hb rb); rintro ⟨l,u⟩ hl
-       apply spec_bind hl; intro j hj; split
+    | (simp only [ball.Ball.impl.midpoint,ball.Ball.impl.radius,bind_ok]
+       apply spec_bind (endpoint hb); intro j hj; split
        · rename_i e; rw [cut (er .lt rfl) (hj e)]
          take_ok (div_ball hb ha p lp run hr) with d hd
          take_ok (Atan.inclusion atn hr hd.2 p) with t ht

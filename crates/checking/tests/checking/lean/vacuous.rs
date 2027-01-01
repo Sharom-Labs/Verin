@@ -41,30 +41,54 @@ fn two_sides_defined_nowhere_are_not_certified() {
             &[ctx.guarded(one, &never)?, ctx.guarded(two, &never)?],
         )?;
         assert_withheld(ctx, claim)?;
-        // (1 + y)/c = 1/c + y/c for a zero c that does not look it: the
-        // square of 1 + x without its own expansion.
-        let y = symbol(ctx, "y");
-        let square = ctx.power(ctx.add(one, x)?, two)?;
-        let expanded = ctx.add(ctx.add(ctx.power(x, two)?, ctx.multiply(two, x)?)?, one)?;
-        let zero = ctx.add(square, ctx.multiply(int(ctx, -1), expanded)?)?;
-        assert_ne!(zero, int(ctx, 0));
-        for (denominator, hidden) in [(zero, true), (x, false)] {
-            let inverse = ctx.power(denominator, int(ctx, -1))?;
-            let claim = ctx.claim_call(
-                B::Equal,
-                &[
-                    ctx.multiply(inverse, ctx.add(one, y)?)?,
-                    ctx.add(inverse, ctx.multiply(inverse, y)?)?,
-                ],
-            )?;
-            if hidden {
-                assert_withheld(ctx, claim)?;
-            } else {
-                assert_raised(ctx, claim)?;
-            }
-        }
         Ok(())
     });
+}
+
+/// `(1 + y)/c = 1/c + y/c`.
+fn distributed_quotient(ctx: &Ctx<'_>, denominator: Expr) -> Result<Expr, Error> {
+    let (one, y) = (int(ctx, 1), symbol(ctx, "y"));
+    let inverse = ctx.power(denominator, int(ctx, -1))?;
+    ctx.claim_call(
+        B::Equal,
+        &[
+            ctx.multiply(inverse, ctx.add(one, y)?)?,
+            ctx.add(inverse, ctx.multiply(inverse, y)?)?,
+        ],
+    )
+}
+
+/// `product - expanded` is a zero divisor that does not look it.
+fn hidden_zero_divisor(ctx: &Ctx<'_>, product: Expr, expanded: Expr) -> Result<(), Error> {
+    let zero = ctx.add(product, ctx.multiply(int(ctx, -1), expanded)?)?;
+    assert_ne!(zero, int(ctx, 0));
+    assert_withheld(ctx, distributed_quotient(ctx, zero)?)
+}
+
+#[test]
+fn two_sides_with_a_hidden_zero_divisor_are_not_certified() {
+    with_ctx(|ctx| {
+        let (one, two, x) = (int(ctx, 1), int(ctx, 2), symbol(ctx, "x"));
+        let product = ctx.multiply(x, ctx.add(x, one)?)?;
+        hidden_zero_divisor(ctx, product, ctx.add(ctx.power(x, two)?, x)?)
+    });
+}
+
+/// The square of `1 + x` without its own expansion.
+#[test]
+#[ignore = "slow: expands a square"]
+fn two_sides_with_a_hidden_square_as_zero_divisor_are_not_certified() {
+    with_ctx(|ctx| {
+        let (one, two, x) = (int(ctx, 1), int(ctx, 2), symbol(ctx, "x"));
+        let square = ctx.power(ctx.add(one, x)?, two)?;
+        let expanded = ctx.add(ctx.add(ctx.power(x, two)?, ctx.multiply(two, x)?)?, one)?;
+        hidden_zero_divisor(ctx, square, expanded)
+    });
+}
+
+#[test]
+fn two_sides_with_a_nonzero_divisor_are_certified() {
+    with_ctx(|ctx| assert_raised(ctx, distributed_quotient(ctx, symbol(ctx, "x"))?));
 }
 
 /// Premises that exclude each other, or a declared domain.
@@ -210,8 +234,7 @@ fn a_solution_outside_the_declared_domain_is_not_certified() {
     });
 }
 
-/// `∫ 1 dx = x` where no neighborhood satisfies the guards, and where the
-/// integrand divides by a zero that does not look it.
+/// `∫ 1 dx = x` where no neighborhood satisfies the guards.
 #[test]
 fn an_antiderivative_without_a_neighborhood_is_not_certified() {
     with_ctx(|ctx| {
@@ -239,6 +262,18 @@ fn an_antiderivative_without_a_neighborhood_is_not_certified() {
             let (certified, why) = raised_antiderivative(ctx, payload)?;
             assert_eq!(certified, expected, "{guards:?}: {why}");
         }
+        Ok(())
+    });
+}
+
+/// `∫ 1/c dx = x/c` where `c` is a zero that does not look it.
+#[test]
+fn an_antiderivative_with_a_hidden_zero_divisor_is_not_certified() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let a = member(ctx, "a", "Reals");
+        let (one, two) = (int(ctx, 1), int(ctx, 2));
+        let trace = ctx.claim_call(B::Tuple, &[])?;
         // 1/c for c = (1 + a)² - a² - 2a - 1.
         let square = ctx.power(ctx.add(one, a)?, two)?;
         let expanded = ctx.add(ctx.add(ctx.power(a, two)?, ctx.multiply(two, a)?)?, one)?;

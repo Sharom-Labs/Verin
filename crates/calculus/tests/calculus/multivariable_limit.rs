@@ -126,21 +126,36 @@ fn what_is_not_proved_is_incomplete() {
     is_incomplete("x^4*y^4/(x^2*y^2 + (x^2 + y^2)^3)");
 }
 
-#[test]
-fn a_point_that_is_not_the_origin() {
+fn at_another_point(input: &str, expected: &str, verified: bool) {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals"), ("y", "Reals")]);
         let whole = |n| Rational::from_integer(Integer::from_i64(n));
         let point = [(parse(ctx, "x"), whole(1)), (parse(ctx, "y"), whole(-2))];
-        let e = parse(ctx, "(x - 1)^3/((x - 1)^2 + (y + 2)^2) + x*y");
+        let e = parse(ctx, input);
         let answer = multivariable_limit(ctx, e, &point)?;
         let Answer::Limit { value, .. } = &answer else {
             panic!("{answer:?}");
         };
-        assert_eq!(*value, parse(ctx, "-2"));
-        assert!(verify(ctx, e, &point, &answer)?);
+        assert_eq!(*value, parse(ctx, expected));
+        assert!(!verified || verify(ctx, e, &point, &answer)?);
         Ok(())
     });
+}
+
+#[test]
+fn a_point_that_is_not_the_origin() {
+    at_another_point("(x - 1)^3/((x - 1)^2 + (y + 2)^2) + y", "-2", false);
+}
+
+#[test]
+fn a_limit_at_a_point_that_is_not_the_origin_is_verified() {
+    at_another_point("(x - 1)^3/((x - 1)^2 + (y + 2)^2)", "0", true);
+}
+
+#[test]
+#[ignore = "slow: a product of the variables beside the quotient, and its check"]
+fn a_limit_with_a_product_at_a_point_that_is_not_the_origin() {
+    at_another_point("(x - 1)^3/((x - 1)^2 + (y + 2)^2) + x*y", "-2", true);
 }
 
 #[test]

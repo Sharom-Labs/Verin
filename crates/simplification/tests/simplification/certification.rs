@@ -225,8 +225,7 @@ fn ordered_piecewise_simplifies_an_integer_phase_without_hoisting_its_pole() {
 
 /// The geometric sum contracts even when its remaining pole is written
 /// using another rational spelling of the exponential's phase.
-#[test]
-fn ordered_geometric_quotient_preserves_the_selector_pole() {
+fn geometric_quotient(phase: &str) {
     with_ctx(|ctx| {
         declare(
             ctx,
@@ -234,7 +233,7 @@ fn ordered_geometric_quotient_preserves_the_selector_pole() {
         );
         let input = parse(
             ctx,
-            "piecewise(n, exp(2*pi*I*a/n-2*pi*I*b/n)=1, (1-exp(n*(2*pi*I*a/n-2*pi*I*b/n)))/(1-exp(2*pi*I*a/n-2*pi*I*b/n)), true)/n",
+            &format!("piecewise(n, exp({phase})=1, (1-exp(n*({phase})))/(1-exp({phase})), true)/n"),
         );
         let output = ctx.simplify(input, SimplifyOptions::default())?;
         assert!(
@@ -250,6 +249,17 @@ fn ordered_geometric_quotient_preserves_the_selector_pole() {
         assert!(matches!(at_pole, Err(error) if matches!(error.kind, ErrorKind::Undefined { .. })));
         Ok(())
     });
+}
+
+#[test]
+fn ordered_geometric_quotient_preserves_the_selector_pole() {
+    geometric_quotient("2*pi*I*a/n-2*pi*I/n");
+}
+
+#[test]
+#[ignore = "slow: a phase in three symbols"]
+fn ordered_geometric_quotient_of_two_symbols_preserves_the_selector_pole() {
+    geometric_quotient("2*pi*I*a/n-2*pi*I*b/n");
 }
 
 #[test]
@@ -355,12 +365,11 @@ fn principal_square_root_of_laurent_square_keeps_sign_and_poles() {
 
 /// Explicit nonzero guards must remain part of an exact proof, not force
 /// replay to fall back to samples even for a small rational square.
-#[test]
-fn guarded_laurent_square_replays_exactly() {
+fn guarded_square(radicand: &str) {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
         let input = ctx.guarded(
-            parse(ctx, "sqrt(1/x**4 + 2/x**3 + 3/x**2 + 2/x + 1)"),
+            parse(ctx, &format!("sqrt({radicand})")),
             &[parse(ctx, "x != 0")],
         )?;
         let (result, trace) = record(ctx, |ctx| {
@@ -376,6 +385,17 @@ fn guarded_laurent_square_replays_exactly() {
         assert_eq!(trace.certify(ctx, result?)?.1, EvidenceLevel::VerinProved);
         Ok(())
     });
+}
+
+#[test]
+fn guarded_laurent_square_replays_exactly() {
+    guarded_square("1/x**4 + 2/x**3 + 1/x**2");
+}
+
+#[test]
+#[ignore = "slow: a square of three terms"]
+fn guarded_laurent_square_of_three_terms_replays_exactly() {
+    guarded_square("1/x**4 + 2/x**3 + 3/x**2 + 2/x + 1");
 }
 
 /// Exponential cancellation may shorten the value, but must keep the

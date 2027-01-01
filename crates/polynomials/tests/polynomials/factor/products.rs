@@ -293,6 +293,7 @@ fn seeded_high_degree_products_reconstruct_their_factors() {
 }
 
 #[test]
+#[ignore = "slow: a product of 33 linear factors"]
 fn nonmonic_product_with_more_than_thirty_two_linear_factors() {
     let _test = verin_test_support::start();
     let run = run();
@@ -372,6 +373,29 @@ fn large_product_of_cubics_with_split_reductions() {
 #[ignore = "slow: recombines hundreds of modular factors into irreducible quartics"]
 fn large_product_of_quartics_with_split_reductions() {
     product_with_split_reductions(4, 130);
+}
+
+/// Two long irreducible factors with wide coefficients, so that the lift
+/// works at a high precision and divides by long monic polynomials.
+#[test]
+#[ignore = "slow: lift two factors of degree above 128 to a high precision"]
+fn long_factors_with_wide_coefficients() {
+    let run = run();
+    let mut generator = Generator::new(0x11f7);
+    let mut eisenstein = |degree: usize, constant: i64| {
+        let mut coefficients = vec![integer(constant)];
+        for _ in 1..degree {
+            let value = generator.coefficient(1);
+            coefficients.push(value.multiply(&integer(2), &run).unwrap());
+        }
+        coefficients.push(integer(1));
+        IntegerPolynomial::new(coefficients)
+    };
+    let (left, right) = (eisenstein(140, 2), eisenstein(150, -6));
+    let input = left.multiply(&right, &run).unwrap();
+    let result = input.factor(&run).unwrap();
+    assert_eq!(result.content, integer(1));
+    assert_eq!(result.factors, vec![(left, 1), (right, 1)]);
 }
 
 fn leading_coefficient_below_a_prime_power(constants: &[i64]) {

@@ -14,6 +14,10 @@ fn cancelling_reciprocals_on_opposite_sides_does_not_admit_their_poles() {
         solved("x^2 - 1/(x^2 - 4) = 4 - 1/(x^2 - 4)", "x"),
         "FiniteSet()"
     );
+}
+
+#[test]
+fn cancelling_reciprocals_on_opposite_sides_keeps_the_other_root() {
     assert_eq!(
         solved("x^2 - 1/(x - 1) = 1 - 1/(x - 1)", "x"),
         "FiniteSet(-1)"

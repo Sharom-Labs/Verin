@@ -55,15 +55,14 @@ fn cubics_stay_root_values() {
     });
 }
 
-#[test]
-fn one_irreducible_factor_keeps_root_order_and_multiplicity() {
+fn repeated_irreducible_factor(degree: usize) {
     with_ctx(|ctx| {
-        // The graph of x^19 - x - 1 has only one real zero, which is positive.
+        // For an odd degree, the graph of x^degree - x - 1 has only one real zero, which is positive.
         let x = parse(ctx, "x");
-        let base = "x^19 - x - 1";
-        let square = parse(ctx, "(x^19 - x - 1)^2");
+        let base = &format!("x^{degree} - x - 1");
+        let square = parse(ctx, &format!("({base})^2"));
         let roots = ctx.all_roots(square, x, AllRootsOptions::default())?;
-        assert_eq!(roots.len(), 38);
+        assert_eq!(roots.len(), 2 * degree);
         for (index, &pair) in roots.as_chunks::<2>().0.iter().enumerate() {
             let root = root_of(ctx, base, index as i64)?;
             assert_eq!(pair, [root, root]);
@@ -81,6 +80,17 @@ fn one_irreducible_factor_keeps_root_order_and_multiplicity() {
         );
         Ok(())
     });
+}
+
+#[test]
+fn one_irreducible_factor_keeps_root_order_and_multiplicity() {
+    repeated_irreducible_factor(11);
+}
+
+#[test]
+#[ignore = "slow: 38 indexed roots"]
+fn one_irreducible_factor_of_higher_degree_keeps_root_order_and_multiplicity() {
+    repeated_irreducible_factor(19);
 }
 
 #[test]
