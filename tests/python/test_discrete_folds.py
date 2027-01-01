@@ -553,3 +553,15 @@ def test_inclusive_folds_display_the_index_and_both_endpoints(operation, operato
     first, *_, last = fold.to_text("pretty").splitlines()
     assert "n" in first and "k = 1" in last
     assert rf"\{operator}_{{k=1}}^{{n}}" in fold.to_latex()
+
+
+def test_a_power_series_from_zero_includes_a_zero_base():
+    from verin import Undefined, infinity
+
+    k, x = Symbol("zero_base_k"), Symbol("zero_base_x", domain=Reals)
+    for term in (x**k, (k + 1) * x**k):
+        answer = term.sum(k, (0, infinity)).evaluate()
+        assert answer.substitute({x: 0}).evaluate() == 1
+    answer = (x**k).sum(k, (-1, infinity)).evaluate()
+    with pytest.raises(Undefined):
+        answer.substitute({x: 0}).evaluate()

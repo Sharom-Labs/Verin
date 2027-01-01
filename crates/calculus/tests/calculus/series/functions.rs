@@ -271,3 +271,23 @@ fn a_puiseux_power_keeps_relative_precision_after_a_large_shift() {
         Ok(())
     });
 }
+
+/// The exponent `log(1 + sin(x))/x²` has a pole that its first expansion
+/// only shows as `O(1/x)`; taking its constant term as zero made the whole
+/// product vanish.
+#[test]
+fn a_pole_hidden_in_a_remainder_is_an_essential_singularity() {
+    with_ctx(|ctx| {
+        for (input, up_to) in [
+            ("x^2*(1 + sin(x))^(1/x^2)", "0"),
+            ("exp(1/sin(x))", "-2"),
+            ("sin(1/sin(x))", "-2"),
+        ] {
+            let result = super::series(ctx, input, "0", up_to, SeriesExpansionSide::Right);
+            assert!(result.is_err(), "{input}");
+        }
+        // A regular argument still expands below its constant term.
+        super::series(ctx, "exp(sin(x))", "0", "-2", SeriesExpansionSide::Both)?;
+        Ok(())
+    });
+}

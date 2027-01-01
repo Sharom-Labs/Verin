@@ -29,7 +29,7 @@
 //! path `t^v` is a positive real, so `(t^v·W)^p = t^(v·p)·W^p` and
 //! `log(t^v·W) = v·log t + log W` hold exactly, and `W` is checked as
 //! above. On both sides they hold near the point only when `v = 1`, the
-//! exponents are integers, and `W` is real with `c₀ > 0` (then
+//! exponents are integers, and `W` is real on the reals with `c₀ > 0` (then
 //! `arg t + arg W` stays in `(-π, π]` for small `t`); anything else depends
 //! on the side, and the call raises asking for `side=`.
 
@@ -126,6 +126,35 @@ impl Expander<'_, '_> {
         }
     }
 
+    /// Whether `e` is real for real values of the variable near a real
+    /// point, so that every coefficient of its expansion is real.
+    pub(crate) fn real_on_reals(&self, e: Expr) -> Result<bool, Error> {
+        if self.real_along_path(e)? {
+            return Ok(true);
+        }
+        let Point::Finite(a) = self.place.point else {
+            return Ok(false);
+        };
+        let ctx = self.ctx;
+        let real = |e: Expr| -> Result<bool, Error> {
+            Ok(ctx
+                .facts(e)?
+                .domain
+                .standard
+                .contains(StandardDomain::REALS))
+        };
+        if !real(a)? {
+            return Ok(false);
+        }
+        let t = crate::limit::conditions::symbol_in(ctx, "Reals", REAL_PATH_SYMBOL)?;
+        let x = ctx.add(a, t)?;
+        match verin_rewriting::substitute_exact(ctx, e, &[(self.place.variable, x)]) {
+            Ok(e) => real(e),
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// `s`, the series of `e`, with enough terms to tell which side of the
     /// cut `(-∞, 0]` a one-sided path is on, and what was found.
     pub(crate) fn resolve_cut(&mut self, e: Expr, mut s: Series) -> Result<(Series, OnCut), Error> {
@@ -133,7 +162,15 @@ impl Expander<'_, '_> {
             return Ok((s, OnCut::Refuse));
         };
         if self.arithmetic.is_positive(c0)? {
-            return Ok((s, OnCut::Refuse));
+            // Splitting `t^v` off on both sides needs the whole argument
+            // real on the reals, not only its known coefficients.
+            let split = s.start != 0 && !self.place.one_sided() && !s.is_exact();
+            let cut = if split && self.real_on_reals(e)? {
+                OnCut::Real
+            } else {
+                OnCut::Refuse
+            };
+            return Ok((s, cut));
         }
         if self.real_path()? && self.real_along_path(e)? {
             return Ok((s, OnCut::Real));
@@ -244,7 +281,7 @@ impl Expander<'_, '_> {
 
     /// Whether splitting `t^v` off is exact here; raises when it depends on
     /// the side.
-    fn split_branch_point(&mut self, s: &Series, function: &str) -> Result<(), Error> {
+    fn split_branch_point(&mut self, s: &Series, function: &str, cut: OnCut) -> Result<(), Error> {
         if self.place.one_sided() {
             self.cite("Verin.Rules.seriesSplitPositive");
             return Ok(());
@@ -257,6 +294,7 @@ impl Expander<'_, '_> {
             .all(|(i, c)| c.is_zero() || (s.start + i as i64) % q == 0);
         if s.start == q
             && integral
+            && (s.is_exact() || cut == OnCut::Real)
             && self.arithmetic.is_positive(&s.coefficients[0])?
             && self.real_coefficients(s)?
         {
@@ -282,7 +320,7 @@ impl Expander<'_, '_> {
     ) -> Result<Coefficient, Error> {
         let c0 = b.coefficients[0].clone();
         if b.start != 0 {
-            self.split_branch_point(b, "a power")?;
+            self.split_branch_point(b, "a power", cut)?;
         }
         let below = self.check_cut(&c0, b, "a power", cut)?;
         let value = self.arithmetic.power(&c0, p)?;
@@ -305,7 +343,7 @@ impl Expander<'_, '_> {
         let c0 = u.coefficients[0].clone();
         let v = u.start;
         if v != 0 {
-            self.split_branch_point(u, "log")?;
+            self.split_branch_point(u, "log", cut)?;
         }
         let below = self.check_cut(&c0, u, "log", cut)?;
         let mut constant = if c0.is_one() {
