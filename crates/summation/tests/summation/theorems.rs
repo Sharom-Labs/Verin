@@ -1,0 +1,146 @@
+use verin_summation::field::Field;
+use verin_summation::infinite::hypergeometric::{
+    Condition, Series, Theorem, closed_form, ratio_of, series_of, terminating_sum, verify,
+};
+use verin_summation::infinite::shift_certificate::{ShiftRelation, shift_relation};
+use verin_summation::reading::Constant;
+
+use crate::support::{constant, with_functions};
+
+fn series(
+    read: &dyn Fn(&str) -> verin_summation::field::Fraction<Constant>,
+    upper: &[&str],
+    lower: &[&str],
+    argument: &str,
+) -> Series<Constant> {
+    Series {
+        upper: upper.iter().map(|text| constant(read, text)).collect(),
+        lower: lower.iter().map(|text| constant(read, text)).collect(),
+        argument: constant(read, argument),
+    }
+}
+
+const CASES: &[(&[&str], &[&str], &str, Theorem)] = &[
+    (&["b", "a"], &["c"], "1", Theorem::Gauss),
+    (&["a", "b"], &["1 + a - b"], "-1", Theorem::Kummer),
+    (&["a", "b"], &["(a + b + 1)/2"], "1/2", Theorem::GaussSecond),
+    (&["a", "1 - a"], &["c"], "1/2", Theorem::Bailey),
+    (
+        &["c", "a", "b"],
+        &["1 + a - b", "1 + a - c"],
+        "1",
+        Theorem::Dixon,
+    ),
+    (
+        &["a", "c", "b"],
+        &["2*c", "(a + b + 1)/2"],
+        "1",
+        Theorem::Watson,
+    ),
+    (
+        &["1 - a", "c", "a"],
+        &["b", "1 + 2*c - b"],
+        "1",
+        Theorem::Whipple,
+    ),
+    (
+        &["a", "1 + a/2", "b", "c", "d"],
+        &["a/2", "1 + a - b", "1 + a - c", "1 + a - d"],
+        "1",
+        Theorem::Dougall,
+    ),
+];
+
+#[test]
+fn symbolic_parameters_are_matched_in_any_order() {
+    for (upper, lower, argument, theorem) in CASES {
+        with_functions(&["a", "b", "c", "d"], |f, read| {
+            let series = series(read, upper, lower, argument);
+            let closed = closed_form(f.constants, &series)?.unwrap();
+            assert_eq!(closed.theorem, *theorem);
+            assert!(!closed.conditions.is_empty());
+            assert!(verify(f.constants, &series, &closed)?);
+            // A condition left out is noticed.
+            let mut weaker = closed.clone();
+            weaker.conditions.pop();
+            assert!(!verify(f.constants, &series, &weaker)?);
+            Ok(())
+        });
+    }
+}
+
+/// Gauss's theorem needs `Re(c-a-b) > 0`: at the border the series
+/// diverges, and no value is given.
+#[test]
+fn hypotheses_are_decided_for_numbers() {
+    with_functions(&[], |f, read| {
+        let k = f.constants;
+        let good = series(read, &["1/2", "1/2"], &["3/2"], "1");
+        let closed = closed_form(k, &good)?.unwrap();
+        assert_eq!(closed.theorem, Theorem::Gauss);
+        assert!(closed.conditions.is_empty());
+        let bad = series(read, &["1/2", "1/2"], &["1"], "1");
+        assert!(closed_form(k, &bad)?.is_none());
+        // (1-z)^(-a) for |z| < 1, and at -1 for Re a < 1
+        let bad = series(read, &["3/2"], &[], "-1");
+        assert!(closed_form(k, &bad)?.is_none());
+        let good = series(read, &["1/2"], &[], "-1");
+        assert!(closed_form(k, &good)?.is_some());
+        Ok(())
+    });
+}
+
+/// `₃F₂(-4, 3/10, 6/5; 77/100, 1+a+b-c-n; 1)` by Saalschütz, and by adding.
+#[test]
+fn a_balanced_series_that_ends() {
+    with_functions(&[], |f, read| {
+        let k = f.constants;
+        let series = series(read, &["-4", "3/10", "6/5"], &["77/100", "-227/100"], "1");
+        let closed = closed_form(k, &series)?.unwrap();
+        assert_eq!(closed.theorem, Theorem::Saalschuetz);
+        let mut value = k.one();
+        for (base, count, above) in &closed.value.pochhammers {
+            let count = k.as_rational(count).unwrap().numerator().to_i64().unwrap();
+            for step in 0..count {
+                let factor = k.add(base, &k.integer(step)?)?;
+                let factor = if *above { factor } else { k.inverse(&factor)? };
+                value = k.multiply(&value, &factor)?;
+            }
+        }
+        assert_eq!(terminating_sum(k, &series, 100)?, Some(value));
+        Ok(())
+    });
+}
+
+#[test]
+fn series_are_read_from_their_quotients() {
+    with_functions(&[], |f, read| {
+        // C(2n, n)²/32ⁿ: ₂F₁(1/2, 1/2; 1; 1/2)
+        let ratio = read("(2*n + 1)^2/(8*(n + 1)^2)");
+        let found = series_of(f, &ratio, 0)?.unwrap();
+        assert_eq!(found.upper.len(), 2);
+        assert_eq!(found.lower.len(), 1);
+        assert_eq!(found.argument, constant(read, "1/2"));
+        assert_eq!(ratio_of(f, &found)?, ratio);
+        assert!(series_of(f, &read("(n^2 + 1)/(n + 1)^2"), 0)?.is_none());
+        Ok(())
+    });
+}
+
+/// Both sides of each theorem satisfy the same recurrence in a parameter,
+/// for symbolic parameters, by a telescoping identity.
+#[test]
+fn theorems_have_certificates_in_a_parameter() {
+    for (upper, lower, argument, theorem) in CASES {
+        with_functions(&["a", "b", "c", "d"], |f, read| {
+            let series = series(read, upper, lower, argument);
+            let closed = closed_form(f.constants, &series)?.unwrap();
+            let found = shift_relation(f, closed.theorem, &closed.parameters)?;
+            assert!(
+                matches!(found, Some(ShiftRelation { .. })),
+                "{theorem:?} has no certificate"
+            );
+            Ok(())
+        });
+    }
+}

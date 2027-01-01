@@ -1,0 +1,151 @@
+use verin_summation::infinite::hypergeometric::{Condition, Theorem};
+use verin_summation::sums::{
+    Indefinite, Infinite, Method, Requirement, indefinite_sum, infinite_sum,
+};
+
+use crate::engine::*;
+use crate::support::{parse, with_ctx};
+
+/// The value of an indefinite sum at small `n`, compared with the terms.
+fn assert_indefinite(text: &str, from: i64) {
+    with_ctx(|ctx| {
+        let n = parse(ctx, "n");
+        let summand = parse(ctx, text);
+        let Indefinite::Value(answer) = indefinite_sum(ctx, summand, n, from)? else {
+            panic!("no value for {text}");
+        };
+        assert!(answer.requirements.is_empty(), "{text}: {answer:?}");
+        let mut total = parse(ctx, "0");
+        for index in from..from + 5 {
+            let at = ctx.integer(Integer::from_i64(index))?;
+            let value = verin_rewriting::substitute(ctx, answer.value, &[(n, at)])?;
+            let difference = ctx.add(value, ctx.multiply(parse(ctx, "-1"), total)?)?;
+            let difference = ctx.call_named("simplify", &[Value::Expr(difference)])?;
+            assert_eq!(
+                difference,
+                Value::Expr(parse(ctx, "0")),
+                "{text} at {index}"
+            );
+            total = ctx.add(
+                total,
+                verin_rewriting::substitute(ctx, summand, &[(n, at)])?,
+            )?;
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn indefinite_sums_agree_with_their_terms() {
+    assert_indefinite("n*factorial(n)", 0);
+    assert_indefinite("n^2*2^n", 0);
+    assert_indefinite("(-3)^n*n", 1);
+    assert_indefinite("1/(n*(n + 2))", 1);
+}
+
+#[test]
+fn what_has_no_telescoper_is_proved_to_have_none() {
+    with_ctx(|ctx| {
+        let n = parse(ctx, "n");
+        for text in ["1/n", "factorial(n)", "2^n/n"] {
+            assert_eq!(
+                indefinite_sum(ctx, parse(ctx, text), n, 1)?,
+                Indefinite::NoTelescoper { proved: true },
+                "{text}"
+            );
+        }
+        // For a symbol, special values such as 1 are not covered.
+        assert_eq!(
+            indefinite_sum(ctx, parse(ctx, "a^n/n"), n, 1)?,
+            Indefinite::NoTelescoper { proved: false }
+        );
+        assert_eq!(
+            indefinite_sum(ctx, parse(ctx, "sin(n)"), n, 1)?,
+            Indefinite::Unsupported
+        );
+        assert_eq!(
+            indefinite_sum(ctx, parse(ctx, "1/(n - 4)"), n, 1)?,
+            Indefinite::Undefined { index: 4 }
+        );
+        Ok(())
+    });
+}
+
+/// `Σ aⁿ = (aⁿ - 1)/(a - 1)` needs `a ≠ 1`, and says so.
+#[test]
+fn a_geometric_sum_carries_its_condition() {
+    with_ctx(|ctx| {
+        let n = parse(ctx, "n");
+        let Indefinite::Value(answer) = indefinite_sum(ctx, parse(ctx, "a^n"), n, 0)? else {
+            panic!("no value");
+        };
+        assert!(
+            answer
+                .requirements
+                .contains(&Requirement::Nonzero(parse(ctx, "a - 1"))),
+            "{answer:?}"
+        );
+        Ok(())
+    });
+}
+
+fn method(ctx: &Ctx<'_>, text: &str, from: i64) -> Result<Infinite, Error> {
+    infinite_sum(ctx, parse(ctx, text), parse(ctx, "n"), from)
+}
+
+#[test]
+fn infinite_sums_choose_their_method() {
+    with_ctx(|ctx| {
+        for (text, from, expected) in [
+            ("1/(n^2 + 1)", 0, Method::Polygamma),
+            ("(-1)^n/(n + 1)", 0, Method::Polygamma),
+            ("n/factorial(n + 1)", 1, Method::Telescoping),
+            ("1/factorial(n)", 0, Method::Theorem(Theorem::Exponential)),
+            (
+                "factorial(2*n)^2/(factorial(n)^4*32^n)",
+                0,
+                // ₂F₁(1/2, 1/2; 1; 1/2)
+                Method::Theorem(Theorem::GaussSecond),
+            ),
+        ] {
+            let Infinite::Value(answer) = method(ctx, text, from)? else {
+                panic!("no value for {text}");
+            };
+            assert_eq!(answer.method, expected, "{text}");
+            assert!(answer.requirements.is_empty(), "{text}: {answer:?}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn divergence_and_poles_are_reported() {
+    with_ctx(|ctx| {
+        assert_eq!(method(ctx, "1/n", 1)?, Infinite::Divergent);
+        assert_eq!(method(ctx, "factorial(n)/2^n", 0)?, Infinite::Divergent);
+        assert_eq!(
+            method(ctx, "factorial(2*n)/(factorial(n)^2*4^n)", 0)?,
+            Infinite::Divergent
+        );
+        assert_eq!(method(ctx, "1/n^2", 0)?, Infinite::Undefined { index: 0 });
+        Ok(())
+    });
+}
+
+/// `Σ aⁿ/n!` is `exp(a)` for every `a`; `Σ aⁿ` needs `|a| < 1`.
+#[test]
+fn conditions_on_the_argument() {
+    with_ctx(|ctx| {
+        let Infinite::Value(answer) = method(ctx, "a^n", 0)? else {
+            panic!("no value");
+        };
+        assert!(
+            answer
+                .requirements
+                .contains(&Requirement::Hypothesis(Condition::InUnitDisk(parse(
+                    ctx, "a"
+                ))))
+        );
+        Ok(())
+    });
+}
