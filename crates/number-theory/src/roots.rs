@@ -79,6 +79,11 @@ fn root_of_magnitude(n: &Integer, index: u32, run: &Run) -> Result<(Integer, boo
         let exact = compare_power_u64(root, index, small) == Ordering::Equal;
         return Ok((Integer::from_u64(root), exact));
     }
+    // n < 2^index, so the root is 1, and n > 1. The iteration below would
+    // build 2^(index - 1) to find that.
+    if u64::from(index) >= n.bit_length() {
+        return Ok((Integer::ONE, false));
+    }
     let index_integer = Integer::from_u64(index as u64);
     let index_minus_one = Integer::from_u64(index as u64 - 1);
     let mut current = power_of_two(n.bit_length().div_ceil(index as u64));
@@ -120,6 +125,11 @@ fn root_u64(n: u64, index: u32) -> u64 {
 
 /// Compares `base^exponent` with `bound` without overflowing.
 fn compare_power_u64(base: u64, exponent: u32, bound: u64) -> Ordering {
+    // The powers of 0 and 1 never pass the bound, so the loop below would
+    // take every one of its steps.
+    if base <= 1 && exponent > 0 {
+        return base.cmp(&bound);
+    }
     let mut power: u128 = 1;
     let mut step = 0;
     while step < exponent {

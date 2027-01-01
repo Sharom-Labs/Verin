@@ -124,6 +124,44 @@ fn symbolic_resultants_are_proved_and_a_wrong_sign_refuted() {
     });
 }
 
+fn is_not_proved_without_a_logarithm(operations: &[&str]) {
+    with_ctx(|ctx| {
+        // disc(x + log(y)) = 1 only where log(y) is defined, so not at 0.
+        let (x, y, one) = (symbol(ctx, "x"), symbol(ctx, "y"), int(ctx, 1));
+        let log = ctx.construct_builtin(BuiltinFunction::Log, &[y])?;
+        let a = ctx.add(x, log)?;
+        let b = ctx.add(a, one)?;
+        let [a, b, x, one] = [a, b, x, one].map(Value::Expr);
+        for (operation, inputs) in [
+            ("discriminant", vec![a.clone(), x.clone()]),
+            ("resultant", vec![a.clone(), b.clone(), x.clone()]),
+            ("pseudo_remainder", vec![b, a, x]),
+        ] {
+            if !operations.contains(&operation) {
+                continue;
+            }
+            let found = checked(ctx, operation, &inputs, &one)?;
+            assert_ne!(found, EvidenceLevel::VerinProved, "{operation}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_discriminant_that_lost_a_logarithm_is_not_proved() {
+    is_not_proved_without_a_logarithm(&["discriminant"]);
+}
+
+#[test]
+fn a_resultant_that_lost_a_logarithm_is_not_proved() {
+    is_not_proved_without_a_logarithm(&["resultant"]);
+}
+
+#[test]
+fn a_pseudo_remainder_that_lost_a_logarithm_is_not_proved() {
+    is_not_proved_without_a_logarithm(&["pseudo_remainder"]);
+}
+
 #[test]
 fn symbolic_resultant_survives_a_swap_after_a_nonunit_pivot() {
     with_ctx(|ctx| {

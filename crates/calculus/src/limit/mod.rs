@@ -18,6 +18,7 @@
 //! differ, or `sin`/`cos` of an argument tending to `±∞`), or the
 //! unevaluated `limit(...)` when no method decides it.
 
+mod admissible;
 mod bounded;
 pub(crate) mod conditions;
 pub(crate) mod continuity;
@@ -56,6 +57,11 @@ pub(crate) struct Answer {
     /// Rule theorems the steps cite.
     pub(crate) cites: Vec<&'static str>,
 }
+
+/// In place of a citation: a step that no theorem states. An answer with
+/// such a step cites nothing, since the other theorems alone would look like
+/// all that it rests on.
+pub(crate) const NO_THEOREM: &str = "";
 
 impl Answer {
     fn plain(outcome: Outcome) -> Answer {
@@ -133,7 +139,15 @@ fn two_sided(ctx: &Ctx<'_>, e: Expr, problem: Problem, a: Expr) -> Result<Answer
     if let Some(answer) = soften(from_expansion(ctx, e, problem, both))?.flatten() {
         return Ok(answer);
     }
-    let left = soften(one_sided(ctx, e, problem, a, Side::Left))?;
+    let left = soften(one_sided(ctx, e, problem, a, Side::Left));
+    let left = match left {
+        // The right side may ask for the sign without such a reservation.
+        Err(Stop::MayNeedSign(parameter)) => {
+            soften(one_sided(ctx, e, problem, a, Side::Right))?;
+            return Err(Stop::MayNeedSign(parameter));
+        }
+        left => left?,
+    };
     let right = soften(one_sided(ctx, e, problem, a, Side::Right))?;
     let (Some(left), Some(right)) = (left, right) else {
         return Err(Stop::Undecided);
@@ -318,9 +332,26 @@ fn at_positive_infinity(
                     });
                 }
             }
-            Err(Stop::Undecided)
+            beyond_leading_terms(ctx, f, y).map_err(|stop| match stop {
+                Stop::NeedsSign(parameter) => Stop::MayNeedSign(parameter),
+                stop => stop,
+            })
         }
     }
+}
+
+/// The limit from an expansion in a scale of comparable functions, which
+/// has more than the leading terms of special functions and keeps them when
+/// they cancel (`Γ(x + 1/2)/Γ(x) - √x → 0`), and nonexistence from the limits
+/// superior and inferior of an oscillating function. No theorem in the Lean
+/// library says either.
+fn beyond_leading_terms(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Answer, Stop> {
+    let (outcome, conditions) = crate::asymptotics::limit_at_top(ctx, f, y)?;
+    Ok(Answer {
+        outcome,
+        conditions,
+        cites: vec![NO_THEOREM],
+    })
 }
 
 fn from_gruntz(outcome: Outcome, method: gruntz::Gruntz<'_, '_>) -> Answer {

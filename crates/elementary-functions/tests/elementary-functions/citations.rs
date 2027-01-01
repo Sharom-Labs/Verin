@@ -167,3 +167,23 @@ fn inverse_function_rules_cite_known_theorems_and_check() {
         Ok(())
     })
 }
+
+/// `∫ t in 0..0, f t = 0` holds for every `f`, so it says nothing about li:
+/// the value at zero rests on the limit from the right.
+#[test]
+fn logarithmic_integral_at_zero_cites_its_limit() {
+    with_ctx(|ctx| {
+        let (value, recording) = record(ctx, |ctx| {
+            verin_parsing::parse(ctx, "logarithmic_integral(0)", false)
+        });
+        assert_eq!(value?, int(ctx, 0));
+        assert!(recording.steps().iter().any(|step| matches!(
+            step,
+            RecordedStep::Construction(step) if step
+                .theorems
+                .iter()
+                .any(|t| &*t.0 == "Verin.Rules.logarithmicIntegralTendstoZero")
+        )));
+        Ok(())
+    })
+}

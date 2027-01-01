@@ -185,12 +185,16 @@ fn check_pending(
 }
 
 /// The theorem name of a claim: from its content, so a file's text is a
-/// function of its claims.
+/// function of its claims. The whole digest: two claims of one file with the
+/// same name would both be rejected.
 pub(crate) fn theorem_name(claim: &LeanClaim) -> String {
     let mut hasher = Hasher::new();
+    for module in &claim.imports {
+        hasher.text(module);
+    }
     hasher.text(&claim.statement);
     hasher.text(&claim.proof);
-    format!("claim_{}", &hex(hasher.finish())[..16])
+    format!("claim_{}", hex(hasher.finish()))
 }
 
 /// The Lean file holding `claims`: its text, each claim's lines (1-based,

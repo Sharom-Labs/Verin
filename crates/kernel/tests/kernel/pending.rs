@@ -42,6 +42,12 @@ fn counted_double(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     Ok(Value::Expr(ctx.add(*e, *e)?))
 }
 
+/// Gives the work back instead of doing it.
+fn itself(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
+    let operation = ctx.operation("test.itself").unwrap();
+    Ok(Value::Expr(ctx.defer_operation(operation, args.to_vec())?))
+}
+
 /// Returns the working precision in effect as an integer.
 fn precision(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
     let bits = i64::from(ctx.settings().precision_bits);
@@ -51,10 +57,15 @@ fn precision(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
 fn extended() -> Arc<Registry> {
     let mut b = builder();
     b.operation("test.counted_double", counted_double).unwrap();
+    b.operation("test.itself", itself).unwrap();
     b.operation("test.precision", precision).unwrap();
     Arc::new(
-        b.finish(&declared_with(&["test.counted_double", "test.precision"]))
-            .unwrap(),
+        b.finish(&declared_with(&[
+            "test.counted_double",
+            "test.itself",
+            "test.precision",
+        ]))
+        .unwrap(),
     )
 }
 
@@ -78,6 +89,42 @@ fn forcing_twice_computes_once() {
         assert_eq!(ctx.force(p)?, ctx.add(x, x)?);
         assert_eq!(ctx.force(q)?, ctx.add(x, x)?);
         assert_eq!(COUNTED_CALLS.load(Ordering::SeqCst), 1);
+        Ok(())
+    });
+}
+
+#[test]
+fn calls_with_one_content_key_stay_different_values() {
+    with_ctx(|ctx| {
+        // With six-bit hashes two of the numbers share one; otherwise any do.
+        let numbers: Vec<Expr> = (0..65).map(|n| int(ctx, n)).collect();
+        let hash = |e: Expr| ctx.content_hash(e);
+        let pair = numbers.iter().enumerate().find_map(|(i, &a)| {
+            let b = numbers[i + 1..].iter().find(|&&b| hash(a) == hash(b))?;
+            Some((a, *b))
+        });
+        assert_eq!(pair.is_some(), SHORT_HASHES);
+        let (a, b) = pair.unwrap_or((numbers[1], numbers[2]));
+        let double = |e| ctx.pending(spec(ctx, "test.double", vec![Value::Expr(e)]));
+        let (p, q) = (double(a)?, double(b)?);
+        assert_ne!(p, q);
+        assert_ne!(ctx.compare(p, q), std::cmp::Ordering::Equal);
+        assert_eq!((double(a)?, double(b)?), (p, q));
+        assert_eq!(ctx.force(p)?, ctx.add(a, a)?);
+        assert_eq!(ctx.force(q)?, ctx.add(b, b)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_deferred_operation_that_returns_itself_is_an_internal_error() {
+    with_registry(extended(), |ctx| {
+        let x = Value::Expr(sym(ctx, "x"));
+        let p = ctx.defer_operation(ctx.operation("test.itself").unwrap(), vec![x])?;
+        for _ in 0..2 {
+            let error = ctx.force(p).unwrap_err();
+            assert!(matches!(error.kind, ErrorKind::Internal));
+        }
         Ok(())
     });
 }

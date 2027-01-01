@@ -18,6 +18,10 @@
 //! | `cofactor`, `cofactor_matrix`, `adjugate` | each cofactor is its minor's signed determinant |
 //! | `is_nilpotent` | the condition holds exactly where the `n`-th power is zero |
 //!
+//! `domain` also visits points where the input is undefined, and refutes a
+//! result that has a value there. `pivot_columns` can't be checked this way:
+//! its answer is a bare list.
+//!
 //! A numbers-only matrix has no symbols, so one exact point decides the
 //! claim: `VerinProved`. With symbols, agreeing points give
 //! `NumericallyChecked`. A box can never supply an exact matrix entry.
@@ -25,6 +29,7 @@
 pub(crate) mod arithmetic;
 mod characteristic;
 mod cofactors;
+mod domain;
 mod nilpotent;
 mod power;
 mod spaces;
@@ -331,6 +336,9 @@ fn run_check(
     roots: &[Expr],
     property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<Verdict, Error>,
 ) -> Result<EvidenceLevel, Error> {
+    if let Some((found, result)) = expressions(inputs, output) {
+        domain::check(ctx, &found, result, "a matrix result")?;
+    }
     let outcome = check_at_points(ctx, roots, property)?;
     super::finish(
         ctx,
@@ -537,6 +545,7 @@ fn check_rank(ctx: &Ctx<'_>, inputs: &[Value], output: &Value) -> Result<Evidenc
         return Ok(EvidenceLevel::Unsupported);
     };
     let (matrix, rank) = (*matrix, *rank);
+    domain::check(ctx, &[matrix], rank, "a rank")?;
     let rank_claim = || ctx.claim_call(BuiltinFunction::Tuple, &[matrix, rank]);
     let outcome = check_at_points(ctx, &[matrix, rank], |evaluator| {
         let run = evaluator.ctx.run();
@@ -591,6 +600,7 @@ fn check_null_space(
     let (Some(Value::Expr(matrix)), Value::Expr(space)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    domain::check(ctx, &[*matrix], *space, "a null space")?;
     let (space, guards): (Expr, &[Expr]) = match ctx.view(*space)? {
         NodeView::Guarded { value, conditions } => (value, conditions),
         _ => (*space, &[]),
@@ -636,9 +646,11 @@ fn check_kernel_basis(
             return Ok(Verdict::Skip);
         }
         let a = take!(input_at(evaluator, matrix));
+        // Membership in the space is decided by its source matrix, so that
+        // matrix must have the same kernel: here, the same row space.
         if let Some(source) = source.filter(|&source| source != matrix) {
             let space = take!(output_at(evaluator, source));
-            if space.columns != a.columns {
+            if space.columns != a.columns || !same_row_space(&a, &space, run)? {
                 return Ok(Verdict::Fails);
             }
         }
@@ -666,6 +678,18 @@ fn check_kernel_basis(
         })
     })?;
     super::finish(ctx, outcome, &roots, null_claim, "a null space basis")
+}
+
+/// Whether two matrices with equally many columns have the same row space
+/// (so the same kernel): equal nonzero rows in reduced form.
+fn same_row_space(
+    a: &PointMatrix,
+    b: &PointMatrix,
+    run: &verin_execution::Run,
+) -> Result<bool, Error> {
+    let (a, b) = (row_reduce(a, run)?, row_reduce(b, run)?);
+    let used = a.pivots.len() * a.reduced.columns;
+    Ok(a.pivots == b.pivots && a.reduced.entries[..used] == b.reduced.entries[..used])
 }
 
 fn check_characteristic_polynomial(

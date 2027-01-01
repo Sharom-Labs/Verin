@@ -9,18 +9,19 @@
 //! `1 + u² ≠ 0` for `arctan(u)`, `1 - u² ≠ 0` for `artanh(u)`,
 //! `cosh(u) ≠ 0` for `tanh(u)`, `x² + y² ≠ 0`, `y ∈ ℝ`, and `x ∈ ℝ` for
 //! `arctan(x=x, y=y)`, and the guards of guarded parts; omitted where the facts
-//! prove them. Ei, Ci and Chi also require `u ≠ 0`, and li requires the logarithm slit plane and
-//! `u ≠ 1`. The other named functions are total. A power
-//! whose exponent's sign is unknown adds nothing (`0^w` is defined for
-//! some `w`), so such a result may be defined at a few points where the
-//! input is not.
+//! prove them. Ei, Ci, and Chi also require `u ≠ 0`, and the other special
+//! functions the domain of their value (see [`super::values`]), which can
+//! be larger than that of their derivative. The remaining named functions
+//! are total. A power whose exponent's sign is unknown adds nothing (`0^w`
+//! is defined for some `w`), so such a result may be defined at a few
+//! points where the input is not.
 //!
 //! A requirement the result states itself (it still contains `1/h`) is not
 //! repeated as a guard.
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, IdMap, Integer, NodeView,
-    StandardDomain,
+    StandardDomain, Truth,
 };
 
 use super::named::{Named, NamedFunctions, one_plus_square};
@@ -48,6 +49,7 @@ impl Definedness {
             visited: &mut self.visited,
             named: &mut self.named,
             found: &mut found,
+            stated: false,
         };
         walk.collect(ctx, e, &mut self.pending)?;
         for requirement in found {
@@ -91,6 +93,7 @@ impl Definedness {
             visited: &mut visited,
             named: &mut self.named,
             found: &mut stated,
+            stated: true,
         };
         let mut pending = Vec::new();
         for &result in results {
@@ -110,6 +113,9 @@ struct Walk<'a> {
     visited: &'a mut IdMap<Expr, ()>,
     named: &'a mut NamedFunctions,
     found: &'a mut Vec<Expr>,
+    /// Whether the nodes belong to a result, which states requirements,
+    /// not to a dropped term, whose requirements would be lost.
+    stated: bool,
 }
 
 impl Walk<'_> {
@@ -185,30 +191,52 @@ impl Walk<'_> {
                 | Named::CosineIntegral
                 | Named::HyperbolicCosineIntegral,
             ) => require_nonzero(ctx, arguments[0], found),
+            Some(Named::JacobiAmplitude) => {
+                super::jacobi_elliptic::conditions(ctx, arguments, found)
+            }
+            Some(Named::LambertW) => {
+                super::lambert_lerch::conditions(ctx, Named::LambertW, arguments, found)
+            }
             Some(
                 named @ (Named::GeneralizedExponentialIntegral
                 | Named::GammaLower
-                | Named::GammaUpper),
-            ) => super::parameterized_integrals::conditions(
-                ctx,
-                named,
-                arguments[0],
-                arguments[1],
-                found,
-            ),
-            Some(Named::JacobiSn | Named::JacobiCn | Named::JacobiDn | Named::JacobiAmplitude) => {
-                super::jacobi_elliptic::conditions(ctx, arguments, found)
-            }
-            Some(named @ (Named::LambertW | Named::Lerch)) => {
-                super::lambert_lerch::conditions(ctx, named, arguments, found)
-            }
-            Some(named @ (Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird)) => {
-                super::elliptic::value_conditions(ctx, named, arguments, found)
+                | Named::GammaUpper
+                | Named::LogarithmicIntegral
+                | Named::Polylog
+                | Named::Lerch
+                | Named::BesselJ
+                | Named::BesselI
+                | Named::EllipticFirst
+                | Named::EllipticSecond
+                | Named::EllipticThird
+                | Named::JacobiSn
+                | Named::JacobiCn
+                | Named::JacobiDn),
+            ) => {
+                if !self.stated {
+                    let mut needed = Vec::new();
+                    super::values::conditions(ctx, named, arguments, &mut needed)?;
+                    return keep_open(ctx, needed, found);
+                }
+                // The derivative rules of these three families hold
+                // wherever the values in their results do, so the chart
+                // they require is stated too.
+                match named {
+                    Named::BesselJ | Named::BesselI => {
+                        super::bessel::conditions(ctx, named, arguments, found)?;
+                    }
+                    Named::EllipticFirst | Named::EllipticSecond | Named::EllipticThird => {
+                        super::elliptic::value_conditions(ctx, named, arguments, found)?;
+                    }
+                    Named::JacobiSn | Named::JacobiCn | Named::JacobiDn => {
+                        super::jacobi_elliptic::conditions(ctx, arguments, found)?;
+                    }
+                    _ => {}
+                }
+                super::values::conditions(ctx, named, arguments, found)
             }
             Some(
-                named @ (Named::BesselJ
-                | Named::BesselY
-                | Named::BesselI
+                named @ (Named::BesselY
                 | Named::BesselK
                 | Named::HankelFirst
                 | Named::HankelSecond
@@ -222,26 +250,16 @@ impl Walk<'_> {
                 super::complete_gamma::conditions(ctx, named, arguments, found)
             }
             Some(named @ (Named::Hypergeometric | Named::AppellF1)) => {
-                super::hypergeometric::conditions(ctx, named, arguments, found)
-            }
-            Some(named @ (Named::Polylog | Named::ZetaFunction)) => {
-                super::zeta_polylog::conditions(ctx, named, arguments, found)
-            }
-            Some(Named::LogarithmicIntegral) => {
-                let u = arguments[0];
-                if !ctx.facts(u)?.bits.contains(FactBits::POSITIVE) {
-                    let set = ctx.registry().function("NonpositiveReals").ok_or_else(|| {
-                        Error::new(
-                            verin_kernel::ErrorKind::Internal,
-                            "NonpositiveReals is not registered",
-                        )
-                    })?;
-                    let set = ctx.construct(set, &[])?;
-                    let member = ctx.construct_builtin(BuiltinFunction::Element, &[u, set])?;
-                    found.push(ctx.construct_builtin(BuiltinFunction::Not, &[member])?);
+                let mut needed = Vec::new();
+                super::hypergeometric::conditions(ctx, named, arguments, &mut needed)?;
+                if self.stated {
+                    found.append(&mut needed);
+                    return Ok(());
                 }
-                let minus_one = ctx.integer(Integer::from_i64(-1))?;
-                require_nonzero(ctx, ctx.add(u, minus_one)?, found)
+                keep_open(ctx, needed, found)
+            }
+            Some(Named::ZetaFunction) => {
+                super::zeta_polylog::conditions(ctx, Named::ZetaFunction, arguments, found)
             }
             Some(Named::Arctan) => {
                 require_nonzero(ctx, one_plus_square(ctx, arguments[0], 1)?, found)
@@ -266,6 +284,16 @@ impl Walk<'_> {
     }
 }
 
+/// Appends the conditions that the facts do not prove.
+fn keep_open(ctx: &Ctx<'_>, conditions: Vec<Expr>, found: &mut Vec<Expr>) -> Result<(), Error> {
+    for condition in conditions {
+        if verin_core_functions::decide(ctx, condition)? != Truth::True {
+            found.push(condition);
+        }
+    }
+    Ok(())
+}
+
 /// `x ∈ ℝ`, unless the facts prove it.
 fn require_real(ctx: &Ctx<'_>, x: Expr, found: &mut Vec<Expr>) -> Result<(), Error> {
     if ctx
@@ -288,7 +316,7 @@ fn require_real(ctx: &Ctx<'_>, x: Expr, found: &mut Vec<Expr>) -> Result<(), Err
 }
 
 /// `x ≠ 0`, unless the facts prove it.
-fn require_nonzero(ctx: &Ctx<'_>, x: Expr, found: &mut Vec<Expr>) -> Result<(), Error> {
+pub(super) fn require_nonzero(ctx: &Ctx<'_>, x: Expr, found: &mut Vec<Expr>) -> Result<(), Error> {
     let bits = ctx.facts(x)?.bits;
     let nonzero = FactBits::NONZERO | FactBits::POSITIVE | FactBits::NEGATIVE;
     if bits.0 & nonzero != 0 {

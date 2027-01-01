@@ -84,6 +84,7 @@ impl ParameterField<'_, '_> {
         let mut current_scale = self.factored(&[(current_denominator, -1)])?;
         loop {
             self.check()?;
+            self.spend_product(&previous, &current)?;
             let gap = (degree(&previous, x) - degree(&current, x)) as i64;
             let remainder = previous
                 .pseudo_remainder(&current, x, run)
@@ -130,7 +131,7 @@ impl ParameterField<'_, '_> {
             if c.numerator.is_zero() || c.denominator == common {
                 continue;
             }
-            let (_, _, rest) = common.gcd(&c.denominator, run).map_err(polynomial_error)?;
+            let [_, _, rest] = self.gcd(&common, &c.denominator)?;
             common = common.multiply(&rest, run).map_err(polynomial_error)?;
         }
         let mut terms = Vec::new();
@@ -161,7 +162,6 @@ impl ParameterField<'_, '_> {
     /// The gcd of the coefficients in `x` of nonzero `p`, a polynomial
     /// in the parameters with a positive leading term.
     fn parameter_content(&self, p: &Integral) -> Result<Integral, Error> {
-        let run = self.ctx.run();
         let x = self.count;
         let mut parts = (0..=degree(p, x))
             .map(|power| coefficient(p, x, power))
@@ -174,7 +174,8 @@ impl ParameterField<'_, '_> {
                 break;
             }
             if exact(self, part, &content)?.is_none() {
-                content = part.gcd(&content, run).map_err(polynomial_error)?.0;
+                let [common, _, _] = self.gcd(part, &content)?;
+                content = common;
             }
         }
         if content.leading_term().is_some_and(|(_, c)| c.is_negative()) {
@@ -229,10 +230,7 @@ impl ParameterField<'_, '_> {
                     if (ei > 0) == (ej > 0) {
                         continue;
                     }
-                    let (common, u, v) = result.factors[i]
-                        .0
-                        .gcd(&result.factors[j].0, run)
-                        .map_err(polynomial_error)?;
+                    let [common, u, v] = self.gcd(&result.factors[i].0, &result.factors[j].0)?;
                     if is_one(&common) {
                         continue;
                     }

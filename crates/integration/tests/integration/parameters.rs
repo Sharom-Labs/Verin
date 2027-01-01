@@ -75,3 +75,42 @@ fn definite_exp_product_keeps_the_equal_rate_case() {
         Ok(())
     });
 }
+
+/// The solved terms cancel `1/y`, so they don't show where it is defined;
+/// the integral that is left doesn't either.
+#[test]
+fn a_partly_solved_integral_keeps_the_domain_of_its_parameters() {
+    assert_eq!(
+        integral("(x + (1/y + 1)^2 - 1/y^2 - 2/y)*exp(x) + gamma_function(x)"),
+        "-exp(x) + (x + 1)·exp(x) + integral(gamma_function(x), x)  (y ≠ 0)"
+    );
+}
+
+#[test]
+fn an_integral_that_is_left_shows_its_own_integrand() {
+    assert_eq!(
+        integral("log(y)*gamma_function(x) + x"),
+        "x²/2 + integral(log(y)·gamma_function(x), x)"
+    );
+}
+
+#[test]
+#[ignore = "slow: cancels logarithms of a parameter"]
+fn partly_solved_integrals_keep_the_domain_of_a_logarithm() {
+    with_ctx(|ctx| {
+        let one = "((log(y) + 1)^2 - log(y)^2 - 2*log(y))";
+        for solved in [
+            format!("(x + {one})^2*exp(x)"),
+            format!("(x + {one})*sin(x)"),
+        ] {
+            let input = parse(ctx, &format!("{solved} + x^x"));
+            let result = text(ctx, integrate_with(ctx, input, "x", "auto")?);
+            assert!(result.contains("integral(x^x, x)"), "{result}");
+            assert!(result.ends_with("(y ≠ 0)"), "{result}");
+        }
+        let left = parse(ctx, "log(y)*x^x + x");
+        let result = text(ctx, integrate_with(ctx, left, "x", "auto")?);
+        assert_eq!(result, "x²/2 + integral(log(y)·x^x, x)");
+        Ok(())
+    });
+}

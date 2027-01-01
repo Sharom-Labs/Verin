@@ -381,7 +381,7 @@ pub(crate) fn decide_real_order(ctx: &Ctx<'_>, test: Expr) -> Result<Truth, Erro
 // The domain walker represents an erased opaque value by `value = value`.
 // An exact algebraic conversion proves that such a value exists even when
 // the walker cannot inspect its representation (e.g. an indexed root).
-fn defined_algebraic(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+pub(crate) fn defined_algebraic(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
     let Some(&[left, right]) = builtin_arguments(ctx, condition, BuiltinFunction::Equal)? else {
         return Ok(false);
     };

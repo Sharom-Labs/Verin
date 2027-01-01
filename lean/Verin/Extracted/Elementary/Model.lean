@@ -3100,22 +3100,25 @@ def enclosure.complex.argument
           | Ordering.gt => ok false
       if b3
       then
-        let (r, _) ← verin_arithmetic.ball.Ball.enclosure b
-        let i ← verin_arithmetic.rational.Rational.signum r
-        if i >= 0#i32
+        let d ← verin_arithmetic.ball.Ball.impl.radius b
+        let d1 ← verin_arithmetic.ball.Ball.impl.midpoint b
+        let b4 ←
+          core.cmp.impls.PartialOrdShared.le
+            verin_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d d1
+        if b4
         then
-          let r1 ←
+          let r ←
             verin_arithmetic.ball.arithmetic.Ball.divide b a precision run
-          let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
           match cf with
           | core.ops.control_flow.ControlFlow.Continue val =>
-            let r2 ←
+            let r1 ←
               enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
-            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
             match cf1 with
             | core.ops.control_flow.ControlFlow.Continue val1 =>
-              let r3 ← enclosure.constants.pi_ball cachedPi precision run
-              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+              let r2 ← enclosure.constants.pi_ball cachedPi precision run
+              let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
               match cf2 with
               | core.ops.control_flow.ControlFlow.Continue val2 =>
                 verin_arithmetic.ball.arithmetic.Ball.add val2 val1 precision
@@ -3179,22 +3182,25 @@ def enclosure.complex.argument
             | Ordering.gt => ok false
         if b3
         then
-          let (r, _) ← verin_arithmetic.ball.Ball.enclosure b
-          let i ← verin_arithmetic.rational.Rational.signum r
-          if i >= 0#i32
+          let d ← verin_arithmetic.ball.Ball.impl.radius b
+          let d1 ← verin_arithmetic.ball.Ball.impl.midpoint b
+          let b4 ←
+            core.cmp.impls.PartialOrdShared.le
+              verin_arithmetic.dyadic.Dyadic.Insts.CoreCmpPartialOrdDyadic d d1
+          if b4
           then
-            let r1 ←
+            let r ←
               verin_arithmetic.ball.arithmetic.Ball.divide b a precision run
-            let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
             match cf with
             | core.ops.control_flow.ControlFlow.Continue val =>
-              let r2 ←
+              let r1 ←
                 enclosure.inverse_tangent.inverse_tangent cachedPi eighth atanScale val precision run
-              let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+              let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
               match cf1 with
               | core.ops.control_flow.ControlFlow.Continue val1 =>
-                let r3 ← enclosure.constants.pi_ball cachedPi precision run
-                let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                let r2 ← enclosure.constants.pi_ball cachedPi precision run
+                let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
                 match cf2 with
                 | core.ops.control_flow.ControlFlow.Continue val2 =>
                   verin_arithmetic.ball.arithmetic.Ball.add val2 val1 precision

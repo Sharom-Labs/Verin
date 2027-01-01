@@ -109,3 +109,19 @@ fn shared_parts_are_rebuilt_once() {
         Ok(())
     });
 }
+
+#[test]
+fn a_condition_that_holds_only_where_defined_is_kept() {
+    with_ctx(|ctx| {
+        let (x, a) = (symbol(ctx, "x"), symbol(ctx, "a"));
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let nonzero = relation(ctx, BuiltinFunction::NotEqual, x, zero);
+        let e = ctx.guarded(one, &[nonzero])?;
+        assert_eq!(substitute(ctx, e, &[(x, int(ctx, 2))])?, one);
+        // `1/a` is not zero wherever it exists, but at `a = 0` it does not,
+        // and neither does the value.
+        let replaced = substitute(ctx, e, &[(x, divide(ctx, one, a))])?;
+        assert_ne!(replaced, one);
+        Ok(())
+    });
+}

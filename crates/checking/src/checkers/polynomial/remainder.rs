@@ -104,6 +104,7 @@ fn check(
         let (_, r_guards) = split(ctx, r)?;
         if !(r_guards.iter().all(|g| given.contains(g))
             && given.iter().all(|g| r_guards.contains(g)))
+            || reading.loses_domain(ctx, r_value)?
         {
             return Ok(EvidenceLevel::Inconclusive);
         }

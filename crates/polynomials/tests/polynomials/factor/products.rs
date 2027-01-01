@@ -373,3 +373,42 @@ fn large_product_of_cubics_with_split_reductions() {
 fn large_product_of_quartics_with_split_reductions() {
     product_with_split_reductions(4, 130);
 }
+
+fn leading_coefficient_below_a_prime_power(constants: &[i64]) {
+    let _test = verin_test_support::start();
+    let run = run();
+    // 11^6 - 1 is divisible by 2, 3, 5, and 7, so 11 is the first good
+    // prime, and the leading coefficient is -1 modulo 11^6, the modulus of
+    // the short trial lift.
+    for &constant in constants {
+        let mut input = polynomial(&[-constant, 1_771_560]);
+        let roots: Vec<i64> = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5]
+            .into_iter()
+            .filter(|root| (root + constant) % 11 != 0)
+            .take(8)
+            .collect();
+        for root in &roots {
+            input = input.multiply(&polynomial(&[-root, 1]), &run).unwrap();
+        }
+        let result = input.factor(&run).unwrap();
+        assert!(result.check(&input, &run).unwrap());
+        assert_eq!(result.factors.len(), 9);
+        for (factor, multiplicity) in &result.factors {
+            assert_eq!((factor.degree(), *multiplicity), (Some(1), 1));
+            assert!(!factor.leading_coefficient().is_negative());
+        }
+    }
+}
+
+/// With this constant a factor was centered to a negative one.
+#[test]
+fn leading_coefficient_just_below_a_prime_power_keeps_positive_factors() {
+    leading_coefficient_below_a_prime_power(&[43]);
+}
+
+/// The constants reach every residue modulo 11.
+#[test]
+#[ignore = "slow: ten products of nine factors"]
+fn leading_coefficient_just_below_a_prime_power_with_every_residue() {
+    leading_coefficient_below_a_prime_power(&[1, 13, 47, 59, 71, 17, 29, 41, 31, 43]);
+}

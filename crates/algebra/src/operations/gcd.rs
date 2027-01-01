@@ -17,9 +17,9 @@
 
 mod independence;
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 
-use super::{split_guards, with_guards};
 use crate::convert::{
     Builder, Exponent, Generators, Mode, exponent, product, read_primitive, to_expression,
     to_polynomial,
@@ -30,28 +30,27 @@ use crate::ring::{
 };
 
 pub(crate) fn gcd_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [Value::Expr(left), Value::Expr(right)] = arguments else {
+    keeping(ctx, arguments, gcd_keeping)
+}
+
+fn gcd_keeping(ctx: &Ctx<'_>, mut input: Input<'_>) -> Result<Answer, Error> {
+    if input.arguments().len() != 2 {
+        return Err(invalid_arguments("gcd", "two expressions"));
+    }
+    let (Some(left), Some(right)) = (input.open(ctx, 0)?, input.open(ctx, 1)?) else {
         return Err(invalid_arguments("gcd", "two expressions"));
     };
-    let (left, mut guards) = split_guards(ctx, *left)?;
-    let (right, right_guards) = split_guards(ctx, *right)?;
-    guards.extend(right_guards);
     let normalized_left = crate::zero::normalize(ctx, left)?;
     let normalized_right = crate::zero::normalize(ctx, right)?;
-    if left != normalized_left || right != normalized_right {
-        guards.extend(verin_core_functions::generator_guards(
-            ctx,
-            &[left, right],
-            &[normalized_left, normalized_right],
-        )?);
-    }
     let (result, payload) = polynomial_gcd(ctx, normalized_left, normalized_right)?;
     let payload = payload.filter(|_| left == normalized_left && right == normalized_right);
-    let output = with_guards(ctx, result, &guards)?;
-    if let Some(payload) = payload {
+    let answer = input.attach(ctx, result)?;
+    if let Some(payload) = payload
+        && let Value::Expr(output) = *answer.value()
+    {
         crate::certificates::record(ctx, "gcd", &[left, right], output, "gcd_cofactors", payload)?;
     }
-    Ok(Value::Expr(output))
+    Ok(answer)
 }
 
 /// The gcd, and while recording a `gcd_cofactors` payload.

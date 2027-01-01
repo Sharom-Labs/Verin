@@ -103,17 +103,23 @@ fn compare(ctx: &Ctx<'_>, got: Expr, answer: &str) -> Verdict {
 }
 
 /// Regular tier: one or two short rows of every kind.
+fn row(start: &str) {
+    check(TABLE, name, verdict, |name| name.starts_with(start));
+}
+
 #[test]
-fn growth_and_poles() {
-    check(TABLE, name, verdict, |name| {
-        [
-            "sinh(x)*exp(-x) at",
-            "exp(-x)/sin(x) at",
-            "exp(-2*x)/(exp(exp(-x)*sin(x)) - 1) at",
-        ]
-        .iter()
-        .any(|row| name.starts_with(row))
-    });
+fn growth() {
+    row("sinh(x)*exp(-x) at");
+}
+
+#[test]
+fn poles_far_out() {
+    row("exp(-x)/sin(x) at");
+}
+
+#[test]
+fn zeros_far_out() {
+    row("exp(-2*x)/(exp(exp(-x)*sin(x)) - 1) at");
 }
 
 #[test]

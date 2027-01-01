@@ -47,7 +47,6 @@ impl StaticNotation {
             name,
             operation: Some(OperationEntry {
                 implementation,
-                invocation_prefix: 0,
                 checkers: (0, 0),
                 cacheable: false,
                 cache_when: None,
@@ -84,7 +83,6 @@ impl StaticNotation {
             name,
             operation: Some(OperationEntry {
                 implementation,
-                invocation_prefix: 0,
                 checkers: (0, 0),
                 cacheable: false,
                 cache_when: None,

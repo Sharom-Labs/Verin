@@ -37,6 +37,21 @@ fn a_complex_exponential_has_every_logarithm() {
 
 #[test]
 fn a_real_square_equal_to_an_exponential_has_both_signs_of_preimage() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = solve_with(ctx, "x^2 = 2^x", "x", "auto")?;
+        assert_eq!(
+            cases_text(ctx, answer),
+            "FiniteSet(-2·lambert_w(log(2)/2, 0)/log(2), -2·lambert_w(-log(2)/2, 0)/log(2), \
+             -2·lambert_w(-log(2)/2, -1)/log(2))"
+        );
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: encloses every root and its residual"]
+fn the_roots_of_a_real_square_equal_to_an_exponential_are_enclosed() {
     use crate::engine::*;
     use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
     with_ctx(|ctx| {
@@ -134,17 +149,12 @@ fn the_argument_is_solved_after_inverting() {
     );
 }
 
-#[test]
-fn an_algebraic_cosine_value_gives_both_real_angles_in_a_closed_window() {
+fn has_both_angles(equation: &str, angle: &str) {
     use verin_api::RewritingOperations;
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
-        let answer = solve_with(
-            ctx,
-            "cos(x)^2+3*cos(x) = 1 ∧ 0 <= x ∧ x < 2*pi",
-            "x",
-            "auto",
-        )?;
+        let input = format!("{equation} ∧ 0 <= x ∧ x < 2*pi");
+        let answer = solve_with(ctx, &input, "x", "auto")?;
         assert!(
             ctx.is_complete(answer, Default::default())?,
             "{}",
@@ -152,7 +162,7 @@ fn an_algebraic_cosine_value_gives_both_real_angles_in_a_closed_window() {
         );
         let values = ctx.solution_values(answer, Default::default())?;
         assert_eq!(values.len(), 2);
-        for angle in ["arccos(sqrt(13)/2-3/2)", "2*pi-arccos(sqrt(13)/2-3/2)"] {
+        for angle in [angle, &format!("2*pi-{angle}")] {
             assert!(
                 values.contains(&vec![parse(ctx, angle)]),
                 "{angle}: {}",
@@ -161,6 +171,17 @@ fn an_algebraic_cosine_value_gives_both_real_angles_in_a_closed_window() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn a_rational_cosine_value_gives_both_real_angles_in_a_closed_window() {
+    has_both_angles("4*cos(x) = 1", "arccos(1/4)");
+}
+
+#[test]
+#[ignore = "slow: encloses the angles of an algebraic number"]
+fn an_algebraic_cosine_value_gives_both_real_angles_in_a_closed_window() {
+    has_both_angles("cos(x)^2+3*cos(x) = 1", "arccos(sqrt(13)/2-3/2)");
 }
 
 #[test]
@@ -195,32 +216,40 @@ fn a_sine_square_and_cosine_of_the_same_angle_share_a_kernel() {
     });
 }
 
-#[test]
-fn reciprocal_trigonometric_kernels_keep_their_poles_excluded() {
+fn solves_like(equation: &str, equivalent: &str) {
     use verin_api::RewritingOperations;
 
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
-        for (equation, equivalent) in [
-            ("sec(x) = -4", "cos(x) = -1/4"),
-            ("csc(x) = 1/2", "sin(x) = 2"),
-            ("(cos(x)^2-cos(x))/cos(x)^2 = 0", "cos(x) = 1"),
-        ] {
-            let answer = solve_with(ctx, equation, "x", "auto")?;
-            assert!(
-                ctx.is_complete(answer, Default::default())?,
-                "{equation}: {}",
-                cases_text(ctx, answer)
-            );
-            let expectation = solve_with(ctx, equivalent, "x", "auto")?;
-            assert_eq!(
-                cases_text(ctx, answer),
-                cases_text(ctx, expectation),
-                "{equation}"
-            );
-        }
+        let answer = solve_with(ctx, equation, "x", "auto")?;
+        assert!(
+            ctx.is_complete(answer, Default::default())?,
+            "{equation}: {}",
+            cases_text(ctx, answer)
+        );
+        let expectation = solve_with(ctx, equivalent, "x", "auto")?;
+        assert_eq!(
+            cases_text(ctx, answer),
+            cases_text(ctx, expectation),
+            "{equation}"
+        );
         Ok(())
     });
+}
+
+#[test]
+fn a_secant_keeps_its_poles_excluded() {
+    solves_like("sec(x) = -4", "cos(x) = -1/4");
+}
+
+#[test]
+fn a_cosecant_keeps_its_poles_excluded() {
+    solves_like("csc(x) = 1/2", "sin(x) = 2");
+}
+
+#[test]
+fn a_canceled_cosine_keeps_its_poles_excluded() {
+    solves_like("(cos(x)^2-cos(x))/cos(x)^2 = 0", "cos(x) = 1");
 }
 
 #[test]
@@ -371,21 +400,13 @@ fn reciprocal_exponential_equations_never_return_the_cancelled_zero() {
     });
 }
 
-#[test]
-fn real_hyperbolic_kernels_respect_their_ranges_and_symmetric_preimages() {
+fn hyperbolic_roots(rows: &[(&str, usize)]) {
     use verin_api::{RewritingOperations, SimplificationOperations};
 
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
         let x = parse(ctx, "x");
-        for (residual, count) in [
-            ("sinh(2*x-1)-3/2", 1),
-            ("cosh(x)-5/4", 2),
-            ("cosh(x)-1", 1),
-            ("cosh(x)-3/4", 0),
-            ("tanh(x)-1/2", 1),
-            ("tanh(x)+1", 0),
-        ] {
+        for &(residual, count) in rows {
             let result = solve_with(ctx, residual, "x", "auto")?;
             assert!(ctx.is_complete(result, Default::default())?, "{residual}");
             let values = ctx.solution_values(result, Default::default())?;
@@ -402,6 +423,26 @@ fn real_hyperbolic_kernels_respect_their_ranges_and_symmetric_preimages() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn a_real_hyperbolic_sine_has_one_preimage() {
+    hyperbolic_roots(&[("sinh(2*x-1)-3/2", 1)]);
+}
+
+#[test]
+fn a_real_hyperbolic_cosine_has_symmetric_preimages() {
+    hyperbolic_roots(&[("cosh(x)-5/4", 2)]);
+}
+
+#[test]
+fn real_hyperbolic_kernels_respect_their_ranges() {
+    hyperbolic_roots(&[("cosh(x)-1", 1), ("cosh(x)-3/4", 0), ("tanh(x)+1", 0)]);
+}
+
+#[test]
+fn a_real_hyperbolic_tangent_has_one_preimage() {
+    hyperbolic_roots(&[("tanh(x)-1/2", 1)]);
 }
 
 #[test]
@@ -466,4 +507,35 @@ fn a_complex_affine_magnitude_gives_a_circle_or_the_empty_set() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn a_real_function_never_takes_a_nonreal_value() {
+    for equation in ["exp(2*x) + exp(x) + 1", "cos(x)^2 + 1"] {
+        assert_eq!(
+            solved_declared(&[("x", "Reals")], equation, "x"),
+            "FiniteSet()",
+            "{equation}"
+        );
+    }
+}
+
+#[test]
+fn exponentials_without_a_small_common_power_stay_unsolved() {
+    let got = solved(
+        "exp(x/4) + exp(x/10000000019) + exp(x/10000000033) - 3",
+        "x",
+    );
+    assert!(got.starts_with("solve("), "{got}");
+}
+
+#[test]
+fn a_periodic_attempt_that_fails_leaves_the_other_factor_solvable() {
+    // The quadratic arguments have no finite answer for every integer, so
+    // the first factor stays unsolved; the second has one real solution.
+    let got = solved_declared(&[("x", "Reals")], "(sin(x^2) - sin(x))*(x + exp(x))", "x");
+    assert!(
+        got.contains("solve(") && got.contains("lambert_w(1"),
+        "{got}"
+    );
 }

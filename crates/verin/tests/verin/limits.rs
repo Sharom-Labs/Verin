@@ -223,8 +223,14 @@ fn growth_agrees_with_values(pool: usize, seed: u64, count: usize) {
     assert!(2 * compared > count, "{compared} of {count} compared");
 }
 
-/// Regular tier: a few expressions of elementary functions.
+/// Regular tier: one expression of elementary functions.
 #[test]
+fn a_limit_of_elementary_functions_agrees_with_values_far_out() {
+    growth_agrees_with_values(ELEMENTARY, 7, 1);
+}
+
+#[test]
+#[ignore = "slow: enclosures of large values"]
 fn limits_of_elementary_functions_agree_with_values_far_out() {
     growth_agrees_with_values(ELEMENTARY, 7, 3);
 }

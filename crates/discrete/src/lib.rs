@@ -8,6 +8,7 @@ mod hypergeometric;
 #[doc(hidden)]
 pub use hypergeometric::replay as replay_sum_certificate;
 mod numerical;
+mod operation;
 
 #[doc(hidden)]
 pub use numerical::{InversePower, NumericSum, numeric_sum, pending_sum};
@@ -24,6 +25,7 @@ use verin_kernel::{
 };
 
 use domain::Domain;
+use operation::{Found, operation};
 use verin_kernel::StandardDomain;
 
 const SUM: &str = "sum";
@@ -204,12 +206,12 @@ pub fn sum_operation(ctx: &Ctx<'_>, args: &[Value], series: SeriesSum) -> Result
     operation(ctx, args, false, Some(series))
 }
 
-fn operation(
+fn evaluate(
     ctx: &Ctx<'_>,
     args: &[Value],
     product: bool,
     series: Option<SeriesSum>,
-) -> Result<Value, Error> {
+) -> Result<Found, Error> {
     let Input {
         source,
         variables,
@@ -224,7 +226,7 @@ fn operation(
         && admissible(ctx, declared_domain(&domains), domain)?
         && let Some(value) = hypergeometric::sum(ctx, body, domain, args)?
     {
-        return Ok(Value::Expr(value));
+        return Ok(Found::Closed(value));
     }
     if !product
         && !ctx.recording()
@@ -232,10 +234,10 @@ fn operation(
         && let Domain::Range(start, end) = domain
         && let Some(value) = rational_interval::sum(ctx, body, start, end)?
     {
-        return Ok(Value::Expr(value));
+        return Ok(Found::Closed(value));
     }
     if let Some(value) = finite(ctx, body, &domains, domain, product)? {
-        return Ok(Value::Expr(value));
+        return Ok(Found::Terms(value));
     }
     let problem = scoped(
         ctx,
@@ -254,7 +256,7 @@ fn operation(
         } else {
             value
         };
-        return Ok(Value::Expr(value));
+        return Ok(Found::Closed(value));
     }
     if let (Some(series), Domain::Right(start)) = (series, domain)
         && variables.len() == 1
@@ -273,9 +275,9 @@ fn operation(
                 )?
             }
         };
-        return Ok(Value::Expr(value));
+        return Ok(Found::Closed(value));
     }
-    Ok(Value::Expr(binder::with_names(ctx, problem, &variables)?))
+    Ok(Found::Closed(binder::with_names(ctx, problem, &variables)?))
 }
 
 fn scoped_sum_from_args(ctx: &Ctx<'_>, args: &[Value], body: Expr) -> Result<Expr, Error> {
@@ -536,13 +538,19 @@ fn tuple<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<&'w [Expr]>, Error> {
     })
 }
 
+/// The truth of `condition` at every point; `Unknown` also where it is
+/// decided but may have no value, because the callers drop a settled
+/// condition.
 fn truth(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     Ok(match ctx.view(condition)? {
         NodeView::Call { function, .. } if function == B::True.id() => Truth::True,
         NodeView::Call { function, .. } if function == B::False.id() => Truth::False,
         // `always == False` is only one counterexample, not a proof that
         // the condition is uniformly false. Decide its negation instead.
-        NodeView::Call { .. } if ctx.operation("always").is_some() => {
+        NodeView::Call { .. }
+            if ctx.operation("always").is_some()
+                && verin_rewriting::condition_is_total(ctx, condition)? =>
+        {
             let always = |e| ctx.call_named("always", &[Value::Expr(e)]);
             if always(condition)? == Value::Truth(Truth::True) {
                 Truth::True

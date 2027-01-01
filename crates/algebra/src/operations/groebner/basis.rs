@@ -1,5 +1,6 @@
 //! `groebner_basis(polynomials, variables, order=, modulus=)`.
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Rational, Value};
 use verin_number_theory::Modulus;
 use verin_polynomials::{MultivariateIntegerPolynomial, MultivariateRationalPolynomial};
@@ -9,11 +10,15 @@ use super::{
 };
 use crate::convert::Builder;
 use crate::error::{from_polynomial, invalid_arguments};
-use crate::operations::with_guards;
 
 const OPERATION: &str = "groebner_basis";
 
 pub(crate) fn groebner_basis_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    keeping(ctx, arguments, groebner_basis)
+}
+
+fn groebner_basis(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Answer, Error> {
+    let arguments = input.arguments();
     let [polynomials, variables, order_name, modulus_value] = arguments else {
         return Err(invalid_arguments(
             OPERATION,
@@ -65,14 +70,12 @@ pub(crate) fn groebner_basis_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
                 .map_err(from_polynomial)?
         }
     };
-    let mut items = Vec::with_capacity(elements.len());
     let mut values = Vec::with_capacity(elements.len());
     for element in &elements {
         let expression = ideal.integer_expression(&mut builder, element, modulus)?;
-        let guarded = with_guards(ctx, expression, &ideal.guards)?;
-        values.push(guarded);
-        items.push(Value::Expr(guarded));
+        values.push(expression);
     }
+    let answer = input.attach_all(ctx, &values)?;
     if recording {
         record(
             ctx,
@@ -81,12 +84,11 @@ pub(crate) fn groebner_basis_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Re
             &variables,
             &ideal,
             modulus,
-            &values,
+            &answer,
             cofactor_rows,
-            &items,
         )?;
     }
-    Ok(Value::List(items))
+    Ok(answer)
 }
 
 /// `polynomial * factor`.
@@ -118,14 +120,13 @@ fn record(
     variables: &[Expr],
     ideal: &Ideal,
     modulus: Option<Modulus>,
-    basis: &[Expr],
+    answer: &Answer,
     cofactors: Option<Vec<Vec<Expr>>>,
-    items: &[Value],
 ) -> Result<(), Error> {
     let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
     let polynomials = tuple(polynomials)?;
     let variables = tuple(variables)?;
-    let basis = tuple(basis)?;
+    let basis = tuple(&answer.expressions())?;
     let code = ctx.integer(Integer::from_i64(order_code(ideal.order)))?;
     let modulus = ctx.integer(Integer::from_u64(modulus.map_or(0, |m| m.value())))?;
     let mut payload = vec![polynomials, variables, code, modulus, basis];
@@ -141,7 +142,7 @@ fn record(
         ctx,
         OPERATION,
         arguments.to_vec(),
-        Value::List(items.to_vec()),
+        answer.value().clone(),
         claim,
         "groebner_basis",
         payload,

@@ -94,6 +94,9 @@ fn magnitude_exponent(value: &Dyadic) -> i64 {
         .saturating_add(value.mantissa().bit_length() as i64)
 }
 
+/// Bits beyond the working precision kept by the difference in [`order`].
+const GUARD_BITS: u64 = 64;
+
 /// Orders two real values; `None` when either may be nonreal, or the
 /// boxes cannot decide.
 pub(crate) fn order(
@@ -112,7 +115,14 @@ pub(crate) fn order(
     if !left.is_real() || !right.is_real() {
         return Ok(None);
     }
-    Ok(left.real.compare(&right.real))
+    // The rounded difference, not `Ball::compare` of the two: that adds
+    // exactly, which writes out every bit between the exponents, and
+    // `exp(10^15)` and 3 have 10^15 of them. The guard bits keep the
+    // rounding far below the widths of the boxes.
+    let difference = left
+        .real
+        .subtract(&right.real, precision.saturating_add(GUARD_BITS))?;
+    Ok(sign(&difference))
 }
 
 /// The sign of a ball: `Some` only when every point agrees.

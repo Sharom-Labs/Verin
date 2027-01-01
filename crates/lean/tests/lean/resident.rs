@@ -297,6 +297,51 @@ fn the_checker_is_reused_restarted_after_a_crash_and_stopped_when_idle() {
     let _ = std::fs::remove_dir_all(cache_folder);
 }
 
+#[cfg(unix)]
+#[test]
+#[ignore = "slow: starts processes"]
+fn a_replaced_checker_does_not_answer_under_the_old_ones_identity() {
+    const CHILD_FOLDER: &str = "VERIN_REPLACED_CHECKER_TEST_FOLDER";
+    if let Some(folder) = std::env::var_os(CHILD_FOLDER) {
+        let folder = PathBuf::from(folder);
+        let project = LeanProject::unchecked(&folder, OsString::new(), "stand-in");
+        let first = claim("(x : ℤ) : x = x", "rfl");
+        verin_lean::check(&project, &[first], None).unwrap();
+        let second = claim("(x : ℕ) : x = x", "rfl");
+        verin_lean::check(&project, std::slice::from_ref(&second), None).unwrap();
+        assert_eq!(starts(&folder), 1);
+        // The same path, another program.
+        let script = folder.join("angreal-check");
+        let text = std::fs::read_to_string(&script).unwrap();
+        std::fs::write(&script, format!("{text}# another build\n")).unwrap();
+        verin_lean::check(&project, &[second], None).unwrap();
+        assert_eq!(starts(&folder), 2);
+        verin_lean::stop_resident_checker();
+        return;
+    }
+
+    // The checker is named by the environment, so set it on a child only.
+    let folder = std::env::temp_dir().join(format!("verin-replaced-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let script = stand_in(&folder);
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "resident::a_replaced_checker_does_not_answer_under_the_old_ones_identity",
+            "--ignored",
+        ])
+        .env(CHILD_FOLDER, &folder)
+        .env("ANGREAL_CHECK", &script)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(folder).unwrap();
+    assert!(
+        child.status.success(),
+        "{}",
+        String::from_utf8_lossy(&child.stdout)
+    );
+}
+
 /// The real checker, or `None` (with a note) when there is none.
 fn real_checker() -> Option<ResidentChecker> {
     match checker().expect("ANGREAL_CHECK") {

@@ -38,16 +38,13 @@ pub fn as_equation(ctx: &Ctx<'_>, rule: Expr) -> Result<Expr, Error> {
             continue;
         };
         if entry.is_none() {
-            // Fresh symbols are identified by their index, so the domain's
-            // hash keeps placeholders with different domains apart.
-            let domain_bits = placeholder
-                .domain
-                .map_or(0, |domain| ctx.content_hash(domain) as u32 & 0x00ff_ffff);
             let options = SymbolOptions {
                 domain: placeholder.domain,
                 ..SymbolOptions::default()
             };
-            *entry = Some(ctx.fresh_symbol((domain_bits << 8) | index, options)?);
+            // Placeholders of different rules can share an index with
+            // different domains, and are different symbols then.
+            *entry = Some(ctx.fresh_symbol_apart(placeholder.domain.as_slice(), index, options)?);
         }
     }
     let symbols: Vec<Expr> = symbols.into_iter().flatten().collect();

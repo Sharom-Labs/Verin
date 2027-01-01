@@ -181,9 +181,14 @@ pub(super) fn affine(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Error
             return Ok(None);
         }
     }
+    // A change of variable puts an expression such as `-log(x)` in place of
+    // the variable. Its factor `log(x)` is then no constant, although it
+    // doesn't mention that expression.
+    let symbol = matches!(ctx.view(b.variable)?, NodeView::Symbol(_));
     let mut factors = vec![];
     for f in rest {
-        if dep.mentions(ctx, f)? {
+        let number = matches!(ctx.view(f)?, NodeView::Integer(_) | NodeView::Rational(_));
+        if dep.mentions(ctx, f)? || !(symbol || number) {
             factors.push(f)
         } else {
             scale = b.multiply(&[scale, f])?;

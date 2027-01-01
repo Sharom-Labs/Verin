@@ -59,7 +59,7 @@ impl Heads {
 
     /// Rules and placeholders: bound pattern pieces.
     pub(crate) fn is_pattern(self, function: FunctionId) -> bool {
-        function == self.rewriting.rule || function == self.rewriting.pattern_variable
+        function == self.rewriting.rule || self.rewriting.is_placeholder(function)
     }
 }
 

@@ -2,7 +2,7 @@
 //! `gcd` with `I`.
 
 use verin_api::*;
-use verin_kernel::{Ctx, Error, ErrorKind, Expr};
+use verin_kernel::{Ctx, Error, ErrorKind, Expr, NodeView};
 
 use crate::support::*;
 
@@ -100,6 +100,40 @@ fn discriminants() {
             kind,
             ErrorKind::InvalidArgument { .. }
         )));
+        Ok(())
+    });
+}
+
+/// `result` is `value` where `y ≠ 0` and undefined at `y = 0`.
+fn assert_defined_off_zero(ctx: &Ctx<'_>, result: Expr, value: &str) -> Result<(), Error> {
+    let (y, result) = (parse(ctx, "y"), ctx.force(result)?);
+    let at = |point| verin_rewriting::substitute(ctx, result, &[(y, parse(ctx, point))]);
+    assert_eq!(at("1")?, parse(ctx, value));
+    assert!(is_kind(at("0"), |kind| matches!(
+        kind,
+        ErrorKind::Undefined { .. }
+    )));
+    Ok(())
+}
+
+#[test]
+fn a_logarithm_that_drops_out_leaves_its_domain() {
+    with_checked_ctx(|ctx| {
+        let (a, b) = ("x + log(y)", "x + log(y) + 1");
+        assert_defined_off_zero(ctx, discriminant(ctx, a, "x")?, "1")?;
+        assert_defined_off_zero(ctx, resultant(ctx, a, b, "x")?, "1")?;
+        assert_defined_off_zero(ctx, pseudo_remainder(ctx, b, a, "x")?, "1")?;
+        let sequence = ctx.subresultants(
+            parse(ctx, a),
+            parse(ctx, b),
+            parse(ctx, "x"),
+            SubresultantsOptions::default(),
+        )?;
+        assert_eq!(sequence.len(), 3);
+        assert_defined_off_zero(ctx, sequence[2], "1")?;
+        // A logarithm that stays needs no condition besides its own.
+        let kept = ctx.force(resultant(ctx, a, "x - z", "x")?)?;
+        assert!(!matches!(ctx.view(kept)?, NodeView::Guarded { .. }));
         Ok(())
     });
 }
@@ -303,6 +337,29 @@ fn parts_that_depend_on_the_variable_are_not_coefficients() {
             "x - 1",
             "x"
         )));
+        Ok(())
+    });
+}
+
+/// A coefficient that cancels still says where the input was defined.
+#[test]
+fn a_cancelled_coefficient_leaves_its_domain() {
+    with_ctx(|ctx| {
+        let guarded = |e: Expr| {
+            assert!(
+                matches!(ctx.view(e).unwrap(), verin_kernel::NodeView::Guarded { .. }),
+                "{}",
+                text(ctx, e)
+            );
+        };
+        guarded(discriminant(ctx, "x + log(y)", "x")?);
+        guarded(pseudo_remainder(ctx, "x*log(y) + log(y)", "x + 1", "x")?);
+        // Where the result shows the coefficient, nothing is added.
+        let kept = resultant(ctx, "x + log(y)", "x", "x")?;
+        assert!(!matches!(
+            ctx.view(kept)?,
+            verin_kernel::NodeView::Guarded { .. }
+        ));
         Ok(())
     });
 }

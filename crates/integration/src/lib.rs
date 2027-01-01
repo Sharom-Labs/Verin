@@ -35,6 +35,17 @@ pub use definite::integrate_on_closed_path;
 #[doc(hidden)]
 pub use definite::{NumericLogRay, NumericPath, NumericWavePanel, numeric_path, pending_integral};
 pub use function::INTEGRAL;
+/// The tower algorithm by itself, without the search of `integrate` and its
+/// derivative check.
+#[doc(hidden)]
+pub use risch::{ExceptionalValues, TowerIntegral, integrate_over_tower};
+
+/// Why a method may take a condition on coefficients of the integrand as
+/// settled where it is defined: where a coefficient isn't defined, neither
+/// is the integrand, and `integrate` attaches that condition to its answer
+/// (`Integrator::parameter_domain`).
+pub(crate) const DOMAIN_IS_ATTACHED: &str =
+    "integrate attaches the domain of the integrand's parameters to the answer";
 
 /// Private calculus/integration interoperability for an arc-length pullback.
 #[doc(hidden)]

@@ -157,6 +157,8 @@ fn script(facts: Vec<(String, String)>) -> LeanClaim {
         proof,
     }
 }
+/// The theorem has no variable and no premise: it concludes that the roots
+/// exist.
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate, isolation: bool) -> Result<LeanClaim, Error> {
     binds(ctx, c, &c.payload)?;
     // Never promote a malformed witness (including the modular lift data

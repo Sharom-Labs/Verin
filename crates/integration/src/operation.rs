@@ -1,7 +1,9 @@
 //! The `integrate` operation: methods in order, the unevaluated integral
 //! when none succeeds, and the guards an antiderivative needs.
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, Value};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, NodeView, StandardDomain, Value,
+};
 
 use crate::build::{self, Builder};
 use crate::dependence::Dependence;
@@ -180,7 +182,9 @@ pub(crate) fn integrate_at_depth(
     } else {
         integrator.recheck_disequalities(value, result)?
     };
-    if !guards.is_empty() {
+    let parameters = parameter_domain(ctx, variable, value, result)?;
+    if !guards.is_empty() || !parameters.is_empty() {
+        let guards = [guards.as_slice(), parameters.as_slice()].concat();
         result = ctx.guarded(result, &guards)?;
     }
     if ctx.recording() {
@@ -530,6 +534,11 @@ impl Integrator<'_, '_> {
                             known_before.push(found);
                             return builder.add(&known_before).map(Some);
                         }
+                        let mut left = vec![rest];
+                        self.by_general_tower(depth, e, &mut left, &mut known_before)?;
+                        if left.is_empty() {
+                            return builder.add(&known_before).map(Some);
+                        }
                     }
                     return Ok(finished);
                 }
@@ -625,17 +634,40 @@ impl Integrator<'_, '_> {
                     }
                 }
             }
+            // With a retry, the caller runs Rubi before the general tower.
+            if search.rubi_coordinates {
+                self.by_general_tower(depth, input, &mut remaining, &mut known)?;
+            }
             if !known.is_empty() && !remaining.is_empty() {
                 known.push(self.unevaluated(builder.add(&remaining)?)?);
             }
-        } else if !known.is_empty() {
-            known.push(self.unevaluated(rest)?);
+        } else {
+            let mut remaining = vec![rest];
+            if self.method == Method::Risch {
+                remaining = unknown.to_vec();
+                self.by_general_tower(depth, input, &mut remaining, &mut known)?;
+            }
+            if !known.is_empty() && !remaining.is_empty() {
+                known.push(self.unevaluated(builder.add(&remaining)?)?);
+            }
         }
         if known.is_empty() {
             Ok(None)
         } else {
             builder.add(&known).map(Some)
         }
+    }
+
+    /// The tower algorithm for what every other method left.
+    fn by_general_tower(
+        &self,
+        depth: u32,
+        input: Expr,
+        remaining: &mut Vec<Expr>,
+        known: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
+        crate::risch::integrate_terms(self, depth, remaining, known)
+            .map_err(|error| self.partial(depth, input, error, known, [&*remaining, &[], &[]]))
     }
 
     fn partial(
@@ -929,6 +961,23 @@ impl Integrator<'_, '_> {
     /// A new candidate is admitted only after the independent derivative
     /// checker confirms it, without turning sampled evidence into a proof.
     pub(crate) fn checked_candidate(&self, input: Expr, result: Expr) -> Result<bool, Error> {
+        self.candidate_passes(&[Value::Expr(input), Value::Expr(self.variable)], result)
+    }
+
+    /// The same without an exact comparison that would take long. The check
+    /// at points remains.
+    pub(crate) fn checked_soon(&self, input: Expr, result: Expr) -> Result<bool, Error> {
+        let inputs = [
+            Value::Expr(input),
+            Value::Expr(self.variable),
+            Value::Nothing,
+            Value::Nothing,
+            Value::Text("candidate".into()),
+        ];
+        self.candidate_passes(&inputs, result)
+    }
+
+    fn candidate_passes(&self, inputs: &[Value], result: Expr) -> Result<bool, Error> {
         use verin_kernel::{ErrorKind, EvidenceLevel};
         let ctx = self.ctx;
         let Some(operation) = ctx.operation("integrate") else {
@@ -937,11 +986,7 @@ impl Integrator<'_, '_> {
         let Some(check) = ctx.registry().checkers(operation).first() else {
             return Ok(false);
         };
-        match check(
-            ctx,
-            &[Value::Expr(input), Value::Expr(self.variable)],
-            &Value::Expr(result),
-        ) {
+        match check(ctx, inputs, &Value::Expr(result)) {
             Ok(level) => Ok(level <= EvidenceLevel::NumericallyChecked),
             Err(error) if matches!(error.kind, ErrorKind::ClaimRefuted { .. }) => Ok(false),
             Err(error) => Err(error),
@@ -1017,4 +1062,64 @@ impl Integrator<'_, '_> {
             _ => Ok(value),
         }
     }
+}
+
+/// Where the integrand is undefined at every value of the variable, so
+/// is the integral: the conditions on the parameters that `result`
+/// doesn't show. Methods that read coefficients as numbers of a field
+/// rely on this (see [`crate::DOMAIN_IS_ATTACHED`]), also for the solved
+/// terms of an integral that is otherwise left.
+pub(crate) fn parameter_domain(
+    ctx: &Ctx<'_>,
+    variable: Expr,
+    integrand: Expr,
+    result: Expr,
+) -> Result<Vec<Expr>, Error> {
+    if !ctx
+        .stored_facts(integrand)?
+        .bits
+        .contains(FactBits::HAS_PARTIAL)
+    {
+        return Ok(Vec::new());
+    }
+    let mut shown = vec![result];
+    left_integrands(ctx, result, &mut shown)?;
+    let mut dependence = Dependence::new(variable);
+    let mut conditions = Vec::new();
+    for condition in verin_core_functions::generator_guards(ctx, &[integrand], &shown)? {
+        if !dependence.mentions(ctx, condition)? {
+            conditions.push(condition);
+        }
+    }
+    Ok(conditions)
+}
+
+/// Adds the integrands of the integrals left in `result`. Only terms and
+/// factors count: a branch of a `Piecewise` shows its domain only where
+/// the branch is taken.
+fn left_integrands(ctx: &Ctx<'_>, result: Expr, shown: &mut Vec<Expr>) -> Result<(), Error> {
+    let integral = ctx.registry().function(crate::INTEGRAL);
+    let mut pending = vec![result];
+    while let Some(part) = pending.pop() {
+        ctx.check()?;
+        match ctx.view(part)? {
+            NodeView::Guarded { value, .. } => pending.push(value),
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if function == BuiltinFunction::Add.id()
+                    || function == BuiltinFunction::Multiply.id()
+                {
+                    pending.extend_from_slice(arguments);
+                } else if Some(function) == integral
+                    && let &[integrand, _] = arguments
+                {
+                    shown.push(integrand);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }

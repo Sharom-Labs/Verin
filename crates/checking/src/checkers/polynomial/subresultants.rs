@@ -97,17 +97,23 @@ fn check(
     let (Some(m), Some(n)) = (reading.degree(pa), reading.degree(pb)) else {
         // One argument zero: the other alone, or nothing.
         let expected: Vec<&Polynomial> = [pa, pb].into_iter().filter(|p| !p.is_zero()).collect();
-        let mut same =
+        let same =
             expected.len() == claimed.len() && expected.iter().zip(claimed).all(|(e, c)| *e == c);
+        let (mut kept, mut exact) = (true, true);
         for &element in elements {
-            let (_, guards) = split(ctx, element)?;
-            same &= guards.iter().all(|g| given.contains(g))
-                && given.iter().all(|g| guards.contains(g));
+            let (value, guards) = split(ctx, element)?;
+            kept &= given.iter().all(|g| guards.contains(g));
+            // A part that canceled leaves a condition of its own. Whether
+            // it is the right one isn't decided here.
+            exact &=
+                guards.iter().all(|g| given.contains(g)) && !reading.loses_domain(ctx, value)?;
         }
-        return if same {
+        return if !same || !kept {
+            Err(refuted_exactly(claim()?, what))
+        } else if exact {
             Ok(EvidenceLevel::VerinProved)
         } else {
-            Err(refuted_exactly(claim()?, what))
+            Ok(EvidenceLevel::Inconclusive)
         };
     };
     let (f, g, n) = if m >= n { (pa, pb, n) } else { (pb, pa, m) };

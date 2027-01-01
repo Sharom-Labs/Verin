@@ -352,3 +352,29 @@ fn coefficients_join_a_settled_sum_in_argument_order() {
 fn adding_to_a_settled_sum_matches_the_full_rule() {
     sweep(0xceda_5e77, 5000);
 }
+
+/// A conjunction is read left to right, so its parts keep the order given,
+/// also when another is added to a long stated one.
+#[test]
+fn the_parts_of_a_stated_conjunction_keep_their_order_when_it_is_extended() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let zero = integer(ctx, 0);
+        let mut parts: Vec<Expr> = (0..10)
+            .map(|k| {
+                let x = symbol(ctx, &format!("x{k}"));
+                ctx.construct_builtin(BuiltinFunction::NotEqual, &[x, zero])
+            })
+            .collect::<Result<_, Error>>()?;
+        let in_order = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
+        parts[..9].reverse();
+        let stated = ctx.claim_call(BuiltinFunction::And, &parts[..9])?;
+        let extended = ctx.construct_builtin(BuiltinFunction::And, &[stated, parts[9]])?;
+        assert_eq!(
+            extended,
+            ctx.construct_builtin(BuiltinFunction::And, &parts)?
+        );
+        assert_ne!(extended, in_order);
+        Ok(())
+    });
+}

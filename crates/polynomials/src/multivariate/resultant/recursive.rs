@@ -13,13 +13,20 @@ use crate::{
 
 pub(crate) type Coefficients = Vec<Polynomial>;
 
-/// `polynomial` as coefficients in `x_variable`.
-pub(crate) fn split(polynomial: &Polynomial, variable: usize) -> Coefficients {
+/// `polynomial` as coefficients in `x_variable`; `Undecided` when the
+/// dense list would be too long.
+pub(crate) fn split(
+    polynomial: &Polynomial,
+    variable: usize,
+) -> Result<Coefficients, PolynomialError> {
     let count = polynomial.variable_count();
     let order = polynomial.order();
     let mut buckets: Vec<Vec<(Monomial, Integer)>> = Vec::new();
     for (monomial, coefficient) in polynomial.terms() {
         let power = monomial.exponents()[variable] as usize;
+        if power >= crate::multivariate::MAX_SLOTS {
+            return Err(PolynomialError::Undecided);
+        }
         if buckets.len() <= power {
             buckets.resize(power + 1, Vec::new());
         }
@@ -33,7 +40,7 @@ pub(crate) fn split(polynomial: &Polynomial, variable: usize) -> Coefficients {
         // lexicographic: every total degree drops by the same amount).
         coefficients.push(Polynomial::from_sorted_terms(count, order, terms));
     }
-    coefficients
+    Ok(coefficients)
 }
 
 /// The inverse of [`split`].

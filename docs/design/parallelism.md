@@ -89,7 +89,7 @@ Each task's context is a fork of the caller's:
 | workspace | the same (interning is concurrent and one-result) |
 | settings | the same `Arc` |
 | `Run` | the same: limits, clock, cancellation, engine memory counter |
-| invocation key | `hash(caller's invocation, index)`, so fresh symbols a task makes depend on its position, never on the thread it ran on |
+| invocation | a SHA-256 digest of the caller's invocation and the index, so fresh symbols a task makes depend on its position, never on the thread it ran on |
 | assumed facts (`.assume`) | the same `Arc<AssumedScope>`; its memo is behind a `Mutex` (`ctx/assumed.rs:27`), correct when shared, and per-task memos are an option if it contends |
 | recorder | a **task recording**, one per task, appended to the caller's recording in input order after the map |
 

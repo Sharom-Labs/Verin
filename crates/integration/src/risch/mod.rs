@@ -6,6 +6,9 @@ pub(crate) use base::reduce as reduce_exponential;
 mod change;
 mod constants;
 mod exponentials;
+mod general;
+pub(crate) use general::integrate_terms;
+pub use general::{ExceptionalValues, TowerIntegral, integrate_over_tower};
 mod linear_log;
 mod negative;
 pub(crate) use negative::obstruction;
@@ -330,7 +333,11 @@ pub(crate) fn attempts(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Erro
                 return Ok(normalized_decision);
             }
         }
-        constants::exponential(&builder, normalized.unwrap_or(*e))
+        let decision = constants::exponential(&builder, normalized.unwrap_or(*e))?;
+        if !matches!(decision, tower::Decision::Unsupported) {
+            return Ok(decision);
+        }
+        general::decide(&builder, *e)
     })();
     match decision {
         Ok(tower::Decision::NonElementary(reason)) => Ok(Value::List(vec![Value::List(vec![
