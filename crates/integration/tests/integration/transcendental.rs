@@ -537,3 +537,23 @@ fn quadratic_half_powers_reduce_even_and_odd_parts() {
         Ok(())
     });
 }
+
+/// Substituting `u = -log(x)` leaves the factor `log(x)`, which is `-u` and
+/// not a constant.
+#[test]
+fn a_factor_of_the_new_variable_is_no_constant() {
+    for input in [
+        "exp(-log(x))*log(x)/x",
+        "exp(-log(x+1))*log(x+1)/(x+1)",
+        "exp(-3*log(x))*log(x)/x",
+        "exp(-sin(x))*sin(x)*cos(x)",
+        "sin(-log(x))*log(x)/x",
+    ] {
+        let evidence = evidence(&[], input);
+        assert!(
+            matches!(evidence, NumericallyChecked | VerinProved),
+            "{input}: {evidence:?} {}",
+            integral(input)
+        );
+    }
+}

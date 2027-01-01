@@ -28,6 +28,8 @@ result that you already have is affected.
 
 ### Wrong answers corrected
 
+- `integrate(exp(-sin(x))*sin(x)*cos(x), x)` was `-exp(-sin(x))*sin(x)`, and the same for
+  other `u*exp(-u)*derivative(u, x)`. The answer is `(-sin(x) - 1)*exp(-sin(x))`.
 - Assuming `x > 0` simplified an integrand or the body of a limit as if the bound `x`
   were positive, and a custom rule for `x` also rewrote bound symbols.
 - A condition on a bound symbol, such as `x ≠ 0` in a limit in `x`, moved outside the call
