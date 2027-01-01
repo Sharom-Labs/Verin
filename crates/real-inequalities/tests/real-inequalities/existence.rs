@@ -127,3 +127,35 @@ fn polynomials_of_another_ring_are_an_error() {
     let formula = is(&[(1, [1, 0])], LESS);
     assert!(sometimes(&formula, 3, &Limits::default(), &run()).is_err());
 }
+
+#[test]
+fn a_root_over_a_root_over_a_root() {
+    let _test = verin_test_support::start();
+    // x = 2^(1/3), then y^3 = x^2, then z^3 = x^2 y. No equation is linear in
+    // a variable with a constant factor, so none is used up.
+    let parts = vec![
+        is(&[(1, [3, 0, 0]), (-2, [0, 0, 0])], EQUAL),
+        is(&[(1, [0, 3, 0]), (-1, [2, 0, 0])], EQUAL),
+        is(&[(1, [0, 0, 3]), (-1, [2, 1, 0])], EQUAL),
+    ];
+    solution(&Formula::all(parts.clone()), 3);
+    // z > y, because y > 1 gives z^3 = y^3 y > y^3.
+    let mut wrong = parts;
+    wrong.push(is(&[(1, [0, 0, 1]), (-1, [0, 1, 0])], AT_MOST));
+    refutation(&Formula::all(wrong), 3);
+}
+
+#[test]
+fn a_double_root_over_an_irrational_value() {
+    let _test = verin_test_support::start();
+    // For x = √2 the polynomial y^2 - 2 x y + 2 is (y - √2)^2.
+    let parts = vec![
+        is(&[(1, [2, 0]), (-2, [0, 0])], EQUAL),
+        is(&[(1, [1, 0])], GREATER),
+        is(&[(1, [0, 2]), (-2, [1, 1]), (2, [0, 0])], AT_MOST),
+    ];
+    solution(&Formula::all(parts.clone()), 2);
+    let mut wrong = parts;
+    wrong.push(is(&[(1, [0, 1]), (-1, [1, 0])], UNEQUAL));
+    refutation(&Formula::all(wrong), 2);
+}

@@ -127,3 +127,47 @@ fn a_single_solution_is_a_closed_interval() {
     assert_eq!((&intervals[0].lower, &intervals[0].upper), (&one, &one));
     assert!(intervals[0].lower_is_included && intervals[0].upper_is_included);
 }
+
+#[test]
+fn a_parameter_pair_at_which_the_polynomial_vanishes() {
+    let _test = verin_test_support::start();
+    // x z^3 = y has a solution z unless x = 0 and y != 0. At x = y = 0 the
+    // polynomial is zero for every z.
+    let equation = is(&[(1, [1, 0, 3]), (-1, [0, 1, 0])], EQUAL);
+    let result = eliminate(3, &[(Quantifier::Exists, 2)], equation);
+    for x in -2..=2i64 {
+        for y in -2..=2i64 {
+            let point = [x, y, 0].map(|value| rational(value, 1));
+            assert_eq!(
+                result.holds_at(&point, &run()).unwrap(),
+                x != 0 || y == 0,
+                "{x} {y}"
+            );
+        }
+    }
+}
+
+#[test]
+fn strict_and_weak_bounds_at_the_border_of_a_region() {
+    let _test = verin_test_support::start();
+    // Some x has x^2 = a and x < b (or x <= b) exactly when a >= 0 and
+    // -√a < b (or -√a <= b).
+    for (signs, strict) in [(LESS, true), (AT_MOST, false)] {
+        let square = is(&[(1, [0, 0, 2]), (-1, [1, 0, 0])], EQUAL);
+        let bound = is(&[(1, [0, 0, 1]), (-1, [0, 1, 0])], signs);
+        let formula = Formula::all(vec![square, bound]);
+        let result = eliminate(3, &[(Quantifier::Exists, 2)], formula);
+        for a in -1..=4i64 {
+            for b in -2..=2i64 {
+                let border = b <= 0 && b * b == a;
+                let inside = a >= 0 && (b > 0 || b * b < a);
+                let point = [a, b, 0].map(|value| rational(value, 1));
+                assert_eq!(
+                    result.holds_at(&point, &run()).unwrap(),
+                    inside || (border && !strict),
+                    "{a} {b}"
+                );
+            }
+        }
+    }
+}
