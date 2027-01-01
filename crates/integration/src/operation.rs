@@ -531,7 +531,7 @@ impl Integrator<'_, '_> {
                             return builder.add(&known_before).map(Some);
                         }
                         let mut left = vec![rest];
-                        crate::risch::integrate_terms(self, &mut left, &mut known_before)?;
+                        self.by_general_tower(depth, e, &mut left, &mut known_before)?;
                         if left.is_empty() {
                             return builder.add(&known_before).map(Some);
                         }
@@ -663,7 +663,7 @@ impl Integrator<'_, '_> {
         known: &mut Vec<Expr>,
     ) -> Result<(), Error> {
         crate::risch::integrate_terms(self, remaining, known)
-            .map_err(|error| self.partial(depth, input, error, known, [remaining, &[], &[]]))
+            .map_err(|error| self.partial(depth, input, error, known, [&*remaining, &[], &[]]))
     }
 
     fn partial(
