@@ -14,13 +14,15 @@ pub(crate) fn finite_symbol(ctx: &Ctx<'_>, symbol: Expr) -> Result<bool, Error> 
 }
 
 /// Registry properties that only functions with complex values have: the
-/// hooks that enclose their values. The crates that own the functions
-/// register them.
-const NUMBER_VALUED: [&str; 4] = [
+/// hooks that enclose their values, and the mark of the factorial, whose
+/// facts say nothing of a symbolic argument. The crates that own the
+/// functions register them.
+const NUMBER_VALUED: [&str; 5] = [
     "enclosure",
     "point_enclosure",
     "grouped_enclosure",
     "constant_enclosure",
+    "verin.exact_factorial",
 ];
 /// Functions with complex values and neither an enclosure nor facts.
 const POLYNOMIAL_FAMILIES: [&str; 11] = [

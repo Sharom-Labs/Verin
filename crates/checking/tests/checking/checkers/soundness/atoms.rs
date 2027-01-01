@@ -118,6 +118,7 @@ fn a_special_function_of_finite_arguments_still_distributes() {
     with_ctx(|ctx| {
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
         for value in [
+            call(ctx, "factorial", &[y]),
             call(ctx, "gamma_function", &[y]),
             call(ctx, "bessel_first_kind", &[x, y]),
             call(ctx, "legendre", &[x, y]),
