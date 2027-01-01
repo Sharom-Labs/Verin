@@ -38,7 +38,7 @@ pub use function::INTEGRAL;
 /// The tower algorithm by itself, without the search of `integrate` and its
 /// derivative check.
 #[doc(hidden)]
-pub use risch::{TowerIntegral, integrate_over_tower};
+pub use risch::{ExceptionalValues, TowerIntegral, integrate_over_tower};
 
 /// Private calculus/integration interoperability for an arc-length pullback.
 #[doc(hidden)]

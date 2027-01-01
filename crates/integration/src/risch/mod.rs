@@ -8,7 +8,7 @@ mod constants;
 mod exponentials;
 mod general;
 pub(crate) use general::integrate_terms;
-pub use general::{TowerIntegral, integrate_over_tower};
+pub use general::{ExceptionalValues, TowerIntegral, integrate_over_tower};
 mod linear_log;
 mod negative;
 pub(crate) use negative::obstruction;

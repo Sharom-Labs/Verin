@@ -29,6 +29,7 @@ mod write;
 use equation::Solution;
 use letters::{Letters, Use};
 use reduce::Allowed;
+pub use reduce::ExceptionalValues;
 pub(super) use reduce::Obstruction;
 use scalars::Scalars;
 use tower::{Generator, Kind, Tower, evaluate, least_common_multiple};
@@ -107,6 +108,8 @@ pub enum TowerIntegral {
     /// perhaps one with other functions, under its conditions.
     NotElementary {
         reason: String,
+        /// Empty without letters.
+        exceptions: ExceptionalValues,
         other: Option<(Expr, Vec<Expr>)>,
     },
     /// The integrand is no element of an admitted tower, or a limit was
@@ -150,13 +153,17 @@ pub fn integrate_over_tower(
             Ok(TowerIntegral::Elementary { value, nonzero })
         }
         Ok(Found::Other(reason, other)) => Ok(TowerIntegral::NotElementary {
+            exceptions: match &reason {
+                Obstruction::Generic { exceptions, .. } => exceptions.clone(),
+                _ => ExceptionalValues::default(),
+            },
             reason: reason.to_string(),
             other: other.map(describe).transpose()?,
         }),
-        Err(Stop::NotElementary(reason)) => Ok(TowerIntegral::NotElementary {
-            reason: reason.to_string(),
-            other: None,
-        }),
+        // Every proof comes with what it assumes, as above.
+        Err(Stop::NotElementary(_)) => {
+            Err(crate::internal("a proof was returned without its scope"))
+        }
         Err(Stop::Unsupported) => Ok(TowerIntegral::Undecided),
         Err(Stop::Failed(error)) => Err(error),
     }
@@ -179,12 +186,19 @@ fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
         Err(other) => return Err(other),
     };
     let reason = if letters.any() {
-        let scope = letters
-            .exceptions(&k)?
-            .describe(&letters, &plan.letter_names(b.ctx)?);
+        let found = letters.exceptions(&k)?;
+        let mut parameters = vec![b.variable; letters.first];
+        parameters.extend_from_slice(&plan.letters);
+        let names = Builder {
+            ctx: b.ctx,
+            variable: b.variable,
+            parameters,
+            real: false,
+        };
         Obstruction::Generic {
             reason: Box::new(reason),
-            scope,
+            scope: found.describe(&letters, &plan.letter_names(b.ctx)?),
+            exceptions: found.values(&names)?,
         }
     } else {
         reason

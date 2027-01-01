@@ -78,6 +78,7 @@ fn refused(input: &str) -> String {
         TowerIntegral::NotElementary {
             reason,
             other: None,
+            ..
         } => Ok(reason),
         answer => panic!("{input}: {answer:?}"),
     })
@@ -268,10 +269,38 @@ fn letters_with_other_functions() {
 #[test]
 #[ignore = "slow: letters in the coefficients"]
 fn letters_give_exceptions_to_a_proof() {
-    let reason = refused("exp(a*x^3)");
-    assert!(reason.contains("algebraically independent values of a"));
-    assert!(reason.contains("a = 0"), "{reason}");
-    // x^a exp(x) is elementary for each natural number a.
-    let reason = refused("exp(x+a*log(x))");
-    assert!(reason.contains("becomes an integer"), "{reason}");
+    with_plain_ctx(|ctx| {
+        let answer = over_tower(ctx, "exp(a*x^3)")?;
+        let TowerIntegral::NotElementary {
+            reason,
+            exceptions,
+            other: None,
+        } = answer
+        else {
+            panic!("{answer:?}");
+        };
+        assert!(reason.contains("algebraically independent values of a"));
+        assert!(reason.contains("a = 0"), "{reason}");
+        assert!(exceptions.zeros.contains(&vec![parse(ctx, "a")]));
+        Ok(())
+    });
+}
+
+/// `x^a*exp(x)` is elementary for each natural number `a`, and for no other
+/// value.
+#[test]
+#[ignore = "slow: letters in the coefficients"]
+fn letters_can_have_infinitely_many_exceptions() {
+    with_plain_ctx(|ctx| {
+        let answer = over_tower(ctx, "exp(x+a*log(x))")?;
+        let TowerIntegral::NotElementary {
+            reason, exceptions, ..
+        } = answer
+        else {
+            panic!("{answer:?}");
+        };
+        assert!(exceptions.arithmetic);
+        assert!(reason.contains("becomes an integer"), "{reason}");
+        Ok(())
+    });
 }

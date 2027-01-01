@@ -5,6 +5,17 @@ use super::*;
 use crate::field::RationalField;
 use crate::rational::{Factoring, LogarithmTerm};
 
+/// Values of the letters about which a proof says nothing.
+#[derive(Clone, Debug, Default)]
+pub struct ExceptionalValues {
+    /// The common zeros of each list of polynomials in the letters.
+    pub zeros: Vec<Vec<Expr>>,
+    /// There are also values at which an element becomes an integer, a
+    /// polynomial splits, or a rational relation appears. These can be
+    /// infinitely many.
+    pub arithmetic: bool,
+}
+
 /// Why there is no elementary antiderivative.
 pub(in crate::risch) enum Obstruction {
     Residues,
@@ -24,6 +35,7 @@ pub(in crate::risch) enum Obstruction {
     Generic {
         reason: Box<Obstruction>,
         scope: String,
+        exceptions: ExceptionalValues,
     },
 }
 
@@ -35,7 +47,7 @@ impl std::fmt::Display for Obstruction {
                 "{reason} There is none with error functions, exponential integrals, and \
                  logarithmic integrals either."
             ),
-            Self::Generic { reason, scope } => write!(f, "{reason}{scope}"),
+            Self::Generic { reason, scope, .. } => write!(f, "{reason}{scope}"),
             Self::Residues => f.write_str(
                 "A residue at a normal pole is not constant, after Hermite reduction; \
                  Liouville residues must be constant.",

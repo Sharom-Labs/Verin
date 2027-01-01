@@ -9,6 +9,7 @@
 //! use, in three forms, because two of them have infinitely many exceptions:
 //! `xᵃ eˣ` has an elementary integral for each natural `a`.
 use super::linear::by_monomials;
+use super::reduce::ExceptionalValues;
 use super::*;
 use std::cell::RefCell;
 
@@ -154,6 +155,23 @@ pub(super) struct Exceptions {
 }
 
 impl Exceptions {
+    /// The same for a caller. The builder names the field's variables.
+    pub(super) fn values(&self, b: &Builder<'_, '_>) -> Result<ExceptionalValues, Error> {
+        let zeros = self
+            .vanishing
+            .iter()
+            .map(|set| {
+                set.iter()
+                    .map(|c| build::parameter_polynomial(b, c))
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(ExceptionalValues {
+            zeros,
+            arithmetic: self.independent + self.integers + self.irreducible > 0,
+        })
+    }
+
     /// A sentence for the reader, with the letters' names.
     pub(super) fn describe(&self, letters: &Letters, names: &[String]) -> String {
         let mut clauses = Vec::new();
