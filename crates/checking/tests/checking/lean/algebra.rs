@@ -604,3 +604,125 @@ fn solution_replay_refuses_a_header_for_another_equation() {
         Ok(())
     });
 }
+
+/// `e` with the symbol `to` in place of `from`.
+fn with_symbol(ctx: &Ctx<'_>, e: Expr, from: Expr, to: Expr) -> Result<Expr, Error> {
+    if e == from {
+        return Ok(to);
+    }
+    match ctx.view(e)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } => {
+            let arguments = arguments
+                .iter()
+                .map(|&argument| with_symbol(ctx, argument, from, to))
+                .collect::<Result<Vec<_>, _>>()?;
+            ctx.construct(function, &arguments)
+        }
+        _ => Ok(e),
+    }
+}
+
+/// The certificate about `to` that `certificate` is about `x`.
+fn about(ctx: &Ctx<'_>, certificate: &Certificate, to: Expr) -> Result<Certificate, Error> {
+    let x = symbol(ctx, "x");
+    Ok(Certificate {
+        kind: certificate.kind,
+        claim: with_symbol(ctx, certificate.claim, x, to)?,
+        payload: certificate
+            .payload
+            .iter()
+            .map(|&e| with_symbol(ctx, e, x, to))
+            .collect::<Result<_, _>>()?,
+        cites: certificate.cites.clone(),
+    })
+}
+
+fn refused(ctx: &Ctx<'_>, certificate: &Certificate, reason: &str) -> Result<(), Error> {
+    let error = lean_claim(ctx, certificate).unwrap_err();
+    assert!(error.message.contains(reason), "{error:?}");
+    let raised = super::raised_by_acceptance(ctx, std::slice::from_ref(certificate))?;
+    assert_ne!(raised.levels[0], EvidenceLevel::LeanCertified);
+    Ok(())
+}
+
+/// The expansion of `(x + 1)*c - c` at zero answered by `c*x`.
+fn series_with_parameter(ctx: &Ctx<'_>, c: Expr) -> Result<Certificate, Error> {
+    let x = symbol(ctx, "x");
+    let (zero, one, two) = (int(ctx, 0), int(ctx, 1), int(ctx, 2));
+    let expression = ctx.add(
+        ctx.multiply(ctx.add(x, one)?, c)?,
+        ctx.multiply(int(ctx, -1), c)?,
+    )?;
+    // Powers from 1 to 2, without logarithms.
+    let series = ctx.construct(
+        ctx.registry().function("truncated_series").unwrap(),
+        &[x, zero, zero, one, two, zero, c],
+    )?;
+    let payload = vec![expression, x, zero, one, zero, series];
+    Ok(Certificate {
+        kind: ctx.registry().certificate_kind("series_expansion").unwrap(),
+        claim: ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?,
+        payload,
+        cites: Vec::new(),
+    })
+}
+
+#[test]
+fn a_symbol_that_may_be_infinite_is_no_parameter_of_a_theorem() {
+    with_ctx(|ctx| {
+        let mut certificates = vec![gcd(ctx)?];
+        for kind in KINDS {
+            certificates.push(basis_case(ctx, kind)?);
+        }
+        let finite = symbol(ctx, "c");
+        lean_claim(ctx, &series_with_parameter(ctx, finite)?)?;
+        for certificate in &certificates {
+            lean_claim(ctx, certificate)?;
+        }
+        for (name, domain) in [("r", "ExtendedReals"), ("z", "ExtendedComplexes")] {
+            let c = member(ctx, name, domain);
+            // At c = oo the input is a difference of infinities.
+            refused(ctx, &series_with_parameter(ctx, c)?, "finite scalars")?;
+            for certificate in &certificates {
+                refused(ctx, &about(ctx, certificate, c)?, "finite scalars")?;
+            }
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn the_variable_of_a_limit_is_a_scalar() {
+    with_ctx(|ctx| {
+        let reals = ctx.construct(ctx.registry().function("Reals").unwrap(), &[])?;
+        let functions = ctx.construct(
+            ctx.registry().function("Functions").unwrap(),
+            &[reals, int(ctx, 1)],
+        )?;
+        let f = ctx.symbol(
+            "f",
+            SymbolOptions {
+                domain: Some(functions),
+                ..SymbolOptions::default()
+            },
+        )?;
+        let infinity = ctx.construct_builtin(BuiltinFunction::Infinity, &[])?;
+        let (zero, minus_one) = (int(ctx, 0), int(ctx, -1));
+        // The reciprocal tends to zero at infinity.
+        let limit = |x| -> Result<Certificate, Error> {
+            let payload = vec![ctx.power(x, minus_one)?, x, infinity, zero, zero];
+            Ok(Certificate {
+                kind: ctx.registry().certificate_kind("limit").unwrap(),
+                claim: ctx.construct_builtin(BuiltinFunction::Tuple, &payload)?,
+                payload,
+                cites: Vec::new(),
+            })
+        };
+        lean_claim(ctx, &limit(symbol(ctx, "x"))?)?;
+        lean_claim(ctx, &limit(member(ctx, "r", "ExtendedReals"))?)?;
+        refused(ctx, &limit(f)?, "scalars")
+    });
+}

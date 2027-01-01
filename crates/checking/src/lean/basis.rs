@@ -2,7 +2,7 @@
 //! choice of witnesses is done in Rust. Lean checks each sparse term, order
 //! comparison, multiply-back, normality test and reduction step.
 use super::polynomial::{binds, tuple};
-use super::terms::unsupported;
+use super::terms::{require_parameter, unsupported};
 use crate::checkers::polynomial::groebner::{
     GROEBNER_BASIS, POLYNOMIAL_REDUCTION, Reader,
     terms::{Order, Terms, coprime, divides, s_polynomial},
@@ -379,7 +379,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let vars = tuple(ctx, v)?;
     let n = vars.len();
     for (i, &x) in vars.iter().enumerate() {
-        if !matches!(ctx.view(x)?, NodeView::Symbol(_)) || vars[..i].contains(&x) {
+        require_parameter(ctx, x)?;
+        if vars[..i].contains(&x) {
             return Err(unsupported("basis variables must be distinct symbols"));
         }
     }

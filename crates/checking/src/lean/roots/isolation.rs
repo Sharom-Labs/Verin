@@ -371,6 +371,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, payload: &[Expr]) -> Result<LeanClaim, Error>
     let &[.., original, variable] = payload else {
         return Err(unsupported("missing root input"));
     };
+    super::super::terms::require_scalar_variable(ctx, variable)?;
     let read = crate::checkers::roots::reading::read_rational_polynomial(ctx, original, variable)?
         .ok_or_else(|| unsupported("non-polynomial root input"))?;
     let scale = read

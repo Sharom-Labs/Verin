@@ -1,7 +1,10 @@
 //! Local coordinate replay. `raw` is the input under the change of
 //! variable, not its jet. `body * t^shift` is a proposed factorization;
 //! Lean checks the identity, every domain guard and every derivative.
-use super::{polynomial::binds, terms::unsupported};
+use super::{
+    polynomial::binds,
+    terms::{require_parameter, require_scalar_variable, unsupported},
+};
 use crate::checkers::{
     derivatives::series::{Path, expansion},
     roots::reading::number,
@@ -122,6 +125,7 @@ impl<'a, 'w> Script<'a, 'w> {
             )));
         }
         if matches!(ctx.view(e)?, NodeView::Symbol(_)) {
+            require_parameter(ctx, e)?;
             let i = self.params.iter().position(|&a| a == e).unwrap_or_else(|| {
                 self.params.push(e);
                 self.params.len() - 1
@@ -364,6 +368,7 @@ fn indent(s: &str) -> String {
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     binds(ctx, c, &c.payload)?;
     let s = expansion(ctx, &c.payload)?.ok_or_else(|| unsupported("series header or guards"))?;
+    require_scalar_variable(ctx, s.path.x)?;
     let mut script = Script::new(ctx, &s.path);
     if let NodeView::Call {
         function,
