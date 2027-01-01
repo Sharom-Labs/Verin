@@ -43,6 +43,8 @@ pub enum RightFactor<E> {
 }
 
 type Minors<E> = Vec<Polynomial<E>>;
+/// Vectors of minors, and whether there are no others.
+type Decomposable<E> = (Vec<Minors<E>>, bool);
 
 /// A right factor of order `order` of `operator`.
 pub fn right_factor<K: ConstantField>(
@@ -123,7 +125,7 @@ fn decomposable<K: ConstantField>(
     size: usize,
     order: usize,
     basis: &[Minors<K::Element>],
-) -> Result<(Vec<Minors<K::Element>>, bool), Error> {
+) -> Result<Decomposable<K::Element>, Error> {
     let k = f.constants;
     // Every vector with size - 1 rows, or with one, is one of minors.
     if order == 1 || order + 1 == size {

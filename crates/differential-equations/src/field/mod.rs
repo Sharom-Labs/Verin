@@ -57,15 +57,15 @@ pub trait Field {
     }
 }
 
+/// Polynomials with their multiplicities.
+pub type Factors<E> = Vec<(Polynomial<E>, usize)>;
+
 /// A field of constants: polynomials over it can be factored, and its
 /// rational numbers recognized.
 pub trait ConstantField: Field {
     /// The monic irreducible factors of positive degree of a nonzero `p`,
     /// with their multiplicities.
-    fn factor(
-        &self,
-        p: &Polynomial<Self::Element>,
-    ) -> Result<Vec<(Polynomial<Self::Element>, usize)>, Error>;
+    fn factor(&self, p: &Polynomial<Self::Element>) -> Result<Factors<Self::Element>, Error>;
 
     /// The value of an element that is a rational number.
     fn rational_value(&self, a: &Self::Element) -> Option<Rational>;
@@ -100,7 +100,7 @@ pub(crate) fn factor_square_free_parts<K: Field>(
     k: &K,
     p: &Polynomial<K::Element>,
     mut each: impl FnMut(&Polynomial<K::Element>) -> Result<Vec<Polynomial<K::Element>>, Error>,
-) -> Result<Vec<(Polynomial<K::Element>, usize)>, Error> {
+) -> Result<Factors<K::Element>, Error> {
     let mut factors = Vec::new();
     for (index, part) in polynomial::square_free(k, p)?.iter().enumerate() {
         match part.degree_or_zero() {

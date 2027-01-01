@@ -19,7 +19,7 @@ use super::{End, neighbors};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Fate {
     /// Exists for all time and tends to this root of `p`.
-    TendsTo(End),
+    TendsTo(Box<End>),
     /// Exists for all time and is unbounded.
     Unbounded,
     /// `|y| → ∞` at a finite `x`.
@@ -52,7 +52,7 @@ pub fn behavior(
     };
     let degree = p.degree().unwrap_or(0);
     let fate = |end: End| match end {
-        End::Root { .. } => Fate::TendsTo(end),
+        End::Root { .. } => Fate::TendsTo(Box::new(end)),
         End::Infinite if degree <= 1 => Fate::Unbounded,
         End::Infinite => Fate::FiniteTime,
     };

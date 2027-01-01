@@ -113,8 +113,10 @@ fn read_solution(ctx: &Ctx<'_>, solution: Expr) -> Result<Roots, Error> {
     }
     let pairs: Vec<(Expr, Expr)> = match build::arguments_of(ctx, cases, F::Piecewise)? {
         Some(arguments) => arguments
-            .chunks_exact(2)
-            .map(|pair| (pair[0], pair[1]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[set, condition]| (set, condition))
             .collect(),
         None => vec![(cases, build::truth(ctx, true)?)],
     };

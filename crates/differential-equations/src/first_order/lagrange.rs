@@ -1,7 +1,7 @@
 //! `y = x a(y') + b(y')`: Clairaut's equation for `a(p) = p`, and
 //! Lagrange's otherwise.
 
-use verin_kernel::{Error, Expr, Truth};
+use verin_kernel::{Error, Expr};
 
 use super::{complete_if_real, linear, not_applicable};
 use crate::build;
@@ -48,7 +48,7 @@ fn form(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Option<Form>, Er
         }
     }
     let mut divisor = Vec::new();
-    if build::decide(ctx, build::nonzero(ctx, by_y)?)? != Truth::True {
+    if !build::decide(ctx, build::nonzero(ctx, by_y)?)?.proved() {
         divisor.push(by_y);
     }
     Ok(Some(Form { a, b, divisor }))

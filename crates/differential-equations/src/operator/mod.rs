@@ -160,13 +160,16 @@ pub fn multiply<K: Field>(
     Ok(product)
 }
 
+/// A quotient and a remainder.
+type Division<E> = (Operator<E>, Operator<E>);
+
 /// `(q, r)` with `a = q b + r` and the order of `r` below that of `b`
 /// (or `r = 0`); `b` nonzero.
 pub fn divide_right<K: Field>(
     f: &FunctionField<'_, K>,
     a: &Operator<K::Element>,
     b: &Operator<K::Element>,
-) -> Result<(Operator<K::Element>, Operator<K::Element>), Error> {
+) -> Result<Division<K::Element>, Error> {
     let Some(lead) = b.coefficients.last() else {
         return Err(crate::internal("division by the zero operator"));
     };

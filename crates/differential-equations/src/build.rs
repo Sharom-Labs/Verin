@@ -2,8 +2,9 @@
 
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, Expr, IdSet, Integer, NodeView, Rational, StandardDomain,
-    Truth, Value,
+    Value,
 };
+use verin_rewriting::Decision;
 
 pub fn integer(ctx: &Ctx<'_>, value: i64) -> Result<Expr, Error> {
     ctx.integer(Integer::from_i64(value))
@@ -201,21 +202,22 @@ pub fn add_condition(
     // `v = v` is how a rule says that `v` must be defined: it stays.
     let states_definedness =
         matches!(arguments_of(ctx, condition, F::Equal)?, Some([a, b]) if a == b);
-    if (states_definedness || decide(ctx, condition)? != Truth::True)
-        && !conditions.contains(&condition)
+    if (states_definedness || !decide(ctx, condition)?.proved()) && !conditions.contains(&condition)
     {
         conditions.push(condition);
     }
     Ok(())
 }
 
-/// What the facts of its parts say about `condition`.
-pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+/// What the facts of its parts say about `condition`. Only a condition that
+/// is [`proved`](Decision::proved) can be dropped: `1/a ≠ 0` is true
+/// wherever it has a value, and says `a ≠ 0` besides.
+pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Decision, Error> {
     if arguments_of(ctx, condition, F::True)?.is_some() {
-        return Ok(Truth::True);
+        return Ok(Decision::Everywhere(true));
     }
     if arguments_of(ctx, condition, F::False)?.is_some() {
-        return Ok(Truth::False);
+        return Ok(Decision::Everywhere(false));
     }
     verin_rewriting::decide_condition(ctx, condition)
 }

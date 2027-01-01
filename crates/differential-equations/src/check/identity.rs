@@ -27,6 +27,8 @@ const SIGNS: usize = 6;
 /// The most independent square roots whose products are tried as the
 /// square root of another.
 const PRODUCTS: usize = 6;
+/// Why a sign that holds wherever it is defined is enough here.
+const ATOMS: &str = "the claim is made where every atom of the expression has a value";
 
 #[derive(Clone, Debug)]
 pub enum Vanishing {
@@ -269,7 +271,9 @@ impl<'a, 'c, 'w> Relations<'a, 'c, 'w> {
             return Ok(false);
         }
         let bound = build::nonnegative(ctx, e)?;
-        if build::decide(ctx, bound)? == Truth::True || self.assumed.contains(&bound) {
+        // `e` consists of atoms of the expression that is claimed to vanish.
+        let holds = build::decide(ctx, bound)?.where_defined(ATOMS) == Truth::True;
+        if holds || self.assumed.contains(&bound) {
             return Ok(true);
         }
         let strict = ctx.construct_builtin(F::Greater, &[e, build::integer(ctx, 0)?])?;
@@ -330,7 +334,8 @@ impl<'a, 'c, 'w> Relations<'a, 'c, 'w> {
                 Err(error) => return Err(error),
             };
             if build::is_real(ctx, e)?
-                && build::decide(ctx, build::nonnegative(ctx, e)?)? == Truth::True
+                && build::decide(ctx, build::nonnegative(ctx, e)?)?.where_defined(ATOMS)
+                    == Truth::True
             {
                 return Ok(Some(sign));
             }

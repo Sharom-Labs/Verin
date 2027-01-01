@@ -235,7 +235,7 @@ fn is_one_sided(
                 let Some(there) = build::substitute(ctx, gap, &at)? else {
                     continue;
                 };
-                if build::decide(ctx, build::nonzero(ctx, there)?)? != Truth::True {
+                if !build::decide(ctx, build::nonzero(ctx, there)?)?.proved() {
                     return Ok(true);
                 }
             }
@@ -248,7 +248,7 @@ fn is_one_sided(
 fn constant_nonzero(solver: &Solver<'_, '_>, nonzero: &[Expr]) -> Result<bool, Error> {
     for e in nonzero {
         let claim = build::nonzero(solver.ctx, *e)?;
-        if build::decide(solver.ctx, claim)? != Truth::True {
+        if !build::decide(solver.ctx, claim)?.proved() {
             return Ok(false);
         }
     }
@@ -338,7 +338,7 @@ fn value_at(
             return Ok(None);
         };
         let guard = build::unguard(ctx, guard, conditions)?;
-        if build::decide(ctx, guard)? == Truth::False {
+        if build::decide(ctx, guard)?.refuted() {
             return Ok(None);
         }
         build::add_condition(ctx, conditions, guard)?;
@@ -505,11 +505,11 @@ fn chosen(
             };
             let mut guards = Vec::new();
             let there = build::unguard(ctx, there, &mut guards)?;
-            match build::decide(ctx, there)? {
-                Truth::True => {}
-                Truth::False => return excluded,
-                _ => build::add_condition(ctx, &mut solution.conditions, there)?,
+            if build::decide(ctx, there)?.refuted() {
+                return excluded;
             }
+            // Dropped only where it is proved.
+            build::add_condition(ctx, &mut solution.conditions, there)?;
         }
         if let Relation::Explicit(value) = solution.relation {
             let Some(value) = value_at(solver, equation.x, value, point, &mut solution.conditions)?
@@ -519,7 +519,8 @@ fn chosen(
             let gap = build::subtract(ctx, value, point.value)?;
             if !solver.is_zero(gap)? {
                 let holds = build::equal(ctx, gap, build::integer(ctx, 0)?)?;
-                if build::decide(ctx, holds)? == Truth::False {
+                // Where the gap has no value, nothing is said about it.
+                if build::decide(ctx, holds)?.everywhere() == Truth::False {
                     return Ok(None);
                 }
                 if !solution.conditions.contains(&holds) {
@@ -567,11 +568,11 @@ fn is_regular(
         return Ok(false);
     }
     let mut at = vec![(equation.x, first.at)];
-    for index in 0..order {
+    for (index, &jet) in equation.jets.iter().enumerate().take(order) {
         let Some(point) = data.iter().find(|point| point.order == index) else {
             return Ok(false);
         };
-        at.push((equation.jets[index], point.value));
+        at.push((jet, point.value));
     }
     // Linear in the highest derivative, so that it has one value.
     let lead = build::derivative(ctx, equation.left, equation.highest())?;
@@ -581,7 +582,7 @@ fn is_regular(
     let Some(lead) = build::substitute(ctx, lead, &at)? else {
         return Ok(false);
     };
-    if build::decide(ctx, build::nonzero(ctx, lead)?)? != Truth::True {
+    if !build::decide(ctx, build::nonzero(ctx, lead)?)?.proved() {
         return Ok(false);
     }
     // Every derivative by a jet, and the equation, is defined on a

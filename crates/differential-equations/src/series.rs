@@ -36,11 +36,13 @@ pub struct SeriesSolutions<E> {
     pub outside_field: bool,
 }
 
+type Recurrence<E> = (Vec<Polynomial<E>>, i64);
+
 /// `P₀, P₁, …` and the shift, for polynomial coefficients.
 fn recurrence<K: Field>(
     k: &K,
     coefficients: &[Polynomial<K::Element>],
-) -> Result<(Vec<Polynomial<K::Element>>, i64), Error> {
+) -> Result<Recurrence<K::Element>, Error> {
     // c xᵐ Dⁱ = c xᵐ⁻ⁱ θ(θ - 1)⋯(θ - i + 1)
     let mut shift = i64::MAX;
     for (order, a) in coefficients.iter().enumerate() {

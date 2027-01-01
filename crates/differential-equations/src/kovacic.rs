@@ -443,10 +443,7 @@ fn algebraic_for_choice<K: ConstantField>(
     Ok(None)
 }
 
-fn whole<E: Clone>(a: &Fraction<E>) -> Result<Polynomial<E>, Error>
-where
-    E: PartialEq + std::fmt::Debug,
-{
+fn whole<E: Clone + PartialEq + std::fmt::Debug>(a: &Fraction<E>) -> Result<Polynomial<E>, Error> {
     if a.denominator.degree_or_zero() > 0 {
         return Err(crate::internal("a pole was not cleared"));
     }

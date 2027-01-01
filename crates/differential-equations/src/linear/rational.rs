@@ -346,10 +346,12 @@ impl<'b, 'c, 'w> Search<'_, '_, 'w, '_, 'b, 'c> {
         let positive = build::nonnegative(ctx, plain)?;
         let negative = build::nonnegative(ctx, negated)?;
         let mut parts = Vec::new();
-        if build::decide(ctx, positive)? != Truth::False {
+        let known =
+            build::decide(ctx, positive)?.where_defined("the coefficients of the equation are");
+        if known != Truth::False {
             parts.push(growing(amplitude, vec![positive])?);
         }
-        if build::decide(ctx, positive)? != Truth::True {
+        if known != Truth::True {
             let phase = half_integral(negated)?;
             let mut functions = Vec::with_capacity(2);
             for name in ["cos", "sin"] {
@@ -366,11 +368,14 @@ impl<'b, 'c, 'w> Search<'_, '_, 'w, '_, 'b, 'c> {
     }
 }
 
+/// `outside` and `inside` of a square root.
+type Split<E> = (Fraction<E>, Polynomial<E>);
+
 /// `s = outside² · inside` with a square-free polynomial `inside`.
 fn split_square<K: ConstantField>(
     f: &FunctionField<'_, K>,
     s: &Fraction<K::Element>,
-) -> Result<(Fraction<K::Element>, Polynomial<K::Element>), Error> {
+) -> Result<Split<K::Element>, Error> {
     let k = f.constants;
     // s = n d / d²
     let product = polynomial::multiply(k, &s.numerator, &s.denominator)?;

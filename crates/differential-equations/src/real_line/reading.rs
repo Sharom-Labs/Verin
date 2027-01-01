@@ -1,7 +1,7 @@
 //! The statements of this module for an [`Equation`] and its initial values,
 //! read from expressions.
 
-use verin_kernel::{BuiltinFunction as F, Error, Expr, Rational, Truth};
+use verin_kernel::{BuiltinFunction as F, Error, Expr, Rational};
 use verin_polynomials::RationalPolynomial;
 
 use super::RationalFunction;
@@ -201,7 +201,7 @@ fn first_order_statement(
         let Some(there) = build::substitute(ctx, e, &point)? else {
             return Ok(());
         };
-        if build::decide(ctx, build::nonzero(ctx, there)?)? != Truth::True {
+        if !build::decide(ctx, build::nonzero(ctx, there)?)?.proved() {
             return Ok(());
         }
     }

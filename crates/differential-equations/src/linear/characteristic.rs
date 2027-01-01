@@ -103,7 +103,11 @@ pub fn cases(
                 let wave = mode(center, Some(build::square_root(ctx, opposite)?));
                 let positive = build::nonnegative(ctx, d)?;
                 let negative = build::nonnegative(ctx, opposite)?;
-                let known = (build::decide(ctx, positive)?, build::decide(ctx, negative)?);
+                let defined = "the coefficients of the equation are defined";
+                let known = (
+                    build::decide(ctx, positive)?.where_defined(defined),
+                    build::decide(ctx, negative)?.where_defined(defined),
+                );
                 match known {
                     (Truth::True, _) | (_, Truth::False) => {
                         for case in &mut found {

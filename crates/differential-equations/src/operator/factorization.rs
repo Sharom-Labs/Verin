@@ -12,7 +12,7 @@ use verin_kernel::Error;
 use super::{
     Operator, RightFactor, adjoint, divide_right, exponential_solutions, monic, right_factor,
 };
-use crate::field::{ConstantField, FunctionField};
+use crate::field::{ConstantField, Field, FunctionField};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Irreducibility {

@@ -13,7 +13,7 @@ mod quadrature;
 mod riccati;
 mod symmetry;
 
-use verin_kernel::{Error, Expr, Truth};
+use verin_kernel::{Error, Expr};
 
 use crate::build;
 use crate::problem::{
@@ -75,7 +75,7 @@ pub fn solve(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Answer, Err
     // y = x |x| solves x y' = 2 y, and y = C x² gives only its halves.
     let steepness = build::derivative(ctx, equation.left, equation.highest())?;
     let steepness = build::unguard(ctx, steepness, &mut Vec::new())?;
-    if build::decide(ctx, build::nonzero(ctx, steepness)?)? != Truth::True {
+    if !build::decide(ctx, build::nonzero(ctx, steepness)?)?.proved() {
         nonzero.push(steepness);
     }
     for root in &slopes.values {

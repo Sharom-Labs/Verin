@@ -161,7 +161,7 @@ fn verify_relation(
         },
     };
     for condition in &conditions {
-        if build::decide(ctx, *condition)? == Truth::False {
+        if build::decide(ctx, *condition)?.refuted() {
             return Ok(Verdict::Fails);
         }
     }

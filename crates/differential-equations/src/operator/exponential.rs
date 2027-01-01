@@ -283,13 +283,16 @@ pub(crate) fn search_exponents<K: ConstantField>(
     Ok(covered)
 }
 
+/// The logarithmic derivative and the degree of the polynomial factor.
+type Combined<E> = Option<(Fraction<E>, i64)>;
+
 /// `w` and the degree of the polynomial for one choice of local exponents,
 /// the last one that at infinity; `None` when the degree is not a natural
 /// number.
 fn combined<K: ConstantField>(
     f: &FunctionField<'_, K>,
     chosen: &[&Part<K::Element>],
-) -> Result<Option<(Fraction<K::Element>, i64)>, Error> {
+) -> Result<Combined<K::Element>, Error> {
     let k = f.constants;
     let Some((infinity, finite)) = chosen.split_last() else {
         return Ok(None);

@@ -160,6 +160,8 @@ pub fn infinitesimals(
     Ok(found)
 }
 
+type Terms = Vec<(Monomial, Integer)>;
+
 /// The linear equations for the coefficients: the numerators over one
 /// denominator, a row for each monomial in the moving atoms.
 fn equations(
@@ -185,7 +187,7 @@ fn equations(
         if cleared.numerator.terms().len() > TERMS {
             return Ok(None);
         }
-        let mut groups: Vec<(Vec<u32>, Vec<(Monomial, Integer)>)> = Vec::new();
+        let mut groups: Vec<(Vec<u32>, Terms)> = Vec::new();
         for (monomial, coefficient) in cleared.numerator.terms() {
             let mut key = Vec::new();
             let mut rest = monomial.clone();

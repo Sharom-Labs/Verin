@@ -9,7 +9,7 @@
 //! `|ξ'|^(-1/2)` and `exp(-∫ p/2)`, whose rules hold on each interval where
 //! `ξ'` has no zero.
 
-use verin_kernel::{BuiltinFunction as F, Error, Expr, Truth};
+use verin_kernel::{BuiltinFunction as F, Error, Expr};
 
 use crate::build;
 use crate::field::{ConstantField, Field, Fraction, FunctionField, ParameterField};
@@ -121,7 +121,7 @@ impl Writer<'_, '_, '_, '_, '_, '_> {
         let ctx = self.solver.ctx;
         let mut kept = Vec::new();
         for &condition in all {
-            if build::decide(ctx, condition)? == Truth::False {
+            if build::decide(ctx, condition)?.refuted() {
                 return Ok(None);
             }
             build::add_condition(ctx, &mut kept, condition)?;

@@ -473,7 +473,7 @@ impl<'a, 'w> Solver<'a, 'w> {
         }
         for e in divisors {
             if is_fixed(e)?
-                && build::decide(ctx, build::nonzero(ctx, e)?)? != Truth::True
+                && !build::decide(ctx, build::nonzero(ctx, e)?)?.proved()
                 && !exceptions.contains(&e)
             {
                 exceptions.push(e);
