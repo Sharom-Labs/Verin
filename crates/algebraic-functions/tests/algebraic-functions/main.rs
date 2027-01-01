@@ -16,6 +16,7 @@ mod hermite;
 mod integrals;
 mod legendre;
 mod parametric;
+mod pseudo_elliptic;
 mod real;
 mod residues;
 mod several_roots;

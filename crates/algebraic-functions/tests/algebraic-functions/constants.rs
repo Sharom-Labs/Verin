@@ -168,3 +168,38 @@ fn multiplicities_are_small() {
         assert!(multiplicity.abs() <= Integer::ONE);
     }
 }
+
+#[test]
+fn a_common_divisor_over_a_number_field() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let mut random = Generator::new(5);
+    for modulus in [&[-2, 0, 0, 1][..], &[1, 0, -10, 0, 1]] {
+        let field = NumberField::new(k, &p(&k, modulus)).unwrap();
+        let mut draw = |degree: usize| {
+            let mut coefficients: Vec<_> = (0..degree)
+                .map(|_| {
+                    field
+                        .reduce(&random.polynomial(&k, field.degree() - 1))
+                        .unwrap()
+                })
+                .collect();
+            coefficients.push(field.integer(3).unwrap());
+            Polynomial::new(&field, coefficients)
+        };
+        for _ in 0..4 {
+            let (common, a, b) = (draw(3), draw(2), draw(3));
+            let found = polynomial::gcd(
+                &field,
+                &polynomial::multiply(&field, &common, &a).unwrap(),
+                &polynomial::multiply(&field, &common, &b).unwrap(),
+            )
+            .unwrap();
+            // Euclid's algorithm, which is used below degree 3, for the
+            // rest.
+            let rest = polynomial::gcd(&field, &a, &b).unwrap();
+            let expected = polynomial::multiply(&field, &common, &rest).unwrap();
+            assert_eq!(found, polynomial::monic(&field, &expected).unwrap());
+        }
+    }
+}
