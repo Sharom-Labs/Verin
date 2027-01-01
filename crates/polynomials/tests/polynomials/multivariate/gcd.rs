@@ -515,5 +515,24 @@ fn a_planted_gcd_with_many_terms_in_four_variables() {
         assert_eq!(gcd.multiply(&cofactor_left, &run).unwrap(), a);
         assert_eq!(gcd.multiply(&cofactor_right, &run).unwrap(), b);
         assert!(gcd == common || gcd == common.negate());
+}
+
+#[test]
+fn huge_degrees_with_a_common_factor_decline_without_dense_powers() {
+    let _test = verin_test_support::start();
+    let common = sparse(2, "x + y + 1");
+    for (left, right) in [
+        ("x^1073741824 + y", "x^1073741824 + y + 1"),
+        (
+            "x^1073741824*y^1073741823 + y",
+            "x^1073741824*y^1073741823 + y + 1",
+        ),
+    ] {
+        let a = product(&[&sparse(2, left), &common]);
+        let b = product(&[&sparse(2, right), &common]);
+        match a.gcd(&b, &run()) {
+            Ok((gcd, _, _)) => assert_eq!(gcd, common),
+            Err(error) => assert_eq!(error, PolynomialError::Undecided),
+        }
     }
 }
