@@ -235,6 +235,13 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   order="outermost"|"innermost", maximum_steps=10000)`; claim kind `equivalence_given_rules`;
   Rust `RuleSet`, `RuleEntry`, `Rewrite`, `Order`, `ReplaceOptions`. Question: should rules
   keep placeholder names for printing (needs a kernel text node)?
+- **Rules at undefined or unstated values (proposed):** (1) where `becomes` is undefined
+  for what matched, as in `x^n` → `x^(n+1)/(n+1)` at `n = -1`, `replace_matching` raises
+  `Undefined`. An undefined `where` only keeps the rule from firing. Should an undefined
+  replacement do the same? (2) `as_equation` states a placeholder with `matches=Matrix`
+  and no domain for every complex number, so the equation says nothing about the matrices
+  the rule rewrites. No set holds the matrices of every shape; should such a rule need a
+  domain before it is stated?
 - **Names from elementary functions (proposed):** glyphs `ℯ` (for `E`) and `ⅈ` (for `I`),
   since plain `e`/`i` are ordinary symbols; `I` is `(-1)**(1/2)` and `exp(1)` is `E`; the
   function property `"enclosure"`. `E**x` and `exp(x)` are one form (decided

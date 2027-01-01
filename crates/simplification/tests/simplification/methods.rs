@@ -435,6 +435,90 @@ fn collecting_terms() {
     assert_eq!(simplified(&[], "a*x + b*x + c"), "c + x·(a + b)");
 }
 
+/// Square matrix symbols of one size, by name.
+fn square_matrices<const N: usize>(ctx: &verin::Ctx<'_>, names: [&str; N]) -> [verin::Expr; N] {
+    let two = parse(ctx, "2");
+    let shape = ctx
+        .construct_builtin(verin::BuiltinFunction::Tuple, &[two, two])
+        .unwrap();
+    let domain = ctx
+        .construct_builtin(verin::BuiltinFunction::Power, &[parse(ctx, "Reals"), shape])
+        .unwrap();
+    names.map(|name| {
+        let options = verin::SymbolOptions {
+            domain: Some(domain),
+            ..Default::default()
+        };
+        ctx.symbol(name, options).unwrap()
+    })
+}
+
+#[test]
+fn collecting_terms_keeps_the_order_of_matrix_factors() {
+    with_ctx(|ctx| {
+        let [a, b, c] = square_matrices(ctx, ["A", "B", "C"]);
+        let options = SimplifyOptions {
+            method: methods(&["terms"]),
+            ..Default::default()
+        };
+        let add = |p, q| ctx.construct_builtin(verin::BuiltinFunction::Add, &[p, q]);
+        let inside = add(b, c)?;
+        for (input, expected) in [
+            (
+                add(ctx.multiply(a, b)?, ctx.multiply(a, c)?)?,
+                ctx.multiply(a, inside)?,
+            ),
+            (
+                add(ctx.multiply(b, a)?, ctx.multiply(c, a)?)?,
+                ctx.multiply(inside, a)?,
+            ),
+        ] {
+            assert_eq!(ctx.simplify(input, options.clone())?, expected);
+        }
+        // No side is common to both terms, and 1 is not a matrix.
+        for input in [
+            add(ctx.multiply(a, b)?, ctx.multiply(c, a)?)?,
+            add(ctx.multiply(b, a)?, a)?,
+        ] {
+            assert_eq!(ctx.simplify(input, options.clone())?, input);
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn contracting_conjugates_keeps_the_order_of_matrix_factors() {
+    with_ctx(|ctx| {
+        let [a, b] = square_matrices(ctx, ["A", "B"]);
+        let matrices = ctx.multiply(a, b)?;
+        let input = ctx.multiply(parse(ctx, "(cos(x) - 1)*(cos(x) + 1)"), matrices)?;
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(output, ctx.multiply(parse(ctx, "-sin(x)^2"), matrices)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn squares_with_enormous_exponents_are_not_multiplied_out() {
+    for exponent in ["1000000000", "4611686018427387904"] {
+        with_ctx(|ctx| {
+            let input = parse(ctx, &format!("sin(x)^{exponent} + 1"));
+            let options = SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                ..Default::default()
+            };
+            assert_eq!(ctx.simplify(input, options)?, input);
+            Ok(())
+        });
+    }
+}
+
 #[test]
 fn collecting_terms_removes_repeated_power_subexpressions_before_shared_coefficients() {
     with_ctx(|ctx| {

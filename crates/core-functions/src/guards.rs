@@ -232,6 +232,36 @@ fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictP
     Ok(parts)
 }
 
+/// Whether `values` are defined wherever all of `others` are, as `1/x` is
+/// wherever `f(1/x)` is. `false` when that cannot be read off the syntax.
+pub fn defined_with(ctx: &Ctx<'_>, values: &[Expr], others: &[Expr]) -> Result<bool, Error> {
+    let Some((&first, rest)) = values.split_first() else {
+        return Ok(true);
+    };
+    if others.is_empty() {
+        return Ok(domain(ctx, first, rest, false, None, &Kept::default())?
+            .is_some_and(|domain| domain.is_everywhere()));
+    }
+    let parts = strict_parts(ctx, others, usize::MAX)?;
+    let Some(missing) = domain(ctx, first, rest, false, None, &Kept(Some(&parts.seen)))? else {
+        return Ok(false);
+    };
+    let zero = ctx.integer(Integer::ZERO)?;
+    for &base in &missing.requirements {
+        if parts.nonzero.contains(&base) {
+            continue;
+        }
+        let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[base, zero])?;
+        if !parts.conditions.contains(&condition) {
+            return Ok(false);
+        }
+    }
+    Ok(missing
+        .conditions
+        .iter()
+        .all(|condition| parts.conditions.contains(condition)))
+}
+
 /// What a walk need not enter because a rule's outcome accounts for it.
 /// `None` when no outcome is compared. With one, constants and function
 /// values count as defined, and guarded parts give their conditions.

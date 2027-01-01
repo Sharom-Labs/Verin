@@ -69,7 +69,7 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
 
 /// Prove that every reachable test is defined, using only the nonzero
 /// facts contributed by earlier operands on the path to that test.
-pub(super) fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+pub fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
     condition_total(ctx, condition, &mut Buffer::new(condition), &mut 64)
 }
 

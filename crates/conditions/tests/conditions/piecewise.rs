@@ -35,3 +35,19 @@ fn distribution_zips_only_equal_condition_lists() {
         Ok(())
     });
 }
+
+#[test]
+fn distribution_does_not_take_a_choice_on_a_bound_symbol_outside() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let zero = int(ctx, 0);
+        let truth = ctx.construct_builtin(F::True, &[])?;
+        let positive = relation(ctx, F::Greater, x, zero);
+        let choice = ctx.construct_builtin(F::Piecewise, &[x, positive, zero, truth])?;
+        let names = ctx.construct_builtin(F::Tuple, &[x])?;
+        let any_root = ctx.registry().function("any_root").unwrap();
+        let e = ctx.construct(any_root, &[choice, names])?;
+        assert_eq!(ctx.distribute_piecewise(e, Default::default())?, e);
+        Ok(())
+    });
+}

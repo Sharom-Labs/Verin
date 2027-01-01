@@ -690,8 +690,10 @@ fn enters_with_descriptor(
     ];
     !excluded.iter().any(|b| function == b.id())
         && named.is_none_or(|descriptor| {
-            !matches!(descriptor.name.as_str(), "rule" | "pattern_variable")
-                || Some(function) != ctx.registry().function(&descriptor.name)
+            !matches!(
+                descriptor.name.as_str(),
+                "rule" | "pattern_variable" | "sequence_pattern_variable"
+            ) || Some(function) != ctx.registry().function(&descriptor.name)
         })
 }
 

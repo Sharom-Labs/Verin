@@ -106,3 +106,19 @@ fn an_unsolved_factor_keeps_the_domain_of_the_whole_product() {
     let got = solved_declared(&[("x", "Reals")], "(sin(x) - x)*log(x)", "x");
     assert!(got.contains("log(x)"), "{got}");
 }
+
+#[test]
+fn a_condition_on_an_unknown_stays_inside_the_unsolved_call() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let equation = parse(ctx, "x/x - cos(x)");
+        let tuple = |e| ctx.construct_builtin(crate::engine::BuiltinFunction::Tuple, &[e]);
+        let solve = ctx.registry().function("solve").unwrap();
+        let call = ctx.construct(solve, &[tuple(equation)?, tuple(x)?])?;
+        let crate::engine::NodeView::Call { arguments, .. } = ctx.view(call)? else {
+            panic!("x is bound: no condition on it holds outside")
+        };
+        assert_eq!(arguments, &[tuple(equation)?, tuple(x)?]);
+        Ok(())
+    });
+}

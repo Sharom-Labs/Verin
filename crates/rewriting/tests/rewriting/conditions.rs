@@ -94,3 +94,62 @@ fn equality_and_membership_are_decided_from_facts() {
         Ok(())
     });
 }
+
+#[test]
+fn an_undefined_condition_never_fires() {
+    with_ctx(|ctx| {
+        let a = placeholder_in(ctx, "a", "Reals");
+        let reciprocal = power(ctx, add(ctx, &[a, int(ctx, -1)]), int(ctx, -1));
+        let condition = relation(ctx, BuiltinFunction::Greater, reciprocal, int(ctx, 0));
+        let rules = rule_set(
+            ctx,
+            &[rule_where(
+                ctx,
+                call(ctx, "f", &[a]),
+                call(ctx, "g", &[a]),
+                condition,
+            )],
+        );
+        // `1/(a - 1) > 0` at 1, then at 3.
+        assert_eq!(rules.rewrite(ctx, call(ctx, "f", &[int(ctx, 1)]))?, None);
+        let fired = rules.rewrite(ctx, call(ctx, "f", &[int(ctx, 3)]))?.unwrap();
+        assert_eq!(fired.output, call(ctx, "g", &[int(ctx, 3)]));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_condition_says_nothing_where_it_is_undefined() {
+    with_ctx(|ctx| {
+        let (a, b, x) = (
+            placeholder(ctx, "a"),
+            placeholder(ctx, "b"),
+            symbol(ctx, "x"),
+        );
+        let inverse = |e| power(ctx, e, int(ctx, -1));
+        // `1/a = 1/a` is true except at 0, where it is undefined.
+        let condition = relation(ctx, BuiltinFunction::Equal, inverse(a), inverse(a));
+        let f = |e: &[Expr]| call(ctx, "f", e);
+        let g = |e| call(ctx, "g", &[e]);
+        let plain = rule_set(ctx, &[rule_where(ctx, f(&[a, b]), g(a), condition)]);
+        assert_eq!(plain.rewrite(ctx, f(&[x, x]))?, None);
+        assert_eq!(plain.rewrite_linear(ctx, f(&[x, x]))?, None);
+        // The subject is undefined at 0, in each of these ways.
+        let cube = power(ctx, x, int(ctx, -3));
+        for other in [inverse(x), cube, add(ctx, &[int(ctx, 1), inverse(x)])] {
+            let fired = plain.rewrite(ctx, f(&[x, other]))?.unwrap();
+            assert_eq!(fired.output, g(x));
+        }
+        // A limit at 0 may exist where its expression is undefined.
+        let limit = call(ctx, "limit", &[inverse(x), x, int(ctx, 0)]);
+        assert_eq!(plain.rewrite(ctx, f(&[x, limit]))?, None);
+        // The output is undefined at 0.
+        let kept = rule_set(ctx, &[rule_where(ctx, f(&[a]), g(inverse(a)), condition)]);
+        let fired = kept.rewrite(ctx, f(&[x]))?.unwrap();
+        assert_eq!(fired.output, g(inverse(x)));
+        // No 0 among the values.
+        let p = member(ctx, "p", "PositiveReals");
+        assert!(plain.rewrite(ctx, f(&[p, p]))?.is_some());
+        Ok(())
+    });
+}

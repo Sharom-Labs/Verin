@@ -196,7 +196,7 @@ fn rebuild_under(
         .map(|(key, known)| (*key, known.to_facts()))
         .collect();
     let rebuilt = ctx.with_assumed_facts(&entries, |ctx| {
-        Rebuild::new(&keys, refine, replacements).run(ctx, value)
+        Rebuild::new(keys, refine, replacements).run(ctx, value)
     })?;
     ctx.guarded(rebuilt, all)
 }

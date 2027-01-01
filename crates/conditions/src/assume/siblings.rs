@@ -25,7 +25,7 @@ pub(super) fn rewrite(
     if keys.is_empty() {
         return Ok(None);
     }
-    let mut rebuild = Rebuild::for_siblings(&keys);
+    let mut rebuild = Rebuild::for_siblings(keys);
     let result = ctx.with_assumed_facts(&facts, |scoped| {
         let mut rewritten = Vec::with_capacity(arguments.len());
         for &e in arguments {

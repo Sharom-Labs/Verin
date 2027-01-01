@@ -173,3 +173,12 @@ fn match_last(width: usize) {
         Ok(())
     });
 }
+
+#[test]
+fn a_default_that_makes_the_pattern_undefined_does_not_match() {
+    with_ctx(|ctx| {
+        let pattern = power(ctx, placeholder(ctx, "a"), optional(ctx, "n", -1));
+        assert!(all_matches(ctx, pattern, int(ctx, 0), 10).is_empty());
+        Ok(())
+    });
+}
