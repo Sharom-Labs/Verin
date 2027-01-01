@@ -283,6 +283,9 @@ pub(crate) fn satisfies(value: &Gaussian, domain: StandardDomain, bits: FactBits
         real
     } else if domain.contains(StandardDomain::COMPLEXES) {
         true
+    } else if domain.contains(StandardDomain::EXTENDED_REALS) {
+        // A finite member of the extended reals.
+        real
     } else {
         return None;
     };

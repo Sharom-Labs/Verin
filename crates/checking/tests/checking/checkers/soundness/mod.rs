@@ -5,6 +5,7 @@
 mod atoms;
 mod generator_domains;
 mod interval_domains;
+mod sampled_domains;
 mod subspaces;
 mod third_review;
 

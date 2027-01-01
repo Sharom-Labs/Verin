@@ -22,9 +22,14 @@ const CANDIDATES: usize = 32;
 /// the one kind of domain whose members the symbol's facts do not describe
 /// completely.
 fn declared_interval(ctx: &Ctx<'_>, symbol: Expr) -> Result<Option<[Expr; 4]>, Error> {
-    let Some(set) = ctx.facts(symbol)?.domain.custom else {
-        return Ok(None);
-    };
+    match ctx.facts(symbol)?.domain.custom {
+        Some(set) => interval(ctx, set),
+        None => Ok(None),
+    }
+}
+
+/// The arguments of `set` if it is an `Interval`.
+pub(super) fn interval(ctx: &Ctx<'_>, set: Expr) -> Result<Option<[Expr; 4]>, Error> {
     Ok(match ctx.view(set)? {
         NodeView::Call {
             function,
@@ -144,7 +149,8 @@ impl Sampler {
             domain.contains(StandardDomain::INTEGERS) || domain.contains(StandardDomain::NATURALS);
         let real = integral
             || domain.contains(StandardDomain::RATIONALS)
-            || domain.contains(StandardDomain::REALS);
+            || domain.contains(StandardDomain::REALS)
+            || domain.contains(StandardDomain::EXTENDED_REALS);
         let mut interval = declared_interval(ctx, symbol)?.map(|ends| {
             let evaluator = Evaluator::new(ctx, known, Some(INTERVAL_PRECISION), 0);
             (evaluator, ends)
@@ -170,7 +176,7 @@ impl Sampler {
         Ok(None)
     }
 
-    /// One point for every symbol, or `None` if some symbol's facts could
+    /// One point for every scalar symbol, or `None` if some symbol's facts could
     /// not be met, or its value was not shown to lie in its interval: a
     /// claim is made only for members of the declared domains, so a point
     /// outside them refutes nothing.
@@ -181,6 +187,11 @@ impl Sampler {
     ) -> Result<Option<IdMap<SymbolId, Gaussian>>, Error> {
         let mut point = IdMap::with_capacity_and_hasher(symbols.len(), IdHasher);
         for &(id, symbol) in symbols {
+            // Numbers say nothing about matrices and vectors, for which
+            // products need not commute: their values stay unknown.
+            if ctx.facts(symbol)?.domain.shape.is_some() {
+                continue;
+            }
             match self.value(ctx, symbol, &point)? {
                 Some(value) => point.insert(id, value),
                 None => return Ok(None),
