@@ -112,6 +112,19 @@ fn a_content_digest_follows_the_structure_alone() {
     }
 }
 
+#[test]
+fn a_content_digest_visits_shared_parts_once() {
+    with_ctx(|ctx| {
+        // As a tree, this has 2^60 leaves.
+        let mut e = sym(ctx, "x");
+        for _ in 0..60 {
+            e = ctx.power(e, e)?;
+        }
+        assert_eq!(ctx.content_digest(e)?, ctx.content_digest(e)?);
+        Ok(())
+    });
+}
+
 /// Returns a fresh symbol, as an operation that introduces a variable would.
 fn introduce(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
     Ok(Value::Expr(ctx.fresh_symbol(0, SymbolOptions::default())?))
