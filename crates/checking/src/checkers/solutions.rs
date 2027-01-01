@@ -1,7 +1,7 @@
 //! The substitution checker of `solve`. Only a finite list with a proved
 //! univariate root count, distinctness and exact residuals proves the set.
 //! Other checked lists give numerical evidence, not completeness.
-pub(super) mod witness;
+pub(crate) mod witness;
 use super::closed::{SolutionTrees, solution_trees};
 use super::evaluate::Evaluation;
 use super::sampling::Verdict;

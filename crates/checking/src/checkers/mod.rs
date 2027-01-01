@@ -31,7 +31,7 @@ mod lifted;
 pub mod limits;
 pub mod matrices;
 mod piecewise;
-mod points;
+pub(crate) mod points;
 mod poles;
 pub(crate) mod polynomial;
 mod power_content;

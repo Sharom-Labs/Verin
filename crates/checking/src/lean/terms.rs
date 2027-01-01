@@ -122,6 +122,18 @@ impl<'c, 'w> Terms<'c, 'w> {
         self.names.remove(&e);
     }
 
+    /// The term of `e` with `value` in place of the unknown `unknown`.
+    pub(super) fn term_at(&mut self, e: Expr, unknown: Expr, value: &str) -> Result<String, Error> {
+        let outside = self.names.remove(&unknown);
+        let name = self.local(unknown, 0)?;
+        let side = self.side(e);
+        self.release(unknown);
+        if let Some(outside) = outside {
+            self.names.insert(unknown, outside);
+        }
+        Ok(side?.term.replace(&name, value))
+    }
+
     pub(crate) fn real_symbol(&self, symbol: Expr) -> Result<bool, Error> {
         Ok(self
             .ctx

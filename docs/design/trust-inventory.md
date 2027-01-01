@@ -271,7 +271,7 @@ producer payload, not a hand-made equation with a different kind tag.
 | `not_elementary` | U `obstruction::check` | `polynomial`, `expression` (`power`, `construct_builtin`), `value`, `same_rational_function`, `wronskian`, `squarefree` and Liouville case split | I even for exp(−x²) |
 | `series_expansion` | P J `check_series_payload`, `series_path_sound` | internal statement check; R `series::{read,split,proof,claim}` | C local jet; L supported paths |
 | `limit` | P `limits::check`, `limit_sound`, `limit_pole_sound` | side code; R `limits::claim` or `series/leading::limit` | C simple poles; L supported paths |
-| `solution_set` | P Z `solve_sound` | R `solutions::claim` calls `ctx.force` on result and input; `equation`, `completeness`, domain binders | C complete complex polynomial; L whole sets only |
+| `solution_set` | P Z `solve_sound` | R `solutions::claim` calls `ctx.force` on result and input; `equation`, `completeness`, domain binders | C complete set of one equation in one complex or real unknown, with its cases; members alone raise nothing; L whole sets only |
 | `root_isolation` | P Q `certificate::check`, `root_isolation_sound` | R `roots::claim`, `isolation_replay_ready`, `roots/isolation::{entries,sturm,interval,real,complex,witness,root_index,real_nodes}` | C fully real; I mixed; L supported complex rectangles |
 | `algebraic_value` | P Q `minimal::replay`, `minimal_tower_replay_sound`, `to_root_sound` | Q+F; unlike direct conversion, both payload modes require proved lifts or special case; R `roots::claim`, `validated`, `roots/minimal::{claim,extended_gcd,normalization}` | C supported radicals; L supported nonlinear |
 | `determinant` | P M `determinant` | `matrices::check_certificate` → same scalar | M result |

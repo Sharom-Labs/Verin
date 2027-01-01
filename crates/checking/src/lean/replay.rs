@@ -4,6 +4,7 @@
 use verin_kernel::{Certificate, Ctx, Error, ErrorKind, EvidenceLevel};
 use verin_lean::{Checked, LeanClaim, LeanError, LeanProject, Verdict, VerdictCache, check};
 
+use super::solutions::LISTED;
 use super::{Coverage, theorem};
 use crate::checkers::check_certificate;
 
@@ -17,6 +18,10 @@ pub struct LeanCertification {
     /// Per certificate, why it did not reach `LeanCertified` (no Lean form
     /// yet, or Lean's messages); `None` when it did.
     pub reasons: Vec<Option<String>>,
+    /// Per certificate: Lean accepted a theorem that proves only the part of
+    /// the claim its reason names, such as that every listed value of a
+    /// solution set is a solution. This raises no level.
+    pub partly: Vec<bool>,
     /// Claims answered from the verdict cache.
     pub cached: usize,
     /// Lean runs: fresh Lean processes started, or 1 when the resident
@@ -68,13 +73,19 @@ pub fn lean_certify_with(
                 slots.push(Some(index));
                 reasons.push(None);
             }
-            Ok((claim, Coverage::WithFallback(fallback))) => {
+            Ok((claim, Coverage::WithFallback(fallback, proves))) => {
                 claims.push(claim);
                 slots.push(Some(index));
-                narrow.push((claims.len(), index, fallback.statement.clone()));
+                narrow.push((claims.len(), index, proves));
                 claims.push(*fallback);
                 slots.push(None);
                 reasons.push(None);
+            }
+            Ok((claim, Coverage::Listed(why))) => {
+                narrow.push((claims.len(), index, format!("{LISTED}: {why}")));
+                claims.push(claim);
+                slots.push(None);
+                reasons.push(Some(why));
             }
             Ok((_, Coverage::Partial(why))) => reasons.push(Some(why)),
             Err(error) => reasons.push(Some(error.message)),
@@ -82,6 +93,7 @@ pub fn lean_certify_with(
     }
     if claims.is_empty() {
         return Ok(LeanCertification {
+            partly: vec![false; levels.len()],
             levels,
             reasons,
             cached: 0,
@@ -115,16 +127,24 @@ pub fn lean_certify_with(
             }
         }
     }
-    for (slot, index, statement) in narrow {
+    let mut partly = vec![false; levels.len()];
+    for (slot, index, proves) in narrow {
         if levels[index] != EvidenceLevel::LeanCertified
             && checked.verdicts[slot] == Verdict::Accepted
         {
-            reasons[index] = Some(format!("Lean proved only the real branch: {statement}"));
+            partly[index] = true;
+            reasons[index] = Some(format!("Lean proved only {proves}"));
+        } else if let Verdict::Rejected(reason) = &checked.verdicts[slot]
+            && levels[index] != EvidenceLevel::LeanCertified
+            && let Some(why) = &mut reasons[index]
+        {
+            why.push_str(&format!("; Lean rejected a part of it too: {reason}"));
         }
     }
     Ok(LeanCertification {
         levels,
         reasons,
+        partly,
         cached: checked.cached,
         lean_runs: checked.lean_runs,
     })

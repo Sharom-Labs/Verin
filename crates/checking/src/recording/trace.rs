@@ -446,10 +446,10 @@ impl Recording {
     ) -> Result<(Certificate, EvidenceLevel), Error> {
         let certificate = self.certificate(ctx, result)?;
         let required = ctx.settings().minimum_evidence;
-        let level = if required == Some(EvidenceLevel::LeanCertified) {
+        let (level, why) = if required == Some(EvidenceLevel::LeanCertified) {
             certify_with_lean(ctx, &certificate)?
         } else {
-            check_certificate(ctx, &certificate)?
+            (check_certificate(ctx, &certificate)?, None)
         };
         if let Some(required) = required
             && level > required
@@ -457,7 +457,8 @@ impl Recording {
             return Err(Error::new(
                 ErrorKind::InsufficientEvidence,
                 format!(
-                    "reached {level:?}, need {required:?}; choose a weaker minimum or another method"
+                    "reached {level:?}, need {required:?}{}; choose a weaker minimum or another method",
+                    why.map_or(String::new(), |why| format!(" ({why})"))
                 ),
             ));
         }
@@ -465,8 +466,12 @@ impl Recording {
     }
 }
 
-/// The level of `certificate` with Lean replay in the environment's project.
-fn certify_with_lean(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<EvidenceLevel, Error> {
+/// The level of `certificate` with Lean replay in the environment's project,
+/// and why it is not `lean_certified`.
+fn certify_with_lean(
+    ctx: &Ctx<'_>,
+    certificate: &Certificate,
+) -> Result<(EvidenceLevel, Option<String>), Error> {
     let missing = |why: String| {
         Error::new(
             ErrorKind::InsufficientEvidence,
@@ -481,13 +486,22 @@ fn certify_with_lean(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Evidenc
         .map_err(|error| missing(error.0))?
         .ok_or_else(|| missing(format!("{} is not set", verin_lean::PROJECT_VARIABLE)))?;
     let cache = verin_lean::VerdictCache::from_environment();
-    let certification = crate::lean::lean_certify(
+    let mut certification = crate::lean::lean_certify(
         ctx,
         std::slice::from_ref(certificate),
         &project,
         cache.as_ref(),
     )?;
-    Ok(certification.levels[0])
+    // Lean's own messages can be long; what it proved instead is not.
+    let why = certification.reasons[0].take().map(|why| {
+        let first = why.lines().next().unwrap_or_default().to_string();
+        if first.len() < why.len() {
+            first + " ..."
+        } else {
+            first
+        }
+    });
+    Ok((certification.levels[0], why))
 }
 
 /// The trace of `result` among `steps[..end]`.

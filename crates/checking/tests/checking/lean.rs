@@ -18,6 +18,7 @@ use verin_lean::{Checked, LeanProject, Verdict, VerdictCache};
 use crate::support::*;
 
 mod guarded_results;
+mod solution_sets;
 mod vacuous;
 
 /// `assume(x^y, y = 0)`: the rebuild cites `exponentZero`.

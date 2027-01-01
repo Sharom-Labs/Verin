@@ -95,8 +95,12 @@ pub fn lean_claim(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<LeanClaim,
 pub(crate) enum Coverage {
     /// The theorem implies the whole claim.
     Whole,
-    /// Also try an explicitly narrower theorem, without raising evidence.
-    WithFallback(Box<LeanClaim>),
+    /// The whole claim. Also try an explicitly narrower theorem, which
+    /// raises no level, and say what it proves.
+    WithFallback(Box<LeanClaim>, String),
+    /// The values a solution lists are solutions; why there is no proof that
+    /// there are no others. Lean's acceptance raises no level.
+    Listed(String),
     /// It implies only part of the claim (why not the rest): Lean's
     /// acceptance raises no level.
     Partial(String),

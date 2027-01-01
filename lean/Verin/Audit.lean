@@ -31,6 +31,7 @@ import all Verin.Replay.Basis
 import all Verin.Replay.Isolation
 import all Verin.Replay.Minimal
 import all Verin.Replay.Order
+import all Verin.Replay.RealRoots
 import all Verin.Replay.Series
 import all Verin.Rules.Airy
 import all Verin.Rules.AlgebraicNumbers

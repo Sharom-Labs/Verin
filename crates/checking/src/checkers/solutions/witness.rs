@@ -13,9 +13,7 @@ use verin_polynomials::{
     MultivariateRationalPolynomial as Q, PolynomialError, RationalPolynomial as P,
 };
 
-pub(in crate::checkers) fn proposal<T>(
-    result: Result<T, PolynomialError>,
-) -> Result<Option<T>, Error> {
+pub(crate) fn proposal<T>(result: Result<T, PolynomialError>) -> Result<Option<T>, Error> {
     match result {
         Ok(t) => Ok(Some(t)),
         Err(PolynomialError::Interrupted(i)) => Err(i.into()),

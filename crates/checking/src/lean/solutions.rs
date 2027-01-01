@@ -3,24 +3,27 @@
 //! reduction, not Verin's simplifying substitution, plugs in the values.
 //! Definedness is a conclusion, never a free assumption.
 //!
-//! A solve result claims the complete solution set, so the theorem covers
-//! the claim only when it also proves completeness: `∀ x, equation x → x
-//! = r₁ ∨ …`, for now for one polynomial equation with rational
-//! coefficients in one unknown, with no domain or a standard one, whose
-//! listed solutions are rational and split it. Otherwise Lean's acceptance
-//! raises no level.
+//! A solve result claims the complete solution set, so a theorem covers the
+//! claim only when it also proves completeness: under every case, `∀ x,
+//! equation x → x = r₁ ∨ …` (`False` where no value is listed). Verin finds
+//! the proof for one equation in one unknown that is algebraic: polynomial
+//! in the unknown, letters, radicals, and inverses (see [`identities`]).
+//! Otherwise the theorem says only that the listed values are solutions,
+//! and Lean's acceptance raises no level.
+mod cases;
+mod conditions;
+mod identities;
+
 use super::Coverage;
 use super::polynomial::{binds, tuple};
-use super::statement::{POWERS, conjunction};
+use super::statement::conjunction;
 use super::{Terms, binders, domain_hypotheses, imports, unsupported};
-use crate::checkers::polynomial::reading::Atoms;
-use crate::checkers::roots::reading::number;
-use crate::checkers::solutions::{
-    finite_members, in_unknown_domain, read_cases, set_elements, union_parts,
-};
-use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
-use verin_lean::LeanClaim;
-use verin_polynomials::RationalPolynomial as P;
+use crate::checkers::points::symbols;
+use crate::checkers::solutions::in_unknown_domain;
+use crate::checkers::witness::has_witness;
+use cases::{Goal, Problem};
+use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView};
+use verin_lean::{LeanClaim, translation::Domain};
 
 fn equation(
     ctx: &Ctx<'_>,
@@ -91,13 +94,18 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
     // The hypotheses say all of a standard set, but only the number set and
     // the sign of another one: `Interval(0, 1)` becomes a nonnegative real.
     let mut states_domains = true;
+    let mut reals = true;
     for (i, &x) in listed.iter().enumerate() {
         let name = terms.local(x, i)?;
+        let mut real = false;
         if let NodeView::Symbol(id) = ctx.view(x)?
             && let Some(domain) = ctx.symbol_definition(id)?.domain
         {
-            states_domains &= terms.domain(domain).is_ok();
+            let domain = terms.domain(domain);
+            states_domains &= domain.is_ok();
+            real = matches!(domain, Ok(Domain::Reals));
         }
+        reals &= real;
         body.extend(domain_hypotheses(ctx, x, &name, false)?);
         locals.push(name);
     }
@@ -110,235 +118,119 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
     for &x in listed {
         terms.release(x);
     }
-    let mut goals = vec![];
-    let mut conditions = vec![];
+    let cases = cases::read(ctx, &mut terms, listed, cases)?;
+    let problem = Problem {
+        unknowns: listed,
+        input,
+        lambda,
+        real: matches!(body.as_slice(), [first, _, ..] if listed.len() == 1
+            && *first == "(verin_unknown_0.im = 0)"),
+        body,
+        guards,
+    };
     // The statement has the standard set and the sign of an unknown, and
     // no other part of its declared domain, such as an interval.
     let mut inside = true;
-    for (condition, set) in read_cases(ctx, cases)? {
-        let cond = terms.condition(condition)?;
-        for part in union_parts(ctx, set)? {
-            let elements =
-                set_elements(ctx, part)?.ok_or_else(|| unsupported("an unsolved solution set"))?;
-            for e in elements {
-                let values = if listed.len() == 1 {
-                    std::slice::from_ref(&e)
-                } else {
-                    tuple(ctx, e)?
-                };
-                if values.len() != listed.len() {
-                    return Err(unsupported("solution tuple arity"));
-                }
-                let mut goals_here = vec![];
-                let mut args = vec![];
-                for (&x, &v) in listed.iter().zip(values) {
-                    inside &= in_unknown_domain(ctx, x, v)?;
-                    let s = terms.side(v)?;
-                    goals_here.extend(s.defined);
-                    args.push(s.term);
-                }
-                goals_here.push(format!("({lambda} {})", args.join(" ")));
-                goals.push(format!("({cond} → {})", conjunction(&goals_here)));
-            }
-        }
-        conditions.push(cond);
-    }
-    if goals.is_empty() {
-        return Err(unsupported("no listed solutions"));
-    }
-    goals.push(format!("({})", conditions.join(" ∨ ")));
-    for (i, a) in conditions.iter().enumerate() {
-        for b in &conditions[..i] {
-            goals.push(format!("(¬ ({a} ∧ {b}))"));
+    for element in cases.iter().flat_map(|c| &c.elements) {
+        for (&x, &v) in listed.iter().zip(element) {
+            // That a value with letters is real is part of the theorem.
+            let proved = reals && !symbols(ctx, &[v])?.is_empty();
+            inside &= proved || in_unknown_domain(ctx, x, v)?;
         }
     }
-    let mut stmt = conjunction(&goals);
-    for &g in guards {
-        stmt = format!("{} → {stmt}", terms.condition(g)?);
-    }
-    let complete = if states_domains && guards.is_empty() && terms.variables.is_empty() {
-        completeness(ctx, input, listed, cases, &lambda, body.len())?
-    } else {
-        None
-    };
-    let mut proof = String::new();
-    let coverage = match complete {
-        Some((proposition, tactic)) => {
-            stmt = format!("{proposition} ∧\n    {stmt}");
-            proof.push_str(&format!("  refine ⟨?_, ?_⟩\n  · {tactic}"));
-            // The theorem itself shows that each listed value is a solution,
-            // so the unknown's conditions in it hold somewhere.
-            if inside {
-                Coverage::Whole
-            } else {
-                Coverage::Partial(
-                    "a listed solution is not known to lie in the declared domain".into(),
-                )
-            }
+    let mut substituted: Vec<Goal> = Vec::new();
+    let mut complete: Option<Vec<Goal>> = Some(Vec::new());
+    for case in &cases {
+        substituted.extend(problem.listed(ctx, &mut terms, case)?);
+        let Some(goals) = &mut complete else { continue };
+        match problem.complete(ctx, &mut terms, case)? {
+            Some((proposition, _)) if proposition.is_empty() => {}
+            Some(goal) => goals.push(goal),
+            None => complete = None,
         }
-        None if !states_domains => Coverage::Partial(
-            "the Lean statement does not say that the solutions lie in the unknowns' domain".into(),
-        ),
-        None => Coverage::Partial(
-            "the Lean statement does not prove that the solution set is complete".into(),
-        ),
-    };
-    let statement = format!("{}:\n    {stmt}", binders(ctx, &terms)?);
-    proof.push_str(&format!(
-        "  try simp only [{POWERS}]
-  all_goals repeat' first | apply And.intro | intro
-  all_goals first | rfl | assumption | (norm_num; done) | ring1 | (field_simp; ring1) | (push_cast; field_simp; ring1) | grind
-"
-    ));
-    Ok((
+    }
+    let premise = guards
+        .iter()
+        .map(|&g| terms.condition(g))
+        .collect::<Result<Vec<_>, _>>()?;
+    let binders = binders(ctx, &terms)?;
+    let claim = |goals: &[Goal]| {
+        let (proposition, proof) = cases::assemble(goals);
+        let mut statement = format!("{binders}:\n    ");
+        let mut introduce = String::new();
+        for (i, guard) in premise.iter().enumerate() {
+            statement.push_str(&format!("{guard} → "));
+            introduce.push_str(&format!("  intro verin_guard{i}\n"));
+        }
+        if premise.is_empty() {
+            statement.push_str(&proposition);
+        } else {
+            statement.push_str(&format!("({proposition})"));
+        }
+        let mut imports = imports(true, false);
+        imports.push("Mathlib.Tactic.LinearCombination".into());
+        if proof.contains("Verin.Replay.") {
+            imports.push("Verin.Replay.RealRoots".into());
+        }
         LeanClaim {
-            imports: imports(true, false),
+            imports,
             statement,
-            proof,
-        },
-        coverage,
-    ))
+            proof: introduce + &proof,
+        }
+    };
+    let part = (!substituted.is_empty()).then(|| claim(&substituted));
+    // A theorem about parameters says nothing when no value satisfies the
+    // answer's conditions or the declared domains.
+    let premise = match guards {
+        [] => None,
+        guards => Some(ctx.construct_builtin(BuiltinFunction::And, guards)?),
+    };
+    let occurs = terms.variables.is_empty() && guards.is_empty()
+        || has_witness(ctx, premise, [input, input], &[])?;
+    let missing = if !states_domains {
+        "the Lean statement does not say that the solutions lie in the unknowns' domain"
+    } else if !inside {
+        "a listed solution is not known to lie in the declared domain"
+    } else if !occurs {
+        "no values were found that satisfy the answer's conditions and the declared domains"
+    } else {
+        ""
+    };
+    if !missing.is_empty() {
+        // The listed values may not be solutions, so no part is claimed.
+        let claim = part.ok_or_else(|| unsupported("no listed solutions"))?;
+        return Ok((claim, Coverage::Partial(missing.into())));
+    }
+    match (complete, part) {
+        (Some(mut goals), part) => {
+            goals.extend(substituted);
+            goals.extend(conditions::split(ctx, &mut terms, &cases)?);
+            let whole = claim(&goals);
+            Ok((
+                whole,
+                match part {
+                    Some(part) => Coverage::WithFallback(
+                        Box::new(part),
+                        format!("{LISTED}: Lean rejected the proof that it is"),
+                    ),
+                    None => Coverage::Whole,
+                },
+            ))
+        }
+        (None, Some(part)) => {
+            let why = if cases.iter().any(|c| c.unsolved) {
+                "the answer leaves a part of the equations unsolved"
+            } else {
+                "there is no proof in Lean that the solution set is complete"
+            };
+            Ok((part, Coverage::Listed(why.into())))
+        }
+        (None, None) => Err(unsupported(
+            "no listed solutions, and no proof that there are none",
+        )),
+    }
 }
 
-fn rational(q: &Rational) -> String {
-    if q.is_integer() {
-        format!("({} : ℂ)", q.numerator())
-    } else {
-        format!("(({} : ℂ) / {})", q.numerator(), q.denominator())
-    }
-}
-
-/// `(∀ x, equation x → x = r₁ ∨ …)` and its proof, for one polynomial
-/// equation with rational coefficients in the one unknown (no parameters,
-/// guards or conditions), answered by one finite set of distinct rationals
-/// `rᵢ` with `p = c ∏ (x − rᵢ)^mᵢ`: dividing by `c` and multiplying by the
-/// missing powers gives `(∏ (x − rᵢ))^M = 0`, `M = max mᵢ`. `None` for
-/// any other shape.
-fn completeness(
-    ctx: &Ctx<'_>,
-    input: Expr,
-    listed: &[Expr],
-    cases: Expr,
-    lambda: &str,
-    conjuncts: usize,
-) -> Result<Option<(String, String)>, Error> {
-    let &[x] = listed else {
-        return Ok(None);
-    };
-    let cases = read_cases(ctx, cases)?;
-    let &[(condition, set)] = cases.as_slice() else {
-        return Ok(None);
-    };
-    if !matches!(ctx.view(condition)?, NodeView::Call { function, .. } if function == BuiltinFunction::True.id())
-    {
-        return Ok(None);
-    }
-    let &[part] = union_parts(ctx, set)?.as_slice() else {
-        return Ok(None);
-    };
-    let Some(members) = finite_members(ctx, part)? else {
-        return Ok(None);
-    };
-    let mut roots: Vec<Rational> = Vec::with_capacity(members.len());
-    for member in members {
-        match number(ctx, member)? {
-            Some(r) if !roots.contains(&r) => roots.push(r),
-            _ => return Ok(None),
-        }
-    }
-    // The equation as the polynomial `left − right` (or `f`).
-    let form = match ctx.view(input)? {
-        NodeView::Call {
-            function,
-            arguments: &[left, right],
-        } if function == BuiltinFunction::Equal.id() => {
-            let minus = ctx.integer(verin_kernel::Integer::from_i64(-1))?;
-            let negated = ctx.construct_builtin(BuiltinFunction::Multiply, &[minus, right])?;
-            ctx.construct_builtin(BuiltinFunction::Add, &[left, negated])?
-        }
-        NodeView::Call { function, .. }
-            if function == BuiltinFunction::Equal.id() || function == BuiltinFunction::And.id() =>
-        {
-            return Ok(None);
-        }
-        NodeView::Guarded { .. } => return Ok(None),
-        _ => input,
-    };
-    let atoms = Atoms::of(ctx, &[form])?;
-    if atoms.list != [x] {
-        return Ok(None);
-    }
-    let Some(polynomial) = atoms.polynomial(ctx, form)? else {
-        return Ok(None);
-    };
-    let mut coefficients = Vec::new();
-    for (monomial, q) in polynomial.terms() {
-        if !q.imaginary.is_zero() {
-            return Ok(None);
-        }
-        let k = monomial[0] as usize;
-        if coefficients.len() <= k {
-            coefficients.resize(k + 1, Rational::ZERO);
-        }
-        coefficients[k] = q.real.clone();
-    }
-    let mut rest = P::new(coefficients);
-    if rest.degree().is_none_or(|d| d == 0) {
-        return Ok(None);
-    }
-    let run = ctx.run();
-    let mut multiplicities = Vec::with_capacity(roots.len());
-    for r in &roots {
-        let linear = P::new(vec![r.negate(), Rational::ONE]);
-        let mut m = 0;
-        while let Ok(quotient) = rest.divide_exact(&linear, run) {
-            rest = quotient;
-            m += 1;
-        }
-        if m == 0 {
-            return Ok(None);
-        }
-        multiplicities.push(m);
-    }
-    if rest.degree() != Some(0) {
-        return Ok(None);
-    }
-    let scale = rest.leading_coefficient().reciprocal()?;
-    let most = *multiplicities.iter().max().unwrap_or(&1);
-    let x = "verin_x";
-    let linear: Vec<String> = roots
-        .iter()
-        .map(|r| format!("({x} - {})", rational(r)))
-        .collect();
-    let mut factor = rational(&scale);
-    for (l, &m) in linear.iter().zip(&multiplicities) {
-        if m < most {
-            factor.push_str(&format!(" * {l} ^ {}", most - m));
-        }
-    }
-    let disjunction = roots
-        .iter()
-        .map(|r| format!("{x} = {}", rational(r)))
-        .collect::<Vec<_>>()
-        .join(" ∨ ");
-    let proposition = format!("(∀ {x} : ℂ, {lambda} {x} → {disjunction})");
-    let projection = ".2".repeat(conjuncts.saturating_sub(1));
-    let exponent = if most > 1 {
-        format!("(exp := {most}) ")
-    } else {
-        String::new()
-    };
-    let tactic = format!(
-        "intro {x} verin_holds
-    have verin_equation := verin_holds{projection}
-    beta_reduce at verin_equation
-    try simp only [{POWERS}] at verin_equation
-    have verin_product : {} = 0 := by
-      linear_combination {exponent}({factor}) * verin_equation
-    simp only [mul_eq_zero, sub_eq_zero] at verin_product
-    tauto
-",
-        linear.join(" * ")
-    );
-    Ok(Some((proposition, tactic)))
-}
+/// What the theorem about the listed values proves.
+pub(super) const LISTED: &str =
+    "that every listed value is a solution, not that the list is complete";

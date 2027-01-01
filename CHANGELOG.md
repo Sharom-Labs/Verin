@@ -121,6 +121,13 @@ result that you already have is affected.
 
 ### New answers
 
+- With `minimum_evidence="lean_certified"`, Lean now certifies that the answer to an
+  equation is right and complete also for irrational and complex roots, and for equations
+  with letters, with every case: `x^2 - 2 = 0`, `x^2 + x + 1 = 0`, `a*x = 1`, and
+  `a*x^2 + b*x + c = 0`. Until now this needed rational roots and no letters.
+- If Lean proves only that the listed values are solutions, and not that there are no
+  others, certifying still raises `InsufficientEvidence`, and the message says so. The
+  message also names any other reason why Lean has no proof.
 - `limit` keeps the later terms of special functions where the leading ones cancel:
   `Gamma(x + 1/2)/Gamma(x) − sqrt(x)` tends to 0 at infinity, and
   `x·(J₀(x)² + Y₀(x)²)` to `2/π`. No Lean theorem states these limits yet, so nothing

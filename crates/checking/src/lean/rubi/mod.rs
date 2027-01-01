@@ -407,7 +407,9 @@ pub(super) fn claim(
     let coverage = if all == guards.explicit {
         Coverage::Whole
     } else {
-        Coverage::WithFallback(Box::new(make_claim(&all)))
+        let narrow = make_claim(&all);
+        let proves = format!("the real branch: {}", narrow.statement);
+        Coverage::WithFallback(Box::new(narrow), proves)
     };
     Ok((whole, coverage))
 }

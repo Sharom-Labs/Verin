@@ -285,11 +285,21 @@ the original evidence.
 - `solution_set`: a solve result claims the complete solution set, so
   `lean_certified` for `solve` means Lean proved both that every listed
   solution solves the equations (under its case) and that there are no
-  others. Completeness is in the theorem for one polynomial equation with
-  rational coefficients in one unknown, without parameters, guards or
-  cases, whose listed solutions are distinct rationals that split it
-  (`p = c ∏ (x − rᵢ)^mᵢ`; the proof turns `p(x) = 0` into
-  `(∏ (x − rᵢ))^M = 0`). Anywhere else Lean proves only the substitution,
+  others. Completeness is in the theorem for one equation in one complex
+  or real unknown that becomes polynomial after clearing denominators, also
+  with letters, conditions, and a case distinction. For each case the
+  theorem says that no other value solves the equation, that each listed
+  value is defined and solves it, and that the cases cover everything and
+  don't overlap. Every step is an identity `t^m = Σ cᵢ hᵢ` that Verin finds
+  with a Gröbner basis and Lean checks with `linear_combination`: the `hᵢ` are
+  the equation, the case's conditions, `s² = d` for each root `s = √d`, and
+  `b·b⁻¹ = 1` where Lean has proved `b ≠ 0`. Completeness has
+  `t = ∏ (x − rᵢ)`. For a real unknown, `t` also has the quadratic factors
+  with a negative discriminant, which `lean/Verin/Replay/RealRoots.lean`
+  excludes. Where there is no such proof (an unsolved part, several
+  unknowns, infinite families, cube roots), Lean still checks that the
+  listed values are solutions. The reason then says that only this is
+  proved (`LeanCertification::partly`),
   and the level stays what Verin's checker reached: `verin_proved` at
   most. The [extracted solutions checker](checker-extraction.md#solutions-checkerssolutionsrs-extracted)
   requires set equality too: a Bézout-witnessed square-free count, exact

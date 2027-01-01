@@ -411,8 +411,12 @@ fn not_raised(ctx: &Ctx<'_>, c: Certificate) -> Result<(), Error> {
     Ok(())
 }
 #[test]
-fn a_parametric_solution_set_is_not_raised_by_substitution() {
-    with_ctx(|ctx| not_raised(ctx, solved(ctx, true)?));
+fn a_parametric_solution_set_proved_complete_in_lean_is_raised() {
+    with_ctx(|ctx| {
+        let raised = super::raised_by_acceptance(ctx, &[solved(ctx, true)?])?;
+        assert_eq!(raised.levels, [EvidenceLevel::LeanCertified]);
+        Ok(())
+    });
 }
 #[test]
 fn an_incomplete_solution_set_is_not_raised_by_substitution() {
@@ -426,10 +430,7 @@ fn solution_replay() {
         for param in [true, false] {
             let mut c = solved(ctx, param)?;
             if param {
-                // Lean proves the substitution, which is not the whole claim.
-                let l = lean_claim(ctx, &c)?;
-                let checked = verin_lean::check(&project, &[l], None).unwrap();
-                assert_eq!(checked.verdicts[0], Verdict::Accepted);
+                accepts(ctx, &c)?;
             } else {
                 accepts(ctx, &c)?;
                 // A missing root: Lean must reject the completeness claim.
