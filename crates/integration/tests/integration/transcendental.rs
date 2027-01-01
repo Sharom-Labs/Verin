@@ -89,7 +89,7 @@ fn obstruction_is_not_a_search_failure() {
 fn incomplete_risch_results_explain_which_obstruction_was_proved() {
     check_risch_attempts(&[
         ("exp(-x^2)", Some("exponential power")),
-        ("exp(sin(x^2))", None),
+        ("exp(sin(x^2))", Some("power 1 of an exponential")),
     ]);
 }
 
@@ -155,7 +155,7 @@ fn risch_tower_obstruction_families() {
     ]);
 }
 
-fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
+pub(crate) fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {
     for &(input, obstruction) in examples {
         with_plain_ctx(|ctx| {
             let f = integrate_with(ctx, parse(ctx, input), "x", "risch")?;

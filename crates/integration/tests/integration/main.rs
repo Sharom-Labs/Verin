@@ -11,6 +11,7 @@ mod parameters;
 mod power_rule;
 mod properties;
 mod rational;
+mod risch_completion;
 mod rubi;
 mod transcendental;
 mod unevaluated;
