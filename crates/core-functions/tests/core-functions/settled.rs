@@ -352,3 +352,25 @@ fn coefficients_join_a_settled_sum_in_argument_order() {
 fn adding_to_a_settled_sum_matches_the_full_rule() {
     sweep(0xceda_5e77, 5000);
 }
+
+/// A stated condition keeps its parts in the order given; they are not a
+/// sorted run to insert into.
+#[test]
+fn the_parts_of_a_stated_conjunction_are_sorted_when_it_is_extended() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let zero = integer(ctx, 0);
+        let parts: Vec<Expr> = (0..10)
+            .map(|k| {
+                let x = symbol(ctx, &format!("x{k}"));
+                ctx.construct_builtin(BuiltinFunction::NotEqual, &[x, zero])
+            })
+            .collect::<Result<_, Error>>()?;
+        let expected = ctx.construct_builtin(BuiltinFunction::And, &parts)?;
+        let reversed: Vec<Expr> = parts[..9].iter().rev().copied().collect();
+        let stated = ctx.claim_call(BuiltinFunction::And, &reversed)?;
+        let extended = ctx.construct_builtin(BuiltinFunction::And, &[stated, parts[9]])?;
+        assert_eq!(extended, expected);
+        Ok(())
+    });
+}

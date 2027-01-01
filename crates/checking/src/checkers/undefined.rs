@@ -95,7 +95,7 @@ pub(crate) fn sample(
     let integral =
         standard.contains(StandardDomain::INTEGERS) || standard.contains(StandardDomain::NATURALS);
     let real = standard.contains(StandardDomain::EXTENDED_REALS);
-    let mut random = Random::new(seed ^ ctx.content_hash(base) ^ arity as u128);
+    let mut random = Random::new(seed ^ ctx.content_digest(base)? ^ arity as u128);
     let mut terms = if integral {
         // Differentiable integer-valued functions are locally constant.
         vec![(vec![0; arity], Gaussian::from_i64(random.between(-3, 3)))]

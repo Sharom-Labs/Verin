@@ -516,20 +516,21 @@ impl<'w> Ctx<'w> {
     }
 
     /// Canonical order, when `run` marks the arguments of one flattened
-    /// call, which are sorted already (as in `s + t` for a long sum `s`):
-    /// the few others are inserted by binary search instead of sorting all.
-    /// Equal arguments are the same handle, so the result is the sort's.
-    /// When the flattened call is settled (and no assumed facts are in
-    /// scope), returns where the others went.
+    /// call. Those of a settled call are sorted already (as in `s + t` for a
+    /// long sum `s`; those of a [`claim_call`](Self::claim_call) may not
+    /// be): the few others are inserted by binary search instead of sorting
+    /// all. Equal arguments are the same handle, so the result is the
+    /// sort's. Unless assumed facts are in scope, returns where the others
+    /// went.
     fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>, added: &mut Option<Added>) {
         let Some(Run { call, start, len }) = run else {
             return self.sort(arguments);
         };
         let extra = arguments.len() - len;
-        if len < MIN_RUN || extra > MAX_EXTRA {
+        if len < MIN_RUN || extra > MAX_EXTRA || !self.store().is_settled(call.index(), SETTLED) {
             return self.sort(arguments);
         }
-        self.insert_into_run(arguments, call, start, len, added)
+        self.insert_into_run(arguments, start, len, added)
     }
 
     /// `sort_with_run` for a long run and a few others. Out of line, so the
@@ -538,7 +539,6 @@ impl<'w> Ctx<'w> {
     fn insert_into_run(
         &self,
         arguments: &mut [Expr],
-        call: Expr,
         start: usize,
         len: usize,
         added: &mut Option<Added>,
@@ -564,7 +564,7 @@ impl<'w> Ctx<'w> {
             arguments[at] = other;
             positions.positions[index] = at;
         }
-        if self.assumed.is_none() && self.store().is_settled(call.index(), SETTLED) {
+        if self.assumed.is_none() {
             *added = Some(positions);
         }
     }
@@ -804,7 +804,11 @@ impl<'w> Ctx<'w> {
                         ),
                     ));
                 }
-                self.instantiate_nested(body, &arguments, outer)?
+                let result = self.instantiate_nested(body, &arguments, outer)?;
+                if self.may_be_undefined(&arguments)? {
+                    self.require_ignored(body, &arguments, result, &mut guards)?;
+                }
+                result
             }
             _ => {
                 if guards.is_empty() {
@@ -821,6 +825,47 @@ impl<'w> Ctx<'w> {
             }
         };
         self.guarded(result, guards.as_slice())
+    }
+
+    /// Requires, for the arguments a lambda with this `body` ignores, the
+    /// conditions under which they are defined: an application is undefined
+    /// where an argument is, so `(z ↦ 0)(1/y)` is 0 where `y ≠ 0`. An
+    /// argument whose conditions cannot be told is required to equal itself.
+    #[cold]
+    #[inline(never)]
+    fn require_ignored(
+        &self,
+        body: Expr,
+        arguments: &[Expr],
+        result: Expr,
+        guards: &mut Handles,
+    ) -> Result<(), Error> {
+        let Some(keep) = self.registry().keep_definedness else {
+            return Ok(());
+        };
+        for (position, &argument) in arguments.iter().enumerate() {
+            if !self.may_be_undefined(&[argument])?
+                || self.has_free_slot(body, 0, &|slot| slot as usize == position)?
+            {
+                continue;
+            }
+            let mut ignored = Handles::with_capacity(1);
+            ignored.push(argument);
+            let mut construction = Construction {
+                ctx: self,
+                function: BuiltinFunction::Tuple.id(),
+                arguments: ignored,
+                guards: Handles::with_capacity(0),
+                cited: None,
+                added: None,
+            };
+            if keep(&mut construction, &[result])? {
+                guards.extend_from_slice(construction.guards.as_slice());
+            } else {
+                guards.push(self.claim_call(BuiltinFunction::Equal, &[argument, argument])?);
+            }
+        }
+        Ok(())
     }
 
     #[inline]

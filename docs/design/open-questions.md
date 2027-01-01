@@ -1125,6 +1125,50 @@ Built on the `simplify` branch; see [simplify](simplify.md). Decisions in priori
    `available`, `map_in_order`, `first_in_order`), `first_in_order`,
    `Run::child`, `DEFAULT_THREADS`.
 
+## Values outside a symbol's domain (2026-12-31, question)
+
+Substitution and function application put any value in the place of a symbol or
+a parameter, and construct the result. What was simplified before, using what
+the symbol is, is not reconsidered:
+
+- A matrix for a scalar symbol: `A*x` is stored as `x*A`, so `x = B` gives
+  `B*A`.
+- An infinite value: `(z ↦ z - z)(∞)` is 0, as the body already is, while
+  `∞ - ∞` raises `Undefined`.
+- A value a declared domain excludes: for positive `x`, `abs(x)` is `x`, so
+  `x = -1` gives -1.
+
+*Options:* (a) refuse a value known to be outside the symbol's domain, and add
+the membership as a condition where it is not known; (b) refuse only matrices,
+whose product does not commute; (c) leave it, and say that substitution is
+structural. *Recommendation:* (a) for substitution, with a symbol without a
+declared domain standing for a finite scalar. It needs an exception for
+parameters that are meant to take infinite values, such as the bound of
+`a ↦ integral over [0, a]`: those would declare the extended reals.
+
+## Work limits instead of time limits (2026-12-31, proposed)
+
+Some attempts are bounded by time even in a run without limits, so a slow or
+busy machine gives up where another does not:
+
+| Where | Limit | When it runs out |
+|---|---|---|
+| Symbolic inverse, solve, and reduction (`linear-algebra/operations/inverse.rs`) | 2 s | the operation stops, for lack of time |
+| gcd with algebraic coefficients (`algebra/operations/gcd.rs`) | 2 s | the operation stops, for lack of time |
+| Splitting a denominator into linear factors (`integration/rational/linear_poles.rs`) | 100 ms | another method, and so perhaps another form of the answer |
+| Compact radicals (`simplification/engine/search.rs`) | 750 ms | another form of the answer |
+
+The last two break the rule that a result depends only on the input. A time
+limit also runs while a stepped computation waits for its user: an inverse looked
+at step by step stops two seconds after it began. Nothing counts work today. *Proposal:* `Run::within_checks(n)`, a run that is also
+stopped at its `n`-th call of `check` (one shared atomic counter, read only
+where such a limit is set, so that other runs pay one branch). Long loops call
+`check` at regular points already, so the count follows the work, and it is
+the same on every machine for work on one thread. Where the work is split among
+threads, each task gets its own share of the limit, by its position. The
+counts replacing the times above have to be measured, at the sizes where the
+attempts now succeed.
+
 ## Matrix entry domain (provisional 2026-12-18)
 
 Revisit whether `entry_domain=` should remain on the matrix value. The
