@@ -522,7 +522,27 @@ impl<'c, 'w> Expander<'c, 'w> {
         let b = b.ramified(fine);
         let start = numerator * (fine / denominator);
         let leading = self.branch_power(&b, p, cut)?;
-        recurrences::power(&self.arithmetic, &b, p, leading, start, bound)
+        let result = recurrences::power(&self.arithmetic, &b, p, leading, start, bound)?;
+        if r < 0 || b.coefficient_logs == 0 {
+            return Ok(result);
+        }
+        let c0 = self.arithmetic.to_expr(&b.coefficients[0])?;
+        if !self.mentions(c0)? {
+            return Ok(result);
+        }
+        // The coefficient of relative degree n has the factor `c₀^(r/s)`
+        // besides n factors from the coefficients of b. The remainder of b
+        // only counts where the result reaches it.
+        let n = result.order - start;
+        let factors = n.saturating_add((r - 1) / s + 1);
+        let factors = u32::try_from(factors).unwrap_or(u32::MAX);
+        let coefficient_logs = b.coefficient_logs.saturating_mul(factors);
+        let reached = if n < b.order - b.start { 0 } else { b.logs };
+        Ok(Series {
+            logs: coefficient_logs.saturating_add(reached),
+            coefficient_logs,
+            ..result
+        })
     }
 
     /// `b^p` for a symbolic constant `p`: only where `b` tends to a nonzero

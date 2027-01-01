@@ -205,10 +205,14 @@ impl Series {
     }
 
     /// The series with the remainder moved down to `order` (units of
-    /// `1/q`), dropping the coefficients at or beyond it.
+    /// `1/q`), dropping the coefficients at or beyond it. The first one
+    /// dropped decides the remainder's logarithms: `log t` is no `O(1)`.
     pub(crate) fn truncated(mut self, order: i64) -> Series {
         if order >= self.order {
             return self;
+        }
+        if self.at_ref(order).is_some_and(Coefficient::is_symbolic) {
+            self.logs = self.logs.max(self.coefficient_logs);
         }
         let keep = (order - self.start).max(0) as usize;
         self.coefficients.truncate(keep);
