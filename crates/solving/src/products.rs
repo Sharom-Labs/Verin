@@ -7,6 +7,7 @@
 //! for equations that are not polynomials.
 
 use verin_algebra::zero::{Zero, classify};
+use verin_checking::checkers::{ClosedEvaluation, evaluate_closed};
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, Truth, Value};
 
 use crate::build::{self, builtin_arguments, mentions};
@@ -191,18 +192,21 @@ fn defined_at(
 }
 
 /// Whether one condition of a value's domain holds: from facts, else by
-/// the exact zero tests for a base that must not vanish.
+/// the exact zero tests for a base that must not vanish, and by an
+/// enclosure for a value that must exist.
 fn requirement(ctx: &Ctx<'_>, guard: Expr) -> Result<Truth, Error> {
     let known = build::decide(ctx, guard)?;
     if matches!(known, Truth::True | Truth::False) {
         return Ok(known);
     }
     let Some(&[left, right]) = builtin_arguments(ctx, guard, F::NotEqual)? else {
-        return Ok(if build::defined_algebraic(ctx, guard)? {
-            Truth::True
-        } else {
-            Truth::Unknown
-        });
+        return Ok(
+            if build::defined_algebraic(ctx, guard)? || encloses(ctx, guard)? {
+                Truth::True
+            } else {
+                Truth::Unknown
+            },
+        );
     };
     let difference = build::subtract(ctx, left, right)?;
     match build::algebraic_zero(ctx, difference)? {
@@ -215,6 +219,23 @@ fn requirement(ctx: &Ctx<'_>, guard: Expr) -> Result<Truth, Error> {
         Ok(Zero::No) => Ok(Truth::True),
         Ok(Zero::Symbolic) => Ok(Truth::Unknown),
         Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => Ok(Truth::Unknown),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether `condition` is `value = value` for a closed value with a
+/// guaranteed enclosure, such as `W(1)`: only a defined value has one.
+fn encloses(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    let Some(&[left, right]) = builtin_arguments(ctx, condition, F::Equal)? else {
+        return Ok(false);
+    };
+    if left != right {
+        return Ok(false);
+    }
+    match evaluate_closed(ctx, left, 48) {
+        Ok(ClosedEvaluation::Real(_) | ClosedEvaluation::Complex(_)) => Ok(true),
+        Ok(ClosedEvaluation::Undecided | ClosedEvaluation::Unsupported) => Ok(false),
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(false),
         Err(error) => Err(error),
     }
 }
