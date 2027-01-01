@@ -15,6 +15,7 @@ test = false
 verin-algebra.workspace = true
 verin-arithmetic.workspace = true
 verin-discrete.workspace = true
+verin-execution.workspace = true
 verin-integration.workspace = true
 verin-kernel.workspace = true
 verin-polynomials.workspace = true
@@ -27,7 +28,6 @@ verin-checking = { path = "../checking" }
 verin-conditions = { path = "../conditions" }
 verin-core-functions = { path = "../core-functions" }
 verin-elementary-functions = { path = "../elementary-functions" }
-verin-execution = { path = "../execution" }
 verin-format = { path = "../format" }
 verin-linear-algebra = { path = "../linear-algebra" }
 verin-parsing = { path = "../parsing" }

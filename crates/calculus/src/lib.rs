@@ -7,6 +7,8 @@
 //! independent algorithm: forward-mode Taylor arithmetic on the input at
 //! sample points.
 
+#[doc(hidden)]
+pub mod asymptotics;
 mod certificates;
 mod derivative;
 #[doc(hidden)]
@@ -15,6 +17,8 @@ mod coordinates;
 mod jacobian;
 mod limit;
 mod matrices;
+#[doc(hidden)]
+pub mod multivariable_limit;
 mod oriented_integrals;
 mod potential;
 mod series;

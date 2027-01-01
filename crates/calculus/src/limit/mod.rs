@@ -318,8 +318,34 @@ fn at_positive_infinity(
                     });
                 }
             }
-            Err(Stop::Undecided)
+            beyond_leading_terms(ctx, f, y)
         }
+    }
+}
+
+/// The limit from an expansion in a scale of comparable functions, which
+/// has more than the leading terms of special functions and keeps them when
+/// they cancel (`Γ(x + 1/2)/Γ(x) - √x → 0`), and nonexistence from the limits
+/// superior and inferior of an oscillating function.
+fn beyond_leading_terms(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Answer, Stop> {
+    if let Some((outcome, conditions)) = soften(crate::asymptotics::limit_at_top(ctx, f, y))? {
+        return Ok(Answer {
+            outcome,
+            conditions,
+            cites: vec!["Verin.Rules.limitMultiseries"],
+        });
+    }
+    let found = soften(crate::asymptotics::oscillation::limit_at_top(ctx, f, y))?;
+    match found {
+        Some((outcome, conditions)) => Ok(Answer {
+            cites: match &outcome {
+                Outcome::NoLimit(_) => vec!["Verin.Rules.limitTwoSequences"],
+                _ => vec!["Verin.Rules.limitBoundedProduct"],
+            },
+            outcome,
+            conditions,
+        }),
+        None => Err(Stop::Undecided),
     }
 }
 
