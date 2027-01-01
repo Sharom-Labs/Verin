@@ -233,6 +233,37 @@ fn hits_replay_the_recorded_steps() {
 
 #[test]
 #[ignore = "slow: temporary directory"]
+fn steps_of_a_failed_inner_call_are_neither_recorded_nor_stored() {
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let cache = cache(directory.path(), &clock);
+    let operations = |workspace: &Workspace| {
+        run(workspace, &clock, |ctx| {
+            let x = symbol(ctx, "x");
+            let (result, recording) = record(ctx, |ctx| call(ctx, "test.survivor", x));
+            result?;
+            Ok(recording
+                .take()
+                .iter()
+                .map(|step| match step {
+                    RecordedStep::Operation(step) => {
+                        ctx.registry().operation_name(step.operation).to_owned()
+                    }
+                    RecordedStep::Construction(_) => "a construction".to_owned(),
+                })
+                .collect::<Vec<_>>())
+        })
+    };
+    // Without a cache, computed through one, and replayed from it.
+    assert_eq!(operations(&Workspace::new(registry())), ["test.survivor"]);
+    for _ in 0..2 {
+        let workspace = workspace_with(registry(), &cache);
+        assert_eq!(operations(&workspace), ["test.survivor"]);
+    }
+}
+
+#[test]
+#[ignore = "slow: temporary directory"]
 fn inside_a_recording_an_entry_without_steps_is_recomputed() {
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();

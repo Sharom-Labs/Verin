@@ -114,7 +114,9 @@ impl OperationRecording {
         }
     }
 
-    pub(crate) fn commit(self) {
+    /// Publishes the scope's steps into its parent. A recorder that wraps
+    /// another stages through it and commits it with its own.
+    pub fn commit(self) {
         (self.commit)();
     }
 }

@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use verin_format::RecordedStep;
 use verin_kernel::{
-    Checkpoints, Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder,
-    ResultCache, Step, Value,
+    Checkpoints, Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId,
+    OperationRecording, Recorder, ResultCache, Step, Value,
 };
 
 use crate::cache::{DiskCache, Opened, lock};
@@ -166,7 +166,7 @@ impl ResultCache for WorkspaceCache {
             Some(recorder) => {
                 let collector = Arc::new(Collector {
                     forward: recorder,
-                    steps: Mutex::new(Vec::new()),
+                    steps: Arc::default(),
                 });
                 let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx));
                 let steps = std::mem::take(&mut *lock(&collector.steps));
@@ -334,7 +334,7 @@ fn replay(recorder: &dyn Recorder, steps: Vec<RecordedStep>) {
 /// entry stores the steps of the call that produced it.
 struct Collector {
     forward: Arc<dyn Recorder>,
-    steps: Mutex<Vec<RecordedStep>>,
+    steps: Arc<Mutex<Vec<RecordedStep>>>,
 }
 
 impl Recorder for Collector {
@@ -346,6 +346,21 @@ impl Recorder for Collector {
     fn record_construction(&self, step: &ConstructionRecord<'_>) {
         lock(&self.steps).push(RecordedStep::Construction(step.to_step()));
         self.forward.record_construction(step);
+    }
+
+    /// Stages both copies where the recording stages its own, so that the
+    /// steps of a failed inner call reach neither.
+    fn stage_operation(&self) -> Option<OperationRecording> {
+        let forward = self.forward.stage_operation()?;
+        let staged = Arc::new(Collector {
+            forward: forward.recorder.clone(),
+            steps: Arc::default(),
+        });
+        let (kept, steps) = (self.steps.clone(), staged.steps.clone());
+        Some(OperationRecording::new(staged, move || {
+            lock(&kept).append(&mut lock(&steps));
+            forward.commit();
+        }))
     }
 
     fn flush(&self) {
