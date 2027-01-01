@@ -1,7 +1,7 @@
 //! Multiply a dense modular polynomial by exact convolution. For small
 //! coefficient bounds, avoid the large padded integers of Kronecker
-//! substitution. Two transform primes suffice when the checked bound
-//! on an integer coefficient is below their product.
+//! substitution. One transform prime suffices when it exceeds the checked
+//! bound on an integer coefficient.
 
 use std::sync::OnceLock;
 
@@ -10,9 +10,7 @@ use verin_execution::{Interrupt, Run};
 use crate::univariate::GCD_TRANSFORM_PRIME;
 
 const P: u64 = 998_244_353; // 119 * 2^23 + 1
-const Q: u64 = 1_004_535_809; // 479 * 2^21 + 1
-const GENERATOR: u64 = 3; // primitive root for both primes
-const P_INVERSE_MOD_Q: u64 = pow::<Q>(P, Q - 2);
+const GENERATOR: u64 = 3; // primitive root for both transform primes
 
 const fn pow<const M: u64>(mut a: u64, mut e: u64) -> u64 {
     let mut value = 1;
@@ -72,26 +70,16 @@ pub(super) fn multiply(
         return Ok(Some(product));
     }
     let m = u128::from(modulus - 1);
-    let bound = (m * m).saturating_mul(a.len().min(b.len()) as u128);
-    if bound >= u128::from(P * Q) {
+    let bound = (m * m).saturating_mul(short as u128);
+    if bound >= u128::from(P) {
         return Ok(None);
     }
-    let mut left = convolve::<P>(a, b, size, run)?;
-    left.truncate(len);
-    if bound < u128::from(P) {
-        for coefficient in &mut left {
-            *coefficient %= modulus;
-        }
-    } else {
-        let right = convolve::<Q>(a, b, size, run)?;
-        for (x, y) in left.iter_mut().zip(right) {
-            // x < P < Q; keep the difference nonnegative. Reconstruct in
-            // [0, P*Q), then reduce into the requested coefficient field.
-            let multiple = ((y + Q - *x) * P_INVERSE_MOD_Q) % Q;
-            *x = (*x + P * multiple) % modulus;
-        }
+    let mut coefficients = convolve::<P>(a, b, size, run)?;
+    coefficients.truncate(len);
+    for coefficient in &mut coefficients {
+        *coefficient %= modulus;
     }
-    Ok(Some(left))
+    Ok(Some(coefficients))
 }
 
 /// Multiply a 2×2 polynomial matrix by one or two columns. Transform each

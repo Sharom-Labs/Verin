@@ -84,6 +84,8 @@ result that you already have is affected.
 
 ### Errors, endless loops, and memory
 
+- A Ctrl-C that Python code had already handled could also stop the next call, such as
+  one in an `except KeyboardInterrupt:` block.
 - Numerical checks at points where a part of the expression is as large as `exp(2^60)`
   could exhaust the memory or end the process. They now stay undecided.
 - Modular gcds of high degree could run forever, and the heuristic gcd and resultants of
@@ -97,6 +99,20 @@ result that you already have is affected.
 - `limit` of a difference that is zero, which its expansion doesn't show, such as
   `sin(x) + artanh(1/x + exp(−x))` minus itself when written out, exhausted the memory.
 - Limits whose value is a large constant with repeated parts did not end.
+
+### Speed
+
+- Gröbner bases of larger systems use the F4 algorithm: Katsura 7 is 10 to 20 times
+  faster in the graded orders, and some systems that took more than ten seconds take
+  less than one. A few systems of medium size take up to three times as long.
+- Recording a Gröbner basis of a larger system is mostly 2 to 20 times faster, and far
+  more for some. The recorded cofactors of such a system are different ones than before.
+- Factoring sparse polynomials in three or more variables is up to 60 times faster, and
+  factoring long polynomials in one variable up to 1.5 times.
+- Resultants of dense polynomials with two or more parameters are 2 to 100 times faster
+  from degree 3.
+- The gcd of polynomials with integer coefficients is about twice as fast, and 9 to 50
+  times for a common factor of degree 40 to 700 with coefficients of 40 bits.
 
 ### Printing
 

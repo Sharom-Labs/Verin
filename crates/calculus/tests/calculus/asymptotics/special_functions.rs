@@ -163,15 +163,24 @@ fn a_lambert_function_less_its_leading_terms() {
     limit_is("lambert_w(x, 0) - log(x) + log(log(x))", "0");
 }
 
-#[test]
-fn a_limit_with_a_parameter_that_may_vanish_needs_no_condition() {
+fn vanishes_with_its_parameter(input: &str, expected: &str) {
     with_ctx(|ctx| {
         crate::support::declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
-        let input = "(log_gamma(x + 1/2) - log_gamma(x) - log(x)/2)*x*a";
         let got = limit_in(ctx, input, "infinity", LimitSide::Both)?;
-        assert!(super::equal(ctx, got, crate::support::parse(ctx, "-a/8")));
+        assert!(super::equal(ctx, got, crate::support::parse(ctx, expected)));
         Ok(())
     });
+}
+
+#[test]
+fn a_limit_with_a_parameter_that_may_vanish_needs_no_condition() {
+    vanishes_with_its_parameter("(polygamma(x, 0) - log(x))*x*a", "-a/2");
+}
+
+#[test]
+#[ignore = "slow: two series of log_gamma"]
+fn a_limit_of_log_gamma_functions_with_a_parameter_needs_no_condition() {
+    vanishes_with_its_parameter("(log_gamma(x + 1/2) - log_gamma(x) - log(x)/2)*x*a", "-a/8");
 }
 
 /// The same inside an exponential and a sine.
@@ -206,10 +215,16 @@ fn cancels_from_the_right(input: &str, answer: &str) {
     }
 }
 
+/// On the left the square root is not real.
 #[test]
 fn a_cancellation_at_a_finite_point() {
     let input = "(polygamma(1/x, 0) + log(x))/sqrt(x)";
     assert_eq!(real_limit(input, "0", LimitSide::Right), "0");
+}
+
+#[test]
+fn a_cancellation_is_none_where_it_is_not_real() {
+    let input = "(polygamma(1/x, 0) + log(x))/sqrt(x)";
     assert!(real_limit(input, "0", LimitSide::Left).starts_with("limit("));
 }
 

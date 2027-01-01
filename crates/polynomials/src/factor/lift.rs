@@ -3,6 +3,7 @@
 
 mod bezout;
 mod digit;
+mod newton;
 mod packed;
 
 use std::cmp::Reverse;
@@ -55,6 +56,9 @@ fn remainder(
         && degree <= 4096
     {
         return remainder_word(&product, divisor, m as u64, run);
+    }
+    if newton::applicable(&product, divisor, modulus, run) {
+        return newton::remainder(&product, divisor, modulus, run);
     }
     let mut coefficients = product.coefficients().to_vec();
     while coefficients.len() > degree {
@@ -122,7 +126,7 @@ fn product(parts: &[ModularPolynomial], run: &Run) -> Result<ModularPolynomial, 
     let mut result = parts[0].clone();
     for part in &parts[1..] {
         run.check()?;
-        result = result.multiply(part, run)?;
+        result = result.multiply_fast(part, run)?;
     }
     Ok(result)
 }
@@ -150,7 +154,7 @@ fn pair_linear(
     );
     while modulus < *precision {
         run.check()?;
-        let error = target.subtract(&g.multiply(&h, run)?);
+        let error = target.subtract(&g.multiply_fast(&h, run)?);
         let mut coefficients = Vec::with_capacity(error.coefficients().len());
         for c in error.coefficients() {
             run.check()?;
@@ -158,8 +162,8 @@ fn pair_linear(
             coefficients.push(Integer::from_u64(digit));
         }
         let error = IntegerPolynomial::new(coefficients);
-        let dg = remainder_word(&t.multiply(&error, run)?, &g0, p, run)?;
-        let dh = remainder_word(&s.multiply(&error, run)?, &h0, p, run)?;
+        let dg = remainder_word(&t.multiply_fast(&error, run)?, &g0, p, run)?;
+        let dh = remainder_word(&s.multiply_fast(&error, run)?, &h0, p, run)?;
         g = g.add(&dg.scale(&modulus, run)?);
         h = h.add(&dh.scale(&modulus, run)?);
         modulus = modulus.multiply(&prime, run)?;
@@ -340,9 +344,9 @@ fn pair(
         modulus = modulus.multiply(&modulus, run)?.min(precision.clone());
         // The error is a multiple of the old modulus, so its square
         // vanishes. Solve h*dg + g*dh = error separately modulo g and h.
-        let residual = reduce(&target.subtract(&g.multiply(&h, run)?), &modulus, run)?;
-        let dg = remainder(t.multiply(&residual, run)?, &g, &modulus, run)?;
-        let dh = remainder(s.multiply(&residual, run)?, &h, &modulus, run)?;
+        let residual = reduce(&target.subtract(&g.multiply_fast(&h, run)?), &modulus, run)?;
+        let dg = remainder(t.multiply_fast(&residual, run)?, &g, &modulus, run)?;
+        let dh = remainder(s.multiply_fast(&residual, run)?, &h, &modulus, run)?;
         g = reduce(&g.add(&dg), &modulus, run)?;
         h = reduce(&h.add(&dh), &modulus, run)?;
         if modulus == *precision {
@@ -350,10 +354,10 @@ fn pair(
         }
         // Newton's inverse step: (sg+th)(2-sg-th) = 1-(1-sg-th)^2.
         let correction = IntegerPolynomial::constant(Integer::from_i64(2))
-            .subtract(&s.multiply(&g, run)?)
-            .subtract(&t.multiply(&h, run)?);
-        s = remainder(s.multiply(&correction, run)?, &h, &modulus, run)?;
-        t = remainder(t.multiply(&correction, run)?, &g, &modulus, run)?;
+            .subtract(&s.multiply_fast(&g, run)?)
+            .subtract(&t.multiply_fast(&h, run)?);
+        s = remainder(s.multiply_fast(&correction, run)?, &h, &modulus, run)?;
+        t = remainder(t.multiply_fast(&correction, run)?, &g, &modulus, run)?;
     }
     Ok((g, h))
 }
@@ -407,7 +411,7 @@ fn degree_tree(parts: &[ModularPolynomial], run: &Run) -> Result<Forest, Polynom
         run.check()?;
         let Reverse((a, left)) = pending.pop().expect("left factor");
         let Reverse((b, right)) = pending.pop().expect("right factor");
-        let image = nodes[left].image.multiply(&nodes[right].image, run)?;
+        let image = nodes[left].image.multiply_fast(&nodes[right].image, run)?;
         pending.push(Reverse((a + b, nodes.len())));
         nodes.push(LiftNode {
             image,

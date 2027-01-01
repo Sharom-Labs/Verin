@@ -20,6 +20,9 @@ mod dense_division;
 /// Term products between two cancellation checks.
 const PRODUCTS_PER_CHECK: usize = 4096;
 
+/// Most terms, before like ones meet, of a translated polynomial.
+const MAXIMUM_EXPANSION: usize = 1 << 24;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ModularMultivariate {
     pub(crate) modulus: Modulus,
@@ -200,17 +203,31 @@ impl ModularMultivariate {
         {
             return Ok(answer);
         }
+        // Degrees in each variable add up in a product over a field, so a
+        // quotient term beyond their difference proves the division inexact,
+        // and no exponent below can overflow.
+        let mut room = Vec::with_capacity(self.variable_count);
+        for variable in 0..self.variable_count {
+            match self
+                .degree_in(variable)
+                .checked_sub(divisor.degree_in(variable))
+            {
+                Some(rest) => room.push(rest),
+                None if self.is_zero() => room.push(0),
+                None => return Ok(None),
+            }
+        }
         // Vec<u32> orders lexicographically, as the terms are kept.
         let mut remainder: BTreeMap<Vec<u32>, u64> = self.terms.iter().cloned().collect();
         let mut quotient = Vec::new();
         let mut since_check = 0;
         while let Some((exponents, value)) = remainder.pop_last() {
             let mut shift = Vec::with_capacity(exponents.len());
-            for (&have, &need) in exponents.iter().zip(divisor_lead) {
-                if have < need {
-                    return Ok(None);
+            for ((&have, &need), &room) in exponents.iter().zip(divisor_lead).zip(&room) {
+                match have.checked_sub(need) {
+                    Some(power) if power <= room => shift.push(power),
+                    _ => return Ok(None),
                 }
-                shift.push(have - need);
             }
             let factor = modulus.multiply(value, inverse);
             for (other, other_value) in &divisor.terms[1..] {
@@ -250,7 +267,7 @@ impl ModularMultivariate {
             return Ok(self.with_terms(Vec::new()));
         }
         let count = self.variable_count;
-        if let Some(widths) = packing(self, other) {
+        if let Some(widths) = packing(self, other)? {
             return self.multiply_packed(other, &widths, run);
         }
         let mut products = Vec::with_capacity(self.terms.len() * other.terms.len());
@@ -337,6 +354,75 @@ impl ModularMultivariate {
         self.with_terms(terms)
     }
 
+    /// `self` with `x_variable = value`.
+    pub(crate) fn evaluate_variable(&self, variable: usize, value: u64) -> ModularMultivariate {
+        let degree = self.degree_in(variable) as usize;
+        if degree == 0 {
+            return self.clone();
+        }
+        // Few distinct powers occur in a sparse polynomial; raise each once.
+        let mut powers = BTreeMap::new();
+        let mut terms = Vec::with_capacity(self.terms.len());
+        for (exponents, coefficient) in &self.terms {
+            let exponent = exponents[variable];
+            let power = *powers
+                .entry(exponent)
+                .or_insert_with(|| self.modulus.power(value, u64::from(exponent)));
+            let coefficient = self.modulus.multiply(*coefficient, power);
+            if coefficient != 0 {
+                let mut exponents = exponents.clone();
+                exponents[variable] = 0;
+                terms.push((exponents, coefficient));
+            }
+        }
+        ModularMultivariate::from_terms(self.modulus, self.variable_count, terms)
+    }
+
+    /// The coefficients of `1, x_variable - point, (x_variable - point)^2,
+    /// ...`, as many as the degree plus one.
+    pub(crate) fn expand_at(
+        &self,
+        variable: usize,
+        point: u64,
+        run: &Run,
+    ) -> Result<Vec<ModularMultivariate>, PolynomialError> {
+        let shifted = self.translate(variable, point, run)?;
+        let mut terms = vec![Vec::new(); shifted.degree_in(variable) as usize + 1];
+        for (mut exponents, value) in shifted.terms {
+            let power = std::mem::take(&mut exponents[variable]);
+            terms[power as usize].push((exponents, value));
+        }
+        // The terms of one power agree in `variable`, so the order survives.
+        Ok(terms
+            .into_iter()
+            .map(|terms| self.with_terms(terms))
+            .collect())
+    }
+
+    /// The inverse of [`expand_at`](Self::expand_at), for a nonempty
+    /// expansion.
+    pub(crate) fn contract_at(
+        expansion: &[ModularMultivariate],
+        variable: usize,
+        point: u64,
+        run: &Run,
+    ) -> Result<ModularMultivariate, PolynomialError> {
+        let first = &expansion[0];
+        let mut terms = Vec::new();
+        for (power, coefficient) in expansion.iter().enumerate() {
+            for (exponents, value) in &coefficient.terms {
+                let mut exponents = exponents.clone();
+                exponents[variable] = power as u32;
+                terms.push((exponents, *value));
+            }
+        }
+        ModularMultivariate::from_terms(first.modulus, first.variable_count, terms).translate(
+            variable,
+            first.modulus.negate(point),
+            run,
+        )
+    }
+
     /// The terms of degree at most `degree` in `variable`.
     pub(crate) fn truncate(&self, variable: usize, degree: u32) -> ModularMultivariate {
         let mut terms = Vec::new();
@@ -359,7 +445,9 @@ impl ModularMultivariate {
         self.with_terms(terms)
     }
 
-    /// `self` with `x_variable` replaced by `x_variable + point`.
+    /// `self` with `x_variable` replaced by `x_variable + point`, for a
+    /// prime modulus; `Undecided` when the degree reaches the modulus or the
+    /// expansion would be too long.
     pub(crate) fn translate(
         &self,
         variable: usize,
@@ -371,38 +459,40 @@ impl ModularMultivariate {
         }
         let modulus = self.modulus;
         let degree = self.degree_in(variable) as usize;
-        // Binomial rows by Pascal's rule; powers of the point.
-        let mut rows: Vec<Vec<u64>> = vec![vec![1]];
-        let mut row = 1;
-        while row <= degree {
-            let previous = &rows[row - 1];
-            let mut next = vec![1u64; row + 1];
-            let mut index = 1;
-            while index < row {
-                next[index] = modulus.add(previous[index - 1], previous[index]);
-                index += 1;
-            }
-            rows.push(next);
-            row += 1;
+        let expanded = self.terms.iter().fold(0usize, |size, (exponents, _)| {
+            size.saturating_add(exponents[variable] as usize + 1)
+        });
+        if expanded > MAXIMUM_EXPANSION || degree as u64 >= modulus.value() {
+            return Err(PolynomialError::Undecided);
         }
-        let mut powers = vec![1u64; degree + 1];
-        let mut index = 1;
-        while index <= degree {
-            powers[index] = modulus.multiply(powers[index - 1], point);
-            index += 1;
+        // steps[j] = point / j, from the inverses of 1, 2, ...: modulo p,
+        // 1 / j = -floor(p / j) / (p mod j).
+        let prime = modulus.value();
+        let mut inverses = vec![1u64; degree + 1];
+        for index in 2..=degree {
+            let divisor = index as u64;
+            let rest = inverses[(prime % divisor) as usize];
+            inverses[index] = modulus.negate(modulus.multiply(prime / divisor, rest));
         }
-        let mut terms = Vec::new();
+        let steps: Vec<u64> = inverses
+            .iter()
+            .map(|&inverse| modulus.multiply(inverse, point))
+            .collect();
+        let mut terms = Vec::with_capacity(expanded);
         for (exponents, value) in &self.terms {
             run.check()?;
             let power = exponents[variable] as usize;
-            let mut low = 0;
-            while low <= power {
-                // C(power, low) * point^(power - low) * x^low.
-                let factor = modulus.multiply(rows[power][low], powers[power - low]);
+            // value * C(power, low) * point^(power - low) * x^low, where
+            // C(n, k - 1) = C(n, k) * k / (n - k + 1).
+            let mut coefficient = *value;
+            for low in (0..=power).rev() {
                 let mut lowered = exponents.clone();
                 lowered[variable] = low as u32;
-                terms.push((lowered, modulus.multiply(*value, factor)));
-                low += 1;
+                terms.push((lowered, coefficient));
+                if low > 0 {
+                    let step = modulus.multiply(low as u64, steps[power - low + 1]);
+                    coefficient = modulus.multiply(coefficient, step);
+                }
             }
         }
         Ok(ModularMultivariate::from_terms(
@@ -451,20 +541,27 @@ impl ModularMultivariate {
 }
 
 /// Bits per variable that hold every exponent of the product, if they
-/// fit in 64 bits together.
-fn packing(left: &ModularMultivariate, right: &ModularMultivariate) -> Option<Vec<u32>> {
+/// fit in 64 bits together; `ExponentOverflow` when an exponent of the
+/// product would not fit its word.
+fn packing(
+    left: &ModularMultivariate,
+    right: &ModularMultivariate,
+) -> Result<Option<Vec<u32>>, PolynomialError> {
     let count = left.variable_count;
     let mut widths = Vec::with_capacity(count);
     let mut total = 0;
     let mut variable = 0;
     while variable < count {
         let bound = left.degree_in(variable) as u64 + right.degree_in(variable) as u64;
+        if bound > u64::from(u32::MAX) {
+            return Err(PolynomialError::ExponentOverflow);
+        }
         let width = 64 - bound.leading_zeros();
         total += width;
         widths.push(width);
         variable += 1;
     }
-    if total <= 64 { Some(widths) } else { None }
+    Ok((total <= 64).then_some(widths))
 }
 
 fn pack_all(terms: &[(Vec<u32>, u64)], widths: &[u32]) -> Vec<(u64, u64)> {

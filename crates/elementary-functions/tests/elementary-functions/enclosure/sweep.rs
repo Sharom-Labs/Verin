@@ -71,6 +71,27 @@ impl Function {
 
 /// The reference enclosure at `precision` bits. Only the exponential
 /// case is also used with a non-point argument.
+/// The sine and the cosine of `a + b·i`.
+fn sine_and_cosine(point: &Region, precision: u64) -> Option<(Region, Region)> {
+    let run = Run::unlimited();
+    let (a, b) = (&point.real, &point.imaginary);
+    let product = |x: &Ball, y: &Ball| x.multiply(y, precision, &run).ok();
+    let (sine, cosine) = reference::sine_cosine(a, precision, &run).ok()?;
+    let up = reference::exponential(b, precision, &run).ok()?;
+    let down = reference::exponential(&b.negate(), precision, &run).ok()?;
+    let cosh = reference::scale(&up.add(&down, precision).ok()?, -1).ok()?;
+    let sinh = reference::scale(&up.subtract(&down, precision).ok()?, -1).ok()?;
+    let of_sine = Region {
+        real: product(&sine, &cosh)?,
+        imaginary: product(&cosine, &sinh)?,
+    };
+    let of_cosine = Region {
+        real: product(&cosine, &cosh)?,
+        imaginary: product(&sine, &sinh)?.negate(),
+    };
+    Some((of_sine, of_cosine))
+}
+
 fn expected(function: Function, point: &Region, precision: u64) -> Option<Region> {
     let run = Run::unlimited();
     let (a, b) = (&point.real, &point.imaginary);
@@ -85,25 +106,13 @@ fn expected(function: Function, point: &Region, precision: u64) -> Option<Region
                 imaginary: product(&magnitude, &sine)?,
             }
         }
-        Function::Sin | Function::Cos | Function::Tan => {
+        Function::Sin => sine_and_cosine(point, precision)?.0,
+        Function::Cos => sine_and_cosine(point, precision)?.1,
+        Function::Tan if real => {
             let (sine, cosine) = reference::sine_cosine(a, precision, &run).ok()?;
-            let up = reference::exponential(b, precision, &run).ok()?;
-            let down = reference::exponential(&b.negate(), precision, &run).ok()?;
-            let cosh = reference::scale(&up.add(&down, precision).ok()?, -1).ok()?;
-            let sinh = reference::scale(&up.subtract(&down, precision).ok()?, -1).ok()?;
-            match function {
-                Function::Sin => Region {
-                    real: product(&sine, &cosh)?,
-                    imaginary: product(&cosine, &sinh)?,
-                },
-                Function::Cos => Region {
-                    real: product(&cosine, &cosh)?,
-                    imaginary: product(&sine, &sinh)?.negate(),
-                },
-                _ if real => Region::real(sine.divide(&cosine, precision, &run).ok()?),
-                _ => return None,
-            }
+            Region::real(sine.divide(&cosine, precision, &run).ok()?)
         }
+        Function::Tan => return None,
         Function::Log => {
             let norm = product(a, a)?.add(&product(b, b)?, precision).ok()?;
             let modulus = reference::scale(&reference::logarithm(&norm, precision, &run).ok()?, -1);
@@ -422,16 +431,11 @@ fn wide_circular_values_enclose_independent_series() {
     });
 }
 
-#[test]
-fn short_real_series_enclose_independent_values() {
+fn short_real_series_enclose_reference(rows: &[(&str, Function)]) {
     with_ctx(|ctx| {
         let bits = 61;
         let point = Region::exact(ctx, &rational(ctx, -5, 4), &rational(ctx, 0, 1));
-        for (name, function) in [
-            ("exp", Function::Exp),
-            ("sin", Function::Sin),
-            ("cos", Function::Cos),
-        ] {
+        for &(name, function) in rows {
             let f = ctx.registry().function(name).unwrap();
             let actual = enclose(ctx, f, std::slice::from_ref(&point), bits)?;
             let reference = expected(function, &point, bits + 48).unwrap();
@@ -440,6 +444,21 @@ fn short_real_series_enclose_independent_values() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn a_short_real_exponential_series_encloses_an_independent_value() {
+    short_real_series_enclose_reference(&[("exp", Function::Exp)]);
+}
+
+#[test]
+fn a_short_real_sine_series_encloses_an_independent_value() {
+    short_real_series_enclose_reference(&[("sin", Function::Sin)]);
+}
+
+#[test]
+fn a_short_real_cosine_series_encloses_an_independent_value() {
+    short_real_series_enclose_reference(&[("cos", Function::Cos)]);
 }
 
 #[test]
@@ -505,8 +524,7 @@ fn short_complex_tangent_contains_reference(hyperbolic: bool) {
         } else {
             point.clone()
         };
-        let sin = expected(Function::Sin, &rotated, work).unwrap();
-        let cos = expected(Function::Cos, &rotated, work).unwrap();
+        let (sin, cos) = sine_and_cosine(&rotated, work).unwrap();
         let tan = quotient_reference(&sin, &cos, work, ctx.run());
         let (name, reference) = if hyperbolic {
             (
@@ -617,11 +635,10 @@ fn wide_logarithm_contains_independent_bounds() {
     });
 }
 
-#[test]
-fn short_real_log_contains_an_independent_value_after_binary_reduction() {
+fn short_real_log_contains_reference(rows: &[(i64, i64)]) {
     with_ctx(|ctx| {
         let bits = 61;
-        for (n, d) in [(5, 32), (11, 2)] {
+        for &(n, d) in rows {
             let point = Region::exact(ctx, &rational(ctx, n, d), &Rational::ZERO);
             let reference = reference::logarithm(&point.real, bits + 56, ctx.run())?;
             let actual = super::boxes::single(ctx, "log", &point, bits)?;
@@ -630,6 +647,16 @@ fn short_real_log_contains_an_independent_value_after_binary_reduction() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn short_real_log_of_a_small_value_contains_an_independent_value() {
+    short_real_log_contains_reference(&[(5, 32)]);
+}
+
+#[test]
+fn short_real_log_of_a_large_value_contains_an_independent_value() {
+    short_real_log_contains_reference(&[(11, 2)]);
 }
 
 #[test]
@@ -985,17 +1012,9 @@ fn positive_binary_fractional_powers_bracket_the_exact_rational_power() {
     });
 }
 
-#[test]
-fn positive_odd_fractional_powers_bracket_the_exact_rational_power() {
+fn fractional_powers_bracket(rows: &[(i64, i64, i64, i64, u64)]) {
     with_ctx(|ctx| {
-        for (num, den, p, q, bits) in [
-            (5, 4, 1, 3, 768),
-            (2, 11, -2, 3, 768),
-            (3, 257, 2, 5, 768),
-            (129, 7, 3, 7, 768),
-            (5, 4, 1, 3, 8_448),
-            (2, 11, -2, 3, 8_448),
-        ] {
+        for &(num, den, p, q, bits) in rows {
             let base = rational(ctx, num, den);
             let value = ctx.power(
                 ctx.rational(base.clone())?,
@@ -1019,10 +1038,29 @@ fn positive_odd_fractional_powers_bracket_the_exact_rational_power() {
 }
 
 #[test]
-fn wide_products_of_positive_radicals_enclose_the_exact_power() {
+fn positive_odd_fractional_powers_bracket_the_exact_rational_power() {
+    fractional_powers_bracket(&[(5, 4, 1, 3, 768), (2, 11, -2, 3, 768)]);
+}
+
+#[test]
+fn positive_fractional_powers_of_higher_roots_bracket_the_exact_rational_power() {
+    fractional_powers_bracket(&[(3, 257, 2, 5, 768), (129, 7, 3, 7, 768)]);
+}
+
+#[test]
+fn a_wide_cube_root_brackets_the_exact_rational_power() {
+    fractional_powers_bracket(&[(5, 4, 1, 3, 8_448)]);
+}
+
+#[test]
+fn a_wide_negative_fractional_power_brackets_the_exact_rational_power() {
+    fractional_powers_bracket(&[(2, 11, -2, 3, 8_448)]);
+}
+
+fn products_enclose_the_exact_power(rows: &[(&str, i64, i64)]) {
     with_ctx(|ctx| {
         let bits = 8_448;
-        for (text, degree, expected) in [("sqrt(5)*sqrt(7)", 2, 35), ("sqrt(5)*7^(1/4)", 4, 175)] {
+        for &(text, degree, expected) in rows {
             let ClosedEvaluation::Real(RealComponent::Enclosed(ball)) =
                 evaluate_closed(ctx, parse(ctx, text), bits)?
             else {
@@ -1037,4 +1075,14 @@ fn wide_products_of_positive_radicals_enclose_the_exact_power() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn wide_products_of_square_roots_enclose_the_exact_power() {
+    products_enclose_the_exact_power(&[("sqrt(5)*sqrt(7)", 2, 35)]);
+}
+
+#[test]
+fn wide_products_of_unequal_roots_enclose_the_exact_power() {
+    products_enclose_the_exact_power(&[("sqrt(5)*7^(1/4)", 4, 175)]);
 }

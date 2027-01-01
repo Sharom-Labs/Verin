@@ -63,6 +63,32 @@ def test_the_next_call_after_a_cancellation_runs_normally():
     assert Rational(3, 9) == Rational(1, 3)
 
 
+@pytest.fixture
+def slow_watcher():
+    # The watcher needs the interpreter's lock, and gets it only when the main
+    # thread releases it in its next engine call: later than Python's handler.
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(5)
+    yield
+    sys.setswitchinterval(interval)
+    signal.signal(signal.SIGINT, previous)
+
+
+def test_ctrl_c_that_python_has_handled_stops_no_later_call(slow_watcher):
+    numerator, denominator = 2**4001 + 1, 2**4000 + 1
+    for _ in range(20):
+        with pytest.raises(KeyboardInterrupt):
+            _thread.interrupt_main()
+            for _ in range(100):
+                pass
+        # Calls in quick succession do not look for signals each time.
+        started = time.perf_counter()
+        while time.perf_counter() - started < 50e-6:
+            pass
+        assert Rational(numerator, denominator) != 2
+
+
 def test_custom_signal_handler_exception_is_delivered_once():
     class StopCalculation(Exception):
         pass

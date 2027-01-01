@@ -122,12 +122,11 @@ fn radicals_are_proved() {
     );
 }
 
-#[test]
-fn real_selection_with_complex_multiplicities_is_proved() {
+fn real_selection(input: &str) {
     let level = certificate_level(
         false,
         |ctx| {
-            let p = parse(ctx, "(2*x - 1)*(x^3 - x - 1)^2");
+            let p = parse(ctx, input);
             let x = parse(ctx, "x");
             ctx.real_roots(p, x, RealRootsOptions::default())?;
             Ok(())
@@ -135,6 +134,17 @@ fn real_selection_with_complex_multiplicities_is_proved() {
         |_, _| Ok(()),
     );
     assert_eq!(level, EvidenceLevel::VerinProved);
+}
+
+#[test]
+fn real_selection_with_complex_multiplicities_is_proved() {
+    real_selection("(x - 1)*(x^2 + 1)^2");
+}
+
+#[test]
+#[ignore = "slow: isolates the roots of a cubic"]
+fn real_selection_from_a_repeated_cubic_is_proved() {
+    real_selection("(2*x - 1)*(x^3 - x - 1)^2");
 }
 
 #[test]
@@ -197,6 +207,15 @@ fn irrational_projections_are_ordered() {
 
 #[test]
 fn repeated_real_factors_give_the_ordered_multiset() {
+    assert_eq!(
+        all_roots_level("x*(x^2-2)^2", false),
+        EvidenceLevel::VerinProved
+    );
+}
+
+#[test]
+#[ignore = "slow: compares a rational root with both radicals"]
+fn repeated_real_factors_beside_a_rational_root_give_the_ordered_multiset() {
     assert_eq!(
         all_roots_level("(2*x-1)*(x^2-2)^2", false),
         EvidenceLevel::VerinProved

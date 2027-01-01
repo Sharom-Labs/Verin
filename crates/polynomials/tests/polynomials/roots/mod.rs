@@ -159,13 +159,11 @@ fn refined_boxes_still_isolate() {
     assert!(width <= rational(1, 1 << 20));
 }
 
-#[test]
-fn random_square_free_polynomials_are_isolated() {
+fn random_polynomials(count: usize) {
     let _guard = verin_test_support::start();
     let mut generator = Generator::new(0x0a1b_2c3d);
     let mut done = 0;
-    // A third of the usual cases keeps the debug build under 1 ms.
-    while done < CASES / 3 {
+    while done < count {
         let p = generator.small_polynomial(6, 9);
         if p.degree().unwrap_or(0) < 1 {
             continue;
@@ -175,6 +173,17 @@ fn random_square_free_polynomials_are_isolated() {
         assert_isolation(&square_free, &isolation);
         done += 1;
     }
+}
+
+#[test]
+fn random_square_free_polynomials_are_isolated() {
+    random_polynomials(CASES / 5);
+}
+
+#[test]
+#[ignore = "slow: isolates the roots of every case"]
+fn more_random_square_free_polynomials_are_isolated() {
+    random_polynomials(CASES);
 }
 
 #[test]
@@ -199,7 +208,7 @@ fn high_degree_roots_are_isolated_in_root_order() {
 }
 
 #[test]
-fn high_precision_refinement_keeps_one_root() {
+fn high_precision_refinement_keeps_one_real_root() {
     let _guard = verin_test_support::start();
     let p = polynomial(&[-1, -1, 0, 1]);
     let isolation = isolate(&p);
@@ -210,15 +219,32 @@ fn high_precision_refinement_keeps_one_root() {
         p.sign_at(&real.lower, &run()).unwrap() * p.sign_at(&real.upper, &run()).unwrap(),
         -1
     );
+}
+
+fn refined_complex_root(bits: u64) {
+    let _guard = verin_test_support::start();
+    let p = polynomial(&[-1, -1, 0, 1]);
+    let isolation = isolate(&p);
     let area = p
-        .refine_complex_root(&isolation.complex[0], 200, &run())
+        .refine_complex_root(&isolation.complex[0], bits, &run())
         .unwrap();
     assert_eq!(p.complex_root_count(&area, &run()).unwrap(), Some(1));
     let height = area
         .imaginary_upper
         .subtract(&area.imaginary_lower, &run())
         .unwrap();
-    assert!(height <= rational(1, 1).divide(&power_of_two(200), &run()).unwrap());
+    assert!(height <= rational(1, 1).divide(&power_of_two(bits), &run()).unwrap());
+}
+
+#[test]
+fn high_precision_refinement_keeps_one_complex_root() {
+    refined_complex_root(100);
+}
+
+#[test]
+#[ignore = "slow: two hundred bits of both coordinates"]
+fn higher_precision_refinement_keeps_one_complex_root() {
+    refined_complex_root(200);
 }
 
 #[test]

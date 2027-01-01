@@ -23,17 +23,33 @@ fn hyperbolic_functions_grow_as_exponentials() {
     wrong(&at(&[
         ("sinh(x)*exp(-x)", UP, "1/2"),
         ("cosh(x)/exp(x)", UP, "1/2"),
+    ]));
+}
+
+#[test]
+fn hyperbolic_functions_grow_as_exponentials_below() {
+    wrong(&at(&[
         ("sinh(x)*exp(x)", DOWN, "-1/2"),
         ("exp(x)*cosh(x)", DOWN, "1/2"),
-        ("cosh(3*x)*exp(-x)", UP, "∞"),
+    ]));
+}
+
+#[test]
+fn a_hyperbolic_function_outgrows_its_slower_exponential() {
+    wrong(&at(&[("cosh(3*x)*exp(-x)", UP, "∞")]));
+}
+
+#[test]
+fn powers_of_hyperbolic_functions_outgrow_an_exponential() {
+    wrong(&at(&[
+        ("sinh(x)^2*exp(-x)", UP, "∞"),
+        ("sinh(x^2)*exp(-x)", UP, "∞"),
     ]));
 }
 
 #[test]
 fn hyperbolic_functions_outgrow_a_slower_exponential() {
     wrong(&at(&[
-        ("sinh(x)^2*exp(-x)", UP, "∞"),
-        ("sinh(x^2)*exp(-x)", UP, "∞"),
         ("sinh(2*x)/exp(x)", UP, "∞"),
         ("tanh(x)", DOWN, "-1"),
     ]));
@@ -83,19 +99,31 @@ fn a_sequence_of_hyperbolic_values() {
 }
 
 #[test]
-fn the_gamma_function_compares_by_its_growth() {
+fn the_gamma_function_outgrows_an_exponential() {
+    wrong(&at(&[("gamma_function(x)*exp(-x)", UP, "∞")]));
+}
+
+#[test]
+fn the_gamma_function_outgrows_a_faster_exponential() {
+    wrong(&at(&[("gamma_function(x)/exp(2*x)", UP, "∞")]));
+}
+
+#[test]
+fn the_gamma_function_is_outgrown_by_an_exponential_of_a_square() {
+    wrong(&at(&[("gamma_function(x)*exp(-x^2)", UP, "0")]));
+}
+
+#[test]
+fn airy_functions_compare_by_their_growth() {
     wrong(&at(&[
-        ("gamma_function(x)*exp(-x)", UP, "∞"),
-        ("gamma_function(x)/exp(2*x)", UP, "∞"),
-        ("gamma_function(x)*exp(-x^2)", UP, "0"),
+        ("airy_bi(x)*exp(-x)", UP, "∞"),
+        ("airy_ai(x)*exp(x)", UP, "0"),
     ]));
 }
 
 #[test]
-fn airy_and_error_functions_compare_by_their_growth() {
+fn error_functions_compare_by_their_growth() {
     wrong(&at(&[
-        ("airy_bi(x)*exp(-x)", UP, "∞"),
-        ("airy_ai(x)*exp(x)", UP, "0"),
         ("imaginary_error_function(x)*exp(-x)", UP, "∞"),
         ("complementary_error_function(x)*exp(x)", UP, "0"),
     ]));
@@ -114,20 +142,34 @@ fn a_growing_bessel_function_compares_with_an_exponential() {
 }
 
 #[test]
-fn a_decaying_bessel_function_compares_with_an_exponential() {
+fn a_decaying_bessel_function_cancels_an_exponential() {
+    wrong(&at(&[(
+        "modified_bessel_second_kind(x, 1)*exp(x)",
+        UP,
+        "0",
+    )]));
+}
+
+#[test]
+fn a_decaying_bessel_function_loses_to_a_faster_exponential() {
+    wrong(&at(&[(
+        "modified_bessel_second_kind(x, 1)*exp(2*x)",
+        UP,
+        "∞",
+    )]));
+}
+
+#[test]
+fn an_exponential_integral_compares_by_its_growth() {
     wrong(&at(&[
-        ("modified_bessel_second_kind(x, 1)*exp(x)", UP, "0"),
-        ("modified_bessel_second_kind(x, 1)*exp(2*x)", UP, "∞"),
+        ("exponential_integral(x)*exp(-x)*x", UP, "1"),
+        ("exponential_integral(x)*exp(-x)*x", DOWN, "1"),
     ]));
 }
 
 #[test]
-fn integral_functions_compare_by_their_growth() {
-    wrong(&at(&[
-        ("exponential_integral(x)*exp(-x)*x", UP, "1"),
-        ("exponential_integral(x)*exp(-x)*x", DOWN, "1"),
-        ("logarithmic_integral(x)*log(x)/x", UP, "1"),
-    ]));
+fn a_logarithmic_integral_compares_by_its_growth() {
+    wrong(&at(&[("logarithmic_integral(x)*log(x)/x", UP, "1")]));
 }
 
 #[test]
@@ -188,11 +230,17 @@ fn an_oscillation_beside_a_constant_keeps_the_growth() {
 }
 
 #[test]
-fn inverse_functions_at_infinity() {
+fn arctangents_at_infinity() {
     wrong(&at(&[
         ("arctan(x)", UP, "π/2"),
         ("arctan(x)", DOWN, "-π/2"),
         ("x*(arctan(x) - pi/2)", UP, "-1"),
+    ]));
+}
+
+#[test]
+fn inverse_hyperbolic_functions_at_infinity() {
+    wrong(&at(&[
         ("arsinh(x) - log(x)", UP, "log(2)"),
         ("arcosh(x) - log(x)", UP, "log(2)"),
     ]));

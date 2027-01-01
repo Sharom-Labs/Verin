@@ -9,7 +9,9 @@ use verin_execution::Run;
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::IntegerPolynomial;
+use super::packed_gcd::Gcd;
 use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
+use crate::univariate::transform;
 use crate::{ModularPolynomial, PolynomialError};
 
 impl IntegerPolynomial {
@@ -48,13 +50,9 @@ impl IntegerPolynomial {
         let left_scale = exact_quotient(&left_content, &content, run)?;
         let right_scale = exact_quotient(&right_content, &content, run)?;
         let (primitive_gcd, left_cofactor, right_cofactor) =
-            if let Some(answer) = super::packed_gcd::try_gcd(&left, &right, run)? {
-                answer
-            } else {
-                let gcd = primitive_gcd(&left, &right, run)?;
-                let left_cofactor = left.divide_exact(&gcd, run)?;
-                let right_cofactor = right.divide_exact(&gcd, run)?;
-                (gcd, left_cofactor, right_cofactor)
+            match super::packed_gcd::try_gcd(&left, &right, run)? {
+                Some(answer) => answer,
+                None => primitive_gcd(&left, &right, run)?,
             };
         Ok((
             primitive_gcd.scale(&content, run)?,
@@ -74,21 +72,26 @@ fn exact_quotient(
 }
 
 /// The gcd of two nonzero primitive polynomials, primitive with a positive
-/// leading coefficient.
+/// leading coefficient, and the cofactors from the confirming divisions.
 fn primitive_gcd(
     left: &IntegerPolynomial,
     right: &IntegerPolynomial,
     run: &Run,
-) -> Result<IntegerPolynomial, PolynomialError> {
-    let one = IntegerPolynomial::constant(Integer::ONE);
+) -> Result<Gcd, PolynomialError> {
+    let coprime = || {
+        let one = IntegerPolynomial::constant(Integer::ONE);
+        (one, left.clone(), right.clone())
+    };
     if left.degree() == Some(0) || right.degree() == Some(0) {
-        return Ok(one);
+        return Ok(coprime());
     }
     let left_leading = left.leading_coefficient();
     let right_leading = right.leading_coefficient();
     // The true gcd's leading coefficient divides gamma, so images are scaled
     // to leading coefficient gamma and combine consistently.
     let gamma = left_leading.gcd(&right_leading, run)?;
+    // First the primes whose fields have their own transforms.
+    let mut fields = transform::field_primes();
     let mut candidate = FIRST_PRIME_CANDIDATE;
     // The combined image (symmetric residues), its modulus, and its degree.
     let mut image = IntegerPolynomial::zero();
@@ -96,7 +99,10 @@ fn primitive_gcd(
     let mut image_degree = usize::MAX;
     loop {
         run.check()?;
-        let prime = previous_prime(&mut candidate);
+        let prime = match fields.next() {
+            Some(prime) => prime,
+            None => previous_prime(&mut candidate),
+        };
         if remainder_u64(&left_leading, prime) == 0 || remainder_u64(&right_leading, prime) == 0 {
             continue;
         }
@@ -109,7 +115,7 @@ fn primitive_gcd(
         let modular_gcd = left_image.gcd_only(&right_image, run)?;
         let degree = modular_gcd.degree().unwrap_or(0);
         if degree == 0 {
-            return Ok(one);
+            return Ok(coprime());
         }
         if degree > image_degree {
             // An unlucky prime: its image has extra common factors.
@@ -131,8 +137,10 @@ fn primitive_gcd(
             if candidate_gcd.leading_coefficient().is_negative() {
                 candidate_gcd = candidate_gcd.negate();
             }
-            if divides(&candidate_gcd, left, run)? && divides(&candidate_gcd, right, run)? {
-                return Ok(candidate_gcd);
+            if let Some(left_cofactor) = quotient(left, &candidate_gcd, run)?
+                && let Some(right_cofactor) = quotient(right, &candidate_gcd, run)?
+            {
+                return Ok((candidate_gcd, left_cofactor, right_cofactor));
             }
         }
     }
@@ -140,7 +148,7 @@ fn primitive_gcd(
 
 /// Whether every coefficient is far below half the modulus, which makes a
 /// stable image likely (the exact divisions decide).
-fn clearly_below_modulus(image: &IntegerPolynomial, modulus: &Integer) -> bool {
+pub(super) fn clearly_below_modulus(image: &IntegerPolynomial, modulus: &Integer) -> bool {
     let mut bits = 0;
     let mut index = 0;
     while index < image.coefficients().len() {
@@ -150,21 +158,22 @@ fn clearly_below_modulus(image: &IntegerPolynomial, modulus: &Integer) -> bool {
     bits + 16 < modulus.bit_length()
 }
 
-fn divides(
-    divisor: &IntegerPolynomial,
+/// `dividend / divisor`, or `None` when the division is not exact.
+fn quotient(
     dividend: &IntegerPolynomial,
+    divisor: &IntegerPolynomial,
     run: &Run,
-) -> Result<bool, PolynomialError> {
-    match dividend.divide_exact(divisor, run) {
-        Ok(_) => Ok(true),
-        Err(PolynomialError::NotDivisible) => Ok(false),
+) -> Result<Option<IntegerPolynomial>, PolynomialError> {
+    match dividend.divide_exact_fast(divisor, run) {
+        Ok(quotient) => Ok(Some(quotient)),
+        Err(PolynomialError::NotDivisible) => Ok(None),
         Err(error) => Err(error),
     }
 }
 
 /// Combines an image modulo `modulus` (symmetric residues) with an image
 /// modulo a new prime into the symmetric image modulo their product.
-fn combine(
+pub(super) fn combine(
     image: &IntegerPolynomial,
     modulus: &Integer,
     residues: &ModularPolynomial,
@@ -191,13 +200,17 @@ fn combine(
             residues.coefficient(index),
             remainder_u64(&current, prime_value),
         );
+        index += 1;
+        if difference == 0 {
+            coefficients.push(current);
+            continue;
+        }
         let t = prime.multiply(difference, inverse);
         let mut value = current.add(&modulus.multiply(&Integer::from_u64(t), run)?);
         if value > half {
             value = value.subtract(&product);
         }
         coefficients.push(value);
-        index += 1;
     }
     Ok(IntegerPolynomial::new(coefficients))
 }

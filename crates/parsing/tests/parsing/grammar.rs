@@ -313,8 +313,13 @@ fn continued_fraction_round_trips() {
 
 #[test]
 #[cfg(not(target_family = "wasm"))]
-fn repeated_calls_and_implications_round_trip() {
+fn repeated_calls_round_trip() {
     nested_round_trip("sin(".repeat(100) + "x" + &")".repeat(100));
+}
+
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn repeated_implications_round_trip() {
     nested_round_trip("x<y ⇒ ".repeat(100) + "y<x");
 }
 

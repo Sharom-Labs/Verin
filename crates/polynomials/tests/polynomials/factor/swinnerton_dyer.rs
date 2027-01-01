@@ -291,3 +291,35 @@ fn several_irreducible_factors_each_split_modulo_every_good_prime() {
     ];
     super::assert_reference_factorization(integer(1), &factors);
 }
+
+#[test]
+#[ignore = "slow: recombination with a leading coefficient other than one"]
+fn many_modular_factors_with_a_leading_coefficient() {
+    // No factor of degree above two at any good prime, so the product of
+    // degree 80 has at least forty. The reciprocal of the degree-16
+    // polynomial has leading coefficient 46225.
+    let run = run();
+    let reciprocal = polynomial(&FOUR.iter().rev().copied().collect::<Vec<_>>());
+    let five = polynomial(FIVE);
+    let next = polynomial(&[1, 1]);
+    // Horner's rule for the degree-32 polynomial at x + 1.
+    let mut translated = IntegerPolynomial::zero();
+    for &coefficient in FIVE.iter().rev() {
+        translated = translated
+            .multiply(&next, &run)
+            .unwrap()
+            .add(&polynomial(&[coefficient]));
+    }
+    let input = reciprocal
+        .multiply(&five, &run)
+        .unwrap()
+        .multiply(&translated, &run)
+        .unwrap();
+    let result = input.factor(&run).unwrap();
+    assert!(result.check(&input, &run).unwrap());
+    assert_eq!(result.content, Integer::ONE);
+    assert_eq!(result.factors.len(), 3);
+    for factor in [reciprocal, five, translated] {
+        assert!(result.factors.contains(&(factor, 1)));
+    }
+}
