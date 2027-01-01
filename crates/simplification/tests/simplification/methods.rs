@@ -505,6 +505,21 @@ fn contracting_conjugates_keeps_the_order_of_matrix_factors() {
 }
 
 #[test]
+fn squares_with_enormous_exponents_are_not_multiplied_out() {
+    for exponent in ["1000000000", "4611686018427387904"] {
+        with_ctx(|ctx| {
+            let input = parse(ctx, &format!("sin(x)^{exponent} + 1"));
+            let options = SimplifyOptions {
+                method: methods(&["trig.matching"]),
+                ..Default::default()
+            };
+            assert_eq!(ctx.simplify(input, options)?, input);
+            Ok(())
+        });
+    }
+}
+
+#[test]
 fn collecting_terms_removes_repeated_power_subexpressions_before_shared_coefficients() {
     with_ctx(|ctx| {
         declare(ctx, &[("n", "Integers"), ("m", "Integers")]);
