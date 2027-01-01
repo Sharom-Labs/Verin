@@ -191,7 +191,19 @@ fn eigenvalue_prefix(
 ) -> Result<Vec<Expr>, Error> {
     with_catalog(ctx, matrix, SPECTRUM, |ctx, catalog| match catalog {
         Catalog::Rational(spectrum) => order.prefix(ctx, spectrum, take),
-        Catalog::Symbolic(roots) => order.symbolic_prefix(ctx, roots, take),
+        Catalog::Symbolic(roots) => {
+            let dense = matrix::read_dense(ctx, SPECTRUM, matrix)?;
+            order
+                .symbolic_prefix(ctx, roots, take)?
+                .into_iter()
+                .map(|root| {
+                    // An eigenvalue needs every entry, also one it doesn't show.
+                    let conditions =
+                        verin_core_functions::generator_guards(ctx, &dense.entries, &[root])?;
+                    with_guards(ctx, root, &conditions)
+                })
+                .collect()
+        }
     })
 }
 
@@ -905,6 +917,8 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 "scalar-vector product did not return an expression",
             ));
         };
+        let (right, product_guards) = split_guards(ctx, right)?;
+        vector_guards.extend(product_guards);
         matrix::read_dense(ctx, "contains", right)?.entries
     } else {
         vec![ctx.integer(Integer::ZERO)?; left.rows]

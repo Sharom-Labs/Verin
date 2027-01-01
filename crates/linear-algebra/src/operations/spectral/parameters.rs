@@ -330,8 +330,9 @@ fn matrices_at(
 }
 
 pub(crate) fn cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
-    let (matrix, guards) = source(ctx, "eigenvectors", args)?;
+    let (matrix, mut guards) = source(ctx, "eigenvectors", args)?;
     let dense = read_dense(ctx, "eigenvectors", matrix)?;
+    crate::operations::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
     let roots = match super::remembered_symbolic_roots(ctx, matrix)? {
         Some(roots) => roots,
         None => roots(ctx, &dense)?,

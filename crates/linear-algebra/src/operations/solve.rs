@@ -165,7 +165,11 @@ fn augmented(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<
     if reduced.pivots().iter().any(|&pivot| pivot >= n) {
         return Err(Error::new(
             ErrorKind::Undefined { condition: None },
-            "the system has no solution: its equations are inconsistent",
+            if reduced.guards().is_empty() {
+                "the system has no solution: its equations are inconsistent"
+            } else {
+                "the system has no solution for generic values of its parameters; substitute values for them to solve a special case"
+            },
         ));
     }
     let reduced_matrix = reduced_entries(ctx, &reduced)?;

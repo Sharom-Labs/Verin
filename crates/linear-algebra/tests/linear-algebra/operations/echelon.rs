@@ -92,3 +92,32 @@ fn a_rectangular_lazy_echelon_has_shape_before_observation() {
         Ok(())
     });
 }
+
+#[test]
+fn an_echelon_form_keeps_the_conditions_of_entries_it_erases() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        for (input, expected) in [
+            (matrix(ctx, &[&["1/x"]]), integers(ctx, &[&[1]])),
+            (
+                matrix(ctx, &[&["1", "1"], &["log(x)", "log(x)"]]),
+                integers(ctx, &[&[1, 1], &[0, 0]]),
+            ),
+        ] {
+            let value = echelon_form(ctx, input)?;
+            let at = |n| {
+                ctx.force(ctx.substitute_exact(
+                    value,
+                    &[(x, ctx.integer(Integer::from_i64(n))?)],
+                    SubstituteExactOptions::default(),
+                )?)
+            };
+            assert_eq!(at(2)?, expected);
+            assert!(matches!(
+                kind(at(0).unwrap_err()),
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        Ok(())
+    });
+}
