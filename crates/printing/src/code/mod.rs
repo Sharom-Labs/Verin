@@ -35,6 +35,30 @@ mod level {
     pub(super) const PRIMARY: u8 = 7;
 }
 
+/// Python refuses decimal literals beyond a length (4,300 digits unless the
+/// program changed it), but reads hexadecimal ones of any length.
+const DECIMAL_BITS: u64 = 13_000;
+
+/// An integer, or its magnitude, as a literal that Python reads back.
+fn write_literal(out: &mut String, value: &Integer, absolute: bool) {
+    use std::fmt::Write as _;
+    if value.bit_length() <= DECIMAL_BITS {
+        write_integer(out, value, absolute);
+        return;
+    }
+    if value.is_negative() && !absolute {
+        out.push('-');
+    }
+    out.push_str("0x");
+    for (index, limb) in value.magnitude_limbs().iter().rev().enumerate() {
+        if index == 0 {
+            write!(out, "{limb:x}").unwrap();
+        } else {
+            write!(out, "{limb:016x}").unwrap();
+        }
+    }
+}
+
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
     let mut printer = Printer {
         ctx,
@@ -195,10 +219,10 @@ impl<'w> Printer<'_, 'w> {
     fn integer(&mut self, value: &Integer, absolute: bool) {
         if std::mem::take(&mut self.wrap_integer) {
             self.out.push_str("Integer(");
-            write_integer(self.out, value, absolute);
+            write_literal(self.out, value, absolute);
             self.out.push(')');
         } else {
-            write_integer(self.out, value, absolute);
+            write_literal(self.out, value, absolute);
         }
     }
 
@@ -217,9 +241,9 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Integer(value) => self.integer(value, false),
             NodeView::Rational(value) => {
                 self.out.push_str("Rational(");
-                write_integer(self.out, value.numerator(), false);
+                write_literal(self.out, value.numerator(), false);
                 self.out.push_str(", ");
-                write_integer(self.out, value.denominator(), false);
+                write_literal(self.out, value.denominator(), false);
                 self.out.push(')');
             }
             NodeView::Symbol(id) => self.symbol(e, id)?,
@@ -845,9 +869,9 @@ impl<'w> Printer<'_, 'w> {
                     NodeView::Integer(value) => self.integer(value, true),
                     NodeView::Rational(value) => {
                         self.out.push_str("Rational(");
-                        write_integer(self.out, value.numerator(), true);
+                        write_literal(self.out, value.numerator(), true);
                         self.out.push_str(", ");
-                        write_integer(self.out, value.denominator(), false);
+                        write_literal(self.out, value.denominator(), false);
                         self.out.push(')');
                     }
                     NodeView::Call { arguments: [], .. } => self.out.push_str("infinity"),
@@ -892,7 +916,7 @@ impl<'w> Printer<'_, 'w> {
             }
             let mut first = true;
             if let Some(coefficient) = product.denominator_coefficient {
-                write_integer(self.out, coefficient, true);
+                write_literal(self.out, coefficient, true);
                 first = false;
             }
             for index in product.denominator.clone() {
@@ -930,16 +954,16 @@ impl<'w> Printer<'_, 'w> {
     /// `x**2`, `x**Rational(1, 2)`, `x**(y + 1)`; `negated` writes the
     /// exponent's magnitude.
     fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
+        let (exponent, view) = resolve(self.ctx, exponent, false)?;
         self.expression(base, level::PRIMARY)?;
         self.out.push_str("**");
-        let (exponent, view) = resolve(self.ctx, exponent, false)?;
         match view {
-            NodeView::Integer(value) if negated => write_integer(self.out, value, true),
+            NodeView::Integer(value) if negated => write_literal(self.out, value, true),
             NodeView::Rational(value) if negated => {
                 self.out.push_str("Rational(");
-                write_integer(self.out, value.numerator(), true);
+                write_literal(self.out, value.numerator(), true);
                 self.out.push_str(", ");
-                write_integer(self.out, value.denominator(), false);
+                write_literal(self.out, value.denominator(), false);
                 self.out.push(')');
             }
             _ => self.expression(exponent, level::PRIMARY)?,

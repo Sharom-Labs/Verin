@@ -165,3 +165,23 @@ fn names_holds_and_decorations() {
         Ok(())
     });
 }
+
+#[test]
+fn integers_past_the_decimal_length_limit_are_hexadecimal() {
+    with_ctx(|ctx| {
+        // 2^13440 has 4,046 digits; Python reads 4,300 at most by default.
+        let mut limbs = vec![0; 210];
+        limbs.push(1);
+        let digits = format!("0x1{}", "0".repeat(210 * 16));
+        let big = ctx.integer(Integer::from_sign_and_limbs(false, limbs.clone()))?;
+        assert_eq!(code(ctx, big), format!("Integer({digits})"));
+        let negative = ctx.integer(Integer::from_sign_and_limbs(true, limbs))?;
+        assert_eq!(code(ctx, negative), format!("Integer(-{digits})"));
+        let x = symbol(ctx, "x");
+        assert_eq!(
+            code(ctx, add(ctx, &[x, negative])),
+            format!("x - {digits}")
+        );
+        Ok(())
+    });
+}
