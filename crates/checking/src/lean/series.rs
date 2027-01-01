@@ -5,6 +5,7 @@ use super::{polynomial::binds, terms::unsupported};
 use crate::checkers::{
     derivatives::series::{Path, expansion},
     roots::reading::number,
+    witness::is_approached,
 };
 use verin_kernel::{
     BuiltinFunction as B, Certificate, Ctx, Error, Expr, Integer, NodeView, Rational as Q,
@@ -360,6 +361,21 @@ impl Script<'_, '_> {
 }
 fn indent(s: &str) -> String {
     format!("  {}\n", s.trim_end().replace('\n', "\n  "))
+}
+/// Whether the variable's declared domain has numbers on the way to the
+/// point of a limit.
+pub(super) fn limit_is_approached(ctx: &Ctx<'_>, c: &Certificate) -> Result<bool, Error> {
+    let &[_, x, at, side, _] = c.payload.as_slice() else {
+        return Ok(false);
+    };
+    let (center, side) = match (number(ctx, at)?, ctx.view(at)?) {
+        (Some(center), _) => (center, number(ctx, side)?.map_or(0, |s| s.signum().into())),
+        (None, NodeView::Call { function, .. }) if function == B::NegativeInfinity.id() => {
+            (Q::ZERO, -2)
+        }
+        _ => (Q::ZERO, 2),
+    };
+    is_approached(ctx, x, &center, side)
 }
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     binds(ctx, c, &c.payload)?;

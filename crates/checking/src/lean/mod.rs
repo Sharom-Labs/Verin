@@ -148,12 +148,16 @@ pub(crate) fn theorem(
         return whole(series::claim(ctx, certificate)?);
     }
     if kind(crate::checkers::limits::LIMIT) {
-        return whole(match limits::claim(ctx, certificate) {
+        // Both theorems conclude that the function is defined along the way
+        // and converges, for a variable without its declared domain.
+        let claim = match limits::claim(ctx, certificate) {
             Err(e) if matches!(e.kind, verin_kernel::ErrorKind::InvalidArgument { .. }) => {
                 series::limit(ctx, certificate)?
             }
             result => result?,
-        });
+        };
+        let coverage = way_coverage(series::limit_is_approached(ctx, certificate)?);
+        return Ok((claim, coverage));
     }
     if kind(crate::checkers::solutions::SOLUTION_SET) {
         return solutions::claim(ctx, certificate);
@@ -191,6 +195,20 @@ pub(crate) fn theorem(
     // `chain_payload` requires the identity to be the claim.
     let (identity, _) = chain_payload(ctx, certificate)?;
     equation_claim(ctx, certificate.claim, identity, &steps)
+}
+
+/// What a statement about the way to a point covers. Along a way outside the
+/// declared domain of the variable the function has no values.
+fn way_coverage(approached: bool) -> Coverage {
+    if approached {
+        Coverage::Whole
+    } else {
+        Coverage::Partial(
+            "the declared domain of the variable is not known to have numbers \
+             on the way to the point"
+                .into(),
+        )
+    }
 }
 
 /// What an equation of two partial values covers. It holds for any two

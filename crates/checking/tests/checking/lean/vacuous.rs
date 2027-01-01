@@ -85,3 +85,48 @@ fn contradictory_premises_are_not_certified() {
         Ok(())
     });
 }
+
+/// A certificate of `kind` whose claim is its payload, and the level as in
+/// [`raised`].
+fn raised_kind(ctx: &Ctx<'_>, kind: &str, payload: Vec<Expr>) -> Result<(bool, String), Error> {
+    let certificate = Certificate {
+        kind: ctx.registry().certificate_kind(kind).unwrap(),
+        claim: ctx.claim_call(B::Tuple, &payload)?,
+        payload,
+        cites: Vec::new(),
+    };
+    let result = raised_by_acceptance(ctx, &[certificate])?;
+    Ok((
+        result.levels[0] == EvidenceLevel::LeanCertified,
+        result.reasons[0].clone().unwrap_or_default(),
+    ))
+}
+
+/// The limit of `1/x` at `-∞` is 0, but a positive `x` doesn't go there.
+#[test]
+fn a_limit_outside_the_declared_domain_is_not_certified() {
+    with_ctx(|ctx| {
+        let down = ctx.construct_builtin(B::NegativeInfinity, &[])?;
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        for (name, domain, expected) in [
+            ("r", "Reals", true),
+            ("n", "NegativeReals", true),
+            ("p", "PositiveReals", false),
+            ("k", "Naturals", false),
+        ] {
+            let x = member(ctx, name, domain);
+            let f = ctx.power(x, int(ctx, -1))?;
+            let (certified, why) = raised_kind(ctx, "limit", vec![f, x, down, zero, zero])?;
+            assert_eq!(certified, expected, "{domain}: {why}");
+        }
+        // At zero from the left, and from the right.
+        let p = member(ctx, "p", "PositiveReals");
+        let f = ctx.construct_builtin(B::Exp, &[p])?;
+        for (side, expected) in [(-1, false), (1, true)] {
+            let payload = vec![f, p, zero, int(ctx, side), one];
+            let (certified, why) = raised_kind(ctx, "limit", payload)?;
+            assert_eq!(certified, expected, "{side}: {why}");
+        }
+        Ok(())
+    });
+}
