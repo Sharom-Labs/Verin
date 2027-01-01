@@ -6,6 +6,7 @@ mod atoms;
 mod generator_domains;
 mod interval_domains;
 mod matrix_powers;
+mod repeated_roots;
 mod sampled_domains;
 mod series_parameters;
 mod subspaces;
