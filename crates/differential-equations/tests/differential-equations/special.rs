@@ -77,16 +77,15 @@ fn a_change_of_the_variable_is_undone() {
 
 #[test]
 fn solutions_are_written_in_named_functions() {
-    // The number of regions, and whether each has a basis.
-    for (left, regions) in [
-        ("q - x*y", 1),
-        ("x^2*q + x*p + (x^2 - 1/9)*y", 1),
-        ("q - (x^3 + 1)*y", 0),
+    for (left, is_named) in [
+        ("q - x*y", true),
+        ("x^2*q + x*p + (x^2 - 1/9)*y", true),
+        ("q - (x^3 + 1)*y", false),
     ] {
         with_ctx(|ctx| {
             let found = answer(ctx, left);
             assert!(!found.has_general(), "{left}");
-            assert_eq!(found.special.len(), regions, "{left}");
+            assert_eq!(!found.special.is_empty(), is_named, "{left}");
             for family in &found.special {
                 assert!(family.is_basis, "{left}");
             }

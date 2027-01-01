@@ -23,9 +23,11 @@ fn imposed(ctx: &Ctx<'_>, left: &str, data: &[(usize, &str, &str)]) -> Result<Da
 #[test]
 fn the_number_of_solutions_is_told() {
     type Data = &'static [(usize, &'static str, &'static str)];
-    let cases: [(&str, Data, Count); 5] = [
+    let cases: [(&str, Data, Count); 6] = [
         ("p - y", &[(0, "0", "2")], Count::One),
         ("q + y", &[(0, "0", "1"), (1, "0", "0")], Count::One),
+        // The point is a regular one of an equation that is singular at 0.
+        ("x*p - y", &[(0, "1", "2")], Count::One),
         // Boundary values: one, none, and a line of solutions.
         ("q + y", &[(0, "0", "0"), (0, "pi/2", "1")], Count::One),
         ("q + y", &[(0, "0", "0"), (0, "pi", "1")], Count::None),

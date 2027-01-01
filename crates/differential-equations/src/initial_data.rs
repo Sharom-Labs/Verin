@@ -131,9 +131,7 @@ fn count(
     all_found: bool,
     open: &[&'static str],
 ) -> Result<Count, Error> {
-    if is_regular(solver, equation, data)?
-        || real_line::existence(solver, equation, data)?.is_unique()
-    {
+    if is_regular(solver, equation, data)? || exists_once(solver, equation, data)? {
         // There is exactly one, whatever was found. For y' = y² with
         // y(0) = a it is 0 for a = 0 and another formula otherwise.
         return Ok(if families.is_empty() {
@@ -174,6 +172,20 @@ fn count(
             }
         }
     })
+}
+
+/// Whether the theorems of [`real_line`] give exactly one solution. An
+/// equation they cannot read proves nothing, and is no error here.
+fn exists_once(
+    solver: &Solver<'_, '_>,
+    equation: &Equation,
+    data: &[PointValue],
+) -> Result<bool, Error> {
+    match real_line::existence(solver, equation, data) {
+        Ok(found) => Ok(found.is_unique()),
+        Err(error) if crate::is_recoverable(&error) => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 /// Whether two of the solutions are proved to be different functions.

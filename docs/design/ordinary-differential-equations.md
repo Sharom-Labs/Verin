@@ -56,14 +56,18 @@ does not prove completeness, and neither would this certificate.
 
 | Equation | Method | Source |
 | --- | --- | --- |
-| linear, rational coefficients | rational solutions; solutions with a rational `y'/y` from generalized exponents (Newton polygon); factors of order one from the left and right, by the adjoint; the rest by reduction of the order | `operator`, `linear::rational` |
+| linear, rational coefficients | rational solutions; solutions with a rational `y'/y` from generalized exponents (Newton polygon); irreducible factors of every order; the rest by reduction of the order | `operator`, `linear::rational` |
 | the same, order two | Kovacic's algorithm in the form of Ulmer and Weil, over the field of the coefficients | `kovacic` |
+| the same, order three | symmetric squares of order two; the criterion of Singer and Ulmer with semi-invariants of degree 3, 4, and 6 | `third_order` |
+| the same, order two, without Liouvillian solutions | Airy, Bessel, Whittaker, and Gauss after a change of the variable | `special`, `linear::special` |
 | linear, constant coefficients, and Euler's | characteristic polynomial; one real form for each sign of a discriminant | `linear::characteristic` |
 | linear, with a right side | a rational solution, otherwise variation of parameters | `linear::variation` |
 | linear system, constant matrix | generalized eigenvectors over `ℚ(parameters)[t]/p(t)` | `constant_system`, `system` |
+| linear system, rational matrix | hyperexponential and rational solutions, without a cyclic vector | `rational_system`, `variable_system` |
 | order one | linear, separable, Bernoulli, homogeneous, shifted, `y' = g(y + k x)`, exact with integrating factors, Clairaut, Lagrange, Riccati by the linear equation, polynomial Lie point symmetries | `first_order` |
 | order two and more, nonlinear | missing `y`, missing `x`, first integral, scaling | `higher_order` |
 | linear, near a point | Frobenius series, with logarithms; separate, never tried by itself | `series` |
+| linear, near any point | all formal solutions: exponential parts with fractional powers, and exponents | `formal` |
 
 Initial and boundary values are a step of their own, `initial_data`. It solves
 for the constants, checks each result again in the equation and at the points,
@@ -73,16 +77,128 @@ Lindelöf at the point. Conditions of a formula that fail at the point, or hold
 on one side of it only, do not exclude a solution: the count is then "at least"
 or "not decided".
 
+### Factoring
+
+The minors of `d` rows of the Wronskian matrix of a right factor of order `d`
+solve the exterior power of the companion system, and they are rational
+multiples of the Wronskian `exp(∫ w)`. `operator::right_factor` finds all
+hyperexponential solutions of that system, picks those that are minors
+(Plücker's relations, a greatest common divisor of quadratics for a space of two
+dimensions), reads the factor off, and checks it by division. So "there is none"
+rests on Beke's argument and on the bounds of the next paragraph, over the field
+of the coefficients: `D² - 2` is irreducible over `ℚ`. When the solutions for one
+`w` have three or more dimensions and none of the pairs gives a factor, the
+answer is "not decided".
+
+`D⁴ - x` shows why the relations matter: its exterior square has the constant
+solution `W₀₃ = -W₁₂ = 1`, which belongs to no factor.
+
+### Systems
+
+`rational_system::local` finds, for each slope `s ≥ 0` at a pole, a polynomial
+whose roots contain the first coefficients of all solutions. The rows of the
+system are polynomials in `φ = τˢ δ` with `φ τᵏ = τᵏ (φ + k τˢ)`. While the
+matrix of their lowest terms is singular over `K(φ)`, a relation between the rows
+replaces one of them by a row of higher order. This elimination (Abramov) does
+what Moser's and Barkatou's reductions are used for, with one procedure for all
+slopes and without a change of basis. The determinant may have more roots than
+needed; that costs time and never loses a solution. In four random systems with
+known solutions, checked by a script, it had none too many.
+
+A claim over the field of constants becomes one over every larger field only when
+all exponents are in the field and no conjugate points could differ. "Only zero
+is Liouvillian" always needs the stronger one.
+
+### Order three
+
+Without factors over any field of constants, a Liouvillian solution makes the
+group imprimitive or finite modulo scalars, and the finite primitive groups have
+semi-invariants of degree 2, 4, or 6 (`A₅`; order 168; `A₆` and the groups in the
+Hessian group). So no hyperexponential solution of the symmetric powers 4 and 6
+proves that only zero is one. In the imprimitive case the polynomial of `y'/y`
+is read off the semi-invariant of degree three. `third_order::satisfies_riccati`
+checks it by computing `y⁽ⁱ⁾/y` modulo that polynomial, for an operator of any
+order.
+
+### Functions with a name
+
+If `F'' = ρ(ξ) F`, then `z = (ξ')^(-1/2) F(ξ)` solves `z'' = r z` with
+`r = ξ'² ρ(ξ) + (3 ξ''² - 2 ξ' ξ''')/(4 ξ'²)`. The polar parts of `ξ`, or of `ξ²`
+for Bessel functions with odd poles, are integrated from `√r`; the constant and
+the parameters solve linear equations. With three regular singular points the
+exponent differences give Gauss's equation, and with a conjugate pair and
+infinity they do after `ξ = (x - m)²/D`. Each form is compared with `r` as an
+identity between rational functions.
+
+Such solutions are in `Answer::special`, not among the families, because
+another check carries them: the identity above, and the theorem that the named
+function solves its equation. The derivative rules for these functions are
+written for evaluation, in pieces, so that the general check cannot use them.
+In Lean the missing step is that theorem for each function, composed with
+`HasDerivAt.comp`.
+
+| Example | Solutions it should give (no run has confirmed them) |
+| --- | --- |
+| `y'' = x y` | `Ai(x)`, `Bi(x)` |
+| `x² y'' + x y' + (x² - 1/9) y = 0` | `J(1/3, abs(x))`, `Y(1/3, abs(x))` |
+| `(1 - x²) y'' - 2 x y' + (4/9) y = 0` | `₂F₁` in `(1 + x)/2` and `(1 - x)/2` |
+
+No form is no proof. Not searched for: a gauge transformation `r₀ F + r₁ F'`, an
+argument with even and odd poles at once, and arguments of a higher degree for
+Gauss's equation.
+
+### Formal solutions
+
+`formal::formal_parts` follows the Newton polygon with Duval's coordinates
+`τ = Tᵘ σᵉ`, so that each part stands for exactly its conjugates: the field grows
+by a root `T` of the edge polynomial and not by an `e`-th root of it. The numbers
+of conjugates times the multiplicities must add up to the order, which is checked.
+
+### Statements on the real line
+
+`real_line` says things about solutions without having them:
+
+- the interval on which the solution of a linear problem exists and is the only
+  one, up to the next real singular point;
+- for `y' = f(x, y)` with a rational `f`, a rectangle with a bound `M` of `|f|`:
+  one solution on `|x - x₀| ≤ min(a, b/M)`. `verify_rectangle` checks the numbers
+  by the triangle inequality. The factor of `y'` must not vanish in it: a
+  solution of `y y' = y` can stay at zero;
+- for `y' = p(y)` whether the solution is constant, tends to a root, is
+  unbounded for all time, or becomes infinite at a finite `x`;
+- regular problems of Sturm and Liouville `-(p y')' + q y = λ w y`: the
+  hypotheses decided exactly, all eigenvalues for constant coefficients with
+  `y = 0` or `y' = 0` at the ends, bounds for each eigenvalue otherwise, and when
+  the problem with a right side has exactly one solution. The list is complete
+  because the function for the eigenvalue `n` has `n - 1` zeros.
+
+Initial values use the first two: a count of one no longer needs an equation
+that is defined everywhere.
+
 References: J. J. Kovacic, *J. Symbolic Computation* 2 (1986), 3-43; F. Ulmer
 and J.-A. Weil, *J. Symbolic Computation* 22 (1996), 179-200; M. Bronstein,
-*Symbolic Integration I*, 2nd edition, 2005. No code of another system is
-followed.
+*Symbolic Integration I*, 2nd edition, 2005; E. Beke, *Math. Ann.* 45 (1894),
+278-294; M. F. Singer and F. Ulmer, *J. Symbolic Computation* 16 (1993), 9-73;
+M. van Hoeij, *J. Symbolic Computation* 24 (1997), 1-30 and 537-561;
+S. A. Abramov, *J. Difference Equations and Applications* 5 (1999), 393-433;
+M. A. Barkatou, *J. Symbolic Computation* 28 (1999), 547-567; M. Bronstein and
+S. Lafaille, ISSAC 2002, 23-28; M. van Hoeij and Q. Yuan, ISSAC 2010, 37-44. The
+modules name the theorems. No code of another system is followed.
 
 ## Known limits
 
-- Factoring finds factors of order one on either side. A factor of order two in
-  an operator of order four or more is not searched for, and the result then
-  says "not decided".
+- Factoring is bounded: a system of minors has at most 30 components and 800
+  undetermined coefficients. Above that the result says "not decided".
+- An irreducible operator of order four or more gets no Liouvillian solutions
+  and no claim that there are none.
+- The imprimitive case of order three is found as the polynomial of `y'/y`, not
+  yet as an expression; with a semi-invariant of degree four or six alone,
+  nothing is claimed.
+- Named functions are written only for real `x` and parameters, and a second
+  solution `M_{κ,-μ}` or `₂F₁(…; 1 - λ; ξ)` only where `2 μ` or `λ` is known to be
+  no integer. The region then has one solution instead of a basis.
+- Statements on the real line need rational numbers as data and no parameters.
+  Conditions of Robin's kind have neither eigenvalues nor bounds.
 - Solutions of Kovacic's third case are found as the polynomial of `y'/y`, not
   yet as an expression.
 - Exponents outside the field of the coefficients are not used for linear
@@ -99,7 +215,8 @@ followed.
 - A method that offers several branches of a root loses its completeness claim
   when one of them is not proved.
 - Initial values on an unevaluated integral are not imposed.
-- Singular points at infinity and irregular points have no series.
+- `series` gives no series at irregular points: `formal` has the exponential
+  parts and exponents there, not the coefficients of the series that follow.
 
 ## Shared algebra
 
@@ -108,6 +225,30 @@ followed.
 factoring over an extension added. Two copies must not stay. The recommendation
 is a small crate below both areas with the fields, polynomials over a field, and
 linear algebra over a field.
+
+## Proposed Python surface
+
+Proposed only: no name or signature here is approved, and none of it exists.
+
+```python
+x = verin.symbol("x", domain=verin.reals)
+y = verin.function("y")
+
+answer = verin.solve_differential_equation(y(x).derivative(x, 2) - y(x), y(x))
+answer.solutions        # the families, each with its constants and conditions
+answer.is_complete      # whether no solution is missing
+
+# y(0) = 1, y'(0) = 0
+answer = verin.solve_differential_equation(
+    y(x).derivative(x, 2) + y(x), y(x), initial={0: [1, 0]}
+)
+answer.count            # one, none, many, at least, or not decided
+
+# y' = A(x) y
+verin.solve_differential_system(matrix, x)
+```
+
+It depends on questions 1, 2, 3, 9, and 13 below.
 
 ## Open questions
 
@@ -151,3 +292,9 @@ Each has options and a recommendation; none is decided.
 14. **Choosing a method.** (a) The same `method` argument as `integrate`; (b)
     none. Recommended: (a).
 15. **The shared crate** of [Shared algebra](#shared-algebra), and its name.
+16. **Solutions in named functions.** (a) Among the families, with their own
+    kind of certificate; (b) apart, as now. Recommended: (a) once the
+    certificate of a theorem about a function can be stored next to an identity.
+17. **Statements without a solution.** (a) Part of the answer for initial values;
+    (b) operations of their own. Recommended: (a) for existence and uniqueness,
+    (b) for eigenvalue problems.
