@@ -340,7 +340,7 @@ impl Problem<'_> {
         Ok(Some(tails.copied().collect()))
     }
 
-    /// Append the values at the points `from + 1`, ... of the curve, in
+    /// Append the values at the next points of the curve, `z = 1, 2, ...`, in
     /// batches, until there are `count`. Whether all of them fit.
     fn extend(
         &self,

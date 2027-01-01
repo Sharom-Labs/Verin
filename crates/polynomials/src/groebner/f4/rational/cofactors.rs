@@ -234,7 +234,7 @@ fn image(
     Ok(Some(result))
 }
 
-impl<'a> Expressions<'a> {
+impl Expressions<'_> {
     /// The combinations of the polynomials that a step gave. Whether there
     /// was room for them and the step was a right one.
     fn add(

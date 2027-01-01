@@ -92,7 +92,7 @@ pub(super) fn candidate(
 /// Groups of rational numbers, of the sizes `sizes`, from their images modulo
 /// primes, each group over its own denominator. They fit all the images;
 /// nothing else is known about them. `None` as for [`candidate`]. Each call
-/// of `further` gives the images for [`LANES`] primes.
+/// of `further` gives the images for one or more primes.
 pub(super) fn lifted(
     sizes: &[usize],
     mut further: impl FnMut() -> Result<Further, Stop>,
