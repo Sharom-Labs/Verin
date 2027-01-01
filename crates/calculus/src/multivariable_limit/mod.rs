@@ -16,7 +16,7 @@ pub mod paths;
 pub(crate) mod polynomial;
 pub mod squeeze;
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, NodeView, Rational, Value};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, FactBits, NodeView, Rational, Value};
 
 pub use paths::{Path, PathLimit};
 pub use polynomial::{Fraction, Polynomial};
@@ -53,7 +53,9 @@ pub enum Answer {
 }
 
 /// The limit of `e` as the variables together approach the given values
-/// along the reals, through points where `e` is defined.
+/// along the reals, through points where `e` is defined. A limit at a pole
+/// is claimed for real variables only, and nonexistence only for variables
+/// that take all real values.
 pub fn multivariable_limit(
     ctx: &Ctx<'_>,
     e: Expr,
@@ -117,6 +119,53 @@ fn reduced(
     })
 }
 
+/// What the variables may be.
+struct Ranges {
+    /// All are real: the bound of [`squeeze`] uses that squares are not
+    /// negative (`1/(x² + y²)` has poles near 0 for complex `x`, `y`).
+    real: bool,
+    /// Each takes all real values, so that a path may go anywhere:
+    /// `x·y/(x + y) → 0` for positive `x` and `y`, but not for real ones.
+    all_reals: bool,
+}
+
+fn ranges(ctx: &Ctx<'_>, point: &[(Expr, Rational)]) -> Result<Ranges, Error> {
+    let mut ranges = Ranges {
+        real: true,
+        all_reals: true,
+    };
+    for &(variable, _) in point {
+        let NodeView::Symbol(id) = ctx.view(variable)? else {
+            return Ok(Ranges {
+                real: false,
+                all_reals: false,
+            });
+        };
+        ranges.real &= crate::limit::outcome::is_real(ctx, variable)?;
+        // No declared domain means the complex numbers.
+        let whole = match ctx.symbol_definition(id)?.domain {
+            None => true,
+            Some(domain) => match ctx.view(domain)? {
+                NodeView::Call {
+                    function,
+                    arguments: [],
+                } => ["Reals", "Complexes"]
+                    .iter()
+                    .any(|set| ctx.registry().function(set) == Some(function)),
+                _ => false,
+            },
+        };
+        let signs = FactBits::POSITIVE
+            | FactBits::NEGATIVE
+            | FactBits::ZERO
+            | FactBits::NONZERO
+            | FactBits::NONNEGATIVE
+            | FactBits::NONPOSITIVE;
+        ranges.all_reals &= whole && !ctx.facts(variable)?.bits.contains(signs);
+    }
+    Ok(ranges)
+}
+
 /// The denominators canceled at construction, which the guards of `e` name:
 /// a path must avoid their zeros.
 fn guarded_domain(
@@ -174,8 +223,10 @@ fn decide(ctx: &Ctx<'_>, e: Expr, point: &[(Expr, Rational)]) -> Result<Answer, 
             proof: Proof::Continuity,
         });
     }
+    let ranges = ranges(ctx, point)?;
     let found = squeeze::find(ctx, &fraction.denominator)?;
-    if let Some((powers, scales)) = &found
+    if ranges.real
+        && let Some((powers, scales)) = &found
         && let Some((margin, sign)) = squeeze::margin(ctx, &fraction.denominator, powers, scales)?
     {
         if !top.is_zero() {
@@ -207,6 +258,11 @@ fn decide(ctx: &Ctx<'_>, e: Expr, point: &[(Expr, Rational)]) -> Result<Answer, 
                 }),
             });
         }
+    }
+    if !ranges.all_reals {
+        return Err(Refusal::Unsupported(
+            "two paths are only searched for variables that take all real values",
+        ));
     }
     let weights = found.and_then(|(powers, _)| {
         let common = powers
@@ -254,6 +310,10 @@ pub fn verify(
     point: &[(Expr, Rational)],
     answer: &Answer,
 ) -> Result<bool, Error> {
+    // It claims nothing, also where the expression can't be read.
+    if matches!(answer, Answer::Incomplete { .. }) {
+        return Ok(true);
+    }
     match verify_answer(ctx, e, point, answer) {
         Ok(holds) => Ok(holds),
         Err(Refusal::Unsupported(_)) => Ok(false),
@@ -274,7 +334,8 @@ fn verify_answer(
         Answer::Incomplete { .. } => Ok(true),
         Answer::NoLimit { paths } => {
             let [a, b] = paths.as_ref();
-            Ok(a.limit != b.limit
+            Ok(ranges(ctx, point)?.all_reals
+                && a.limit != b.limit
                 && a.coordinates.len() == point.len()
                 && b.coordinates.len() == point.len()
                 && paths::limit_along(ctx, &as_given, &a.coordinates)?.as_ref() == Some(&a.limit)
@@ -296,6 +357,7 @@ fn verify_answer(
                     Ok(!bottom.is_zero()
                         && bottom.multiply(&value, ctx.run())? == fraction.numerator.at_zero())
                 }
+                (Proof::Squeeze(_), _) if !ranges(ctx, point)?.real => Ok(false),
                 (Proof::Squeeze(bound), Some(value)) => {
                     squeeze::check(ctx, &fraction, &value, bound)
                 }

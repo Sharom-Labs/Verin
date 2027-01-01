@@ -16,6 +16,8 @@ use super::polynomial::{Fraction, Polynomial, Refusal, whole};
 
 /// Paths that are tried.
 const LARGEST_COUNT: usize = 3_000;
+/// Terms of the fraction, over all paths, that are substituted into.
+const LARGEST_WORK: usize = 120_000;
 
 /// A limit along a path, for `t → 0⁺`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +85,8 @@ pub(super) fn find(
     let count = fraction.denominator.count;
     let mut first: Option<Path> = None;
     let mut tried = 0;
+    let size = fraction.numerator.terms.len() + fraction.denominator.terms.len();
+    let largest_tried = LARGEST_COUNT.min(LARGEST_WORK / size.max(1));
     let mut visit = |coordinates: Vec<Vec<(Rational, u32)>>| -> Result<Option<[Path; 2]>, Refusal> {
         ctx.check()?;
         let limit = match limit_along(ctx, fraction, &coordinates) {
@@ -120,7 +124,7 @@ pub(super) fn find(
     for weights in all_weights {
         for choice in combinations(count, coefficients.len(), LARGEST_COUNT) {
             tried += 1;
-            if tried > LARGEST_COUNT {
+            if tried > largest_tried {
                 return Ok(None);
             }
             let coordinates = choice

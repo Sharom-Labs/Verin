@@ -122,3 +122,32 @@ fn a_changed_answer_is_not_verified() {
         Ok(())
     });
 }
+
+/// `x·y/(x + y) ≤ min(x, y)` for positive `x`, `y`; the path that shows
+/// another limit for real ones leaves the domain. Complex `x`, `y` make
+/// `x² + y²` zero near 0.
+#[test]
+fn the_domain_of_the_variables_counts() {
+    for (domain, input) in [
+        ("PositiveReals", "x*y/(x + y)"),
+        ("Integers", "x*y/(x^2 + y^2)"),
+        ("Complexes", "1/(x^2 + y^2)"),
+    ] {
+        with_ctx(|ctx| {
+            declare(ctx, &[("x", domain), ("y", domain)]);
+            let point = [
+                (parse(ctx, "x"), Rational::ZERO),
+                (parse(ctx, "y"), Rational::ZERO),
+            ];
+            let answer = multivariable_limit(ctx, parse(ctx, input), &point)?;
+            assert!(
+                !matches!(answer, Answer::Limit { .. }),
+                "{input}: {answer:?}"
+            );
+            if domain != "Complexes" {
+                assert!(matches!(answer, Answer::Incomplete { .. }), "{input}");
+            }
+            Ok(())
+        });
+    }
+}

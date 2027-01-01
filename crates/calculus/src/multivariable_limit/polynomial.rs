@@ -9,7 +9,7 @@ use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Integer, NodeView, Ra
 
 /// Terms of one polynomial; larger inputs are refused before they are built.
 const LARGEST_LENGTH: usize = 2_000;
-const LARGEST_EXPONENT: i64 = 64;
+const LARGEST_EXPONENT: u64 = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Polynomial {
@@ -250,7 +250,7 @@ pub(crate) fn read(
     if function == F::Power.id()
         && let NodeView::Integer(n) = ctx.view(arguments[1])?
     {
-        let Some(n) = n.to_i64().filter(|n| n.abs() <= LARGEST_EXPONENT) else {
+        let Some(n) = n.to_i64().filter(|n| n.unsigned_abs() <= LARGEST_EXPONENT) else {
             return Err(Refusal::Unsupported("an exponent is too large"));
         };
         let base = read(ctx, arguments[0], variables, depth + 1)?;
