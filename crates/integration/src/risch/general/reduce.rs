@@ -4,9 +4,6 @@ use super::*;
 use crate::field::RationalField;
 use crate::rational::{Factoring, LogarithmTerm};
 
-/// Denominators above this degree would need too large a resultant.
-const LARGEST_RESULTANT: usize = 24;
-
 /// Why there is no elementary antiderivative.
 pub(in crate::risch) enum Obstruction {
     Residues,

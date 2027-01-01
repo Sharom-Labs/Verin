@@ -23,7 +23,7 @@ impl<C: Scalars> Tower<'_, C> {
         };
         let (order, d_normal) = split(d)?;
         let mut normal = Polynomial::constant(k, k.one());
-        let mut highest = 0;
+        let mut highest = 0i64;
         for (_, e) in rights {
             let (n, e) = split(e)?;
             highest = highest.max(n as i64);
@@ -55,7 +55,11 @@ impl<C: Scalars> Tower<'_, C> {
                 self.combinations(axis, vec![value, generator.rate.clone()])?
             };
             if let Some(n) = self.resonance(&found)? {
-                highest = highest.max(n.saturating_neg());
+                let order = n.saturating_neg();
+                if order > LARGEST_RESONANCE.max(highest) {
+                    return Err(Stop::Unsupported);
+                }
+                highest = highest.max(order);
             }
         }
         if highest > LARGEST_DEGREE as i64 {
@@ -83,6 +87,9 @@ impl<C: Scalars> Tower<'_, C> {
         let Some(simple) = factors.first().filter(|f| f.degree_or_zero() > 0) else {
             return Ok(product);
         };
+        if simple.degree_or_zero() > LARGEST_RESULTANT {
+            return Err(Stop::Unsupported);
+        }
         let cofactor = p::divide_with_remainder(k, d, simple)?.0;
         let motion = p::multiply(k, &cofactor, &self.derive_polynomial(axis, simple)?)?;
         let motion = p::divide_with_remainder(k, &motion, simple)?.1;

@@ -28,6 +28,8 @@ use tower::{Generator, Kind, Tower, evaluate, least_common_multiple};
 const LARGEST_RESONANCE: i64 = 128;
 /// Dense degrees in one generator.
 const LARGEST_DEGREE: usize = 4096;
+/// Squarefree denominators above this degree need too large a resultant.
+const LARGEST_RESULTANT: usize = 24;
 /// Generators besides the integration variable.
 const MOST_GENERATORS: usize = 8;
 
