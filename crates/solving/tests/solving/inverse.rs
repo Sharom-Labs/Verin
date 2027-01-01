@@ -478,3 +478,12 @@ fn a_real_function_never_takes_a_nonreal_value() {
         );
     }
 }
+
+#[test]
+fn exponentials_without_a_small_common_power_stay_unsolved() {
+    let got = solved(
+        "exp(x/4) + exp(x/10000000019) + exp(x/10000000033) - 3",
+        "x",
+    );
+    assert!(got.starts_with("solve("), "{got}");
+}

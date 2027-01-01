@@ -9,7 +9,7 @@
 //! an inner answer that is not one finite set, stays unsolved.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, NodeView, StandardDomain, SymbolOptions, Truth,
+    BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, SymbolOptions, Truth,
 };
 
 use crate::build::{self, mentions};
@@ -360,9 +360,9 @@ fn common_exponential(
         else {
             return Ok(None);
         };
-        ratios.push((numerator, denominator));
+        ratios.push((i128::from(numerator), i128::from(denominator)));
     }
-    let gcd = |mut a: i64, mut b: i64| {
+    let gcd = |mut a: i128, mut b: i128| {
         a = a.abs();
         b = b.abs();
         while b != 0 {
@@ -371,26 +371,36 @@ fn common_exponential(
         a
     };
     let numerators = ratios.iter().fold(0, |g, &(n, _)| gcd(g, n));
-    let denominators = ratios.iter().fold(1, |l, &(_, d)| l / gcd(l, d) * d);
+    let mut denominators = 1i128;
+    for &(_, d) in &ratios {
+        // Exponents that don't fit a machine word are out of reach anyway.
+        denominators = match (denominators / gcd(denominators, d)).checked_mul(d) {
+            Some(l) if i64::try_from(l).is_ok() => l,
+            _ => return Ok(None),
+        };
+    }
     if numerators == 0 {
         return Ok(None);
     }
     let scale = build::divide(
         ctx,
-        build::integer(ctx, numerators)?,
-        build::integer(ctx, denominators)?,
+        ctx.integer(Integer::from_i128(numerators))?,
+        ctx.integer(Integer::from_i128(denominators))?,
     )?;
     let base = build::expand(ctx, build::multiply(ctx, &[first, scale])?)?;
     let mut replacements = Vec::with_capacity(kernels.len());
-    let mut lowest = 0;
+    let mut lowest = 0i64;
     for (&kernel, &(n, d)) in kernels.iter().zip(&ratios) {
-        let power = n * (denominators / d) / numerators;
+        // Both factors fit i64, so the product fits i128.
+        let Ok(power) = i64::try_from(n * (denominators / d) / numerators) else {
+            return Ok(None);
+        };
         lowest = lowest.min(power);
         replacements.push((kernel, ctx.power(stand_in, build::integer(ctx, power)?)?));
     }
     let mut in_stand_in = verin_rewriting::substitute_exact(ctx, form, &replacements)?;
     if lowest < 0 {
-        let lift = ctx.power(stand_in, build::integer(ctx, -lowest)?)?;
+        let lift = ctx.power(stand_in, ctx.integer(Integer::from_i64(lowest).negate())?)?;
         in_stand_in = build::expand(ctx, build::multiply(ctx, &[in_stand_in, lift])?)?;
     }
     let kernel = ctx.construct_builtin(BuiltinFunction::Exp, &[base])?;

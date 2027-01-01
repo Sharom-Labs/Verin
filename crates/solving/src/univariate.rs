@@ -59,8 +59,14 @@ fn one(
     if let Some(cases) = complex_binomial(ctx, p, unknown)? {
         return Ok(cases);
     }
-    let coefficients = p.univariate(ctx, 0)?;
-    let degree = coefficients.len() - 1;
+    // Only the coefficients that occur: the degree can be far larger than
+    // the number of terms. An absent one is zero and makes no case.
+    let mut coefficients: Vec<(u32, Expr)> =
+        p.terms.iter().map(|(powers, c)| (powers[0], *c)).collect();
+    coefficients.sort_by_key(|&(power, _)| power);
+    if coefficients.first().is_none_or(|&(power, _)| power != 0) {
+        coefficients.insert(0, (0, build::integer(ctx, 0)?));
+    }
     if let [form] = forms
         && let Some(cases) = quadratic_square(ctx, *form, unknown)?
     {
@@ -68,24 +74,31 @@ fn one(
     }
     let zeros = coefficients
         .iter()
-        .map(|&coefficient| zero_conditions(ctx, coefficient))
+        .map(|&(_, coefficient)| zero_conditions(ctx, coefficient))
         .collect::<Result<Vec<_>, Error>>()?;
     let mut cases = Vec::new();
-    for k in (1..=degree).rev() {
+    for k in (1..coefficients.len()).rev() {
         let mut parts: Vec<_> = zeros[k + 1..].iter().map(|&(is_zero, _)| is_zero).collect();
         parts.push(zeros[k].1);
         let Some(condition) = build::conjunction(ctx, &parts)? else {
             continue;
         };
-        let inner = match k {
+        let inner = match coefficients[k].0 {
             1 => {
-                let root =
-                    build::divide(ctx, build::negate(ctx, coefficients[0])?, coefficients[1])?;
+                let constant = coefficients[0].1;
+                let root = build::divide(ctx, build::negate(ctx, constant)?, coefficients[k].1)?;
                 let root = build::discharge_algebraic_guards(ctx, root)?;
                 let set = value::finite_set(ctx, &[root])?;
                 domain::restrict(solver, value::always(ctx, set)?, forms, &unknowns)?
             }
-            2 => quadratic(solver, forms, &coefficients, unknown)?,
+            2 => {
+                let c = [
+                    p.coefficient(ctx, &[0])?,
+                    p.coefficient(ctx, &[1])?,
+                    p.coefficient(ctx, &[2])?,
+                ];
+                quadratic(solver, forms, &c, unknown)?
+            }
             _ => solver.unsolved(forms, &unknowns)?,
         };
         for case in inner {
