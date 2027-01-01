@@ -9,7 +9,7 @@ use verin_number_theory::Modulus;
 use super::super::field::{Field, HalfWord};
 use super::super::pace::{Pace, Stop};
 use super::more;
-use super::primes::{LANES, Primes, residue};
+use super::primes::{LANES, Primes, residue, work_of_residues};
 use super::remainders::Remainders;
 use super::trace::Trace;
 
@@ -119,7 +119,7 @@ impl Images {
             let field = HalfWord::new(prime);
             let mut at = 0;
             for polynomial in found {
-                pace.charge(4 * polynomial.len() as u64)?;
+                pace.charge(work_of_residues(polynomial))?;
                 let lead = residue(&polynomial[0], prime);
                 let tail = &polynomial[1..];
                 let fits = tail
@@ -147,11 +147,15 @@ impl Images {
         let run = pace.run();
         let available = remainders.bits();
         let limit = available.saturating_sub(SPARE_BITS) / 2;
+        // Of a product or a quotient of numbers of this size.
+        let limbs = 1 + available / 64;
+        let work = 16 + limbs * limbs;
         let mut denominator = Integer::ONE;
         let mut values: Vec<Integer> = Vec::with_capacity(range.len());
         for index in range {
             let residues = self.values.iter().map(|values| values[index]);
             let value = remainders.combine(residues, pace)?;
+            pace.charge(2 * work)?;
             let scaled = remainders.symmetric(&value.multiply(&denominator, run)?, pace)?;
             if scaled.bit_length() + SPARE_BITS <= available {
                 values.push(scaled);
@@ -166,6 +170,7 @@ impl Images {
                 return Ok(None);
             }
             for value in &mut values {
+                pace.charge(work)?;
                 value.multiply_assign(quotient.denominator(), run)?;
             }
             values.push(quotient.numerator().clone());
@@ -173,6 +178,7 @@ impl Images {
         values.insert(0, denominator);
         let mut common = Integer::ZERO;
         for value in &values {
+            pace.charge(remainders.work_of_euclid())?;
             common = common.gcd(value, run)?;
             if common == Integer::ONE {
                 break;
@@ -180,6 +186,7 @@ impl Images {
         }
         if common != Integer::ONE {
             for value in &mut values {
+                pace.charge(work)?;
                 *value = value.divide_floor(&common, run)?.0;
             }
         }

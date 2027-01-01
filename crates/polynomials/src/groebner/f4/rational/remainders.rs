@@ -37,7 +37,7 @@ impl Remainders {
     ) -> Result<Remainders, Stop> {
         let run = pace.run();
         let count = primes.len() as u64;
-        pace.charge(4 * count * (count + words as u64))?;
+        pace.charge(count * (256 + 4 * (count + words as u64)))?;
         let mut product = Integer::ONE;
         for prime in primes {
             product.multiply_assign(&Integer::from_u64(prime.value()), run)?;
@@ -71,6 +71,12 @@ impl Remainders {
     /// The number of bits of the product of the primes.
     pub(super) fn bits(&self) -> u64 {
         self.bits
+    }
+
+    /// The work of one Euclidean algorithm with numbers of this size.
+    pub(super) fn work_of_euclid(&self) -> u64 {
+        let limbs = 1 + self.bits / 64;
+        8 * limbs * (16 + limbs)
     }
 
     /// An upper bound of the number of bits of the number of least absolute
@@ -143,8 +149,7 @@ impl Remainders {
         value: &Integer,
         pace: &Pace<'_>,
     ) -> Result<Option<Rational>, Stop> {
-        let limbs = 1 + self.bits / 64;
-        pace.charge(8 * limbs * (16 + limbs))?;
+        pace.charge(self.work_of_euclid())?;
         let run = pace.run();
         let (_, remainder) = value.divide_floor(&self.product, run)?;
         let bound = Integer::ONE.shift_left(self.bits.saturating_sub(2) / 2);

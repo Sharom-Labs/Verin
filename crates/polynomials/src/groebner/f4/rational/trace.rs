@@ -11,7 +11,7 @@ use super::super::engine::{Engine, Step, learn};
 use super::super::field::{Field, HalfWord, Lanes};
 use super::super::monomials::Layout;
 use super::super::pace::{Pace, Stop};
-use super::primes::{LANES, residue};
+use super::primes::{LANES, residue, work_of_residues};
 
 /// What stays the same for each prime.
 pub(super) struct Trace {
@@ -95,7 +95,7 @@ impl Trace {
         let field = Lanes::new(primes);
         let mut polynomials = Vec::with_capacity(generators.len());
         for generator in generators {
-            pace.charge((8 * LANES * generator.len()) as u64)?;
+            pace.charge(LANES as u64 * work_of_residues(generator))?;
             let Some((_, polynomial)) = monic(field, generator, primes) else {
                 return Ok(None);
             };

@@ -92,7 +92,7 @@ use super::super::hilbert;
 use super::super::pace::{Pace, Stop};
 use super::lift::{Candidate, SPARE_BITS};
 use super::more;
-use super::primes::{LANES, Primes, residue};
+use super::primes::{LANES, Primes, residue, work_of_residues};
 use super::remainders::Remainders;
 use super::trace::{Trace, monic};
 
@@ -120,7 +120,7 @@ impl Batch {
             leading: Vec::with_capacity(polynomials.len()),
         };
         for polynomial in polynomials {
-            pace.charge((8 * LANES * polynomial.len()) as u64)?;
+            pace.charge(LANES as u64 * work_of_residues(polynomial))?;
             let Some((lead, monic)) = monic(field, polynomial, primes) else {
                 return Ok(None);
             };
@@ -398,6 +398,8 @@ impl Prover {
             if denominator.bit_length() + self.sizes[step.matrix.polynomial(row)] > limit {
                 return Ok(false);
             }
+            let work = work_of_residues(std::slice::from_ref(denominator));
+            pace.charge(primes.len() as u64 * work)?;
             let scale: Vec<(HalfWord, u32)> = primes
                 .iter()
                 .map(|&prime| (HalfWord::new(prime), residue(denominator, prime)))

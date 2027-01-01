@@ -9,6 +9,9 @@ use super::super::pace::{Pace, Stop};
 /// How many primes are worked with at once.
 pub(super) const LANES: usize = 4;
 
+/// The work of a primality test, on average over the odd numbers.
+const WORK_PER_CANDIDATE: u64 = 128;
+
 /// The primes between `2^31` and `2^32`, the largest first and each once,
 /// that divide no coefficient of the generators.
 pub(super) struct Primes<'a> {
@@ -30,14 +33,14 @@ impl Primes<'_> {
         while self.last > (1 << 31) + 1 {
             self.last -= 2;
             let candidate = self.last;
-            pace.charge(16)?;
+            pace.charge(WORK_PER_CANDIDATE)?;
             if !is_prime_u64(candidate) {
                 continue;
             }
             let modulus = Modulus::new(candidate).expect("a prime is not zero");
             let mut divides = false;
             for generator in self.generators {
-                pace.charge(4 * generator.len() as u64)?;
+                pace.charge(work_of_residues(&generator.coefficients))?;
                 divides |= generator
                     .coefficients
                     .iter()
@@ -61,6 +64,12 @@ impl Primes<'_> {
         }
         Ok(batch.try_into().ok())
     }
+}
+
+/// The work to take the residues of these numbers modulo one prime: two
+/// divisions for each limb.
+pub(super) fn work_of_residues(values: &[Integer]) -> u64 {
+    values.iter().map(|value| 8 + value.bit_length() / 16).sum()
 }
 
 /// The residue modulo `p < 2^32`.

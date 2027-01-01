@@ -56,6 +56,7 @@ fn numerator(mut generators: Vec<Vec<u32>>, top: usize, pace: &Pace<'_>) -> Resu
     };
     if count(variable) <= 1 {
         // The generators are coprime.
+        pace.charge(2 * (1 + minimal.len() as u64) * (1 + top as u64))?;
         let product = minimal
             .iter()
             .fold(one(top), |series, m| times(series, degree(m)));

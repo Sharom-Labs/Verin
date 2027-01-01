@@ -187,7 +187,7 @@ impl Matrix {
         basis: &[Vec<F::Coefficient>],
         pace: &Pace<'_>,
     ) -> Result<Option<Vec<F::Coefficient>>, Stop> {
-        pace.charge(self.order.len() as u64)?;
+        pace.charge((self.order.len() * F::LANES) as u64)?;
         let mut dense = vec![F::Accumulator::default(); self.order.len()];
         let (at, by) = self.row(row, polynomials);
         for (&column, &coefficient) in at.iter().zip(by) {
@@ -279,7 +279,7 @@ impl Matrix {
         let mut coefficients = Vec::new();
         // The columns of reducers come first, also when a free one leads.
         let start = row.0.iter().min().map_or(0, |&column| column as usize);
-        pace.charge((dense.len() - start) as u64)?;
+        pace.charge(((dense.len() - start) * F::LANES) as u64)?;
         for index in start..dense.len() {
             let Some(factor) = field.reduce(std::mem::take(&mut dense[index])) else {
                 continue;
