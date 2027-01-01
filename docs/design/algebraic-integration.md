@@ -525,22 +525,23 @@ is not reused here, since none of its steps is one of this algorithm.
 
 **Random cases**, with exact comparison of the derivative in every one:
 
-| Integrand | Curves | Answers | Result |
+| Integrand | Curves | Integrated, or proved | Not decided |
 |---|---|---|---|
-| Derivatives of $v + \sum c_i \log u_i$ | one square root | 7,162 | all integrated but 7 reducible curves |
-| The same | one root of degree 3 to 5; two; nested; cubic equations | 12,370 | all integrated but reducible curves (8 %), poles of too high degree, and two stopped at 3 s |
-| The same with $c_i$ in quadratic fields | all of these | NCONJ | the same |
-| Logarithms of functions of order 2 to 10 and 12 | genus 1 | 9,356 | the order was found in every one |
-| Derivatives plus a differential without poles | genus 1 and 2 | NETA | `FirstKind` in every one |
-| Random functions | all of these | NANY | NCLAIM proofs |
-| With a letter | all of these | NLETTER | the answer agreed at NVALUES values that its conditions allow |
+| Derivatives of $v + \sum c_i \log u_i$ | one square root | 6,311 | 7: the curve is reducible |
+| The same | one root of degree 3 to 5; two; nested; cubic equations | 10,433 | 1,206: reducible; 180: poles of too high degree; 1: stopped after 3 s |
+| The same with $c_i$ in quadratic fields, second campaign | one; two; nested | 2,868 | 131: reducible; 262: poles of too high degree; 63: stopped after 3 s |
+| Logarithms of functions of order 2 to 10 and 12 | genus 1 | 9,356 | none |
+| Derivatives plus a differential without poles | genus 1 and 2 | 5,894 times `FirstKind` | none |
+| Random functions, second campaign | all of these | 4,077 proofs that none exists | 1 refused by the second proof; the rest by limits |
 
-Nothing elementary was called not elementary. The second proof refused NREFUSED of the claims; the one
-that was followed up is true, and its identity holds at every prime (see [above](#the-second-proof)). The identity
-of the second proof was also tried on all known derivatives at six primes, and always held.
+Nothing elementary was called not elementary. The one claim refused is true, and its identity holds at
+every prime (see [above](#the-second-proof)). The identity of the second proof was also tried on
+known derivatives at up to six primes, and always held. With a letter, 319 of 516 random
+derivatives were integrated within 3 s. At more than 3,000 values that the conditions allow, the answers and
+claims with a letter agreed with those for the value.
 
-**At 60 to 150 digits:** the derivatives of 230 answers at 920 complex points, and 49 elliptic normal
-forms of random square roots at 294 points, half of them with complex branch points.
+**At 60 to 150 digits:** the derivatives of 230 answers at 920 complex points, and 106 pieces of
+elliptic normal forms of random square roots at 636 points, also with complex branch points.
 
 **What these found:**
 

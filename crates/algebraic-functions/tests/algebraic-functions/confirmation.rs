@@ -153,8 +153,8 @@ fn a_claim_without_a_second_proof_is_not_made() {
     let integrand = AlgebraicIntegrand::with_root(&k, 3, radicand, coefficients).unwrap();
     let limits = Limits::default();
     let limit = limits.confirmation_prime;
-    assert_eq!(
+    assert!(matches!(
         integrate(&k, &integrand, &limits).unwrap(),
-        Integral::Incomplete(IncompleteReason::Confirmation { limit })
-    );
+        Integral::Incomplete(IncompleteReason::Confirmation { limit: l }) if l == limit
+    ));
 }
