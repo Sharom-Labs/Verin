@@ -12,6 +12,9 @@ use crate::statement::Statement;
 const MAXIMUM_EXPONENT: u32 = 64;
 /// Largest number of terms of a polynomial that is written out.
 const MAXIMUM_TERMS: usize = 20_000;
+/// Largest total degree of a polynomial that is written out: nested powers
+/// multiply their exponents, and a later step lists all coefficients.
+const MAXIMUM_DEGREE: u64 = 4_096;
 
 /// A rational function with the conditions under which the expression it was
 /// read from is defined. Nothing is canceled, so no pole is lost.
@@ -237,12 +240,10 @@ fn multiply(ctx: &Ctx<'_>, left: Fraction, right: Fraction) -> Result<Option<Fra
 }
 
 fn bounded(value: Fraction) -> Option<Fraction> {
-    let size = value
-        .numerator
-        .terms()
-        .len()
-        .max(value.denominator.terms().len());
-    (size <= MAXIMUM_TERMS).then_some(value)
+    let fits = [&value.numerator, &value.denominator].iter().all(|p| {
+        p.terms().len() <= MAXIMUM_TERMS && p.total_degree().unwrap_or(0) <= MAXIMUM_DEGREE
+    });
+    fits.then_some(value)
 }
 
 fn number(value: &Rational, count: usize) -> Fraction {

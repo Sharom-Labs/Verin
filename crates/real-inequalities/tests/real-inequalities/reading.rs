@@ -59,3 +59,10 @@ fn other_domains_and_functions_are_refused() {
     assert!(read(Some("Integers"), "x**2 > 2").is_none());
     assert!(read(Some("Reals"), "exp(x) > 1").is_none());
 }
+
+#[test]
+fn nested_powers_of_huge_degree_are_refused() {
+    let _test = verin_test_support::start();
+    assert!(read(Some("Reals"), "(x**64 + 1)**3 > 0").is_some());
+    assert!(read(Some("Reals"), "((x**64 + 1)**64 + 1)**64 > 0").is_none());
+}
