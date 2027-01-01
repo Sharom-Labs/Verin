@@ -832,6 +832,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "verin-summation"
+version = "0.0.1"
+dependencies = [
+ "verin-algebra",
+ "verin-algebraic-numbers",
+ "verin-api",
+ "verin-calculus",
+ "verin-checking",
+ "verin-conditions",
+ "verin-core-functions",
+ "verin-elementary-functions",
+ "verin-execution",
+ "verin-incomplete",
+ "verin-integration",
+ "verin-kernel",
+ "verin-linear-algebra",
+ "verin-parsing",
+ "verin-polynomials",
+ "verin-printing",
+ "verin-rewriting",
+ "verin-sets",
+ "verin-simplification",
+ "verin-solving",
+ "verin-test-support",
+]
+
+[[package]]
 name = "verin-test-counters"
 version = "0.0.1"
 
