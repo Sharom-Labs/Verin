@@ -147,6 +147,18 @@ def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decompositio
     assert space.generic.contains(Vector(0, 1)).always() is True
 
 
+def test_a_system_that_is_solvable_for_special_parameters_is_not_called_inconsistent():
+    from verin import Undefined
+
+    x = Symbol("consistency_parameter")
+    a = Matrix([[1], [1]])
+    with pytest.raises(Undefined, match="generic values"):
+        a.linear_solve(Matrix([[x], [1]])).evaluate()
+    with pytest.raises(Undefined, match="inconsistent"):
+        a.linear_solve(Matrix([[2], [1]])).evaluate()
+    assert a.linear_solve(Matrix([[1], [1]])).evaluate() == Matrix([[1]])
+
+
 def test_matrix_axes_return_ordered_vectors():
     a = Matrix([[1, 2, 3], [4, 5, 6]])
     assert a.row(1) == Vector(4, 5, 6)
