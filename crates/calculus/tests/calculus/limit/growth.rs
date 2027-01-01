@@ -4,6 +4,7 @@
 use crate::engine::*;
 
 use super::{limit_declared, wrong};
+use crate::support::{declare, parse, with_ctx};
 
 const UP: &str = "infinity";
 const DOWN: &str = "-infinity";
@@ -201,4 +202,41 @@ fn the_logarithm_of_a_negative_argument_grows() {
         ("exp(-x)*(log(-x) + pi*I)", DOWN, "∞"),
         ("log(-x)*x", UP, "∞"),
     ]));
+}
+
+/// The leading term of a difference that is zero, which its coefficients don't
+/// show, was sought with ever longer series until the memory ran out.
+#[test]
+#[ignore = "slow: a search up to its limit of work"]
+fn a_search_for_a_leading_term_ends() {
+    wrong(&at(&[(
+        "sin(x) + artanh(1/x + exp(-x)) - (sin(x) + artanh(1/x + exp(-x)))",
+        UP,
+        "0",
+    )]));
+}
+
+/// The sign of a constant that repeats its parts: as a tree, the last one has
+/// 2⁶⁰ leaves.
+#[test]
+fn a_constant_with_repeated_parts_has_a_sign() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let x = parse(ctx, "x");
+        let mut c = parse(ctx, "1");
+        for _ in 0..60 {
+            let (sine, cosine) = (
+                ctx.construct_builtin(BuiltinFunction::Sin, &[c])?,
+                ctx.construct_builtin(BuiltinFunction::Cos, &[c])?,
+            );
+            c = ctx.add(sine, cosine)?;
+        }
+        let options = LimitOptions {
+            to: Some(parse(ctx, UP)),
+            ..Default::default()
+        };
+        let limit = ctx.force(ctx.limit(ctx.multiply(c, x)?, x, options)?)?;
+        assert_eq!(limit, parse(ctx, UP));
+        Ok(())
+    });
 }

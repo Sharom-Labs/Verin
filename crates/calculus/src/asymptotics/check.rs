@@ -4,14 +4,15 @@
 //! monomials: no nested series, no exact coefficients, no search for a
 //! scale, and no retries. Every sum `Σ cᵢ·mᵢ + O(m)` it makes is a true
 //! statement, by the rules for `O` under sums, products, and the Taylor
-//! series of `exp`, `log(1 + v)`, and `(1 + v)^r` at a `v → 0`; so its
-//! agreement with the claimed terms proves them, given that the scale is
+//! series of `exp`, `log(1 + v)`, and `(1 + v)^r` at a `v → 0`; so the
+//! claimed terms follow where it agrees with them, given that the scale is
 //! one, which is checked first. What it can't follow (special functions,
 //! terms beyond all orders of another scale) it does not accept.
 //!
-//! In Lean: `Asymptotics.IsBigO.add`, `.mul`, and `.comp_tendsto` carry the
-//! arithmetic; `Real.exp_bound`, `Real.hasSum_pow_div_log_of_abs_lt_one`,
-//! and the binomial series the three functions; the order of the monomials
+//! None of this is proved in Lean. Mathlib has `Asymptotics.IsBigO.add`,
+//! `.mul`, and `.comp_tendsto` for the arithmetic; `Real.exp_bound`,
+//! `Real.hasSum_pow_div_log_of_abs_lt_one`, and the binomial series for the
+//! three functions; the order of the monomials
 //! is `isLittleO_log_id_atTop` and `isLittleO_pow_exp_atTop` composed with
 //! the elements. Missing is the induction over a scale.
 
@@ -31,8 +32,9 @@ const BUDGET: u32 = 400_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// The terms and the remainder are proved, under the conditions that the
-    /// certificate states.
+    /// This reader computes the same terms and a remainder at least as small,
+    /// under the conditions that the certificate states. No Lean theorem
+    /// covers its arithmetic.
     Holds,
     /// The scale is not one, or a term is wrong.
     Fails(&'static str),
@@ -99,7 +101,7 @@ struct Reader<'c, 'w> {
     memo: IdMap<Expr, Sum>,
 }
 
-/// Whether the certificate's statement is proved by reading its function.
+/// Whether reading the certificate's function gives its statement.
 pub fn verify(ctx: &Ctx<'_>, certificate: &Certificate) -> Result<Verdict, Error> {
     let mut stated = Defined::default();
     for &condition in &certificate.conditions {

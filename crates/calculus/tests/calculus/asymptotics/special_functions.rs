@@ -4,7 +4,7 @@ use verin_calculus::asymptotics::Approach;
 
 use super::{at_infinity, complete, expansion, refused};
 use crate::engine::*;
-use crate::limit::{limit_in, real_limit};
+use crate::limit::{limit_declared, limit_in, real_limit};
 use crate::support::with_ctx;
 
 /// DLMF 5.11.3.
@@ -100,7 +100,18 @@ fn what_has_no_expansion_is_refused() {
 #[test]
 fn limits_with_cancelling_special_functions() {
     for (input, answer) in [
+        // Not -∞: the exponential of the difference of the two exponents is
+        // bounded, though that of each part is not.
         ("gamma_function(x + 1/2)/gamma_function(x) - sqrt(x)", "0"),
+        (
+            "sqrt(x)*(gamma_function(x + 1/2)/gamma_function(x) - sqrt(x))",
+            "-1/8",
+        ),
+        (
+            "x*(bessel_first_kind(x, 0)^2 + bessel_second_kind(x, 0)^2)",
+            "2/π",
+        ),
+        ("(logarithmic_integral(x)*log(x)/x - 1)*log(x)", "1"),
         ("x*(polygamma(x, 0) - log(x))", "-1/2"),
         (
             "x*(1 - sqrt(pi)*x*exp(x^2)*complementary_error_function(x))*x",
@@ -146,4 +157,44 @@ fn several_expansions_share_one_call() {
         }
         Ok(())
     });
+}
+
+/// From the right only: on the left the square root is not real.
+#[test]
+fn a_cancellation_at_a_finite_point() {
+    let input = "gamma_function(1/x + 1/2)/gamma_function(1/x) - 1/sqrt(x)";
+    assert_eq!(real_limit(input, "0", LimitSide::Right), "0");
+    for side in [LimitSide::Left, LimitSide::Both] {
+        assert!(real_limit(input, "0", side).starts_with("limit("));
+    }
+}
+
+#[test]
+fn a_limit_keeps_the_domain_of_its_parameters() {
+    let symbols = [("x", "Reals"), ("b", "Reals")];
+    let ratio = "sqrt(x)*(gamma_function(x + 1/2)/gamma_function(x) - sqrt(x))";
+    for (input, answer) in [
+        (format!("{ratio} + log(b) - log(b)"), "-1/8  (b ≠ 0)"),
+        (format!("log(b)*{ratio}"), "-log(b)/8"),
+        (
+            "x*sin(x) + 1/b".into(),
+            "Piecewise((no_limit(x·sin(x) + 1/b, x, ∞, oscillation_bounds(-∞, ∞)), b ≠ 0), \
+             otherwise=limit(x·sin(x) + 1/b, x, ∞))",
+        ),
+        (
+            "x + sin(x)/b".into(),
+            "Piecewise((∞, b ≠ 0), otherwise=limit(x + sin(x)/b, x, ∞))",
+        ),
+    ] {
+        let got = limit_declared(&symbols, &input, "infinity", LimitSide::Both);
+        assert_eq!(got, answer, "{input}");
+    }
+}
+
+/// A limit that stays undecided for each sign of a parameter is not split.
+#[test]
+fn an_undecided_limit_is_stated_once() {
+    let symbols = [("x", "Reals"), ("a", "Reals")];
+    let got = limit_declared(&symbols, "x*(a + sin(x))", "infinity", LimitSide::Both);
+    assert_eq!(got, "limit(x·(a + sin(x)), x, ∞)");
 }

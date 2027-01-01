@@ -7,7 +7,7 @@ use verin_calculus::asymptotics::{Approach, oscillation};
 
 use super::equal;
 use crate::engine::*;
-use crate::limit::real_limit;
+use crate::limit::{limit_declared, real_limit};
 use crate::support::{declare, parse, with_ctx};
 
 fn found(ctx: &Ctx<'_>, input: &str) -> Option<LimitPoints> {
@@ -105,6 +105,34 @@ fn a_growing_factor_does_not_hide_the_zeros() {
         LimitSide::Both,
     );
     assert!(got.starts_with("no_limit("), "{got}");
+}
+
+/// The amplitude is 0 only where both coefficients are.
+#[test]
+fn a_wave_with_parameters_needs_one_condition() {
+    let got = limit_declared(
+        &[("x", "Reals"), ("a", "Reals"), ("b", "Reals")],
+        "a*sin(x) + b*cos(x)",
+        "infinity",
+        LimitSide::Both,
+    );
+    assert_eq!(
+        got,
+        "Piecewise((no_limit(a·sin(x) + b·cos(x), x, ∞, \
+         oscillation_bounds(-√(a² + b²), √(a² + b²))), a² + b² ≠ 0), \
+         otherwise=limit(a·sin(x) + b·cos(x), x, ∞))"
+    );
+}
+
+/// `|sin(log(-x))| ≥ sinh(π)` for positive `x`.
+#[test]
+fn a_wave_of_a_complex_argument_is_refused() {
+    with_ctx(|ctx| {
+        for input in ["sin(log(-x))", "cos(i*x)", "sin(x*(2 + i))/x"] {
+            assert!(found(ctx, input).is_none(), "{input}");
+        }
+        Ok(())
+    });
 }
 
 #[test]

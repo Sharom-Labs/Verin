@@ -33,7 +33,8 @@ pub(crate) struct Waves {
     pub(crate) waves: Vec<Wave>,
 }
 
-fn oscillates(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Stop> {
+/// Whether a function that can oscillate occurs in `e`.
+pub(crate) fn oscillates(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Stop> {
     let mut stack = vec![e];
     let mut seen = verin_kernel::IdSet::default();
     while let Some(e) = stack.pop() {
@@ -126,6 +127,9 @@ impl Engine<'_, '_> {
             return Ok(total);
         }
         if (is(F::Sin) || is(F::Cos)) && !oscillates(ctx, arguments[0])? {
+            if !is_real(ctx, arguments[0])? {
+                return self.undecided("a sine or cosine of an argument that is not real");
+            }
             let u = self.read(arguments[0], memo)?;
             let (zero, one) = (constants::integer(ctx, 0)?, constants::integer(ctx, 1)?);
             return if is(F::Sin) {
@@ -137,7 +141,7 @@ impl Engine<'_, '_> {
         if let Some(named) = self.named.of(ctx, function) {
             return self.special_waves(e, named, arguments, memo);
         }
-        self.undecided("an oscillating part inside another function")
+        self.undecided(super::INSIDE)
     }
 
     fn still(&self, rest: Expr) -> Waves {
@@ -311,7 +315,7 @@ impl Engine<'_, '_> {
         let ctx = self.ctx;
         for &argument in arguments {
             if oscillates(ctx, argument)? {
-                return self.undecided("an oscillating part inside another function");
+                return self.undecided(super::INSIDE);
             }
             if !is_real(ctx, argument)? {
                 return self.undecided("a special function of an argument that is not real");

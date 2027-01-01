@@ -11,7 +11,7 @@
 
 use std::cmp::Ordering;
 
-use verin_kernel::{BuiltinFunction as F, Expr, FactBits, IdMap, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as F, Expr, FactBits, IdMap, IdSet, NodeView, Rational};
 
 use super::constants::{self, whole};
 use super::engine::Engine;
@@ -118,7 +118,7 @@ impl Engine<'_, '_> {
         Ok(())
     }
 
-    fn condition(&mut self, condition: Expr) {
+    pub(crate) fn condition(&mut self, condition: Expr) {
         if !self.conditions.contains(&condition) {
             self.conditions.push(condition);
         }
@@ -229,6 +229,34 @@ impl Engine<'_, '_> {
         }
     }
 
+    /// Whether a germ is real on a tail. Its logarithms and fractional powers
+    /// were only built of positive germs, and its symbols stand for real
+    /// functions, so its constants decide.
+    pub(crate) fn is_real_germ(&mut self, germ: Expr) -> Result<bool, Stop> {
+        let ctx = self.ctx;
+        let mut stack = vec![germ];
+        let mut seen = IdSet::default();
+        while let Some(e) = stack.pop() {
+            if !seen.insert(e) {
+                continue;
+            }
+            self.charge(1)?;
+            if self.fastest(e)?.is_none() {
+                if !is_real(ctx, e)? {
+                    return Ok(false);
+                }
+                continue;
+            }
+            match ctx.view(e)? {
+                NodeView::Symbol(_) => {}
+                NodeView::Guarded { value, .. } => stack.push(value),
+                NodeView::Call { arguments, .. } => stack.extend_from_slice(arguments),
+                _ => return Ok(false),
+            }
+        }
+        Ok(true)
+    }
+
     /// The limit of a real germ.
     pub(crate) fn tendency(&mut self, germ: Expr) -> Result<Tendency, Stop> {
         let ctx = self.ctx;
@@ -273,13 +301,15 @@ impl Engine<'_, '_> {
     /// `exp(u)` as `Π bᵢ^rᵢ·exp(bounded)`.
     pub(crate) fn exponential_germ(&mut self, u: Expr) -> Result<Expr, Stop> {
         let ctx = self.ctx;
-        let mut bounded = constants::unguarded(ctx, u)?;
-        let mut factors = Vec::new();
+        let u = constants::unguarded(ctx, u)?;
+        // exp(log c + v) = c·exp(v), whatever c does.
+        let (mut factors, rest) = constants::without_logarithms(ctx, u, |_| Ok::<_, Stop>(true))?;
+        let mut bounded = constants::unguarded(ctx, constants::add(ctx, &rest)?)?;
         for _ in 0..LARGEST_PRODUCT {
             let term = match self.dominant(bounded)? {
                 Some(term) if term.monomial.growth() > 0 => term,
                 _ => {
-                    factors.push(constants::exponential(ctx, bounded)?);
+                    factors.push(self.bounded_exponential(bounded)?);
                     return Ok(constants::multiply(ctx, &factors)?);
                 }
             };

@@ -16,6 +16,7 @@ use verin_kernel::{
 };
 
 use crate::limit::conditions::is_nonzero;
+use crate::limit::enclosure::excludes_zero;
 use crate::limit::outcome::{Stop, attempt};
 
 /// What is known about a constant being zero.
@@ -111,6 +112,33 @@ pub(crate) fn reciprocal(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
 /// `exp(e)`, with a term `q·log c` of `e`, `c` positive and `q` rational,
 /// taken out as the factor `c^q`.
 pub(crate) fn exponential(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
+    let (factors, rest) = without_logarithms(ctx, e, |_| Ok::<_, Error>(true))?;
+    exponential_of(ctx, factors, rest, e)
+}
+
+/// `Π factors·exp(Σ rest)`, which is `exp(e)`.
+pub(crate) fn exponential_of(
+    ctx: &Ctx<'_>,
+    mut factors: Vec<Expr>,
+    rest: Vec<Expr>,
+    e: Expr,
+) -> Result<Expr, Error> {
+    if factors.is_empty() {
+        return ctx.construct_builtin(F::Exp, &[e]);
+    }
+    if !rest.is_empty() {
+        factors.push(ctx.construct_builtin(F::Exp, &[add(ctx, &rest)?])?);
+    }
+    multiply(ctx, &factors)
+}
+
+/// The powers `c^q` for the terms `q·log c` of `e` whose `c` is accepted,
+/// and the other terms.
+pub(crate) fn without_logarithms<E: From<Error>>(
+    ctx: &Ctx<'_>,
+    e: Expr,
+    mut accepts: impl FnMut(Expr) -> Result<bool, E>,
+) -> Result<(Vec<Expr>, Vec<Expr>), E> {
     let terms: &[Expr] = match ctx.view(e)? {
         NodeView::Call {
             function,
@@ -122,17 +150,11 @@ pub(crate) fn exponential(ctx: &Ctx<'_>, e: Expr) -> Result<Expr, Error> {
     let mut rest = Vec::new();
     for &term in terms {
         match logarithmic(ctx, term)? {
-            Some((c, q)) => factors.push(power(ctx, c, &q)?),
-            None => rest.push(term),
+            Some((c, q)) if accepts(c)? => factors.push(power(ctx, c, &q)?),
+            _ => rest.push(term),
         }
     }
-    if factors.is_empty() {
-        return ctx.construct_builtin(F::Exp, &[e]);
-    }
-    if !rest.is_empty() {
-        factors.push(ctx.construct_builtin(F::Exp, &[add(ctx, &rest)?])?);
-    }
-    multiply(ctx, &factors)
+    Ok((factors, rest))
 }
 
 /// `(c, q)` when `e` is `q·log c` with a positive `c`.
@@ -236,15 +258,21 @@ pub(crate) fn zero(ctx: &Ctx<'_>, c: Expr) -> Result<Zero, Stop> {
     if ctx.facts(c)?.bits.contains(FactBits::NONZERO) {
         return Ok(Zero::No);
     }
+    let constant = verin_rewriting::free_symbols(ctx, c)?.is_empty();
+    // First, since the exact forms of a large constant are costly.
+    if constant && excludes_zero(ctx, c)? {
+        return Ok(Zero::No);
+    }
     if formally_zero(ctx, c)? {
         return Ok(Zero::Yes);
     }
-    let constant = verin_rewriting::free_symbols(ctx, c)?.is_empty();
+    if constant {
+        return Ok(Zero::Unknown);
+    }
     Ok(match is_nonzero(ctx, c)? {
         Some(true) => Zero::No,
         // "Looks zero at the samples" is no proof.
         Some(false) => Zero::Unknown,
-        None if constant => Zero::Unknown,
         None => Zero::Where,
     })
 }

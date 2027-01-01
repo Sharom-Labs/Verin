@@ -56,11 +56,13 @@ pub struct IntegralExpansion {
     pub terms: Vec<Expr>,
     /// The integral minus the terms is `O` of this.
     pub remainder: Expr,
+    /// Of the coefficients only, not of `terms` and `remainder`.
     pub certificate: Certificate,
 }
 
 /// What [`verify`] reads: the minimum, and the rational coefficients of
-/// each side of it.
+/// each side of it. Nothing of the written terms is in it, so a certificate
+/// that holds says only that these coefficients belong to the integral.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Certificate {
     /// `t₀`, the only place where the exponent is largest.
@@ -212,7 +214,10 @@ fn exponential_factor(
     Ok(constants::exponential(ctx, exponent)?)
 }
 
-/// Checks the hypotheses and the coefficients from the integral alone.
+/// Checks the hypotheses and the coefficients `cₖ` from the integral alone.
+/// It doesn't check [`IntegralExpansion::terms`] or the remainder, which are
+/// written from the coefficients by the theorem above, and it doesn't prove
+/// that theorem.
 ///
 /// The hypotheses are decided again at the stated minimum, without the
 /// search for it. The coefficients are checked by substitution, not by the

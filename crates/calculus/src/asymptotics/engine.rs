@@ -24,6 +24,8 @@ use crate::limit::outcome::Stop;
 
 /// Work units (expansions of a node, and terms of a composition).
 const BUDGET: u32 = 20_000;
+/// The same for the limit operation, whose answer needs one term.
+const LIMIT_BUDGET: u32 = 8_000;
 /// How often an expansion is repeated with more terms when terms cancel.
 const RETRIES: u32 = 7;
 /// Expansions nest at most this deep.
@@ -60,7 +62,7 @@ pub(crate) struct Engine<'c, 'w> {
     pub(crate) used: Vec<super::special::Use>,
     /// Arguments of gamma functions met, with the germ of each logarithm.
     pub(crate) gammas: Vec<(Expr, Expr)>,
-    spent: u32,
+    left: u32,
     depth: u32,
 }
 
@@ -77,8 +79,16 @@ impl<'c, 'w> Engine<'c, 'w> {
             named: NamedFunctions::default(),
             used: Vec::new(),
             gammas: Vec::new(),
-            spent: 0,
+            left: BUDGET,
             depth: 0,
+        })
+    }
+
+    /// For the limit operation.
+    pub(crate) fn for_limit(ctx: &'c Ctx<'w>, y: Expr) -> Result<Self, Error> {
+        Ok(Engine {
+            left: LIMIT_BUDGET,
+            ..Engine::new(ctx, y)?
         })
     }
 
@@ -90,9 +100,12 @@ impl<'c, 'w> Engine<'c, 'w> {
 
     pub(crate) fn charge(&mut self, units: u32) -> Result<(), Stop> {
         self.ctx.check().map_err(Error::from)?;
-        self.spent = self.spent.saturating_add(units);
-        if self.spent > BUDGET {
-            return self.undecided("the work limit of one expansion is reached");
+        match self.left.checked_sub(units) {
+            Some(left) => self.left = left,
+            None => {
+                self.left = 0;
+                return self.undecided("the work limit of one expansion is reached");
+            }
         }
         Ok(())
     }
@@ -418,11 +431,29 @@ impl<'c, 'w> Engine<'c, 'w> {
         })?;
         match level.middle() {
             Some(middle) => {
-                let factor = constants::unguarded(ctx, constants::exponential(ctx, middle)?)?;
+                // Else the factor would belong to this element, not below it.
+                if self
+                    .dominant(middle)?
+                    .is_some_and(|term| term.monomial.growth() > 0)
+                {
+                    return self.undecided("the argument of an exponential is not bounded");
+                }
+                let factor = self.bounded_exponential(middle)?;
                 Ok(series.shifted(ctx, &whole(0), factor)?)
             }
             None => Ok(series),
         }
+    }
+
+    /// `exp(e)` for a bounded germ `e`. Only logarithms of constants are
+    /// written as powers: `exp(log(y + 1) - log y)` is bounded, and
+    /// `exp(-log y)`, which would be left, is not a germ.
+    pub(crate) fn bounded_exponential(&mut self, e: Expr) -> Result<Expr, Stop> {
+        let ctx = self.ctx;
+        let (factors, rest) =
+            constants::without_logarithms(ctx, e, |c| Ok::<_, Stop>(self.fastest(c)?.is_none()))?;
+        let value = constants::exponential_of(ctx, factors, rest, e)?;
+        Ok(constants::unguarded(ctx, value)?)
     }
 
     fn expand_logarithm(

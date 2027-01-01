@@ -5,7 +5,7 @@
 use crate::engine::*;
 
 use super::limit_in;
-use crate::support::{declare, parse, with_ctx};
+use crate::support::{declare, parse, text, with_ctx};
 
 fn side_text(side: LimitSide) -> &'static str {
     match side {
@@ -184,4 +184,40 @@ fn the_engine_s_answers_are_confirmed() {
             "{input} at {to}: {level:?}"
         );
     }
+}
+
+/// No theorem says what the last searches find, so the certificate names
+/// none: also not one for the cases of a parameter beside it.
+#[test]
+fn limits_that_no_theorem_states_cite_nothing() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        for input in [
+            "gamma_function(x + 1/2)/gamma_function(x) - sqrt(x)",
+            "x + sin(x)",
+            "a*x*sin(x)",
+            "x*sin(x)",
+        ] {
+            let (limit, trace) = verin_checking::record(ctx, |ctx| {
+                limit_in(ctx, input, "infinity", LimitSide::Both)
+            });
+            let limit = limit?;
+            assert!(!text(ctx, limit).starts_with("limit("), "{input}");
+            let steps = trace.steps();
+            let certificate = steps
+                .iter()
+                .find_map(|step| match step {
+                    verin_checking::RecordedStep::Operation(op) => op.certificate.as_ref(),
+                    _ => None,
+                })
+                .expect("a recorded limit has a certificate");
+            assert!(certificate.cites.is_empty(), "{input}: {certificate:?}");
+            assert_eq!(
+                verin_checking::check_certificate(ctx, certificate)?,
+                EvidenceLevel::Unsupported,
+                "{input}"
+            );
+        }
+        Ok(())
+    });
 }

@@ -186,7 +186,7 @@ fn stopped(ctx: &Ctx<'_>, stop: Stop, reason: Option<&'static str>) -> Result<An
     let reason = match stop {
         Stop::Error(error) if is_fatal(&error) => return Err(error),
         Stop::Error(error) => error.message,
-        Stop::NeedsSign(parameter) => {
+        Stop::NeedsSign(parameter) | Stop::MayNeedSign(parameter) => {
             let name = match ctx.view(parameter)? {
                 NodeView::Symbol(id) => ctx.symbol_definition(id)?.name.to_string(),
                 _ => "a parameter".to_string(),
@@ -343,11 +343,16 @@ fn certificate(
     }
 }
 
-/// The limit of `f` as `y → +∞`, from its leading term, with the conditions
+/// The limit of `f` as `y → +∞`, or its nonexistence, with the conditions
 /// on the parameters: for the limit operation, where its own methods have
 /// not decided.
 pub(crate) fn limit_at_top(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<(Outcome, Vec<Expr>), Stop> {
-    let mut engine = Engine::new(ctx, y)?;
+    if oscillation::oscillates(ctx, f)?
+        && let Some(found) = oscillation::limit_at_top(ctx, f, y)?
+    {
+        return Ok(found);
+    }
+    let mut engine = Engine::for_limit(ctx, y)?;
     let germ = engine.read(f, &mut IdMap::default())?;
     // Without an infinite term the limit is the coefficient of 1, whether or
     // not that is zero: no condition on it is needed.

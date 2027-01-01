@@ -4,11 +4,10 @@ use verin_calculus::asymptotics::Approach;
 use verin_calculus::asymptotics::check::{Verdict, verify};
 
 use super::{complete, expansion, verdict};
-use crate::engine::*;
 use crate::support::{declare, parse, with_ctx};
 
 #[test]
-fn expansions_of_exp_log_functions_are_proved() {
+fn expansions_of_exp_log_functions_are_read_again() {
     for (input, count) in [
         ("1/(1 - 1/x - exp(-x))", 3),
         ("log(log(x^2 + 1))", 3),

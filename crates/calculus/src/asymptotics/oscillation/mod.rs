@@ -36,7 +36,14 @@ use super::scale::Monomial;
 use super::{Approach, inverse_path, path, stopped};
 use crate::limit::conditions::symbol_in;
 use crate::limit::outcome::{Evidence, Outcome, Stop, attempt, is_real};
+use crate::series::requirements::not_zero;
 use waves::Wave;
+
+pub(super) use waves::oscillates;
+
+/// Why [`waves`] can't read `log(2 + sin(1/x))`, though nothing in it
+/// oscillates near infinity.
+const INSIDE: &str = "an oscillating part inside another function";
 
 /// The angles of one wave along a sequence, by their cosine and sine.
 #[derive(Clone, Debug)]
@@ -156,10 +163,18 @@ fn in_variable(
     Ok(points)
 }
 
-/// The same for the limit operation: a limit, or its nonexistence.
-pub(crate) fn limit_at_top(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<(Outcome, Vec<Expr>), Stop> {
-    let mut engine = Engine::new(ctx, y)?;
-    let found = points(&mut engine, f)?;
+/// The same for the limit operation: a limit, or its nonexistence. `None`
+/// where nothing might oscillate after all.
+pub(super) fn limit_at_top(
+    ctx: &Ctx<'_>,
+    f: Expr,
+    y: Expr,
+) -> Result<Option<(Outcome, Vec<Expr>)>, Stop> {
+    let mut engine = Engine::for_limit(ctx, y)?;
+    let found = match points(&mut engine, f) {
+        Err(Stop::Undecided) if engine.reason == Some(INSIDE) => return Ok(None),
+        found => found?,
+    };
     let outcome = if found.witness.is_some() {
         Outcome::NoLimit(Evidence::Oscillation {
             low: found.inferior,
@@ -172,7 +187,7 @@ pub(crate) fn limit_at_top(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<(Outcome, 
     } else {
         Outcome::Value(found.superior)
     };
-    Ok((outcome, found.conditions))
+    Ok(Some((outcome, found.conditions)))
 }
 
 fn constants_infinity(ctx: &Ctx<'_>, sign: i8) -> Result<Expr, Error> {
@@ -186,10 +201,16 @@ fn constants_infinity(ctx: &Ctx<'_>, sign: i8) -> Result<Expr, Error> {
 
 fn points(engine: &mut Engine<'_, '_>, f: Expr) -> Result<LimitPoints, Stop> {
     let ctx = engine.ctx;
-    if !is_real(ctx, f)? {
-        return engine.undecided("limits superior and inferior of a function that is not real");
-    }
     let waves = engine.waves(f, &mut IdMap::default())?;
+    if !is_real(ctx, f)? {
+        let mut real = engine.is_real_germ(waves.rest)?;
+        for wave in &waves.waves {
+            real = real && engine.is_real_germ(wave.cosine)? && engine.is_real_germ(wave.sine)?;
+        }
+        if !real {
+            return engine.undecided("limits superior and inferior of a function that is not real");
+        }
+    }
     // The largest amplitude; 1 when all are bounded.
     let mut largest = Monomial::default();
     let mut vanishing = true;
@@ -284,31 +305,41 @@ fn angle(
 ) -> Result<Option<(Angle, Expr)>, Stop> {
     let ctx = engine.ctx;
     let mut limits = [constants::integer(ctx, 0)?; 2];
-    let mut dies = true;
     for (limit, amplitude) in limits.iter_mut().zip([wave.cosine, wave.sine]) {
         let scaled = ctx.multiply(amplitude, inverse)?;
-        // One that dies out asks nothing of its parameters.
-        if engine
-            .dominant(scaled)?
-            .is_some_and(|term| term.monomial.growth() >= 0)
-            && let Some(term) = engine.leading(scaled)?
+        // Bounded by the choice of the largest monomial.
+        if let Some(term) = engine.dominant(scaled)?
             && term.monomial.growth() >= 0
         {
-            // Bounded by the choice of the largest monomial, and proved
-            // nonzero by `leading`.
             *limit = term.coefficient;
-            dies = false;
         }
-    }
-    if dies {
-        return Ok(None);
     }
     let [a, b] = limits;
     if !is_real(ctx, a)? || !is_real(ctx, b)? {
         return engine.undecided("an amplitude that is not real");
     }
+    // The wave stays where one of the two doesn't vanish: a² + b² ≠ 0.
+    let (of_a, of_b) = (constants::zero(ctx, a)?, constants::zero(ctx, b)?);
     let square = |e: Expr| constants::power(ctx, e, &whole(2));
-    let radius = constants::square_root(ctx, ctx.add(square(a)?, square(b)?)?)?;
+    let squares = ctx.add(square(a)?, square(b)?)?;
+    let needed = match (of_a, of_b) {
+        (Zero::Yes, Zero::Yes) => return Ok(None),
+        (Zero::No, _) | (_, Zero::No) => None,
+        (Zero::Where, Zero::Yes) => Some(a),
+        (Zero::Yes, Zero::Where) => Some(b),
+        _ => match constants::zero(ctx, squares)? {
+            Zero::Yes => return Ok(None),
+            Zero::No => None,
+            Zero::Where => Some(squares),
+            Zero::Unknown => {
+                return engine.undecided("an amplitude could not be told from zero");
+            }
+        },
+    };
+    if let Some(needed) = needed {
+        engine.condition(not_zero(ctx, needed)?);
+    }
+    let radius = constants::square_root(ctx, squares)?;
     let radius = constants::unguarded(ctx, radius)?;
     let down = constants::reciprocal(ctx, radius)?;
     Ok(Some((

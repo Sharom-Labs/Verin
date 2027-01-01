@@ -125,10 +125,13 @@ impl Engine<'_, '_> {
             self.charge((degree * (s.terms.len() + t.terms.len())) as u32)?;
             powers_s.push(Level::product(ctx, &powers_s[degree - 1], &s, floor)?);
             powers_t.push(Level::product(ctx, &powers_t[degree - 1], &t, floor)?);
-            for m in 1..=degree {
-                let k = degree - m;
-                let c = ctx.rational(tails::lambert(ctx, k, m)?)?;
-                let product = Level::product(ctx, &powers_s[k], &powers_t[m], floor)?;
+            // Both have the powers 0 to degree.
+            for (k, (power_s, power_t)) in powers_s.iter().zip(powers_t.iter().rev()).enumerate() {
+                if k == degree {
+                    continue;
+                }
+                let c = ctx.rational(tails::lambert(ctx, k, degree - k)?)?;
+                let product = Level::product(ctx, power_s, power_t, floor)?;
                 parts.push(product.shifted(ctx, &whole(0), c)?);
             }
         }

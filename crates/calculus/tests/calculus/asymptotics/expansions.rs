@@ -73,8 +73,8 @@ fn an_expansion_at_a_finite_point() {
 fn a_sine_of_a_small_argument() {
     at_infinity(
         "sin(1/x + exp(-x)) - sin(1/x)",
-        &["exp(-x)", "-exp(-x)/(2*x^2)"],
-        "exp(-x)/x^4",
+        &["1/exp(x)", "-1/(2*x^2*exp(x))"],
+        "1/(x^4*exp(x))",
     );
 }
 

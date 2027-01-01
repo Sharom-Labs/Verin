@@ -183,7 +183,7 @@ impl Tail {
                         .multiply(&Rational::from_integer(factorial(ctx, n - 1)?), run)?
                         .divide(&Rational::from_integer(factorial(ctx, j)?), run)?
                 };
-                signed(value, m % 2 == 0)
+                signed(value, m.is_multiple_of(2))
             }
             Tail::ComplementaryError => signed(half_rising(ctx, n)?, odd),
             Tail::ImaginaryError => half_rising(ctx, n)?,
