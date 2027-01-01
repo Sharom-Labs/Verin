@@ -327,6 +327,9 @@ fn at_positive_infinity(
 /// has more than the leading terms of special functions and keeps them when
 /// they cancel (`Γ(x + 1/2)/Γ(x) - √x → 0`), and nonexistence from the limits
 /// superior and inferior of an oscillating function.
+///
+/// Like `limitGruntz`, the two rules cited have no Lean proof, so a
+/// certificate with them is not accepted as proved.
 fn beyond_leading_terms(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Answer, Stop> {
     if let Some((outcome, conditions)) = soften(crate::asymptotics::limit_at_top(ctx, f, y))? {
         return Ok(Answer {
@@ -340,7 +343,7 @@ fn beyond_leading_terms(ctx: &Ctx<'_>, f: Expr, y: Expr) -> Result<Answer, Stop>
         Some((outcome, conditions)) => Ok(Answer {
             cites: match &outcome {
                 Outcome::NoLimit(_) => vec!["Verin.Rules.limitTwoSequences"],
-                _ => vec!["Verin.Rules.limitBoundedProduct"],
+                _ => vec!["Verin.Rules.limitMultiseries"],
             },
             outcome,
             conditions,

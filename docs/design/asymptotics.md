@@ -155,7 +155,8 @@ None of this is proved. The code names the Mathlib theorems each step would
 use. Missing are the induction over a scale, Poincaré series of the special
 functions, Watson's lemma, and the change of variables in Laplace's method.
 `limitMultiseries` and `limitTwoSequences` are cited by `limit` and don't exist
-yet.
+yet, so the certificate checker fails those answers, as it does for
+`limitGruntz`.
 
 ## Checks
 
