@@ -236,3 +236,12 @@ fn tangent_products_omit_the_periodic_poles_but_keep_every_other_root() {
         Ok(())
     });
 }
+
+#[test]
+fn a_numerator_without_unknowns_still_constrains_independent_blocks() {
+    // 1/(x·y) is never zero, whatever the other two equations say.
+    assert_eq!(
+        solved("1/(x*y) = 0 ∧ x^2 = 1 ∧ y^2 = 1", "x, y"),
+        "FiniteSet()"
+    );
+}
