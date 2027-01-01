@@ -14,7 +14,9 @@ use verin_kernel::{Error, Expr};
 use crate::build;
 use crate::field::{Field, FunctionField, ParameterField};
 use crate::polynomial::Polynomial;
-use crate::problem::{Answer, Candidates, Equation, Family, Found, Kind, Method, Outcome, Solver};
+use crate::problem::{
+    Answer, Candidates, Completeness, Equation, Family, Found, Kind, Method, Outcome, Solver,
+};
 use crate::reading::{self, Constant, Reader};
 
 use characteristic::{Scale, cases, independent_functions};
