@@ -489,5 +489,5 @@ Buchberger's algorithm would have been done soon after its head start.
 | Noonburg 4 | grevlex | 36.3 | 36.2 | 1.0× |
 | 3 quadrics in 3 variables, 30 bits | grlex | 232 | 289 | 0.8× |
 
-Small systems like a circle and a line, below 0.3 M instructions, cost 1,000 to
-2,000 instructions more than before.
+Small systems like a circle and a line, below 0.3 M instructions, mostly cost
+1,000 to 7,000 instructions more than before, typically 2 to 6 percent.

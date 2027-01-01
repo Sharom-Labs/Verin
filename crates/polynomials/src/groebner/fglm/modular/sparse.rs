@@ -13,7 +13,12 @@
 //! space. So `x_i = a(t)` holds exactly when `l(t^j x_i) = l(t^j a(t))` for all
 //! `j < D`. These Hankel equations are solved in `GF(p)[t]/(h)`: with
 //! `Σ_j l(t^j) / t^(j+1) = N / h` the same series for `a(t)` has the numerator
-//! `a N mod h`, and `N` is invertible modulo `h`, since `h` is least.
+//! `a N mod h`.
+//!
+//! The inverse of `N` comes with the recurrence. Let `q` be the recurrence
+//! before the last change of length, and `e` what it missed then. `q` has
+//! `q N / h = P + e / t^D + ...` for a polynomial `P`, so `q N - P h`, a
+//! polynomial, is the constant `e`, which is not zero.
 //!
 //! No step trusts luck: an unfortunate form `l` only gives a recurrence of a
 //! lower degree, and then there is no answer.
@@ -21,7 +26,7 @@
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
-use crate::{ModularPolynomial, PolynomialError};
+use crate::PolynomialError;
 
 use super::super::super::lifting::word::Field;
 
@@ -64,22 +69,18 @@ pub(super) fn image(
                     .collect();
             }
         }
-        let h = recurrence(&sequence, &field, run)?;
+        let Recurrence { h, before, missed } = recurrence(&sequence, &field, run)?;
         if h.len() != dimension + 1 {
             continue;
         }
-        let h = ModularPolynomial::new(modulus, h);
-        let (common, inverse, _) = numerator(&h, &sequence, &field).extended_gcd(&h, run)?;
-        if common.degree() != Some(0) {
-            continue;
-        }
+        let scale = modulus.inverse(missed).expect("not zero modulo a prime");
+        let inverse: Vec<u64> = before.iter().map(|&c| field.reduce(c * scale)).collect();
         let mut image = Vec::with_capacity((1 + variables.len()) * dimension);
-        let tail = h.coefficients()[..dimension].iter();
-        image.extend(tail.map(|&coefficient| modulus.negate(coefficient)));
+        image.extend(h[..dimension].iter().map(|&c| modulus.negate(c)));
         for values in &values {
-            let product = numerator(&h, values, &field).multiply(&inverse, run)?;
-            let (_, solution) = product.divide_with_remainder(&h, run)?;
-            image.extend((0..dimension).map(|power| solution.coefficient(power)));
+            run.check()?;
+            let numerator = numerator(&h, values, &field);
+            image.extend(product_modulo(&numerator, &inverse, &h, &field));
         }
         return Ok(Some(image));
     }
@@ -112,16 +113,25 @@ fn product(field: &Field, form: &[u64], column: &Column) -> u64 {
     field.reduce_wide(sum)
 }
 
-/// The monic polynomial `Σ c_i t^i` of least degree `d` with
+struct Recurrence {
+    h: Vec<u64>,
+    /// The one before the last change of length, and what it gave instead of
+    /// zero for the term that led to the change.
+    before: Vec<u64>,
+    missed: u64,
+}
+
+/// `h` is the monic polynomial `Σ c_i t^i` of least degree `d` with
 /// `Σ_i c_i s_(i+j) = 0` for all `j` with `i + j` in the sequence, the
 /// constant first. It is unique if `2 d` is at most the length.
-fn recurrence(sequence: &[u64], field: &Field, run: &Run) -> Result<Vec<u64>, PolynomialError> {
+fn recurrence(sequence: &[u64], field: &Field, run: &Run) -> Result<Recurrence, PolynomialError> {
     let modulus = field.modulus;
     let p = modulus.value();
     // `connection[i]` belongs to `s_(k-i)`; the first one is 1.
     let mut connection = vec![1];
     let mut before = vec![1];
     let mut length = 0;
+    let mut length_before = 0;
     let mut shift = 1;
     let mut last = 1;
     for k in 0..sequence.len() {
@@ -145,6 +155,7 @@ fn recurrence(sequence: &[u64], field: &Field, run: &Run) -> Result<Vec<u64>, Po
         }
         match old {
             Some(old) => {
+                length_before = length;
                 length = k + 1 - length;
                 before = old;
                 last = difference;
@@ -155,17 +166,58 @@ fn recurrence(sequence: &[u64], field: &Field, run: &Run) -> Result<Vec<u64>, Po
     }
     connection.resize(length + 1, 0);
     connection.reverse();
-    Ok(connection)
+    before.resize(length_before + 1, 0);
+    before.reverse();
+    Ok(Recurrence {
+        h: connection,
+        before,
+        missed: last,
+    })
+}
+
+/// The sum of the products of two rows of residues, up to the shorter one.
+fn dot<'a>(
+    field: &Field,
+    left: impl Iterator<Item = &'a u64>,
+    right: impl Iterator<Item = &'a u64>,
+) -> u64 {
+    field.reduce_wide(
+        left.zip(right)
+            .fold(0, |sum: u128, (&a, &b)| sum + u128::from(a * b)),
+    )
 }
 
 /// The polynomial part of `h Σ_j s_j / t^(j+1)`.
-fn numerator(h: &ModularPolynomial, sequence: &[u64], field: &Field) -> ModularPolynomial {
-    let coefficients = h.coefficients();
-    let numerator = (1..coefficients.len())
-        .map(|start| {
-            let terms = coefficients[start..].iter().zip(sequence);
-            field.reduce_wide(terms.fold(0, |sum: u128, (&c, &s)| sum + u128::from(c * s)))
+fn numerator(h: &[u64], sequence: &[u64], field: &Field) -> Vec<u64> {
+    (1..h.len())
+        .map(|start| dot(field, h[start..].iter(), sequence.iter()))
+        .collect()
+}
+
+/// `left * right` modulo the monic `h`, whose degree is the length of `left`
+/// and at least that of `right`.
+fn product_modulo(left: &[u64], right: &[u64], h: &[u64], field: &Field) -> Vec<u64> {
+    let dimension = left.len();
+    let coefficient = |power: usize| {
+        let first = (power + 1).saturating_sub(right.len());
+        let last = power.min(dimension - 1);
+        if first > last {
+            return 0;
+        }
+        let right = right[power - last..=power - first].iter().rev();
+        dot(field, left[first..=last].iter(), right)
+    };
+    // `quotient[k]` belongs to `t^k`, found from the highest one down.
+    let mut quotient = vec![0; right.len().saturating_sub(1)];
+    for k in (0..quotient.len()).rev() {
+        // h[dimension - 1], h[dimension - 2], ... meet quotient[k + 1], ...
+        let known = dot(field, quotient[k + 1..].iter(), h[..dimension].iter().rev());
+        quotient[k] = field.modulus.subtract(coefficient(dimension + k), known);
+    }
+    (0..dimension)
+        .map(|power| {
+            let known = dot(field, quotient.iter(), h[..=power].iter().rev());
+            field.modulus.subtract(coefficient(power), known)
         })
-        .collect();
-    ModularPolynomial::new(h.modulus(), numerator)
+        .collect()
 }
