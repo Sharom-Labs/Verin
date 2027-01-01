@@ -173,3 +173,32 @@ fn a_series_outside_the_declared_domain_is_not_certified() {
         Ok(())
     });
 }
+
+/// `x = 5` has no solution between 0 and 1. The statement in Lean knows
+/// only that `x` is real.
+#[test]
+fn a_solution_outside_the_declared_domain_is_not_certified() {
+    with_ctx(|ctx| {
+        let call = |head: &str, arguments: &[Expr]| {
+            ctx.construct(ctx.registry().function(head).unwrap(), arguments)
+        };
+        let closed = ctx.construct_builtin(B::False, &[])?;
+        for (name, end, expected) in [("narrow", 1, false), ("wide", 9, true)] {
+            let ends = [int(ctx, 0), int(ctx, end), closed, closed];
+            let options = SymbolOptions {
+                domain: Some(call("Interval", &ends)?),
+                ..SymbolOptions::default()
+            };
+            let x = ctx.symbol(name, options)?;
+            let equation = ctx.add(x, int(ctx, -5))?;
+            let unknowns = ctx.claim_call(B::Tuple, &[x])?;
+            let header = ctx.claim_call(B::Tuple, &[equation])?;
+            let members = call("FiniteSet", &[int(ctx, 5)])?;
+            let result = call("solution", &[header, unknowns, members])?;
+            let (certified, why) =
+                raised_kind(ctx, "solution_set", vec![equation, unknowns, result])?;
+            assert_eq!(certified, expected, "{name}: {why}");
+        }
+        Ok(())
+    });
+}
