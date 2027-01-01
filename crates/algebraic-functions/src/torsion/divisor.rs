@@ -4,7 +4,7 @@ use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, BaseField, Field};
 use crate::function_field::{Element, FunctionField, map_coordinates, map_polynomial};
 use crate::ideal::Ideal;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 use crate::residues::{PolesByFactor, residue_divisor};
 
 use super::ReducedCurve;
@@ -119,7 +119,7 @@ pub(crate) struct ResidueData<K: Field> {
     pub(crate) differential: Element<K::Element>,
     pub(crate) poles: Vec<PolesByFactor<K::Element>>,
     /// The values, each with its irreducible polynomial over the base.
-    pub(crate) values: Vec<(Polynomial<K::Element>, Polynomial<K::Element>)>,
+    pub(crate) values: Vec<Pair<Polynomial<K::Element>>>,
 }
 
 /// `Σ multiplicities[i] · δᵢ`, where `δᵢ` is the divisor of the residue

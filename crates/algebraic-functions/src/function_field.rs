@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::field::Field;
 use crate::lattice::Coordinates;
 use crate::linear;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, OverDenominator, Polynomial};
 
 /// An element `Σ numerators[j] bⱼ / denominator`, the denominator monic and
 /// without a factor common to all numerators, so equal elements are equal
@@ -367,7 +367,7 @@ pub(crate) fn lowest_terms<K: Field>(
     k: &K,
     numerators: Coordinates<K::Element>,
     denominator: Polynomial<K::Element>,
-) -> Result<(Coordinates<K::Element>, Polynomial<K::Element>)> {
+) -> Result<OverDenominator<K::Element>> {
     if denominator.is_zero() {
         return Err(Error::NotInvertible);
     }

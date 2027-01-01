@@ -13,7 +13,7 @@ use crate::outcome::{
     ElementaryIntegral, IncompleteReason, Integral, Limits, LogarithmTerm, Obstruction,
     TorsionEvidence,
 };
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 use crate::residues::{self, PolesByFactor};
 use crate::torsion::{
     Comparison, Construction, Order, ResidueClass, ResidueData, ResidueDivisor, Torsion,
@@ -359,7 +359,7 @@ impl<K: BaseField> Extended<K> {
 fn values<K: BaseField>(
     factors: &[Polynomial<K::Element>],
     splitting: &Splitting<K>,
-) -> Vec<(Polynomial<K::Element>, Polynomial<K::Element>)> {
+) -> Vec<Pair<Polynomial<K::Element>>> {
     let mut values = Vec::new();
     for (factor, roots) in factors.iter().zip(&splitting.roots) {
         values.extend(roots.iter().map(|root| (factor.clone(), root.clone())));

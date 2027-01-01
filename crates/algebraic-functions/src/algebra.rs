@@ -9,7 +9,7 @@ use crate::error::{Error, Result};
 use crate::field::Field;
 use crate::fraction::Fraction;
 use crate::linear;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, OverDenominator, Polynomial};
 
 /// One more algebraic function `y` over the algebra so far, which has
 /// dimension `m` and the monomials `e₀ = 1, …, e_(m−1)`:
@@ -323,7 +323,7 @@ fn add_multiple<K: Field>(
 pub(crate) fn over_common_denominator<K: Field>(
     k: &K,
     values: &[Fraction<K::Element>],
-) -> Result<(Vec<Polynomial<K::Element>>, Polynomial<K::Element>)> {
+) -> Result<OverDenominator<K::Element>> {
     let mut common = Polynomial::one(k);
     for value in values {
         common = polynomial::least_common_multiple(k, &common, value.denominator())?;

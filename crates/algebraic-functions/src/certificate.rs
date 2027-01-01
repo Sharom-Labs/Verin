@@ -95,7 +95,7 @@ pub fn verify<K: Field>(
 /// The algebra of the integrand without fractions: elements are vectors of
 /// polynomials, and the two denominators are kept apart. Lowest terms
 /// would cost far more than the products.
-struct Cleared<E> {
+pub(crate) struct Cleared<E> {
     /// `product_denominator` times the products of the monomials.
     products: Vec<Vec<Vec<Polynomial<E>>>>,
     product_denominator: Polynomial<E>,
@@ -105,7 +105,7 @@ struct Cleared<E> {
 }
 
 /// The algebra over an extension of its constants.
-fn cleared<K: Field>(
+pub(crate) fn cleared<K: Field>(
     k: &K,
     constants: &AlgebraicExtension<K>,
     algebra: &Algebra<K::Element>,
@@ -142,8 +142,12 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Cleared<E> {
         self.derivatives.len()
     }
 
+    pub(crate) fn product_denominator(&self) -> &Polynomial<E> {
+        &self.product_denominator
+    }
+
     /// `product_denominator · a · b`.
-    fn multiply<L: Field<Element = E>>(
+    pub(crate) fn multiply<L: Field<Element = E>>(
         &self,
         k: &L,
         a: &[Polynomial<E>],

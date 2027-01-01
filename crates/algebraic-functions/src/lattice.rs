@@ -42,7 +42,7 @@ pub(crate) fn hermite_form_modulo<K: Field>(
                 rest.push(column);
                 continue;
             }
-            let (common, s, t) = extended_gcd(k, &pivot[row], &column[row])?;
+            let [common, s, t] = extended_gcd(k, &pivot[row], &column[row])?;
             let to_column = polynomial::divide_exact(k, &column[row], &common)?;
             let to_pivot = polynomial::divide_exact(k, &pivot[row], &common)?;
             // The matrix with rows (s, −to_column) and (t, to_pivot) has
@@ -157,6 +157,9 @@ fn scaled_inverse<K: Field>(
     Ok(inverse)
 }
 
+/// A basis of a lattice times a polynomial, and that polynomial.
+type ScaledLattice<E> = (Vec<Coordinates<E>>, Polynomial<E>);
+
 /// The lattice `{ v | rows · v is a polynomial vector }`, as the Hermite form
 /// of its multiple by the second value. The span of the rows must contain
 /// `modulus · K[x]^size`, and the lattice then contains `K[x]^size`.
@@ -167,7 +170,7 @@ pub(crate) fn polynomial_preimage<K: Field>(
     rows: &[Coordinates<K::Element>],
     size: usize,
     modulus: &Polynomial<K::Element>,
-) -> Result<(Vec<Coordinates<K::Element>>, Polynomial<K::Element>)> {
+) -> Result<ScaledLattice<K::Element>> {
     let form = hermite_form_modulo(k, rows, size, modulus)?;
     let determinant = determinant(k, &form)?;
     // `form[i]` is a row of H with zeros after its entry i. The columns of

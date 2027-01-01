@@ -15,6 +15,12 @@ pub use euclid::{
     remainder, resultant, square_free, square_free_part,
 };
 
+/// Two values of one type.
+pub(crate) type Pair<T> = (T, T);
+
+/// Numerators over one common denominator.
+pub(crate) type OverDenominator<E> = (Vec<Polynomial<E>>, Polynomial<E>);
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Polynomial<E> {
     coefficients: Vec<E>,

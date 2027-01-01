@@ -1,7 +1,7 @@
 //! Orders of divisor classes, and the reductions that find them.
 
 use verin_algebraic_functions::torsion::{
-    Construction, DivisorSum, GoodReductions, Torsion, order_modulo, torsion,
+    Construction, DivisorSum, GoodReductions, ReducibleDivisor, Torsion, order_modulo, torsion,
 };
 use verin_algebraic_functions::{
     FunctionField, IncompleteReason, Limits, NumberField, OrderModulo, Place, Polynomial,
@@ -159,7 +159,8 @@ fn reductions_keep_the_genus_and_bound_the_order() {
         // The discriminant of x⁴ + x + 1 is 229.
         assert!(![2, 229].contains(&reduced.place.prime));
         assert_eq!(reduced.curve.genus().unwrap(), field.genus().unwrap());
-        let pair = reduced.divisor(&divisor).unwrap().unwrap();
+        let sum = divisor.reduced(&reduced).unwrap().unwrap();
+        let pair = sum.multiplied_out(&reduced.curve).unwrap();
         assert_eq!(pair.zeros.degree(), 1);
         // Hasse: at most p + 1 + 2 √p points.
         let root = (reduced.place.prime as f64).sqrt();

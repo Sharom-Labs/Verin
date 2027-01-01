@@ -57,7 +57,7 @@ pub(super) fn charts<'r>(
     let mut factors = k.factor(&covariant(k, radicand)?)?;
     factors.sort_by_key(Polynomial::degree_or_zero);
     for factor in &factors {
-        let base = NumberField::new(k.clone(), factor)?;
+        let base = NumberField::new(*k, factor)?;
         let point = base.generator()?;
         let (shift, quadratic) = at_fixed_point(&base, radicand, &point)?;
         let [a, b, d] = &quadratic;

@@ -93,7 +93,7 @@ impl NamedFunctions {
 
 /// Whether a value is real: `None` when its box cannot tell, or when it is
 /// not a value.
-fn real(value: &Evaluation) -> Option<bool> {
+pub(super) fn real(value: &Evaluation) -> Option<bool> {
     match value {
         Evaluation::Value(exact) => Some(exact.is_real()),
         Evaluation::Approximate(boxed) if boxed.is_real() => Some(true),
@@ -266,7 +266,12 @@ impl Taylor {
     }
 
     /// `u + c`.
-    fn shift(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet, c: i64) -> Result<Jet, Error> {
+    pub(super) fn shift(
+        &self,
+        evaluator: &mut Evaluator<'_, '_>,
+        u: &Jet,
+        c: i64,
+    ) -> Result<Jet, Error> {
         let mut jet = u.clone();
         jet[0] = Self::sum(evaluator, &[u[0].clone(), number(c)])?;
         Ok(jet)
@@ -288,7 +293,7 @@ impl Taylor {
 
     /// The jet of `du/dt`, to one order less (the last coefficient, never
     /// read by a truncated product, is zero).
-    fn rate(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
+    pub(super) fn rate(&self, evaluator: &mut Evaluator<'_, '_>, u: &Jet) -> Result<Jet, Error> {
         let mut jet = Vec::with_capacity(self.order + 1);
         for k in 0..self.order {
             let weight = number(k as i64 + 1);
@@ -299,7 +304,7 @@ impl Taylor {
     }
 
     /// `f` with `f_0 = value` and `f′ = rate`: `f_k = rate_(k-1) / k`.
-    fn integrate(
+    pub(super) fn integrate(
         &self,
         evaluator: &mut Evaluator<'_, '_>,
         value: Evaluation,

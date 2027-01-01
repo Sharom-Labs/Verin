@@ -11,7 +11,7 @@ use verin_polynomials::RationalPolynomial;
 use crate::constants::factor_over;
 use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, BaseField, Field};
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 
 /// An automorphism `τ` of `L = ℚ(s)` that is complex conjugation for some
 /// embedding of `L`, with `L = F(δ)` for the field `F = ℚ(θ)` fixed by `τ`
@@ -119,10 +119,7 @@ impl<'a, K: BaseField> Conjugation<'a, K> {
     }
 
     /// `(α, γ)` in `F` with `a = α + γ δ`.
-    pub(super) fn parts(
-        &self,
-        a: &Polynomial<K::Element>,
-    ) -> Result<(Polynomial<K::Element>, Polynomial<K::Element>)> {
+    pub(super) fn parts(&self, a: &Polynomial<K::Element>) -> Result<Pair<Polynomial<K::Element>>> {
         let field = self.field;
         let k = field.base();
         let conjugate = self.conjugate(a)?;
@@ -177,12 +174,15 @@ fn real_roots<K: BaseField>(k: &K, p: &Polynomial<K::Element>) -> Result<Option<
         .map(Some)
 }
 
+/// A minimal polynomial and the reduced powers.
+type Powers<E> = (Polynomial<E>, Vec<Row<E>>);
+
 /// The minimal polynomial of an element over the base, and its powers below the
 /// degree reduced against each other.
 fn powers<K: BaseField>(
     field: &AlgebraicExtension<K>,
     theta: &Polynomial<K::Element>,
-) -> Result<(Polynomial<K::Element>, Vec<Row<K::Element>>)> {
+) -> Result<Powers<K::Element>> {
     let k = field.base();
     let mut rows: Vec<Row<K::Element>> = Vec::new();
     let mut power = field.one();

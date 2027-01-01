@@ -75,17 +75,13 @@ pub fn gcd<K: Field>(
     monic(k, &x)
 }
 
-/// `(g, s, t)` with `g = s a + t b` the monic greatest common divisor; `a`
+/// `[g, s, t]` with `g = s a + t b` the monic greatest common divisor; `a`
 /// and `b` not both zero.
 pub fn extended_gcd<K: Field>(
     k: &K,
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
-) -> Result<(
-    Polynomial<K::Element>,
-    Polynomial<K::Element>,
-    Polynomial<K::Element>,
-)> {
+) -> Result<[Polynomial<K::Element>; 3]> {
     let (mut r0, mut r1) = (a.clone(), b.clone());
     let (mut s0, mut s1) = (Polynomial::one(k), Polynomial::zero());
     let (mut t0, mut t1) = (Polynomial::zero(), Polynomial::one(k));
@@ -96,11 +92,11 @@ pub fn extended_gcd<K: Field>(
         (r0, r1, s0, s1, t0, t1) = (r1, r, s1, s, t1, t);
     }
     let inverse = k.inverse(&r0.leading_coefficient(k))?;
-    Ok((
+    Ok([
         scale(k, &r0, &inverse)?,
         scale(k, &s0, &inverse)?,
         scale(k, &t0, &inverse)?,
-    ))
+    ])
 }
 
 /// Monic, for nonzero `a` and `b`.

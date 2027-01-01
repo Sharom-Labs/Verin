@@ -1,4 +1,5 @@
-use verin_algebraic_functions::{Ideal, RationalField};
+use verin_algebraic_functions::torsion::GoodReductions;
+use verin_algebraic_functions::{Coordinates, Ideal, NumberField, Polynomial, RationalField};
 use verin_arithmetic::Rational;
 use verin_execution::Run;
 
@@ -34,21 +35,42 @@ fn ideals_form_a_group_and_degrees_add() {
     }
 }
 
+/// Over a prime field, where the norms of random functions, which have high
+/// degree, have no large coefficients.
 #[test]
-fn a_principal_divisor_has_degree_zero() {
+fn divisors_of_functions_multiply() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
+    let constants = NumberField::trivial(k);
     let mut random = Generator::new(22);
     for _ in 0..CASES {
-        let (field, _) = curve(&k, &random.equation(&k));
-        let a = random.coordinates(&field);
-        let b = random.coordinates(&field);
-        let of_a = field.principal_ideal(&a).unwrap();
-        let of_b = field.principal_ideal(&b).unwrap();
-        let of_product = field
-            .principal_ideal(&field.multiply_coordinates(&a, &b).unwrap())
-            .unwrap();
-        assert_eq!(field.multiply_ideals(&of_a, &of_b).unwrap(), of_product);
+        let (over_rationals, _) = curve(&k, &random.equation(&k));
+        let mut reductions = GoodReductions::new(&over_rationals, &constants, 200).unwrap();
+        let field = reductions.next().unwrap().unwrap().curve;
+        let prime = field.constants().prime();
+        let mut element = || -> Coordinates<u64> {
+            let mut entries: Coordinates<u64> = (0..field.degree())
+                .map(|_| {
+                    let values = vec![random.draw() % prime, random.draw() % prime];
+                    Polynomial::new(field.constants(), values)
+                })
+                .collect();
+            if entries.iter().all(Polynomial::is_zero) {
+                entries[0] = Polynomial::one(field.constants());
+            }
+            entries
+        };
+        let (a, b) = (element(), element());
+        let product = field.multiply_coordinates(&a, &b).unwrap();
+        assert_eq!(
+            field
+                .multiply_ideals(
+                    &field.principal_ideal(&a).unwrap(),
+                    &field.principal_ideal(&b).unwrap()
+                )
+                .unwrap(),
+            field.principal_ideal(&product).unwrap()
+        );
     }
 }
 

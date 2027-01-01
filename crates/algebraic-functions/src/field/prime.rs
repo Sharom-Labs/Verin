@@ -18,7 +18,7 @@ impl<'r> PrimeField<'r> {
     pub fn new(run: &'r Run, prime: u64) -> Result<Self> {
         let mut divisor = 2;
         while divisor * divisor <= prime && prime < 1 << 31 {
-            if prime % divisor == 0 {
+            if prime.is_multiple_of(divisor) {
                 return Err(Error::InvalidInput("the modulus is not a prime"));
             }
             divisor += 1;

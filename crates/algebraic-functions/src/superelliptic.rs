@@ -65,7 +65,7 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Superelliptic<E> {
         let n = self.degree;
         if n == 0
             || self.common_exponent() != 1
-            || self.radicand_degree() % n != 0
+            || !self.radicand_degree().is_multiple_of(n)
             || self.factors.iter().any(|&(r, _)| r == 0 || r >= n)
             || k.is_zero(&self.constant)
         {

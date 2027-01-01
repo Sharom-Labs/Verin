@@ -9,13 +9,14 @@
 
 mod conjugation;
 
-use crate::algebra::{Algebra, MonomialCoordinates};
+use crate::algebra::{Algebra, MonomialCoordinates, over_common_denominator};
+use crate::certificate::{Cleared, cleared};
 use crate::error::Result;
 use crate::field::{AlgebraicExtension, BaseField, Field};
 use crate::fraction::Fraction;
 use crate::model::AlgebraicIntegrand;
 use crate::outcome::ElementaryIntegral;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 
 use conjugation::Conjugation;
 
@@ -66,9 +67,7 @@ pub fn real_logarithms<K: BaseField>(
     };
     let reals = conjugation.fixed.clone();
     let radicand = conjugation.radicand()?;
-    let algebra = Algebra::new(k, &integrand.extensions)?.with_constants::<AlgebraicExtension<K>>(
-        &|c: &Fraction<K::Element>| reals.embed_fraction(c),
-    )?;
+    let algebra = cleared(k, &reals, &Algebra::new(k, &integrand.extensions)?)?;
     let half = k.inverse(&k.integer(2)?)?;
     let mut logarithms = Vec::new();
     let mut arctangents = Vec::new();
@@ -82,11 +81,7 @@ pub fn real_logarithms<K: BaseField>(
             imaginary.push(b);
         }
         if !alpha.is_zero() {
-            let mut norm = algebra.multiply(&reals, &real, &real)?;
-            let square = algebra.multiply(&reals, &imaginary, &imaginary)?;
-            for (slot, c) in norm.iter_mut().zip(&square) {
-                *slot = slot.add(&c.scale(&radicand, &reals)?, &reals)?;
-            }
+            let norm = sum_of_squares(&reals, &algebra, &real, &imaginary, &radicand)?;
             logarithms.push((polynomial::scale(k, &alpha, &half)?, norm));
         }
         // A constant argument of u contributes a constant.
@@ -108,8 +103,27 @@ pub fn real_logarithms<K: BaseField>(
     }))
 }
 
-/// A real and an imaginary part.
-type Pair<T> = (T, T);
+/// `a² + d b²`.
+fn sum_of_squares<K: Field>(
+    k: &K,
+    algebra: &Cleared<K::Element>,
+    a: &[Fraction<K::Element>],
+    b: &[Fraction<K::Element>],
+    d: &K::Element,
+) -> Result<MonomialCoordinates<K::Element>> {
+    let both: Vec<Fraction<K::Element>> = a.iter().chain(b).cloned().collect();
+    let (both, below) = over_common_denominator(k, &both)?;
+    let (a, b) = both.split_at(a.len());
+    let below = polynomial::multiply(k, &below, &below)?;
+    let below = polynomial::multiply(k, &below, algebra.product_denominator())?;
+    let (a, b) = (algebra.multiply(k, a, a)?, algebra.multiply(k, b, b)?);
+    let mut result = Vec::with_capacity(a.len());
+    for (x, y) in a.iter().zip(&b) {
+        let sum = polynomial::add(k, x, &polynomial::scale(k, y, d)?)?;
+        result.push(Fraction::new(k, sum, below.clone())?);
+    }
+    Ok(result)
+}
 
 /// `(A, B)` with `c = A + δ B`, through the conjugate of the denominator.
 fn fraction_parts<K: BaseField>(

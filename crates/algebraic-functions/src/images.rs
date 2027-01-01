@@ -117,7 +117,7 @@ pub(crate) fn rational_reconstruction(
 pub(crate) fn is_prime(value: u64) -> bool {
     let mut divisor = 2;
     while divisor * divisor <= value {
-        if value % divisor == 0 {
+        if value.is_multiple_of(divisor) {
             return false;
         }
         divisor += 1;

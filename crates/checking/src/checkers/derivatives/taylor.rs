@@ -21,6 +21,7 @@ use crate::checkers::gaussian::Gaussian;
 use named::{Named, NamedFunctions};
 
 mod cuts;
+mod elliptic;
 mod named;
 mod piecewise;
 
@@ -241,6 +242,12 @@ impl Taylor {
             let (sine, cosine) = self.sine_cosine(evaluator, &argument)?;
             let reciprocal = self.reciprocal(evaluator, &cosine)?;
             return self.multiply(evaluator, &sine, &reciprocal);
+        }
+        if let Some(kind) = elliptic::Kind::of(ctx, function, arguments)
+            && !self.any_varies(ctx, &arguments[1..])?
+        {
+            let constants: Vec<Evaluation> = jets.map(|mut jet| jet.swap_remove(0)).collect();
+            return self.elliptic(evaluator, function, kind, &argument, &constants);
         }
         if let Some(named) = self.named.of(ctx, function) {
             let second = next();

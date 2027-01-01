@@ -74,11 +74,11 @@ fn the_first_kind_with_known_parameters() {
 fn signs_of_numbers_with_square_roots() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
-    // m = 17 − 12 √2 is about 0.029.
+    // m = 17 − 12 √2 is about 0.02944, and 1/m about 33.97.
     let found = form(&k, &[1], &[1], &[0, -1, 0, 1]);
     let field = found.numbers.field();
     let m = &found.pieces[0].parameter;
-    for (multiple, expected) in [(33, -1), (34, -1), (35, 1)] {
+    for (multiple, expected) in [(33, -1), (34, 1), (35, 1)] {
         // multiple · m − 1
         let product = field
             .multiply(&field.integer(multiple).unwrap(), m)

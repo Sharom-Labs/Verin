@@ -37,7 +37,7 @@ use super::reduction::{self, Parity};
 use crate::error::Result;
 use crate::field::Field;
 use crate::fraction::Fraction;
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::{self, Pair, Polynomial};
 
 /// `exact √P + κ (first F(φ|m) + second E(φ|m) + Σ cᵢ Π(νᵢ; φ|m))` and the
 /// elementary terms. Rational functions are in `x`.
@@ -301,7 +301,7 @@ fn parts(
 pub(super) fn even_and_odd<K: Field>(
     k: &K,
     f: &Fraction<K::Element>,
-) -> Result<(Fraction<K::Element>, Fraction<K::Element>)> {
+) -> Result<Pair<Fraction<K::Element>>> {
     // Times the conjugate denominator, which makes the denominator even.
     let mut conjugate = Vec::with_capacity(f.denominator().coefficients().len());
     for (i, c) in f.denominator().coefficients().iter().enumerate() {
