@@ -1,0 +1,40 @@
+[package]
+name = "verin-differential-equations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Internal part of Verin: algorithms for ordinary differential equations, certified by substitution. Not linked by the verin crate yet; no public operation."
+
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
+[dependencies]
+verin-kernel.workspace = true
+verin-number-theory.workspace = true
+verin-polynomials.workspace = true
+verin-rewriting.workspace = true
+
+[dev-dependencies]
+verin-algebra = { path = "../algebra" }
+verin-algebraic-numbers = { path = "../algebraic-numbers" }
+verin-api = { path = "../api" }
+verin-calculus = { path = "../calculus" }
+verin-checking = { path = "../checking" }
+verin-conditions = { path = "../conditions" }
+verin-core-functions = { path = "../core-functions" }
+verin-elementary-functions = { path = "../elementary-functions" }
+verin-execution = { path = "../execution" }
+verin-incomplete = { path = "../incomplete" }
+verin-integration = { path = "../integration" }
+verin-linear-algebra = { path = "../linear-algebra" }
+verin-parsing = { path = "../parsing" }
+verin-printing = { path = "../printing" }
+verin-sets = { path = "../sets" }
+verin-simplification = { path = "../simplification" }
+verin-solving = { path = "../solving" }
+verin-test-support = { path = "../test-support" }
+
+[lints]
+workspace = true
