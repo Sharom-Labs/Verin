@@ -5,6 +5,7 @@ use verin_execution::{Interrupt, Run};
 
 use super::rows::add_scaled_row;
 use super::{IntegerPolynomial, kronecker, normalized_length};
+use crate::univariate::transform;
 
 /// Coefficient products between two cancellation checks.
 const PRODUCTS_PER_CHECK: usize = 4096;
@@ -35,7 +36,8 @@ impl IntegerPolynomial {
         IntegerPolynomial::from_normalized(result)
     }
 
-    /// The product; large factors go through Kronecker substitution.
+    /// The product; large factors go through transforms modulo several
+    /// primes or Kronecker substitution.
     pub fn multiply(
         &self,
         other: &IntegerPolynomial,
@@ -43,6 +45,11 @@ impl IntegerPolynomial {
     ) -> Result<IntegerPolynomial, Interrupt> {
         let shorter = self.coefficients.len().min(other.coefficients.len());
         if shorter >= KRONECKER_THRESHOLD {
+            if let Some(product) =
+                transform::multiply_integers(&self.coefficients, &other.coefficients, run)?
+            {
+                return Ok(IntegerPolynomial::new(product));
+            }
             return kronecker::multiply(&self.coefficients, &other.coefficients, run)
                 .map(IntegerPolynomial::new);
         }

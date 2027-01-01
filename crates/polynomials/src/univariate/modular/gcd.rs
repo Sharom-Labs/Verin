@@ -2,7 +2,7 @@
 
 use verin_execution::Run;
 
-use super::{ModularPolynomial, fast};
+use super::{ModularPolynomial, fast, word};
 use crate::PolynomialError;
 
 // Inverse 0 is the sentinel for nonunits, including for composite moduli.
@@ -120,6 +120,17 @@ impl ModularPolynomial {
         }
     }
 
+    /// Division with remainder, by Newton's iteration when the divisor and
+    /// the quotient are long.
+    pub(crate) fn divide_with_remainder_fast(
+        &self,
+        divisor: &Self,
+        run: &Run,
+    ) -> Result<(Self, Self), PolynomialError> {
+        self.check_modulus(divisor)?;
+        fast::divide(self, divisor, run)
+    }
+
     /// Fast GCD and an optional relation from a degree-preserving prime image.
     pub(crate) fn gcd_with_relation(
         &self,
@@ -163,6 +174,9 @@ impl ModularPolynomial {
         }
         if modulus <= (1 << 26) && length <= 4096 {
             return self.gcd_delayed(other, run);
+        }
+        if modulus < word::MAXIMUM_MODULUS {
+            return word::gcd(self, other, run);
         }
         let mut larger = self.clone();
         let mut smaller = other.clone();
@@ -251,6 +265,10 @@ impl ModularPolynomial {
     ) -> Result<(ModularPolynomial, ModularPolynomial, ModularPolynomial), PolynomialError> {
         self.check_modulus(other)?;
         let modulus = self.modulus;
+        let length = self.coefficients().len().max(other.coefficients().len());
+        if length > fast::EXTENDED_CUTOFF && verin_number_theory::is_prime_u64(modulus.value()) {
+            return fast::extended_gcd(self, other, run);
+        }
         let mut old_r = self.clone();
         let mut r = other.clone();
         let mut old_s = ModularPolynomial::constant(modulus, 1);

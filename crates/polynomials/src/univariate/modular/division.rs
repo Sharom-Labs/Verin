@@ -2,8 +2,12 @@
 
 use verin_execution::Run;
 
-use super::{ModularPolynomial, normalized_length};
+use super::{ModularPolynomial, normalized_length, word};
 use crate::PolynomialError;
+
+/// Rows from this length on repay a two-word division to precompute the
+/// quotient of each step's factor (to be measured).
+const WORD_ROW: usize = 8;
 
 impl ModularPolynomial {
     /// `(quotient, remainder)` with `self = quotient * divisor + remainder`
@@ -31,6 +35,9 @@ impl ModularPolynomial {
         }
         if (64..=4096).contains(&(degree + 1)) && modulus.value() <= 61 {
             return self.divide_delayed(divisor, divisor_degree, inverse, run);
+        }
+        if divisor_degree >= WORD_ROW && modulus.value() < word::MAXIMUM_MODULUS {
+            return word::divide(self, divisor, inverse, run);
         }
         let mut remainder = self.coefficients.clone();
         let mut quotient = vec![0u64; degree - divisor_degree + 1];

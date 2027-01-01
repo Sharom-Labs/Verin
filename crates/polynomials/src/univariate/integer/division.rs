@@ -4,7 +4,7 @@ use verin_arithmetic::Integer;
 use verin_execution::Run;
 
 use super::rows::{scale_prefix, subtract_scaled_row};
-use super::{IntegerPolynomial, normalized_length};
+use super::{IntegerPolynomial, modular_division, normalized_length};
 use crate::PolynomialError;
 
 impl IntegerPolynomial {
@@ -28,6 +28,9 @@ impl IntegerPolynomial {
         divisor: &IntegerPolynomial,
         run: &Run,
     ) -> Result<IntegerPolynomial, PolynomialError> {
+        if let Some(quotient) = modular_division::divide_exact(self, divisor, run)? {
+            return Ok(quotient);
+        }
         let (quotient, _) = long_division(self, divisor, true, run)?;
         Ok(quotient)
     }

@@ -1,13 +1,14 @@
 //! Large dense Euclidean reductions. Half-GCD computes a block of
 //! Euclidean steps from the leading halves, then applies the resulting
-//! unimodular matrix to the full inputs. Products use exact Kronecker
-//! substitution; long quotients use Newton inversion of reversed series.
+//! unimodular matrix to the full inputs. Products use exact transforms or
+//! Kronecker substitution; long quotients use Newton inversion of reversed series.
 
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
 use super::ModularPolynomial as Poly;
 use crate::PolynomialError;
+use crate::univariate::transform;
 
 mod convolution;
 
@@ -15,13 +16,24 @@ type Result<T> = std::result::Result<T, PolynomialError>;
 
 const HALF_CUTOFF: usize = 96;
 pub(super) const GCD_CUTOFF: usize = 2048;
+/// From this length the half-GCD computes Bézout cofactors faster than
+/// Euclid's algorithm with its quadratic updates (to be measured).
+pub(super) const EXTENDED_CUTOFF: usize = 768;
 pub(super) const QUOTIENT_CUTOFF: usize = 96;
 
-fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
+pub(super) fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
     if a.modulus().value() != crate::univariate::GCD_TRANSFORM_PRIME
         && a.coefficients().len().min(b.coefficients().len()) < 24
     {
-        return a.multiply(b, run);
+        return a.multiply_schoolbook(b, run);
+    }
+    if a.is_zero() || b.is_zero() {
+        return Ok(Poly::zero(a.modulus()));
+    }
+    // The convolution below has its own fields for small moduli.
+    let wide = a.modulus().value() >= 1 << 32;
+    if wide && let Some(product) = transformed(a, b, run)? {
+        return Ok(product);
     }
     if let Some(coefficients) =
         convolution::multiply(a.coefficients(), b.coefficients(), a.modulus().value(), run)?
@@ -31,10 +43,27 @@ fn product(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
         coefficients.truncate(length);
         return Ok(Poly::from_normalized(a.modulus(), coefficients));
     }
+    if !wide && let Some(product) = transformed(a, b, run)? {
+        return Ok(product);
+    }
     let left = a.to_symmetric_integer_polynomial();
     let right = b.to_symmetric_integer_polynomial();
     let value = left.multiply(&right, run)?;
     Ok(Poly::from_integer_polynomial(&value, a.modulus()))
+}
+
+/// The product by transforms in 62-bit fields, when they are expected to
+/// be faster than the schoolbook product.
+fn transformed(a: &Poly, b: &Poly, run: &Run) -> Result<Option<Poly>> {
+    let (x, y, modulus) = (a.coefficients(), b.coefficients(), a.modulus().value());
+    if !transform::prefers_residues(x.len().min(y.len()), x.len().max(y.len()), modulus) {
+        return Ok(None);
+    }
+    let Some(mut coefficients) = transform::multiply_residues(x, y, modulus, run)? else {
+        return Ok(None);
+    };
+    coefficients.truncate(super::normalized_length(&coefficients));
+    Ok(Some(Poly::from_normalized(a.modulus(), coefficients)))
 }
 
 fn prefix(p: &Poly, n: usize) -> Poly {
@@ -267,6 +296,43 @@ pub(super) fn gcd(a: &Poly, b: &Poly, run: &Run) -> Result<Poly> {
     }
     a.make_monic()
 }
+
+/// `(g, s, t)` with `g` the monic gcd and `s a + t b = g`: the matrices of
+/// the half-GCD blocks and of the steps between them multiply to the one
+/// that takes `(a, b)` to `(g', 0)`, whose first row holds the cofactors.
+/// The quotients are those of Euclid's algorithm, so the cofactors are too.
+pub(super) fn extended_gcd(a: &Poly, b: &Poly, run: &Run) -> Result<(Poly, Poly, Poly)> {
+    let swapped = a.degree() < b.degree();
+    let (mut x, mut y) = if swapped {
+        (b.clone(), a.clone())
+    } else {
+        (a.clone(), b.clone())
+    };
+    let mut total = Matrix::identity(a.modulus());
+    while let Some(d) = y.degree() {
+        run.check()?;
+        let n = x.degree().expect("degree order");
+        if d >= n.div_ceil(2) && d < n {
+            let block = half(&x, &y, run)?;
+            (x, y) = block.apply(&x, &y, run)?;
+            total = block.compose(&total, run)?;
+            if y.is_zero() {
+                break;
+            }
+        }
+        let (q, r) = divide(&x, &y, run)?;
+        total = total.step(&q, run)?;
+        (x, y) = (y, r);
+    }
+    let Some(inverse) = a.modulus().inverse(x.leading_coefficient()) else {
+        // Both inputs are zero.
+        return Ok((x.clone(), x.clone(), x));
+    };
+    let [[s, t], _] = total.0;
+    let (s, t) = if swapped { (t, s) } else { (s, t) };
+    Ok((x.scale(inverse), s.scale(inverse), t.scale(inverse)))
+}
+
 /// On a wide degree-preserving image, reuse the last row when one
 /// half-GCD block reaches zero. That row is a scalar multiple of the
 /// input cofactors in reverse order, with opposite signs. If the block
