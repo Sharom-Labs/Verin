@@ -244,6 +244,21 @@ empty solution set.
    exact folds, which are cheaper.
 4. `H(n)` as a function of its own, or as `sum(1/k, k, (1, n))`?
    *Recommended*: a function, since polygamma needs a shift by one.
+5. A reciprocal gamma function `1/Γ(z)`, entire, with the value 0 at
+   `0, -1, -2, …`? Today the values of theorems are written with
+   `gamma_function(z)^(-1)`, which is not defined there. Gauss's theorem for
+   `c = a` gives the sum 0 and a formula without a value. Nothing is built.
+   The choices:
+   - *A function of its own (recommended).* One formula then holds wherever the
+     hypotheses of the theorem do. It needs a name, zeros, derivative,
+     recurrence, enclosures, and printing, and rules to and from
+     `gamma_function` with the condition that `z` is no pole. Results with
+     symbolic parameters change their form.
+   - *A condition.* The answer excludes the poles of the denominator. Nothing
+     new is needed, but true cases are lost, and the condition is not the
+     weakest one.
+   - *Cases.* The value is 0 at the poles and the quotient elsewhere. It is
+     exact with the functions there are, but long with several denominators.
 
 ## Limits
 
@@ -256,8 +271,7 @@ empty solution set.
   symbolic parameter, or for the binomial series at `z = 1`.
 - The value of a theorem can have a gamma function in a denominator at a pole
   for special parameters, as Gauss's has for `c - a = 0`. The sum is zero
-  there, and the written value is not defined. *Recommended*: a reciprocal
-  gamma function, which is entire.
+  there, and the written value is not defined: see the fifth open choice.
 - A nested sum that starts before the outer one is read only with a rational
   body, and not at all where its body contains the outer index.
 - Divergence of nested sums is not decided where leading terms cancel.
