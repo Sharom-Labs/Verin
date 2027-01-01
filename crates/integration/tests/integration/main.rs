@@ -12,6 +12,7 @@ mod power_rule;
 mod properties;
 mod rational;
 mod risch_completion;
+mod risch_towers;
 mod rubi;
 mod transcendental;
 mod unevaluated;

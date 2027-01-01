@@ -1,0 +1,260 @@
+//! The tower algorithm by itself: what it admits, what it proves, integrals
+//! with functions that are not elementary, and letters as constants. The
+//! antiderivatives were checked numerically outside Verin.
+use crate::engine::*;
+use crate::support::*;
+use verin_checking::checkers::{ClosedEvaluation, RealComponent, evaluate_closed};
+use verin_integration::{TowerIntegral, integrate_over_tower};
+
+fn over_tower(ctx: &Ctx<'_>, input: &str) -> Result<TowerIntegral, Error> {
+    integrate_over_tower(ctx, parse(ctx, input), parse(ctx, "x"))
+}
+
+/// The derivative of `answer` is `input` at a few points beyond 1, with the
+/// letters at the given values.
+fn check_derivative(
+    ctx: &Ctx<'_>,
+    input: &str,
+    answer: Expr,
+    letters: &[(&str, &str)],
+) -> Result<(), Error> {
+    let x = parse(ctx, "x");
+    let f = parse(ctx, input);
+    let back = ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
+    for point in ["5/4", "27/10"] {
+        let mut values = vec![(x, parse(ctx, point))];
+        for &(name, value) in letters {
+            values.push((parse(ctx, name), parse(ctx, value)));
+        }
+        let at = |e| ctx.substitute(e, &values, Default::default());
+        let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+        assert!(
+            match evaluate_closed(ctx, delta, 44)? {
+                ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
+                ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
+                _ => false,
+            },
+            "{input} at {point}: {}",
+            text(ctx, answer)
+        );
+    }
+    Ok(())
+}
+
+fn elementary(input: &str) {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = over_tower(ctx, input)?;
+        let TowerIntegral::Elementary { value, nonzero } = answer else {
+            panic!("{input}: {answer:?}");
+        };
+        assert!(nonzero.is_empty(), "{input}");
+        check_derivative(ctx, input, value, &[])
+    });
+}
+
+/// No elementary integral, but one with the named function.
+fn with_function(input: &str, function: &str) {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let answer = over_tower(ctx, input)?;
+        let TowerIntegral::NotElementary {
+            other: Some((value, nonzero)),
+            ..
+        } = answer
+        else {
+            panic!("{input}: {answer:?}");
+        };
+        assert!(nonzero.is_empty(), "{input}");
+        assert!(text(ctx, value).contains(function), "{}", text(ctx, value));
+        check_derivative(ctx, input, value, &[])
+    });
+}
+
+/// No elementary integral and none found with other functions. Returns the
+/// reason.
+fn refused(input: &str) -> String {
+    with_plain_ctx(|ctx| match over_tower(ctx, input)? {
+        TowerIntegral::NotElementary {
+            reason,
+            other: None,
+        } => Ok(reason),
+        answer => panic!("{input}: {answer:?}"),
+    })
+}
+
+fn undecided(input: &str) {
+    with_plain_ctx(|ctx| {
+        let answer = over_tower(ctx, input)?;
+        assert!(
+            matches!(answer, TowerIntegral::Undecided),
+            "{input}: {answer:?}"
+        );
+        Ok(())
+    });
+}
+
+const STRONGER: &str = "There is none with error functions";
+
+/// The rate of `exp(arctan(x))` has simple poles only. Its residues are not
+/// rational, so it is no logarithmic derivative.
+#[test]
+fn rates_with_simple_poles_are_admitted() {
+    elementary("(1+x+x^2)/(1+x^2)*exp(arctan(x))");
+}
+
+#[test]
+#[ignore = "slow: towers of height three with simple poles in a rate"]
+fn more_rates_with_simple_poles() {
+    elementary("sin(log(x))");
+    elementary("cos(log(x))/x");
+    assert!(refused("exp(arctan(x))").contains("power 1 of an exponential"));
+}
+
+/// `exp(log(x)/2)` is a root of x, and `exp(log(x)+x)` is `x*exp(x)`.
+#[test]
+fn rates_that_are_logarithmic_derivatives_are_refused() {
+    undecided("exp(log(x)/2)");
+    undecided("exp(x)+exp(log(x)+x)");
+}
+
+#[test]
+fn exponential_integrals() {
+    with_function("exp(x)/(x+1)", "exponential_integral");
+    with_function("1/log(x)", "integral");
+}
+
+#[test]
+#[ignore = "slow: candidates and a parametric equation for each"]
+fn more_exponential_integrals() {
+    for input in [
+        "exp(1/x)",
+        "exp(2*x)/x^3",
+        "exp(x)/((x+1)*(x-3)^2)",
+        "exp(x+1/x)*(x^2-1)/(x*(x^2+1))",
+        "x^2/(log(x)+1)",
+        "1/(x^2*log(x))",
+        "(x+1/x)/log(x)^2",
+    ] {
+        with_function(input, "integral");
+    }
+}
+
+#[test]
+#[ignore = "slow: candidates and a parametric equation for each"]
+fn error_functions() {
+    for input in [
+        "exp(-x^2-x)",
+        "exp(x^2+x)",
+        "x^2*exp(-x^2)",
+        "exp(-1/x^2)",
+        "exp(-x^2)+x*exp(-x^2)",
+    ] {
+        with_function(input, "error_function");
+    }
+}
+
+/// One of the two functions needs the other one as well.
+#[test]
+#[ignore = "slow: candidates and a parametric equation for each"]
+fn error_functions_and_exponential_integrals_together() {
+    with_function("exp(x^2)*(1+1/x)", "error_function");
+    with_function("exp(x^2)*(1+1/x)", "exponential_integral");
+}
+
+#[test]
+#[ignore = "slow: poles of a logarithm and of an exponential"]
+fn polylogarithms() {
+    for input in [
+        "log(x)/(x-1)",
+        "log(x+1)/x",
+        "x/(exp(x)+1)",
+        "x^2*exp(x)/(exp(x)+1)",
+    ] {
+        with_function(input, "polylog");
+    }
+}
+
+#[test]
+fn some_integrals_need_other_functions_still() {
+    assert!(refused("exp(x^3)").contains(STRONGER));
+}
+
+#[test]
+#[ignore = "slow: refusals over one exponential or logarithm"]
+fn more_integrals_that_need_other_functions() {
+    for input in [
+        "exp(x^4)/x^2",
+        "exp(1/x^3)",
+        "x^2*exp(x^4)",
+        "1/((1+x)*log(x))",
+        "1/(x+log(x))",
+    ] {
+        assert!(refused(input).contains(STRONGER), "{input}");
+    }
+}
+
+/// The constants are the roots of 2 and −2: there is an integral, which is
+/// not written, so the stronger claim must not be made.
+#[test]
+#[ignore = "slow: conjugate constants"]
+fn conjugate_constants_make_no_stronger_claim() {
+    for input in ["exp(x)/(x^2-2)", "1/(log(x)^2-2)"] {
+        assert!(!refused(input).contains(STRONGER), "{input}");
+    }
+}
+
+/// `log(x^2)` is a multiple of `log(x)`, and `Ei(log(x^2)/2)` could occur.
+#[test]
+#[ignore = "slow: the logarithm of a power"]
+fn a_logarithm_of_a_power_makes_no_stronger_claim() {
+    assert!(!refused("1/log(x^2)").contains(STRONGER));
+}
+
+#[test]
+#[ignore = "slow: letters in the coefficients"]
+fn letters_give_conditions_on_an_answer() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let input = "x*exp(a*x)/(1+a*x)^2";
+        let answer = over_tower(ctx, input)?;
+        let TowerIntegral::Elementary { value, nonzero } = answer else {
+            panic!("{answer:?}");
+        };
+        assert_eq!(nonzero, [parse(ctx, "a")]);
+        check_derivative(ctx, input, value, &[("a", "3/2")])
+    });
+}
+
+#[test]
+#[ignore = "slow: letters in the coefficients"]
+fn letters_with_other_functions() {
+    with_plain_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        for (input, conditions) in [("exp(-a*x^2)", 1), ("1/(log(x)+a)", 0)] {
+            let answer = over_tower(ctx, input)?;
+            let TowerIntegral::NotElementary {
+                other: Some((value, nonzero)),
+                ..
+            } = answer
+            else {
+                panic!("{input}: {answer:?}");
+            };
+            assert_eq!(nonzero.len(), conditions, "{input}");
+            check_derivative(ctx, input, value, &[("a", "3/2")])?;
+        }
+        Ok(())
+    });
+}
+
+/// A proof with letters names where it does not hold.
+#[test]
+#[ignore = "slow: letters in the coefficients"]
+fn letters_give_exceptions_to_a_proof() {
+    let reason = refused("exp(a*x^3)");
+    assert!(reason.contains("algebraically independent values of a"));
+    assert!(reason.contains("a = 0"), "{reason}");
+    // x^a exp(x) is elementary for each natural number a.
+    let reason = refused("exp(x+a*log(x))");
+    assert!(reason.contains("becomes an integer"), "{reason}");
+}
