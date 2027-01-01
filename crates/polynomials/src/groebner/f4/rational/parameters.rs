@@ -260,7 +260,7 @@ impl Problem<'_> {
                 coefficients,
             });
         }
-        let learned = learn(HalfWord::new(prime), layout, &images, pace)?;
+        let learned = learn(HalfWord::new(prime), layout, &images, None, pace)?;
         Ok(learned.map(|(engine, steps)| First { engine, steps }))
     }
 

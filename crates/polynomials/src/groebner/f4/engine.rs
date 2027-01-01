@@ -7,6 +7,7 @@ use crate::PolynomialError;
 
 use super::super::sparse::Sparse;
 use super::field::Field;
+use super::hilbert::Hilbert;
 use super::matrix::{Found, Matrix, Reduced};
 use super::monomials::{Layout, Table};
 use super::pace::{Pace, Stop};
@@ -46,6 +47,8 @@ pub(super) struct Engine<F: Field> {
     active_words: Vec<u64>,
     pairs: Pairs,
     steps: Option<Vec<Step>>,
+    /// That of the ideal, if it is known and homogeneous.
+    hilbert: Option<Hilbert>,
 }
 
 /// A generator as the engine has it.
@@ -80,14 +83,21 @@ type Learned<F> = (Engine<F>, Vec<Step>);
 /// polynomial found is one of the reduced basis: only those of a lower
 /// degree and those found with it could reduce it. `None` if a constant
 /// turned up, which ends the computation before all pairs had their turn.
+///
+/// With the Hilbert function of the ideal, pairs are left out once their
+/// degree has all of its leading monomials (Traverso, "Hilbert functions and
+/// the Buchberger algorithm", J. Symbolic Computation 22, 1996). `None` also
+/// if the ideal has another one.
 pub(super) fn learn<F: Field>(
     field: F,
     layout: &Layout,
     inputs: &[Sparse<F::Coefficient>],
+    hilbert: Option<&Hilbert>,
     pace: &Pace<'_>,
 ) -> Result<Option<Learned<F>>, Stop> {
     let mut engine = Engine::new(field, layout, inputs)?;
     engine.steps = Some(Vec::new());
+    engine.hilbert = hilbert.cloned();
     if engine.complete(pace)? {
         return Ok(None);
     }
@@ -122,6 +132,7 @@ impl<F: Field> Engine<F> {
             active_words: Vec::new(),
             pairs: Pairs::new(),
             steps: None,
+            hilbert: None,
         };
         for input in inputs {
             engine.origins.push(input.origin);
@@ -132,8 +143,8 @@ impl<F: Field> Engine<F> {
         Ok(engine)
     }
 
-    /// Extend the generators to a Gröbner basis. Whether the ideal is the
-    /// whole ring.
+    /// Extend the generators to a Gröbner basis. Whether that ended early: the
+    /// ideal is the whole ring, or does not have the Hilbert function.
     fn complete(&mut self, pace: &Pace<'_>) -> Result<bool, Stop> {
         let one = vec![0; self.layout.words];
         // The next generator.
@@ -157,6 +168,14 @@ impl<F: Field> Engine<F> {
             let Some(turn) = turn else {
                 return Ok(false);
             };
+            let missing = self.missing(turn.degree, pace)?;
+            if missing == Some(0) {
+                self.pairs.take(&self.layout, &turn);
+                while next < self.inputs && self.leads[next].degree == turn.degree {
+                    next += 1;
+                }
+                continue;
+            }
             matrix.clear();
             self.add_pairs(&mut matrix, &turn, pace)?;
             while next < self.inputs
@@ -167,8 +186,18 @@ impl<F: Field> Engine<F> {
             }
             self.preprocess(&mut matrix, |_| false, pace)?;
             sort(&mut matrix, &self.layout, pace)?;
+            let enough = match missing {
+                None => usize::MAX,
+                Some(missing) => match usize::try_from(missing) {
+                    Ok(missing) => missing,
+                    Err(_) => return Ok(true),
+                },
+            };
             let (found, useful) =
-                matrix.echelon(self.field, &self.coefficients, matrix.lower(), pace)?;
+                matrix.echelon(self.field, &self.coefficients, matrix.lower(), enough, pace)?;
+            if missing.is_some() && found.len() != enough {
+                return Ok(true);
+            }
             let first = self.monomials.len();
             let columns = found.iter().map(|row| row.columns.clone()).collect();
             for row in found {
@@ -186,6 +215,25 @@ impl<F: Field> Engine<F> {
                 });
             }
         }
+    }
+
+    /// How many leading monomials of a degree are still to be found, if the
+    /// Hilbert function tells it.
+    fn missing(&self, degree: u64, pace: &Pace<'_>) -> Result<Option<i128>, Stop> {
+        let Some(hilbert) = &self.hilbert else {
+            return Ok(None);
+        };
+        let leads = self.basis_leads()?;
+        hilbert.missing(leads, self.layout.variables, degree, pace)
+    }
+
+    /// The exponents of the leading monomials of the basis, without the total
+    /// degree.
+    pub(super) fn basis_leads(&self) -> Result<Vec<Vec<u32>>, Stop> {
+        let exponents = |lead: &Lead| -> Result<Vec<u32>, Stop> {
+            Ok(self.layout.unpack(&lead.words)?[1..].to_vec())
+        };
+        self.leads[self.inputs..].iter().map(exponents).collect()
     }
 
     fn add_row(
@@ -348,8 +396,13 @@ impl<F: Field> Engine<F> {
             .collect();
         self.preprocess(&mut matrix, |words| known.contains(words), pace)?;
         sort(&mut matrix, layout, pace)?;
-        let (found, useful) =
-            matrix.echelon(self.field, &self.coefficients, matrix.lower(), pace)?;
+        let (found, useful) = matrix.echelon(
+            self.field,
+            &self.coefficients,
+            matrix.lower(),
+            usize::MAX,
+            pace,
+        )?;
         let step = Step {
             matrix,
             useful,
@@ -404,6 +457,7 @@ impl<F: Field> Engine<F> {
             active_words,
             pairs: Pairs::new(),
             steps: None,
+            hilbert: None,
         })
     }
 }

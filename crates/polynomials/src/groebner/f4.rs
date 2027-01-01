@@ -161,6 +161,22 @@ pub(super) fn rational_basis_alone(
     settled(rational::basis(inputs, width, order, &Pace::alone(run)))
 }
 
+/// The same by way of the Hilbert function of the homogeneous ideal, which a
+/// basis for the graded reverse lexicographic order gives first.
+pub(super) fn rational_basis_by_hilbert_function(
+    inputs: &[Sparse<Integer>],
+    width: usize,
+    order: MonomialOrder,
+    run: &Run,
+) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
+    settled(rational::basis_by_hilbert_function(
+        inputs,
+        width,
+        order,
+        &Pace::alone(run),
+    ))
+}
+
 /// The reduced, monic basis over a number field by F4, by decreasing leading
 /// monomial; `None` when it gives up. `defining` has integer coefficients,
 /// the constant first. The order is not the graded lexicographic one.

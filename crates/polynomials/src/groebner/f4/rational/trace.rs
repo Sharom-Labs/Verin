@@ -9,6 +9,7 @@ use verin_number_theory::Modulus;
 use super::super::super::sparse::Sparse;
 use super::super::engine::{Engine, Step, learn};
 use super::super::field::{Field, HalfWord, Lanes};
+use super::super::hilbert::Hilbert;
 use super::super::mapped;
 use super::super::monomials::Layout;
 use super::super::pace::{Pace, Stop};
@@ -32,12 +33,14 @@ pub(super) type Image = Vec<Vec<[u32; LANES]>>;
 
 impl Trace {
     /// `layout` is that of the homogeneous `generators`, and `plain` the one
-    /// without the last variable. `None` if a constant turned up.
+    /// without the last variable. `None` if a constant turned up, or if the
+    /// ideal modulo the prime has another Hilbert function than the given one.
     pub(super) fn new(
         layout: &Layout,
         plain: &Layout,
         generators: &[Sparse<Integer>],
         prime: Modulus,
+        hilbert: Option<&Hilbert>,
         pace: &Pace<'_>,
     ) -> Result<Option<Trace>, Stop> {
         // The prime divides no coefficient, so no term is lost.
@@ -45,7 +48,8 @@ impl Trace {
             .iter()
             .map(|generator| mapped(generator, |c| residue(c, prime)))
             .collect();
-        let Some((engine, mut steps)) = learn(HalfWord::new(prime), layout, &image, pace)? else {
+        let Some((engine, mut steps)) = learn(HalfWord::new(prime), layout, &image, hilbert, pace)?
+        else {
             return Ok(None);
         };
         let homogeneous = steps.len();
@@ -112,7 +116,7 @@ pub(in crate::groebner::f4) fn replay<F: Field>(
         pace.check()?;
         let (found, _) = step
             .matrix
-            .echelon(field, polynomials, &step.useful, pace)?;
+            .echelon(field, polynomials, &step.useful, usize::MAX, pace)?;
         let fits = found.len() == step.columns.len()
             && found
                 .iter()

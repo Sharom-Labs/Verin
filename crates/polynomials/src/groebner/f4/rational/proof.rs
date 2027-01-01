@@ -70,6 +70,14 @@
 //! this degree, which all lie in `(F)_d`, have standard representations
 //! without more work.
 //!
+//! **With a known Hilbert function** of `(F)`, from a proved basis for another
+//! order, no row that gave nothing needs an equation, in any degree. `H` lies
+//! in `(F)`, so its leading monomials are among those of `(F)`, and if they
+//! give the same Hilbert function they give all of them. Then `H` is a Gröbner
+//! basis of `(F)` by definition, and no generator and no pair has to be looked
+//! at (Traverso, "Hilbert functions and the Buchberger algorithm", J. Symbolic
+//! Computation 22, 1996).
+//!
 //! **Without `t`.** For `t = 1` the elements of `H` are a Gröbner basis of
 //! the given ideal: `t` is last, so the leading monomials only lose their
 //! power of `t` (the layout has the order for it, also for the lexicographic
@@ -88,7 +96,7 @@ use verin_number_theory::Modulus;
 
 use super::super::engine::Step;
 use super::super::field::{Field, HalfWord, Lanes};
-use super::super::hilbert;
+use super::super::hilbert::{self, Hilbert};
 use super::super::pace::{Pace, Stop};
 use super::lift::{Candidate, SPARE_BITS};
 use super::more;
@@ -166,10 +174,12 @@ struct Prover {
     words: usize,
 }
 
-/// Whether the candidate is right.
+/// Whether the candidate is right. `known` is the Hilbert function of the
+/// homogeneous ideal, proved.
 pub(super) fn prove(
     trace: &Trace,
     candidate: &Candidate,
+    known: Option<&Hilbert>,
     primes: &mut Primes<'_>,
     pace: &Pace<'_>,
 ) -> Result<Verdict, Stop> {
@@ -199,7 +209,12 @@ pub(super) fn prove(
             }
         }
     }
-    if covered.contains(&false) {
+    if let Some(known) = known {
+        let own = Hilbert::of(&trace.engine.basis_leads()?, pace)?;
+        if own.as_ref() != Some(known) {
+            return Ok(Verdict::Rejected);
+        }
+    } else if covered.contains(&false) {
         return Ok(Verdict::Rejected);
     }
     let generic = generic_degrees(trace, pace)?;
@@ -208,7 +223,7 @@ pub(super) fn prove(
     for (number, step) in trace.steps.iter().enumerate() {
         // The last step is none of the homogeneous ones.
         let skips = number < trace.homogeneous
-            && generic.get(step.degree as usize).copied().unwrap_or(false);
+            && (known.is_some() || generic.get(step.degree as usize).copied().unwrap_or(false));
         let rows = if skips {
             &step.useful[..]
         } else {
@@ -284,16 +299,11 @@ pub(super) fn prove(
 /// The degrees in which the rows that gave nothing need no equation.
 fn generic_degrees(trace: &Trace, pace: &Pace<'_>) -> Result<Vec<bool>, Stop> {
     let engine = &trace.engine;
-    let (inputs, basis) = engine.leads.split_at(engine.inputs);
-    let mut leads = Vec::with_capacity(basis.len());
-    for lead in basis {
-        let row = engine.layout.unpack(&lead.words)?;
-        leads.push(row[1..].to_vec());
-    }
-    let forms: Vec<u64> = inputs.iter().map(|lead| lead.degree).collect();
+    let inputs = engine.leads[..engine.inputs].iter();
+    let forms: Vec<u64> = inputs.map(|lead| lead.degree).collect();
     let steps = &trace.steps[..trace.homogeneous];
     let top = steps.last().map_or(0, |step| step.degree);
-    hilbert::generic(leads, &forms, top, pace)
+    hilbert::generic(engine.basis_leads()?, &forms, top, pace)
 }
 
 /// Whether a matrix is square and invertible modulo a prime.

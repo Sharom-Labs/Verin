@@ -329,7 +329,7 @@ fn basis(
             let generators: Vec<_> = basis.iter().map(|g| g.reordered(order)).collect();
             reduced_basis(ring, order, width, &generators, false)?
         }
-        None if algorithm == Some(GroebnerAlgorithm::F4) => return Ok(None),
+        None if GroebnerAlgorithm::excludes_buchberger(algorithm) => return Ok(None),
         None => {
             meter.allow(u64::MAX);
             exact

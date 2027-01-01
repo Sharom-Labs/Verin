@@ -16,6 +16,9 @@ use crate::{MultivariateIntegerPolynomial, PolynomialError};
 pub enum GroebnerAlgorithm {
     Buchberger,
     F4,
+    /// F4 over the rationals after a basis for the graded reverse lexicographic
+    /// order, whose Hilbert function saves work. Elsewhere the same as F4.
+    Hilbert,
     /// With signatures. Modulo a prime, and over the rationals with fractions;
     /// elsewhere the same as Buchberger.
     Signature,
@@ -28,8 +31,13 @@ impl GroebnerAlgorithm {
         match algorithm {
             None => usual,
             Some(GroebnerAlgorithm::Buchberger | GroebnerAlgorithm::Signature) => u64::MAX,
-            Some(GroebnerAlgorithm::F4) => 0,
+            Some(GroebnerAlgorithm::F4 | GroebnerAlgorithm::Hilbert) => 0,
         }
+    }
+
+    /// Whether Buchberger's algorithm takes no part at all.
+    pub(super) fn excludes_buchberger(algorithm: Option<GroebnerAlgorithm>) -> bool {
+        GroebnerAlgorithm::head_start(algorithm, 1) == 0
     }
 }
 
@@ -56,6 +64,9 @@ impl MultivariateIntegerPolynomial {
         let Some(modulus) = modulus else {
             let basis = match algorithm {
                 GroebnerAlgorithm::F4 => f4::rational_basis_alone(&inputs, width, order, run)?,
+                GroebnerAlgorithm::Hilbert => {
+                    f4::rational_basis_by_hilbert_function(&inputs, width, order, run)?
+                }
                 GroebnerAlgorithm::Buchberger => {
                     let basis = reduced_basis(&Integers { run }, order, width, &inputs, false)?;
                     Some(basis.into_iter().map(|g| g.polynomial).collect())
@@ -80,7 +91,9 @@ impl MultivariateIntegerPolynomial {
             .map(|polynomial| convert::residues(polynomial, modulus))
             .collect();
         let basis = match algorithm {
-            GroebnerAlgorithm::F4 => f4::modular_basis(&images, width, order, modulus, run)?,
+            GroebnerAlgorithm::F4 | GroebnerAlgorithm::Hilbert => {
+                f4::modular_basis(&images, width, order, modulus, run)?
+            }
             GroebnerAlgorithm::Buchberger => {
                 let ring = Residues { modulus, run };
                 let basis = reduced_basis(&ring, order, width, &images, false)?;

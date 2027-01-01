@@ -93,6 +93,64 @@ fn numerator(mut generators: Vec<Vec<u32>>, top: usize, pace: &Pace<'_>) -> Resu
     Ok(add(with, &rest, shift, 1))
 }
 
+/// The Hilbert function of the quotient by a homogeneous ideal, as the
+/// numerator of its series over `(1 - t)^n`, without zeros at the end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Hilbert(Vec<i128>);
+
+impl Hilbert {
+    /// That of the ideal with these leading monomials, whose exponents come
+    /// without a total degree. `None` when its numbers are too large.
+    pub(super) fn of(leads: &[Vec<u32>], pace: &Pace<'_>) -> Result<Option<Hilbert>, Stop> {
+        // The degree of the numerator is at most that of the least common
+        // multiple of all generators.
+        let variables = leads.first().map_or(0, Vec::len);
+        let largest = |variable: usize| leads.iter().map(|lead| u64::from(lead[variable])).max();
+        let top: u64 = (0..variables).filter_map(largest).sum();
+        if top > LARGEST_DEGREE {
+            return Ok(None);
+        }
+        let Some(mut series) = numerator(leads.to_vec(), top as usize, pace)? else {
+            return Ok(None);
+        };
+        while series.last() == Some(&0) {
+            series.pop();
+        }
+        Ok(Some(Hilbert(series)))
+    }
+
+    /// How many leading monomials of a degree are missing in `leads`, which
+    /// belong to elements of the ideal and have all those of lower degrees.
+    /// Negative if the ideal is another one. `None` after an overflow.
+    pub(super) fn missing(
+        &self,
+        leads: Vec<Vec<u32>>,
+        variables: usize,
+        degree: u64,
+        pace: &Pace<'_>,
+    ) -> Result<Option<i128>, Stop> {
+        if degree > LARGEST_DEGREE {
+            return Ok(None);
+        }
+        let top = degree as usize;
+        let mut known = self.0.clone();
+        known.resize(top + 1, 0);
+        let difference = add(numerator(leads, top, pace)?, &Some(known), 0, -1);
+        Ok(expanded(difference, variables).map(|series| series[top]))
+    }
+}
+
+/// The series divided by `(1 - t)^variables`.
+fn expanded(series: Series, variables: usize) -> Series {
+    let mut series = series?;
+    for _ in 0..variables {
+        for index in 1..series.len() {
+            series[index] = series[index].checked_add(series[index - 1])?;
+        }
+    }
+    Some(series)
+}
+
 /// For each degree up to `top`, whether the quotient by the ideal with these
 /// leading monomials has the dimension that generic forms of the degrees
 /// `forms` give. Empty when there are more forms than variables or the
@@ -112,18 +170,10 @@ pub(super) fn generic(
         // Beyond `top` the degree makes no difference.
         times(series, form.min(top as u64 + 1) as usize)
     });
-    let Some(mut difference) = add(numerator(leads, top, pace)?, &expected, 0, -1) else {
+    let difference = add(numerator(leads, top, pace)?, &expected, 0, -1);
+    let Some(difference) = expanded(difference, variables) else {
         return Ok(Vec::new());
     };
-    // Divide by (1 - t)^variables.
-    for _ in 0..variables {
-        for index in 1..difference.len() {
-            match difference[index].checked_add(difference[index - 1]) {
-                Some(sum) => difference[index] = sum,
-                None => return Ok(Vec::new()),
-            }
-        }
-    }
     Ok(difference
         .iter()
         .map(|&coefficient| coefficient == 0)

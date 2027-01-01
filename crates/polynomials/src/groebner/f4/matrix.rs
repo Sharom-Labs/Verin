@@ -228,12 +228,14 @@ impl Matrix {
 
     /// The rows of the reduced echelon form of the reducers and `rows` that
     /// no reducer leads, by increasing leading monomial, and those of `rows`
-    /// that were not combinations of the ones before them.
+    /// that were not combinations of the ones before them. Rows after the
+    /// first `enough` of the latter are not looked at.
     pub(super) fn echelon<F: Field>(
         &self,
         field: F,
         polynomials: &[Vec<F::Coefficient>],
         rows: &[u32],
+        enough: usize,
         pace: &Pace<'_>,
     ) -> Result<(Found<F::Coefficient>, Vec<u32>), Stop> {
         let mut dense = vec![F::Accumulator::default(); self.order.len()];
@@ -241,6 +243,9 @@ impl Matrix {
         let mut leads = vec![NONE; self.order.len()];
         let mut useful = Vec::new();
         for &number in rows {
+            if found.len() == enough {
+                break;
+            }
             let row = self.row(number, polynomials);
             let new = self.eliminate(field, polynomials, row, &found, &leads, &mut dense, pace)?;
             if let Some(new) = new {

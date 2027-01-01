@@ -139,7 +139,7 @@ impl Problem<'_> {
             let Some((ring, images)) = self.image::<N>(prime, pace)? else {
                 continue;
             };
-            let learned = match learn(ring, layout, &images, pace) {
+            let learned = match learn(ring, layout, &images, None, pace) {
                 Ok(Some(learned)) => learned,
                 Ok(None) | Err(Stop::Failed(PolynomialError::NotInvertible)) => continue,
                 Err(stop) => return Err(stop),
