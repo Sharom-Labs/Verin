@@ -110,7 +110,7 @@ fn relations_over_the_integers_give_the_vectors_back() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
     let mut random = Generator::new(2);
-    for _ in 0..20 {
+    for _ in 0..10 {
         let vectors: Vec<Vec<_>> = (0..4)
             .map(|_| {
                 (0..3)

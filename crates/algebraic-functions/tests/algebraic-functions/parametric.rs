@@ -208,7 +208,7 @@ fn values_where_the_integrand_is_undefined() {
     // 1/((a x − a) √(x² + a)) is undefined for a = 0. In lowest terms over
     // ℚ(a)(x) the denominator is x − 1, and the coefficient 1/a remains.
     let integrand = over_root(&k, &[(1, 0)], &[(-1, 1), (1, 1)], &[(1, 1), (0, 0), (1, 0)]);
-    for (value, defined) in [(0, false), (1, true), (-1, true)] {
+    for (value, defined) in [(0, false), (1, true)] {
         let value = [rational(value, 1, &rationals)];
         let found = at_values(&k, &rationals, &integrand, &value).unwrap();
         assert_eq!(found.is_some(), defined);

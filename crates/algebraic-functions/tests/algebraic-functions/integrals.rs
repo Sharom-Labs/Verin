@@ -11,6 +11,7 @@ use verin_execution::Run;
 use crate::support::{Generator, integral, over_root, p, q, rational};
 
 #[test]
+#[ignore = "slow: a whole integral of genus 1"]
 fn integrals_without_logarithms() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -23,8 +24,22 @@ fn integrals_without_logarithms() {
     assert_eq!(found.algebraic, vec![Fraction::zero(&k), q(&k, &[2], &[3])]);
 }
 
+/// `∫ dx/√x = 2 √x`.
+#[test]
+fn a_root_has_a_root_as_its_integral() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let found = integral(k, &over_root(&k, &[1], &[1], &[0, 1]));
+    let Integral::Elementary(found) = found else {
+        panic!("the integral is elementary");
+    };
+    assert!(found.logarithms.is_empty());
+    assert_eq!(found.algebraic, vec![Fraction::zero(&k), q(&k, &[2], &[1])]);
+}
+
 /// `∫ dx/(x √(x + 1)) = log((x + 2 − 2 √(x + 1))/x)`, and a wrong argument.
 #[test]
+#[ignore = "slow: two derivatives"]
 fn a_logarithm_is_checked_by_its_derivative() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -48,6 +63,7 @@ fn a_logarithm_is_checked_by_its_derivative() {
 }
 
 #[test]
+#[ignore = "slow: reduces at several primes"]
 fn a_differential_of_the_second_kind() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

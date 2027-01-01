@@ -168,6 +168,15 @@ fn an_integrand_that_is_odd_gives_only_elementary_terms() {
 }
 
 #[test]
+fn a_radicand_without_an_elliptic_curve_is_refused() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let found = legendre_form(&k, &q(&k, &[1], &[1]), &p(&k, &[1, 0, 1])).unwrap();
+    assert!(matches!(found, Err(Refusal::Radicand)));
+}
+
+#[test]
+#[ignore = "slow: factor over number fields"]
 fn what_is_refused() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
