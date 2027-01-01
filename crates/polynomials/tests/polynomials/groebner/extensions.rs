@@ -263,6 +263,28 @@ fn cases_for_all_values_of_the_parameters() {
 }
 
 #[test]
+fn cases_of_the_zero_ideal_and_of_a_system_of_conditions() {
+    let _guard = start();
+    let cases = |texts: &[&str]| {
+        let inputs = parse_all(LEX, 3, texts);
+        MultivariateIntegerPolynomial::groebner_basis_cases(&inputs, 1, &run()).unwrap()
+    };
+    let case = |equations: &[&str], nonzero: &[&str], basis: &[&str]| GroebnerCase {
+        equations: parse_all(LEX, 1, equations),
+        nonzero: parse_all(LEX, 1, nonzero),
+        basis: parse_all(LEX, 3, basis),
+    };
+    assert!(cases(&[]).is_empty());
+    assert_eq!(cases(&["0"]), [case(&[], &[], &[])]);
+    // Only the parameter z: everything for z != 0, and nothing is asked for 0.
+    let expected = [case(&[], &["x"], &["1"]), case(&["x"], &[], &[])];
+    assert_eq!(cases(&["z^2", "3*z"]), expected);
+    // z x = 1 has no solution for z = 0, and no condition is left over.
+    let expected = [case(&[], &["x"], &["z*x - 1"]), case(&["x"], &[], &["1"])];
+    assert_eq!(cases(&["z*x - 1"]), expected);
+}
+
+#[test]
 fn parameters_in_all_orders() {
     let _guard = start();
     for order in ORDERS {
