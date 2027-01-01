@@ -129,7 +129,7 @@ impl Default for Limits {
     fn default() -> Self {
         Limits {
             field_degree: 16,
-            residue_field_degree: 8,
+            residue_field_degree: 24,
             pole_dimension: 96,
             divisor_degree: 1_000,
             torsion_order: 250,

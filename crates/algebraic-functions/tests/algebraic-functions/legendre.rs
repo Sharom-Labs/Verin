@@ -1,8 +1,6 @@
 //! Elliptic integrals in Legendre's normal forms. Every form is checked by
-//! differentiation before it is returned; here are the constants, the cases
-//! of the roots, and what is refused. The constants were computed
-//! independently, and the forms compared with quadrature-free numerical
-//! derivatives at 97 points.
+//! differentiation before it is returned. Here are the constants, the cases
+//! of the roots, and what is refused.
 
 use verin_algebraic_functions::legendre::{Kind, LegendreForm, Number, Refusal, legendre_form};
 use verin_algebraic_functions::{Field, Fraction, Polynomial, RationalField};
@@ -58,7 +56,11 @@ fn the_first_kind_with_known_parameters() {
         assert_eq!(found.pieces.len(), pieces, "{radicand:?}");
         for piece in &found.pieces {
             assert!(is_root(&found, parameter, &piece.parameter), "{radicand:?}");
-            assert_eq!(piece.first, field.one());
+            // The sign is the orientation of the coordinate.
+            assert_eq!(
+                field.multiply(&piece.first, &piece.first).unwrap(),
+                field.one()
+            );
             assert!(field.is_zero(&piece.second));
             assert!(piece.third.is_empty() && piece.elementary.is_empty());
             assert!(piece.exact.is_zero());

@@ -4,6 +4,7 @@
 //! code computes on a curve and on its reductions.
 
 mod algebraic_extension;
+mod modular_gcd;
 mod parameters;
 mod prime;
 mod rational;
@@ -54,6 +55,17 @@ pub trait Field: Clone {
         _a: &Polynomial<Self::Element>,
         _b: &Polynomial<Self::Element>,
     ) -> Result<Option<Polynomial<Self::Element>>> {
+        Ok(None)
+    }
+
+    /// The same for polynomials over the simple extension of this field by
+    /// a root of `modulus`.
+    fn gcd_over_extension(
+        &self,
+        _modulus: &Polynomial<Self::Element>,
+        _a: &Polynomial<Polynomial<Self::Element>>,
+        _b: &Polynomial<Polynomial<Self::Element>>,
+    ) -> Result<Option<Polynomial<Polynomial<Self::Element>>>> {
         Ok(None)
     }
 }

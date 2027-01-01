@@ -18,6 +18,7 @@ mod field;
 mod fraction;
 mod function_field;
 mod ideal;
+mod images;
 mod integral_basis;
 mod integrate;
 mod lattice;

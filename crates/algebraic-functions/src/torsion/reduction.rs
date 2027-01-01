@@ -43,6 +43,7 @@ use crate::constants::modular_roots;
 use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
 use crate::function_field::{FunctionField, map_polynomial};
+use crate::images::is_prime;
 use crate::outcome::Place;
 use crate::polynomial::{self, Polynomial};
 
@@ -188,17 +189,6 @@ fn is_square_free(field: &PrimeField<'_>, p: &Polynomial<u64>) -> Result<bool> {
     // A zero derivative gives the polynomial itself as the common factor.
     let common = polynomial::gcd(field, p, &polynomial::derivative(field, p)?)?;
     Ok(common.is_constant())
-}
-
-pub(super) fn is_prime(value: u64) -> bool {
-    let mut divisor = 2;
-    while divisor * divisor <= value {
-        if value % divisor == 0 {
-            return false;
-        }
-        divisor += 1;
-    }
-    value >= 2
 }
 
 impl<'a, K: BaseField> Iterator for GoodReductions<'a, K> {

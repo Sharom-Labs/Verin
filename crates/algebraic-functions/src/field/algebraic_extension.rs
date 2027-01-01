@@ -141,4 +141,12 @@ impl<K: Field> Field for AlgebraicExtension<K> {
     fn inverse(&self, a: &Self::Element) -> Result<Self::Element> {
         polynomial::inverse_modulo(&self.base, a, &self.modulus)
     }
+
+    fn faster_gcd(
+        &self,
+        a: &Polynomial<Self::Element>,
+        b: &Polynomial<Self::Element>,
+    ) -> Result<Option<Polynomial<Self::Element>>> {
+        self.base.gcd_over_extension(&self.modulus, a, b)
+    }
 }

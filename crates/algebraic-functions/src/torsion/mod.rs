@@ -38,7 +38,6 @@ use crate::polynomial::Polynomial;
 use lifting::{Lifted, lifted_function};
 
 pub use class::Class;
-pub(crate) use lifting::rational_reconstruction;
 pub use reduction::{GoodReductions, ReducedCurve};
 
 /// Places with the same order before the multiple is tested over `L`, which

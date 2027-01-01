@@ -4,11 +4,12 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::RationalPolynomial;
 
+use super::modular_gcd::modular_gcd;
 use super::{BaseField, Field, IntegerRelations, PrimeField};
 use crate::constants;
 use crate::error::{Error, Result};
+use crate::images::rational_reconstruction;
 use crate::polynomial::Polynomial;
-use crate::torsion::rational_reconstruction;
 
 #[derive(Clone, Copy)]
 pub struct RationalField<'r> {
@@ -79,6 +80,15 @@ impl Field for RationalField<'_> {
         let (common, _, _) = a.gcd(&b, self.run)?;
         let common = common.make_monic(self.run)?;
         Ok(Some(Polynomial::new(self, common.coefficients().to_vec())))
+    }
+
+    fn gcd_over_extension(
+        &self,
+        modulus: &Polynomial<Rational>,
+        a: &Polynomial<Polynomial<Rational>>,
+        b: &Polynomial<Polynomial<Rational>>,
+    ) -> Result<Option<Polynomial<Polynomial<Rational>>>> {
+        modular_gcd(self, modulus, a, b)
     }
 }
 

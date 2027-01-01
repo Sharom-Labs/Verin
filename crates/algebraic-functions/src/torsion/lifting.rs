@@ -13,19 +13,13 @@
 
 use std::cmp::Ordering;
 
-use verin_arithmetic::Integer;
-use verin_execution::Run;
-
-use super::reduction::is_prime;
 use super::{DivisorPair, GoodReductions};
 use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
 use crate::function_field::{Element, FunctionField};
+use crate::images::{Images, LARGEST_PRIME, agrees, is_prime};
 use crate::outcome::Place;
 use crate::polynomial::{self, Polynomial};
-
-/// Products of residues below this stay inside 64 bits.
-const LARGEST_PRIME: u64 = (1 << 31) - 1;
 
 /// Primes that are used at most; about nine digits each.
 const PRIMES: usize = 200;
@@ -52,7 +46,7 @@ pub(super) fn lifted_function<K: BaseField>(
         return Ok(Lifted::Nothing);
     }
     let reductions = GoodReductions::new(curve, constants, LARGEST_PRIME)?;
-    let mut known: Option<Images> = None;
+    let mut known: Option<(Shape, Images)> = None;
     let mut candidate: Option<Vec<Vec<K::Element>>> = None;
     let mut used = 0;
     let mut prime = LARGEST_PRIME + 2;
@@ -97,21 +91,21 @@ pub(super) fn lifted_function<K: BaseField>(
         used += 1;
         // A shape can only shrink modulo a prime, and it does so for
         // finitely many.
-        match known.as_ref().map(|images| shape.cmp(&images.shape)) {
+        match known.as_ref().map(|(known, _)| shape.cmp(known)) {
             Some(Ordering::Less) => continue,
             Some(Ordering::Greater) | None => {
-                known = Some(Images::new(shape, &residues));
+                known = Some((shape, Images::new(&residues)));
                 candidate = None;
             }
             Some(Ordering::Equal) => {}
         }
-        let Some(images) = known.as_mut() else {
+        let Some((shape, images)) = known.as_mut() else {
             continue;
         };
         if let Some(found) = &candidate
             && agrees(base, &field, found, &residues)?
         {
-            let element = images.element(extended, found)?;
+            let element = element(shape, extended, found)?;
             return Ok(Lifted::Candidate(element));
         }
         images.take_in(&field, &residues)?;
@@ -185,125 +179,25 @@ fn interpolated(
     Ok(Some((shape, residues)))
 }
 
-/// Residues modulo a product of primes.
-struct Images {
-    shape: Shape,
-    modulus: Integer,
-    residues: Vec<Vec<Integer>>,
-}
-
-impl Images {
-    /// Nothing known yet: everything is zero modulo 1.
-    fn new(shape: Shape, like: &[Vec<u64>]) -> Self {
-        Images {
-            shape,
-            modulus: Integer::ONE,
-            residues: like
-                .iter()
-                .map(|entry| vec![Integer::ZERO; entry.len()])
-                .collect(),
-        }
-    }
-
-    /// The Chinese remainder theorem with one more prime.
-    fn take_in(&mut self, field: &PrimeField<'_>, residues: &[Vec<u64>]) -> Result<()> {
-        let run = field.run();
-        let inverse = field.inverse(&field.reduce_integer(&self.modulus)?)?;
-        for (known, new) in self
-            .residues
-            .iter_mut()
-            .flatten()
-            .zip(residues.iter().flatten())
-        {
-            let missing = field.subtract(new, &field.reduce_integer(known)?)?;
-            let factor = Integer::from_u64(field.multiply(&missing, &inverse)?);
-            *known = known.add(&self.modulus.multiply(&factor, run)?);
-        }
-        self.modulus = self
-            .modulus
-            .multiply(&Integer::from_u64(field.prime()), run)?;
-        Ok(())
-    }
-
-    fn reconstructed<K: BaseField>(&self, base: &K) -> Result<Option<Vec<Vec<K::Element>>>> {
-        let mut values = Vec::with_capacity(self.residues.len());
-        for entry in &self.residues {
-            let mut value = Vec::with_capacity(entry.len());
-            for residue in entry {
-                match base.reconstruct(residue, &self.modulus)? {
-                    Some(found) => value.push(found),
-                    None => return Ok(None),
-                }
-            }
-            values.push(value);
-        }
-        Ok(Some(values))
-    }
-
-    fn element<K: BaseField>(
-        &self,
-        extended: &FunctionField<AlgebraicExtension<K>>,
-        values: &[Vec<K::Element>],
-    ) -> Result<Element<Polynomial<K::Element>>> {
-        let constants = extended.constants();
-        let mut entries = values.iter();
-        let mut parts = Vec::with_capacity(self.shape.len());
-        for &length in &self.shape {
-            let coefficients = entries
-                .by_ref()
-                .take(length)
-                .map(|value| Polynomial::new(constants.base(), value.clone()))
-                .collect();
-            parts.push(Polynomial::new(constants, coefficients));
-        }
-        let denominator = parts
-            .pop()
-            .ok_or(Error::Internal("a function has no denominator"))?;
-        extended.element(parts, denominator)
-    }
-}
-
-/// Whether the values have these residues.
-fn agrees<K: BaseField>(
-    base: &K,
-    field: &PrimeField<'_>,
+/// The element with these coefficients.
+fn element<K: BaseField>(
+    shape: &[usize],
+    extended: &FunctionField<AlgebraicExtension<K>>,
     values: &[Vec<K::Element>],
-    residues: &[Vec<u64>],
-) -> Result<bool> {
-    for (value, residue) in values.iter().flatten().zip(residues.iter().flatten()) {
-        if base.image(value, field, &[])? != Some(*residue) {
-            return Ok(false);
-        }
+) -> Result<Element<Polynomial<K::Element>>> {
+    let constants = extended.constants();
+    let mut entries = values.iter();
+    let mut parts = Vec::with_capacity(shape.len());
+    for &length in shape {
+        let coefficients = entries
+            .by_ref()
+            .take(length)
+            .map(|value| Polynomial::new(constants.base(), value.clone()))
+            .collect();
+        parts.push(Polynomial::new(constants, coefficients));
     }
-    Ok(true)
-}
-
-/// The fraction `r/t` with `r ≡ t · residue`, `2 r² ≤ modulus`, and
-/// `2 t² ≤ modulus`, which is unique if there is one (Wang 1981).
-pub(crate) fn rational_reconstruction(
-    residue: &Integer,
-    modulus: &Integer,
-    run: &Run,
-) -> Result<Option<(Integer, Integer)>> {
-    let two = Integer::from_i64(2);
-    let small = |value: &Integer| -> Result<bool> {
-        Ok(value.multiply(value, run)?.multiply(&two, run)? <= *modulus)
-    };
-    let (_, mut r1) = residue.divide_floor(modulus, run)?;
-    let mut r0 = modulus.clone();
-    let (mut t0, mut t1) = (Integer::ZERO, Integer::ONE);
-    while !small(&r1)? {
-        run.check()?;
-        let (quotient, rest) = r0.divide_floor(&r1, run)?;
-        let t = t0.subtract(&quotient.multiply(&t1, run)?);
-        (r0, r1, t0, t1) = (r1, rest, t1, t);
-    }
-    if !small(&t1)? || r1.gcd(&t1, run)? != Integer::ONE {
-        return Ok(None);
-    }
-    Ok(Some(if t1.is_negative() {
-        (r1.negate(), t1.negate())
-    } else {
-        (r1, t1)
-    }))
+    let denominator = parts
+        .pop()
+        .ok_or(Error::Internal("a function has no denominator"))?;
+    extended.element(parts, denominator)
 }
