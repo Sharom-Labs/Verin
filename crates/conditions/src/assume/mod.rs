@@ -352,7 +352,9 @@ fn proved(
         && let [member, set] = arguments
         && ctx.facts(*member)?.domain.custom == Some(*set)
     {
-        return Ok(true);
+        // A piecewise value has the set of its branches, also where no
+        // branch is chosen.
+        return defined(ctx, std::slice::from_ref(member), facts);
     }
     for implication in implications(ctx, condition, facts)? {
         if implication.exact

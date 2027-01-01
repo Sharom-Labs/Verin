@@ -182,3 +182,27 @@ fn sign_facts_follow_guard_chains_in_either_order() {
         Ok(())
     });
 }
+
+#[test]
+fn membership_known_from_the_branches_keeps_the_condition() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (zero, one) = (int(ctx, 0), int(ctx, 1));
+        let closed = ctx.construct_builtin(F::False, &[])?;
+        let interval = ctx.registry().function("Interval").unwrap();
+        let unit = ctx.construct(interval, &[zero, one, closed, closed])?;
+        let options = SymbolOptions {
+            domain: Some(unit),
+            ..SymbolOptions::default()
+        };
+        let x = ctx.symbol("x", options)?;
+        // The declared symbol always has a value in the interval.
+        assert_eq!(assume(ctx, one, relation(ctx, F::Element, x, unit))?, one);
+        // Without an otherwise branch there is no value for `y <= 0`.
+        let positive = relation(ctx, F::Greater, member(ctx, "y", "Reals"), zero);
+        let value = ctx.construct_builtin(F::Piecewise, &[x, positive])?;
+        let condition = relation(ctx, F::Element, value, unit);
+        assert_ne!(assume(ctx, one, condition)?, one);
+        Ok(())
+    });
+}
