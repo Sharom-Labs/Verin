@@ -95,3 +95,20 @@ fn recurrences_of_order_one_by_a_sum() {
         Ok(())
     });
 }
+
+/// `(S - 1)` after `z(n+1) = (n-5) z(n)`: the differences are zero from
+/// index 6 on, so that a solution outside the span of `1` becomes constant.
+#[test]
+fn a_solution_can_enter_the_span_late() {
+    with_functions(&[], |f, read| {
+        let k = f.constants;
+        let recurrence = recurrence(read, &["n - 5", "-(n - 4)", "1"]);
+        let problem = Problem::homogeneous(recurrence, 0, integers(k, &[0, 1]));
+        let Solution::Unique { values, sequence } = solve(k, &problem)? else {
+            panic!("no solution");
+        };
+        assert_eq!(values, integers(k, &[0, 1, -4, 16, -44, 76]));
+        assert_eq!(sequence.values(k, 4)?, integers(k, &[-44, -44, -44, -44]));
+        Ok(())
+    });
+}
