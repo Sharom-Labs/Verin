@@ -1,0 +1,40 @@
+[package]
+name = "verin-real-inequalities"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Internal part of Verin: exact decisions about polynomial inequalities over the reals, with certificates. Not linked by the verin crate yet; no public operation."
+
+# Tests live in tests/ (one binary per crate); no unit-test target.
+[lib]
+test = false
+
+[dependencies]
+verin-arithmetic.workspace = true
+verin-execution.workspace = true
+verin-kernel.workspace = true
+verin-polynomials.workspace = true
+
+[dev-dependencies]
+verin-algebra = { path = "../algebra" }
+verin-algebraic-numbers = { path = "../algebraic-numbers" }
+verin-api = { path = "../api" }
+verin-calculus = { path = "../calculus" }
+verin-checking = { path = "../checking" }
+verin-conditions = { path = "../conditions" }
+verin-core-functions = { path = "../core-functions" }
+verin-elementary-functions = { path = "../elementary-functions" }
+verin-incomplete = { path = "../incomplete" }
+verin-integration = { path = "../integration" }
+verin-linear-algebra = { path = "../linear-algebra" }
+verin-parsing = { path = "../parsing" }
+verin-printing = { path = "../printing" }
+verin-rewriting = { path = "../rewriting" }
+verin-sets = { path = "../sets" }
+verin-simplification = { path = "../simplification" }
+verin-solving = { path = "../solving" }
+verin-test-support = { path = "../test-support" }
+
+[lints]
+workspace = true
