@@ -28,6 +28,8 @@ result that you already have is affected.
 
 ### Wrong answers corrected
 
+- `integrate(exp(-sin(x))*sin(x)*cos(x), x)` was `-exp(-sin(x))*sin(x)`, and the same for
+  other `u*exp(-u)*derivative(u, x)`. The answer is `(-sin(x) - 1)*exp(-sin(x))`.
 - Assuming `x > 0` simplified an integrand or the body of a limit as if the bound `x`
   were positive, and a custom rule for `x` also rewrote bound symbols.
 - A condition on a bound symbol, such as `x ≠ 0` in a limit in `x`, moved outside the call
@@ -70,8 +72,20 @@ result that you already have is affected.
 - Two deferred calls whose content hashes agree could share one result. A hash now
   only says where to look, and contents decide.
 
+### Integrals
+
+- `integrate` finds more elementary integrals with tangents, arctangents, hyperbolic
+  functions, and products of waves with exponentials or logarithms: `x*tan(x)^2`,
+  `x/cos(x)^2`, `x*arctan(x)^2`, `(1 + x*cos(x))*exp(sin(x))`, and, in cases for `a`,
+  `x*exp(a*x)/(1 + a*x)^2`.
+- More integrals that stay say why in `incomplete_parts()`: `exp(sin(x))`, `x*tan(x)`, and
+  `arctan(x)^2` have no elementary antiderivative. With parameters, as in `exp(a*x^3)`,
+  the reason names the values for which this isn't proved.
+
 ### Errors, endless loops, and memory
 
+- Numerical checks at points where a part of the expression is as large as `exp(2^60)`
+  could exhaust the memory or end the process. They now stay undecided.
 - Modular gcds of high degree could run forever, and the heuristic gcd and resultants of
   polynomials with huge exponents exhausted the memory.
 - Groebner bases in nine or more variables failed.

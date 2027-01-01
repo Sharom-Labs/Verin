@@ -131,8 +131,17 @@ impl Ball {
 
     /// Compares every point of `self` with every point of `other`: `Less`
     /// or `Greater` when all pairs agree, `Equal` only when both are the
-    /// same single point, and `None` when the balls cannot decide.
+    /// same single point, and `None` when the balls cannot decide, or when
+    /// an exact sum of their ends would fill the memory.
     pub fn compare(&self, other: &Ball) -> Option<Ordering> {
+        let (a, r) = (&self.midpoint, &self.radius);
+        let (b, s) = (&other.midpoint, &other.radius);
+        if a.is_far_from(b) || r.is_far_from(s) || a.is_far_from(r) || b.is_far_from(s) {
+            return None;
+        }
+        if a.is_far_from(s) || b.is_far_from(r) {
+            return None;
+        }
         let difference = Scaled::of(&self.midpoint).add(&Scaled::of(&other.midpoint).negate());
         let spread = Scaled::of(&self.radius).add(&Scaled::of(&other.radius));
         // self - other ranges over [difference - spread, difference + spread].

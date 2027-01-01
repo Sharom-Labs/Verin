@@ -35,7 +35,10 @@ theorem log_unit (c t k f scale) (p : U64) (run : Exec) :
   have fa : Regular ⟨one,zero⟩ := by simp [Regular,exponentFit,limit_eq]
   have fb : Regular ⟨zero,zero⟩ := by simp [Regular,exponentFit,limit_eq]
   have cmp : ball.Ball.compare ⟨one,zero⟩ ⟨zero,zero⟩ ⦃ o => o = some .gt ⦄ := by
-    simp only [ball.Ball.compare,of_eq,bind_ok]
+    simp only [ball.Ball.compare,far_zero ha.mid hb.mid (.inr zero_val),far_zero ha.rad.bd hb.rad.bd (.inr zero_val),
+      far_zero ha.mid ha.rad.bd (.inr zero_val),far_zero hb.mid hb.rad.bd (.inr zero_val),
+      far_zero ha.mid hb.rad.bd (.inr zero_val),far_zero hb.mid ha.rad.bd (.inr zero_val),
+      Bool.false_eq_true,ite_false,of_eq,bind_ok]
     apply spec_bind (scaled_neg _ hb.mid.light); rintro t ⟨ht,et,vt⟩
     apply spec_bind (dyadic_sum ha.mid hb.mid fa.1 fb.1 t ht et (by simp [vt])); rintro d ⟨hd,ed⟩
     apply spec_bind (dyadic_sum ha.rad.bd hb.rad.bd fa.2 fb.2 _ hb.rad.bd.light rfl (by simp)); rintro s ⟨hs,es⟩

@@ -4,6 +4,7 @@
 pub(in crate::checkers) mod derivative;
 mod morrie;
 mod phase;
+mod work;
 mod zero;
 
 use verin_arithmetic::{ArithmeticError, Rational};

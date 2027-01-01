@@ -26,7 +26,26 @@ theorem member {x a} (h : Holds x a) (f : Regular a) {r} (hr : Fits r limit) :
 theorem compare_ball {a b x y} (ha : Holds x a) (hb : Holds y b) (fa : Regular a) (fb : Regular b) :
     ball.Ball.compare a b ⦃ o => ∀ c, o = some c → Relative x y c ⦄ := by
   have ax := abs_le.mp ha.mem; have by' := abs_le.mp hb.mem
-  simp only [ball.Ball.compare,of_eq,bind_ok]
+  unfold ball.Ball.compare
+  apply spec_bind (far ha.mid hb.mid); rintro (_|_) - <;> simp only [Bool.false_eq_true,ite_true,ite_false]
+  swap
+  · simp
+  apply spec_bind (far ha.rad.bd hb.rad.bd); rintro (_|_) - <;> simp only [Bool.false_eq_true,ite_true,ite_false]
+  swap
+  · simp
+  apply spec_bind (far ha.mid ha.rad.bd); rintro (_|_) - <;> simp only [Bool.false_eq_true,ite_true,ite_false]
+  swap
+  · simp
+  apply spec_bind (far hb.mid hb.rad.bd); rintro (_|_) - <;> simp only [Bool.false_eq_true,ite_true,ite_false]
+  swap
+  · simp
+  apply spec_bind (far ha.mid hb.rad.bd); rintro (_|_) - <;> simp only [Bool.false_eq_true,ite_true,ite_false]
+  swap
+  · simp
+  apply spec_bind (far hb.mid ha.rad.bd); rintro (_|_) - <;> simp only [Bool.false_eq_true,ite_true,ite_false]
+  swap
+  · simp
+  simp only [of_eq,bind_ok]
   apply spec_bind (scaled_neg _ hb.mid.light); rintro t ⟨ht,et,vt⟩
   apply spec_bind (dyadic_sum ha.mid hb.mid fa.1 fb.1 t ht et (by simp [vt])); rintro d ⟨hd,ed⟩
   apply spec_bind (dyadic_sum ha.rad.bd hb.rad.bd fa.2 fb.2 _ hb.rad.bd.light rfl (by simp)); rintro s ⟨hs,es⟩

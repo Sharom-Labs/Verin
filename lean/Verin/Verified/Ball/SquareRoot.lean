@@ -25,7 +25,11 @@ theorem sqrt_ball {a x} (h : Holds x a) (safe : endpointBudget a) (p : U64) (hp 
     (run : Exec) (hr : ready (some run)) : ball.functions.Ball.square_root a p run
     ⦃ success (fun z => 0 ≤ x ∧ Holds (Real.sqrt x) z) ⦄ := by
   have mem := abs_le.mp h.mem; have rp0 := h.rad.pos
-  simp only [ball.functions.Ball.square_root,of_eq,bind_ok]
+  unfold ball.functions.Ball.square_root
+  apply spec_bind (far h.mid h.rad.bd); rintro (_|_) -
+  swap
+  · simp
+  simp only [Bool.false_eq_true,ite_false,of_eq,bind_ok]
   apply spec_bind (add_or_zero _ _ h.mid.light h.rad.bd.light (by simpa [endpointBudget] using safe))
   intro s hs; apply spec_bind (scaled_sign _ hs.good); intro i hi
   apply spec_bind (scaled_neg _ h.rad.bd.light); rintro neg ⟨hn,en,vn⟩
