@@ -11,7 +11,7 @@
 
 use std::cmp::Ordering;
 
-use verin_kernel::{BuiltinFunction as F, Expr, IdMap, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as F, Expr, FactBits, IdMap, NodeView, Rational};
 
 use super::constants::{self, whole};
 use super::engine::Engine;
@@ -19,7 +19,7 @@ use super::flat::{Coefficients, Term};
 use super::scale::{Element, Monomial};
 use super::tails::Tail;
 use crate::limit::outcome::{Stop, constant_sign, is_real};
-use crate::series::requirements::nonzero_argument;
+use crate::series::requirements::{nonzero_argument, not_zero, provably_nonzero};
 
 /// Growing terms of one exponent that are listed one by one.
 const LARGEST_EXPONENT_LENGTH: usize = 12;
@@ -49,6 +49,7 @@ impl Engine<'_, '_> {
             if !ctx.facts(e)?.is_finite_scalar() {
                 return self.undecided("a constant that is not a finite number");
             }
+            self.defined_constant(e)?;
             e
         } else {
             let germ = self.read_new(e, memo)?;
@@ -56,6 +57,71 @@ impl Engine<'_, '_> {
         };
         memo.insert(e, germ);
         Ok(germ)
+    }
+
+    /// Records where a constant with parameters in it is defined: the
+    /// arithmetic of germs may cancel it (`(y/a + 1)·(a/y)`), and nothing
+    /// would then say that `a ≠ 0`.
+    fn defined_constant(&mut self, e: Expr) -> Result<(), Stop> {
+        let ctx = self.ctx;
+        let mut stack = vec![e];
+        while let Some(e) = stack.pop() {
+            if !ctx.facts(e)?.bits.contains(FactBits::HAS_PARTIAL)
+                || verin_rewriting::free_symbols(ctx, e)?.is_empty()
+            {
+                continue;
+            }
+            self.charge(1)?;
+            let (function, arguments) = match ctx.view(e)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } => (function, arguments),
+                NodeView::Guarded { value, conditions } => {
+                    for &condition in conditions {
+                        self.condition(condition);
+                    }
+                    stack.push(value);
+                    continue;
+                }
+                _ => return self.undecided("a parameter whose domain is not read"),
+            };
+            let nonzero = if function == F::Log.id() {
+                Some(arguments[0])
+            } else if function == F::Power.id() {
+                constants::rational_value(ctx, arguments[1])?
+                    .is_none_or(|exponent| exponent.signum() < 0)
+                    .then_some(arguments[0])
+            } else {
+                let known = [
+                    F::Add,
+                    F::Multiply,
+                    F::Exp,
+                    F::Sin,
+                    F::Cos,
+                    F::Sqrt,
+                    F::Magnitude,
+                ];
+                if !known.iter().any(|builtin| function == builtin.id()) {
+                    return self
+                        .undecided("a function of a parameter that is not defined everywhere");
+                }
+                None
+            };
+            if let Some(u) = nonzero
+                && !provably_nonzero(ctx, u)?
+            {
+                self.condition(not_zero(ctx, u)?);
+            }
+            stack.extend_from_slice(arguments);
+        }
+        Ok(())
+    }
+
+    fn condition(&mut self, condition: Expr) {
+        if !self.conditions.contains(&condition) {
+            self.conditions.push(condition);
+        }
     }
 
     fn read_new(&mut self, e: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<Expr, Stop> {
@@ -109,6 +175,9 @@ impl Engine<'_, '_> {
             });
         }
         if is(F::Sin) || is(F::Cos) || is(F::Tan) {
+            if !is_real(ctx, arguments[0])? {
+                return self.undecided("a sine or cosine of an argument that is not real");
+            }
             if is(F::Tan) {
                 let cosine = self.trigonometric_germ(read[0], Tail::Cosine)?;
                 let sine = self.trigonometric_germ(read[0], Tail::Sine)?;
@@ -131,9 +200,7 @@ impl Engine<'_, '_> {
     fn accept(&mut self, condition: Expr, memo: &mut IdMap<Expr, Expr>) -> Result<(), Stop> {
         let ctx = self.ctx;
         if !ctx.has_free_symbol(condition, self.scale.y)? {
-            if !self.conditions.contains(&condition) {
-                self.conditions.push(condition);
-            }
+            self.condition(condition);
             return Ok(());
         }
         let Some(u) = nonzero_argument(ctx, condition)? else {

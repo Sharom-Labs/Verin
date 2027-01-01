@@ -629,6 +629,16 @@ impl<'c, 'w> Engine<'c, 'w> {
 
     /// The atom `tail(small)`, the same symbol for the same function.
     pub(crate) fn tail(&mut self, tail: Tail, small: Expr) -> Result<Expr, Stop> {
+        if self.fastest(small)?.is_none() {
+            // A constant small value can only be zero.
+            if !constants::formally_zero(self.ctx, small)? {
+                return self.undecided("a part could not be told from zero");
+            }
+            return match tail.coefficient(self.ctx, 0)? {
+                Some(value) => Ok(value),
+                None => Ok(constants::integer(self.ctx, 0)?),
+            };
+        }
         let same = self.atoms.iter().find_map(|(&symbol, atom)| match atom {
             Atom::Tail {
                 tail: other,
