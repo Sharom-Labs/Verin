@@ -280,8 +280,8 @@ the next improvement.
 
 From its source, version as read in 2026-12, under its BSD license: `intalg.spad`,
 `intef.spad`, `pfo.spad`, `divisor.spad`, `intaf.spad`, `curve.spad`, `intclos.spad`. Nothing of its code
-was copied or translated. It is the most complete implementation known, and its gaps below are
-about reporting and special cases rather than about wrong integrals.
+was copied or translated. The gaps below are about cases it does not finish and about what it
+reports, not about wrong integrals.
 
 | Step | FriCAS | Its gaps | Verin |
 |---|---|---|---|
@@ -296,9 +296,9 @@ about reporting and special cases rather than about wrong integrals.
 | Elliptic integrals | Given for square roots of cubics and quartics | | Not covered |
 | Answer | Unevaluated integral, or an error | Three outcomes look alike | `Elementary`, `NotElementary`, or `Incomplete` with the reason |
 
-To match it: parameters, the mixed case, and elliptic integrals. Already better: irrational
-residues, proofs kept apart from giving up, and limits. The comparison of answers still has to
-be measured. The integration files of Hebisch and Blake are good test data for that.
+To match it: parameters, the mixed case, and elliptic integrals. Better by design: irrational
+residues, proofs kept apart from giving up, and limits. None of this has been measured against
+FriCAS yet. The integration files of Hebisch and Blake are good test data for that.
 
 ## Comparison with the substitution search in Bela
 
