@@ -160,7 +160,8 @@ refused, not answered over the reals.
   descent passed its check.
 - The exact coordinates, Lazard's lifting, and the solution formulas were transcribed too, and run
   on 227 random formulas with one parameter and one quantified variable. The resulting condition
-  agreed with separate root isolation at all 25 parameter values tried for each. - A second, separate transcription covers the exact coordinates, Lazard's lifting, the added
+  agreed with separate root isolation at all 25 parameter values tried for each.
+- A second, separate transcription covers the exact coordinates, Lazard's lifting, the added
   derivatives, and the coverings:
   - 97 random polynomials over two algebraic coordinates, many with repeated roots, had the roots
     that a 50-digit computation gives.
