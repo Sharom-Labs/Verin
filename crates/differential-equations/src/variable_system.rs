@@ -16,6 +16,10 @@ use crate::system::{LinearSystem, SystemFamily, verify};
 
 type Entries = Vec<Expr>;
 
+/// The largest system for which the parameters are varied: the determinants
+/// are expanded by minors, whose number grows as the factorial.
+const MINORS: usize = 6;
+
 /// The family of the hyperexponential solutions, general when there are as
 /// many as unknowns. Every one of them passes [`verify`].
 pub fn solve(
@@ -177,7 +181,7 @@ fn particular(
                 .map(Some);
         }
     }
-    if !is_whole {
+    if !is_whole || n > MINORS {
         return Ok(None);
     }
     let rows: Vec<Entries> = (0..n)
