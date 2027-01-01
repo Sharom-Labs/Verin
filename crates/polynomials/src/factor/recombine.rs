@@ -6,6 +6,8 @@ mod constant;
 mod lattice;
 mod log_derivative;
 
+use lattice::Partition;
+
 use super::{IrreducibilityEvidence, Piece, binomial, composition, eisenstein, lift, prime};
 use crate::{IntegerPolynomial, ModularPolynomial, PolynomialError};
 use verin_arithmetic::Integer;
@@ -208,7 +210,8 @@ pub(super) fn certify(
     if log_derivative::excludes_every_split(input, &reduction.factors, &reduction.possible, run)? {
         return Ok(Some(evidence(prime, count, &reduction.primes)));
     }
-    if let Some(pieces) = lattice::partition(input, &reduction.factors, &reduction.primes, run)?
+    if let Partition::Pieces(pieces) =
+        lattice::partition(input, &reduction.factors, &reduction.primes, run)?
         && let [(_, proof)] = pieces.as_slice()
     {
         return Ok(Some(proof.clone()));
@@ -584,23 +587,45 @@ fn split_with_reduction(
             return finish_trial(trial, reduction, run, progress);
         }
     }
-    if let Some(pieces) = lattice::partition(&input, factors, primes, run)? {
-        if let Some(report) = progress.as_deref_mut() {
-            let mut rest = input;
-            for (part, _) in &pieces[..pieces.len() - 1] {
-                rest = rest.divide_exact(part, run)?;
-                report(part, &rest)?;
+    let groups = match lattice::partition(&input, factors, primes, run)? {
+        Partition::Pieces(pieces) => {
+            if let Some(report) = progress.as_deref_mut() {
+                let mut rest = input;
+                for (part, _) in &pieces[..pieces.len() - 1] {
+                    rest = rest.divide_exact(part, run)?;
+                    report(part, &rest)?;
+                }
             }
+            return Ok(pieces);
         }
-        return Ok(pieces);
-    }
+        Partition::Groups(groups) => Some(groups),
+        Partition::Unknown => None,
+    };
+    // Every factor is a union of groups, so the search can take each group
+    // as one leaf.
+    let count = groups.as_ref().map_or(factors.len(), Vec::len);
+    // The number of modular factors of a divisor found from `size` leaves.
+    let leaf_count = |divisor: &IntegerPolynomial, size: usize| {
+        if groups.is_none() {
+            return Ok(size);
+        }
+        let image = ModularPolynomial::from_integer_polynomial(divisor, factors[0].modulus());
+        let mut count = 0;
+        for factor in factors {
+            count += usize::from(image.divide_with_remainder(factor, run)?.1.is_zero());
+        }
+        Ok::<_, PolynomialError>(count)
+    };
     let large = input.degree().is_some_and(|degree| degree > 512);
-    let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), factors.len()) {
+    let filter_bits = if log_derivative::applicable(input.degree().unwrap_or(0), count) {
         24
     } else {
         0
     };
-    let (modulus, leaves) = lift::lift(&input, factors, filter_bits, run)?;
+    let (modulus, mut leaves) = lift::lift(&input, factors, filter_bits, run)?;
+    if let Some(groups) = &groups {
+        leaves = merge_leaves(&leaves, groups, &modulus, run)?;
+    }
     let mut search = Search {
         modulus,
         leaves,
@@ -621,7 +646,8 @@ fn split_with_reduction(
                         progress(&divisor, &search.remaining)?;
                     }
                     filter.remove(&indices);
-                    pieces.push((divisor, evidence(prime, indices.len(), primes)));
+                    let size = leaf_count(&divisor, indices.len())?;
+                    pieces.push((divisor, evidence(prime, size, primes)));
                     if let Some(answer) = binomial::analyze(&search.remaining, run)? {
                         pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
                         return Ok(pieces);
@@ -631,10 +657,8 @@ fn split_with_reduction(
                 }
             }
             if !found {
-                pieces.push((
-                    search.remaining,
-                    evidence(prime, search.leaves.len(), primes),
-                ));
+                let size = leaf_count(&search.remaining, search.leaves.len())?;
+                pieces.push((search.remaining, evidence(prime, size, primes)));
                 return Ok(pieces);
             }
         }
@@ -647,7 +671,8 @@ fn split_with_reduction(
             if let Some(progress) = progress.as_deref_mut() {
                 progress(&divisor, &search.remaining)?;
             }
-            pieces.push((divisor, evidence(prime, size, primes)));
+            let found = leaf_count(&divisor, size)?;
+            pieces.push((divisor, evidence(prime, found, primes)));
             if let Some(answer) = binomial::analyze(&search.remaining, run)? {
                 pieces.extend(finish_shortcut(search.remaining, answer, run, progress)?);
                 return Ok(pieces);
@@ -657,11 +682,28 @@ fn split_with_reduction(
             size += 1;
         }
     }
-    pieces.push((
-        search.remaining,
-        evidence(prime, search.leaves.len(), primes),
-    ));
+    let size = leaf_count(&search.remaining, search.leaves.len())?;
+    pieces.push((search.remaining, evidence(prime, size, primes)));
     Ok(pieces)
+}
+
+/// The products of the leaves in each group.
+fn merge_leaves(
+    leaves: &[IntegerPolynomial],
+    groups: &[Vec<usize>],
+    modulus: &Integer,
+    run: &Run,
+) -> Result<Vec<IntegerPolynomial>, PolynomialError> {
+    let mut merged = Vec::with_capacity(groups.len());
+    for group in groups {
+        let mut product = leaves[group[0]].clone();
+        for &index in &group[1..] {
+            run.check()?;
+            product = lift::reduce(&product.multiply(&leaves[index], run)?, modulus, run)?;
+        }
+        merged.push(product);
+    }
+    Ok(merged)
 }
 
 fn finish_trial(
