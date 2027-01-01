@@ -492,14 +492,10 @@ fn certify_with_lean(
         &project,
         cache.as_ref(),
     )?;
-    // Lean's own messages can be long; what it proved instead is not.
+    // Lean's own messages follow on later lines; they can be long.
     let why = certification.reasons[0].take().map(|why| {
-        let first = why.lines().next().unwrap_or_default().to_string();
-        if first.len() < why.len() {
-            first + " ..."
-        } else {
-            first
-        }
+        let first = why.lines().next().unwrap_or_default();
+        first.trim_end_matches(':').to_string()
     });
     Ok((certification.levels[0], why))
 }

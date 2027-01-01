@@ -123,7 +123,7 @@ pub fn lean_certify_with(
             }
             Verdict::Accepted => levels[index] = EvidenceLevel::LeanCertified,
             Verdict::Rejected(reason) => {
-                reasons[index] = Some(format!("Lean rejected the claim: {reason}"));
+                reasons[index] = Some(format!("Lean rejected the claim:\n{reason}"));
             }
         }
     }
@@ -138,7 +138,9 @@ pub fn lean_certify_with(
             && levels[index] != EvidenceLevel::LeanCertified
             && let Some(why) = &mut reasons[index]
         {
-            why.push_str(&format!("; Lean rejected a part of it too: {reason}"));
+            why.push_str(&format!(
+                "; Lean has also no proof that every listed value is a solution:\n{reason}"
+            ));
         }
     }
     Ok(LeanCertification {
