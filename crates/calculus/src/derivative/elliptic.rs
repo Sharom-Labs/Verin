@@ -47,6 +47,25 @@ pub(super) fn value_conditions(
     conditions(ctx, f, args, out)
 }
 
+/// The real domain without a cut, where the integral from zero exists for
+/// an amplitude of any size. `None` for the complete integrals.
+pub(super) fn real_conditions(
+    ctx: &Ctx<'_>,
+    f: Named,
+    args: &[Expr],
+) -> Result<Option<Vec<Expr>>, Error> {
+    let (Some(phi), characteristic, m) = parts(f, args) else {
+        return Ok(None);
+    };
+    let one = ctx.integer(Integer::ONE)?;
+    let mut out = vec![member(ctx, phi, "Reals")?];
+    for p in std::iter::once(m).chain(characteristic) {
+        out.push(member(ctx, p, "Reals")?);
+        out.push(ctx.construct_builtin(B::Less, &[p, one])?);
+    }
+    Ok(Some(out))
+}
+
 fn parts(f: Named, args: &[Expr]) -> (Option<Expr>, Option<Expr>, Expr) {
     match (f, args) {
         (Named::EllipticThird, &[n, m]) => (None, Some(n), m),
