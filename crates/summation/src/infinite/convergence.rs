@@ -19,7 +19,7 @@ use verin_kernel::{Error, Integer, Rational};
 
 use super::growth::{bound, leading};
 use crate::difference_field::{Element, Tower};
-use crate::field::{ConstantField, Field, Fraction, FunctionField};
+use crate::field::{ConstantField, Fraction, FunctionField};
 
 /// The theorem that decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -9,7 +9,7 @@ use verin_kernel::Error;
 
 use super::clear_denominators;
 use super::polynomial_solutions::{DEGREE, polynomial_solutions};
-use crate::field::{ConstantField, Field, Fraction, FunctionField};
+use crate::field::{ConstantField, Fraction, FunctionField};
 use crate::polynomial::{self, Polynomial};
 use crate::shift::{dispersion, shift};
 

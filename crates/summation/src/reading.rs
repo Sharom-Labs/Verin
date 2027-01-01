@@ -437,7 +437,7 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
             } else {
                 offset
             };
-            return self.gamma(tower, slope, &offset);
+            return self.adjoin_gamma(tower, slope, &offset);
         }
         let Some((body, low, high)) = nested_sum(ctx, e, self.n)? else {
             return Ok(None);
@@ -446,7 +446,7 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
     }
 
     /// `Γ(slope n + offset)` as a product times its first value.
-    fn gamma(
+    fn adjoin_gamma(
         &self,
         tower: &mut Tower<'_, Constants<'c, 'w>>,
         slope: i64,
