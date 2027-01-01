@@ -19,6 +19,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Piecewise values](piecewise.md) | `Piecewise(..., otherwise=...)`: canonical form, guards on branches, substitution, evaluation, derivatives, printing, completeness (as built on the `piecewise` branch, names pending approval) |
 | [Solving](solving.md) | `solve`: the `Solution` value (cases of sets, unevaluated `solve(...)` for unsolved regions), methods, accessors, the `substitute_solutions` checker, workloads (as built on the `solve` branch, names proposed) |
 | [Integration](integration.md) | `integrate` first; the shared operation framework; unevaluated results when no method succeeds |
+| [Ordinary differential equations](ordinary-differential-equations.md) | The internal algorithms, the check every solution passes, and the open interface questions (nothing decided, not linked) |
 | [Algebraic numbers](algebraic-numbers.md) | `root(#1 ↦ p(#1), k)`: canonical form, radical folding, root order, isolation, enclosures, checker (proposed, built on the `algebraic-numbers` branch) |
 | [Vectors and vector calculus](vector-calculus.md) | Standard-frame vectors and points, followed by frame transforms, coordinates, and vector calculus |
 | [Derivatives](derivatives.md) | `derivative` and `jacobian`: rules, conditions, speed, the `taylor_at_points` checker; unapplied functions (proposed) |
