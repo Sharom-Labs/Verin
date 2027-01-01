@@ -751,7 +751,8 @@ fn contract_conjugates(
         };
         let wave = ctx.power(call(ctx, f, &[u])?, integer(ctx, 2)?)?;
         let mut out = parts.to_vec();
-        out.swap_remove(j);
+        // The factors that stay keep their order: matrices don't commute.
+        out.remove(j);
         out[i] = if kind == Kind::Cosh {
             wave
         } else {

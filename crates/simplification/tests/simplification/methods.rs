@@ -487,6 +487,24 @@ fn collecting_terms_keeps_the_order_of_matrix_factors() {
 }
 
 #[test]
+fn contracting_conjugates_keeps_the_order_of_matrix_factors() {
+    with_ctx(|ctx| {
+        let [a, b] = square_matrices(ctx, ["A", "B"]);
+        let matrices = ctx.multiply(a, b)?;
+        let input = ctx.multiply(parse(ctx, "(cos(x) - 1)*(cos(x) + 1)"), matrices)?;
+        let output = ctx.simplify(
+            input,
+            SimplifyOptions {
+                method: methods(&["trig"]),
+                ..Default::default()
+            },
+        )?;
+        assert_eq!(output, ctx.multiply(parse(ctx, "-sin(x)^2"), matrices)?);
+        Ok(())
+    });
+}
+
+#[test]
 fn collecting_terms_removes_repeated_power_subexpressions_before_shared_coefficients() {
     with_ctx(|ctx| {
         declare(ctx, &[("n", "Integers"), ("m", "Integers")]);
