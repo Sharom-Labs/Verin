@@ -351,6 +351,8 @@ fn code(ctx: &Ctx<'_>, e: Expr) -> Result<i64, Error> {
     }
     Err(unsupported("non-integer order or modulus"))
 }
+/// The theorem is about polynomials with rational coefficients, not about
+/// values. It has no premise that could fail; guards are refused.
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     let kind = |k| ctx.registry().certificate_kind(k) == Some(c.kind);
     let (f, v, o, g, rows, div) = match *c.payload.as_slice() {
