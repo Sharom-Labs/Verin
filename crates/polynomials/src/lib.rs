@@ -26,6 +26,8 @@ pub use factor::{
     FactorLayer, FactorProgress, IntegerFactorization, IrreducibilityEvidence,
     RationalFactorization,
 };
+#[doc(hidden)]
+pub use groebner::GroebnerAlgorithm;
 pub use groebner::{GroebnerCofactors, is_zero_dimensional};
 pub use multivariate::{
     Monomial, MonomialOrder, MultivariateGaussianPolynomial, MultivariateIntegerFactorization,

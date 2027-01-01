@@ -1,7 +1,12 @@
 //! Gröbner bases of polynomial ideals over the rationals and over the
 //! integers modulo a prime: Buchberger's algorithm with the Gebauer–Möller
 //! criteria and the sugar strategy, then interreduction to the reduced
-//! basis, which is unique for the ideal and the monomial order.
+//! basis, which is unique for the ideal and the monomial order; and F4,
+//! which reduces many critical pairs in one matrix.
+//!
+//! Modulo a prime F4 does the work. Over the rationals the two algorithms
+//! take turns until one of them has the basis ([`f4`]), since the better
+//! one depends on coefficients that nobody knows in advance.
 //!
 //! Large graded reverse lexicographic problems can first try modular
 //! matrix batches with exact certification. The fraction-free path keeps
@@ -15,9 +20,11 @@
 //! criterion (every S-polynomial reduces to zero), by reducing each input
 //! to zero, and by multiplying back the cofactors.
 
+mod algorithm;
 mod buchberger;
 mod coefficients;
 mod convert;
+mod f4;
 mod fglm;
 mod graded;
 mod graph;
@@ -38,6 +45,7 @@ use crate::{
     PolynomialError,
 };
 
+pub use algorithm::GroebnerAlgorithm;
 use buchberger::reduced_basis;
 use coefficients::{Coefficients, Integers, Rationals, Residues};
 use reduction::{Divisor, Divisors, Element, reduce};
@@ -186,11 +194,9 @@ impl MultivariateIntegerPolynomial {
                 modulus,
             ));
         }
-        let ring = Residues { modulus, run };
-        let elements = reduced_basis(&ring, order, count + 1, &inputs, false)?;
-        Ok(elements
+        Ok(modular_basis(&inputs, count + 1, order, modulus, run)?
             .iter()
-            .map(|element| convert::residues_to_integer(&element.polynomial, order))
+            .map(|element| convert::residues_to_integer(element, order))
             .collect())
     }
 
@@ -228,6 +234,26 @@ impl MultivariateIntegerPolynomial {
             convert::residues_to_integer(&remainder, order),
         ))
     }
+}
+
+fn modular_basis(
+    inputs: &[Sparse<u64>],
+    width: usize,
+    order: MonomialOrder,
+    modulus: Modulus,
+    run: &Run,
+) -> Result<Vec<Sparse<u64>>, PolynomialError> {
+    // A single polynomial is its own basis and needs no matrix.
+    if inputs.iter().filter(|p| !p.is_zero()).count() > 1
+        && let Some(basis) = f4::modular_basis(inputs, width, order, modulus, run)?
+    {
+        return Ok(basis);
+    }
+    let ring = Residues { modulus, run };
+    Ok(reduced_basis(&ring, order, width, inputs, false)?
+        .into_iter()
+        .map(|element| element.polynomial)
+        .collect())
 }
 
 fn integral_basis(
@@ -275,17 +301,12 @@ fn integral_basis(
             }
         }
     }
-    Ok(
-        reduced_basis(&Integers { run }, order, count + 1, inputs, false)?
-            .into_iter()
-            .map(|element| element.polynomial)
-            .collect(),
-    )
+    f4::rational_basis(inputs, count + 1, order, run)
 }
 
 /// FGLM needs a proved source basis, not just good modular images. Use
-/// the same exact lift as the graded operation; if it declines, keep the
-/// previous fraction-free route for the same scheduled systems.
+/// the same exact lift as the graded operation; if it declines, take the
+/// general route for the same scheduled systems.
 fn graded_source(
     inputs: &[Sparse<Integer>],
     count: usize,
@@ -308,13 +329,9 @@ fn graded_source(
             Err(error) => return Err(error),
         }
     }
-    reduced_basis(
-        &Integers { run },
-        MonomialOrder::GradedReverseLexicographic,
-        count + 1,
-        inputs,
-        false,
-    )
+    let order = MonomialOrder::GradedReverseLexicographic;
+    let basis = f4::rational_basis(inputs, count + 1, order, run)?;
+    Ok(basis.into_iter().map(graded::plain).collect())
 }
 
 fn lex_from_graded(
