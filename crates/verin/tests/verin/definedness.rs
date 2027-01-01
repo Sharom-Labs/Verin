@@ -371,3 +371,23 @@ fn an_argument_a_function_ignores_leaves_its_condition() {
         Ok(())
     });
 }
+
+#[test]
+fn a_sum_keeps_the_condition_of_a_point_its_body_ignores() {
+    with_ctx(|ctx| {
+        let (k, y) = (symbol(ctx, "k")?, symbol(ctx, "y")?);
+        let (zero, two) = (integer(ctx, 0)?, integer(ctx, 2)?);
+        let inverse = ctx.power(y, integer(ctx, -1)?)?;
+        let finite_set = ctx.registry().function("FiniteSet").unwrap();
+        let over = ctx.construct(finite_set, &[inverse])?;
+        let nonzero = ctx.construct_builtin(BuiltinFunction::NotEqual, &[y, zero])?;
+        let expected = ctx.guarded(two, &[nonzero])?;
+        let sum = |body| ctx.force(ctx.sum(body, k, over, Default::default())?);
+        assert_eq!(sum(two)?, expected);
+        let product = ctx.product(two, k, over, Default::default())?;
+        assert_eq!(ctx.force(product)?, expected);
+        // The body itself says where this one is defined.
+        assert_eq!(sum(k)?, inverse);
+        Ok(())
+    });
+}

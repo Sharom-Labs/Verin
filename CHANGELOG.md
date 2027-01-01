@@ -30,6 +30,8 @@ result that you already have is affected.
   were positive, and a custom rule for `x` also rewrote bound symbols.
 - A condition on a bound symbol, such as `x ≠ 0` in a limit in `x`, moved outside the call
   that binds it.
+- A sum or product over `{1/y}` whose body does not use its index lost the condition
+  `y ≠ 0`: the sum of 1 was 1.
 - The remainder of a series could lack a logarithm: `log(x)` through `x^-1` had `O(1)`.
 - An equivalent was put into a power that varies: `(Gamma(x)/Stirling(x))^x` tends to
   `exp(1/12)`, not to 1.
