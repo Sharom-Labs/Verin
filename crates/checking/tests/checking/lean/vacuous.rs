@@ -174,8 +174,9 @@ fn a_series_outside_the_declared_domain_is_not_certified() {
     });
 }
 
-/// `x = 5` has no solution between 0 and 1. The statement in Lean knows
-/// only that `x` is real.
+/// `x = 5` has no negative solution, and none between 0 and 1. Of an
+/// interval the statement in Lean says only that `x` is real, so it proves
+/// nothing about the members of one, also where the solution is inside.
 #[test]
 fn a_solution_outside_the_declared_domain_is_not_certified() {
     with_ctx(|ctx| {
@@ -183,10 +184,16 @@ fn a_solution_outside_the_declared_domain_is_not_certified() {
             ctx.construct(ctx.registry().function(head).unwrap(), arguments)
         };
         let closed = ctx.construct_builtin(B::False, &[])?;
-        for (name, end, expected) in [("narrow", 1, false), ("wide", 9, true)] {
-            let ends = [int(ctx, 0), int(ctx, end), closed, closed];
+        let interval = |end| call("Interval", &[int(ctx, 0), int(ctx, end), closed, closed]);
+        for (name, domain, expected) in [
+            ("real", call("Reals", &[])?, true),
+            ("positive", call("PositiveReals", &[])?, true),
+            ("negative", call("NegativeReals", &[])?, false),
+            ("narrow", interval(1)?, false),
+            ("wide", interval(9)?, false),
+        ] {
             let options = SymbolOptions {
-                domain: Some(call("Interval", &ends)?),
+                domain: Some(domain),
                 ..SymbolOptions::default()
             };
             let x = ctx.symbol(name, options)?;
