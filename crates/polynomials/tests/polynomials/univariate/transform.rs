@@ -278,12 +278,20 @@ fn products_and_quotients_agree_around_the_shortest_transforms() {
         let product = a.multiply_schoolbook(&b, &run).unwrap();
         assert_eq!(a.multiply_fast(&b, &run).unwrap(), product);
         assert_eq!(product.divide_exact_fast(&b, &run).unwrap(), a);
-        let changed = product.add(&IntegerPolynomial::constant(integer(3)));
-        assert_eq!(
-            changed.divide_exact_fast(&b, &run),
-            changed.divide_exact(&b, &run)
-        );
+        if left == 23 {
+            assert_refused_division(&product, &b);
+        }
     }
+}
+
+/// A constant added to a product leaves a remainder, which both divisions have to notice.
+fn assert_refused_division(product: &IntegerPolynomial, divisor: &IntegerPolynomial) {
+    let run = run();
+    let changed = product.add(&IntegerPolynomial::constant(integer(3)));
+    assert_eq!(
+        changed.divide_exact_fast(divisor, &run),
+        changed.divide_exact(divisor, &run)
+    );
 }
 
 #[test]
@@ -300,6 +308,7 @@ fn random_products_and_quotients_agree_with_the_quadratic_methods() {
         let product = a.multiply_schoolbook(&b, &run).unwrap();
         assert_eq!(a.multiply_fast(&b, &run).unwrap(), product);
         assert_eq!(product.divide_exact_fast(&b, &run).unwrap(), a);
+        assert_refused_division(&product, &b);
         let m =
             [2, 61, 65_537, 1_000_003, TRANSFORM_PRIME, LARGE_PRIME][generator.below(6) as usize];
         let (a, b) = (
