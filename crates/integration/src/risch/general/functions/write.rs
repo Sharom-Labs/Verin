@@ -139,6 +139,57 @@ impl Term {
                 }
                 b.multiply(&[writing.expression(residue)?, b.add(&terms)?])
             }
+            // With z = w + d: cos w = cos d cos z + sin d sin z and
+            // sin w = cos d sin z − sin d cos z.
+            Self::Circular {
+                axis: _,
+                harmonic: _,
+                cosine,
+                sine,
+                shift,
+                kind,
+            } => {
+                let angle = writing.expression(shift)?;
+                let (cos, sin) = (b.function("cos", angle)?, b.function("sin", angle)?);
+                let (even, odd) = (writing.expression(cosine)?, writing.expression(sine)?);
+                let minus = b.integer(-1)?;
+                let first = b.add(&[b.multiply(&[even, cos])?, b.multiply(&[minus, odd, sin])?])?;
+                let second = b.add(&[b.multiply(&[even, sin])?, b.multiply(&[odd, cos])?])?;
+                let (names, argument, scale, sign) = match kind {
+                    Circular::Integral { argument } => (
+                        ["cosine_integral", "sine_integral"],
+                        writing.expression(argument)?,
+                        b.integer(1)?,
+                        1,
+                    ),
+                    // With c = |r|: ∫ cos(r v²) Dv is √(π/(2c)) C(√(2c/π) v),
+                    // for C(y) = ∫ cos(π y²/2) Dy, and likewise with S, which
+                    // takes the sign of r.
+                    Circular::Fresnel { square, root } => {
+                        let square = k
+                            .as_rational(square)
+                            .ok_or_else(|| crate::internal("a Fresnel phase has no sign"))?;
+                        let twice = square
+                            .abs()
+                            .multiply(&Rational::from_integer(Integer::from_i64(2)), k.ctx.run())?;
+                        let ratio = b.divide(b.rational(&twice)?, writing.pi()?)?;
+                        let size = b.square_root(ratio)?;
+                        (
+                            ["fresnel_cosine", "fresnel_sine"],
+                            b.multiply(&[size, writing.expression(root)?])?,
+                            b.divide(b.integer(1)?, size)?,
+                            i64::from(square.signum()),
+                        )
+                    }
+                };
+                b.multiply(&[
+                    scale,
+                    b.add(&[
+                        b.multiply(&[first, b.function(names[0], argument)?])?,
+                        b.multiply(&[b.integer(sign)?, second, b.function(names[1], argument)?])?,
+                    ])?,
+                ])
+            }
         }
     }
 }

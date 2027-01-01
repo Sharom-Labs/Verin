@@ -522,7 +522,7 @@ pub(super) fn read<'a, 'c, 'w>(
                         Generator {
                             kind,
                             rate,
-                            argument: None,
+                            argument: Some(scaled),
                         },
                         symbol,
                     )

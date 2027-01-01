@@ -167,7 +167,7 @@ fn one_power(
 /// Minimal polynomials of the constants `τ` that `w` can take at a zero of
 /// the polynomial `zeros`, and of those for which `w − τ` has no zeros: 0,
 /// and the value of `w` at infinity.
-fn values_at_zeros(
+pub(super) fn values_at_zeros(
     tower: &RealTower<'_, '_, '_>,
     height: usize,
     w: &F,
@@ -230,7 +230,10 @@ fn traces(k: &K<'_, '_>, w: &F, rate: &F, minimal: &P) -> Result<Vec<F>, Error> 
 }
 
 /// `(r, v)` with `f = r v²` and `r` constant.
-fn constant_times_square(tower: &RealTower<'_, '_, '_>, f: &F) -> Result<Option<(F, F)>, Error> {
+pub(super) fn constant_times_square(
+    tower: &RealTower<'_, '_, '_>,
+    f: &F,
+) -> Result<Option<(F, F)>, Error> {
     let k = tower.field;
     let mut halves = [k.one(), k.one()];
     for (half, poly) in halves.iter_mut().zip([&f.numerator, &f.denominator]) {

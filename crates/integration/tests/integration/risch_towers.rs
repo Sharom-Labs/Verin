@@ -162,6 +162,23 @@ fn error_functions_and_exponential_integrals_together() {
     with_function("exp(x^2)*(1+1/x)", "exponential_integral");
 }
 
+/// The coupled system for a pole at `t² + 1 = 0`, with a sine and a cosine
+/// on the right side for each candidate.
+#[test]
+#[ignore = "slow: waves through a tangent"]
+fn sine_cosine_and_fresnel_integrals() {
+    for (input, function) in [
+        ("sin(x)/x", "sine_integral"),
+        ("cos(x)/(x+1)", "cosine_integral"),
+        ("sin(x)^2/x^2", "sine_integral"),
+        ("(x*cos(x)-sin(x))/(x^2*(x-4))", "sine_integral"),
+        ("cos(x^2+x)", "fresnel_cosine"),
+        ("x^2*sin(3*x^2)", "fresnel_cosine"),
+    ] {
+        with_function(input, function);
+    }
+}
+
 #[test]
 #[ignore = "slow: poles of a logarithm and of an exponential"]
 fn polylogarithms() {

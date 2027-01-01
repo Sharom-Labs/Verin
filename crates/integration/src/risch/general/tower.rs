@@ -16,7 +16,7 @@ pub(super) struct Generator<E> {
     pub(super) kind: Kind,
     /// An element of the field of the generators before this one.
     pub(super) rate: E,
-    /// `u` if the generator is `exp(u)` or `log(u)`, for the functions that
+    /// `u` if the generator is `exp(u)`, `log(u)`, or `tan(u)`, for the functions that
     /// are not elementary. The elementary algorithm uses only the rate.
     pub(super) argument: Option<E>,
 }

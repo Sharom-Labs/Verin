@@ -1,5 +1,6 @@
-//! Integrals with error functions, exponential and logarithmic integrals,
-//! and polylogarithms, for what has no elementary integral.
+//! Integrals with error functions, exponential integrals, polylogarithms,
+//! and, over sines and cosines, sine, cosine, and Fresnel integrals, for
+//! what has no elementary integral.
 //!
 //! A level of the tower that fails is searched for terms whose derivatives
 //! can be taken away so that the rest is elementary. The search finds the
@@ -21,6 +22,7 @@
 //! terms with elementary functions and dilogarithms*, J. Symb. Comput. 41
 //! (2006), gives the form of such integrals, but no search here follows it
 //! completely.
+mod circular;
 mod exponential;
 mod logarithmic;
 mod write;
@@ -68,6 +70,25 @@ pub(super) enum Term {
         pole: F,
         factors: Vec<(F, i64)>,
     },
+    /// `∫ (cosine · cos(w) + sine · sin(w)) Dz` for the phase
+    /// `w = 2 · harmonic · v`, where `tan(v)` is the generator of the given
+    /// axis.
+    Circular {
+        axis: usize,
+        harmonic: usize,
+        cosine: F,
+        sine: F,
+        shift: F,
+        kind: Circular,
+    },
+}
+
+#[derive(Clone)]
+pub(super) enum Circular {
+    /// `Dz = D(argument)/argument` with `argument = w + shift`.
+    Integral { argument: F },
+    /// `z = root` with `square · root² = w + shift`; the square is rational.
+    Fresnel { square: F, root: F },
 }
 
 impl Term {
@@ -168,6 +189,42 @@ impl Term {
                 let t = k.multiply(residue, &k.parameter(*axis)?)?;
                 Some(k.divide(&t, &k.subtract(&x, pole)?)?)
             }
+            Self::Circular {
+                axis,
+                harmonic,
+                cosine,
+                sine,
+                shift,
+                kind,
+            } => {
+                let generator = &tower.generators[*axis];
+                let slope = k.multiply(&generator.rate, &k.integer(2 * *harmonic as i64)?)?;
+                let (shifted, motion) = match kind {
+                    Circular::Integral { argument } => {
+                        if k.is_zero(argument) {
+                            return Ok(None);
+                        }
+                        let motion = k.divide(&tower.derive(argument)?, argument)?;
+                        (argument.clone(), motion)
+                    }
+                    Circular::Fresnel { square, root } => {
+                        if k.is_zero(square) || !constant(square) {
+                            return Ok(None);
+                        }
+                        let shifted = k.multiply(square, &k.multiply(root, root)?)?;
+                        (shifted, tower.derive(root)?)
+                    }
+                };
+                if generator.kind != Kind::Tangent
+                    || ![cosine, sine, shift].into_iter().all(constant)
+                    || tower.derive(&shifted)? != slope
+                {
+                    return Ok(None);
+                }
+                let [cos, sin] = circular::waves(k, *axis, *harmonic)?;
+                let wave = k.add(&k.multiply(cosine, &cos)?, &k.multiply(sine, &sin)?)?;
+                Some(k.multiply(&wave, &motion)?)
+            }
         })
     }
 
@@ -213,6 +270,19 @@ impl Term {
                 .into_iter()
                 .chain(factors.iter().map(|(a, _)| a))
                 .collect(),
+            Self::Circular {
+                cosine,
+                sine,
+                shift,
+                kind,
+                ..
+            } => [cosine, sine, shift]
+                .into_iter()
+                .chain(match kind {
+                    Circular::Integral { argument } => vec![argument],
+                    Circular::Fresnel { square, root } => vec![square, root],
+                })
+                .collect(),
         }
     }
 }
@@ -231,6 +301,7 @@ pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F) -> Outco
     let mut found = match (generator.kind, &generator.argument) {
         (Kind::Exponential, Some(u)) => exponential::search(tower, axis, f, u)?,
         (Kind::Primitive, Some(u)) => logarithmic::search(tower, axis, f, u)?,
+        (Kind::Tangent, Some(v)) => circular::search(tower, axis, f, v)?,
         _ => Found {
             terms: Vec::new(),
             complete: false,
