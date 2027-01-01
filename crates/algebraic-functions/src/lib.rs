@@ -29,6 +29,7 @@ mod riemann_roch;
 mod superelliptic;
 
 pub mod hermite;
+pub mod legendre;
 pub mod parametric;
 pub mod polynomial;
 pub mod residues;
