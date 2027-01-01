@@ -171,3 +171,41 @@ fn strict_and_weak_bounds_at_the_border_of_a_region() {
         }
     }
 }
+
+#[test]
+fn roots_that_only_derivatives_tell_apart() {
+    let _test = verin_test_support::start();
+    // x is a root of t^3 - 7 t + 6 - y^4, but not the largest. For y = 0 the
+    // roots are -3, 1, and 2, and the same factors vanish at all of them.
+    let root = is(
+        &[
+            (1, [3, 0, 0]),
+            (-7, [1, 0, 0]),
+            (-1, [0, 4, 0]),
+            (6, [0, 0, 0]),
+        ],
+        EQUAL,
+    );
+    let other = is(
+        &[
+            (1, [0, 0, 3]),
+            (-7, [0, 0, 1]),
+            (-1, [0, 4, 0]),
+            (6, [0, 0, 0]),
+        ],
+        EQUAL,
+    );
+    let above = is(&[(1, [0, 0, 1]), (-1, [1, 0, 0])], GREATER);
+    let formula = Formula::all(vec![root, other, above]);
+    let result = eliminate(3, &[(Quantifier::Exists, 2)], formula);
+    for x in -3..=3i64 {
+        for y in -1..=1i64 {
+            let point = [x, y, 0].map(|value| rational(value, 1));
+            assert_eq!(
+                result.holds_at(&point, &run()).unwrap(),
+                y == 0 && (x == -3 || x == 1),
+                "{x} {y}"
+            );
+        }
+    }
+}

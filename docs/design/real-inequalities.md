@@ -160,8 +160,18 @@ refused, not answered over the reals.
   descent passed its check.
 - The exact coordinates, Lazard's lifting, and the solution formulas were transcribed too, and run
   on 227 random formulas with one parameter and one quantified variable. The resulting condition
-  agreed with separate root isolation at all 25 parameter values tried for each. No run
-  with two parameters was finished, so towers of two algebraic coordinates, polynomials that vanish on
-  a line, and the added derivatives are **untested in any form**.
+  agreed with separate root isolation at all 25 parameter values tried for each. - A second, separate transcription covers the exact coordinates, Lazard's lifting, the added
+  derivatives, and the coverings:
+  - 97 random polynomials over two algebraic coordinates, many with repeated roots, had the roots
+    that a 50-digit computation gives.
+  - 153 random formulas with two parameters agreed with separate root isolation at all 1,071
+    parameter pairs tried. Two more, with known answers, needed the added derivatives and agreed
+    at 65 pairs.
+  - In 22 decompositions of space with factors that vanish on a line, the signs at every one of 175
+    grid points occurred among the cells visited, with the right truth value.
+  - In three variables, coverings and decompositions gave the same answer for about 90 random
+    formulas. Only 12 of these have no solution, and no grid point contradicted them.
+  - In four variables only three refutations were tried, all correct. A fourth system stopped at a
+    polynomial that vanishes on a line.
 - A transcription tests the method. Whether the crate's own code compiles and does the same is
   open.
