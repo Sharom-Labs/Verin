@@ -1,6 +1,7 @@
 //! Gröbner bases: known bases (stored from SymPy's tests), the properties
 //! every reduced basis has, reduction, and zero-dimensionality.
 
+mod extensions;
 mod f4;
 mod graded_certificate;
 mod known;

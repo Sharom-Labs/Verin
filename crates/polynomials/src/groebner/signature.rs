@@ -36,8 +36,9 @@
 //! takes the start with the least leading monomial. It ends, since the order
 //! of the signatures fits that of the monomials (their section 9).
 //!
-//! For generators that are a regular sequence of homogeneous polynomials
-//! nothing reduces to zero.
+//! If position decides before the monomial, a regular sequence of homogeneous
+//! polynomials has no reduction to zero (Faugère, corollary 3). With the order
+//! here a few can remain.
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
