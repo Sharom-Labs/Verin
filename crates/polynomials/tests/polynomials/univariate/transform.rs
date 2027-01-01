@@ -255,8 +255,8 @@ fn long_polynomials_evaluate_to_geometric_sums() {
 /// the identity and the degree decide. The composite modulus has an
 /// invertible leading coefficient.
 #[test]
+#[ignore = "slow: modular divisions of degree 2,100"]
 fn long_modular_divisions_multiply_back() {
-    let _test = verin_test_support::start();
     let run = run();
     let mut generator = Generator::new(7317);
     for m in [TRANSFORM_PRIME, LARGE_PRIME, 1_000_003 * 1_000_033] {

@@ -165,6 +165,9 @@ against the pinned version):
 - The bound on the lattice's traces for the product with leading coefficient
   46,225: the three true factors satisfy it, and none of 300 random subsets do.
 - The expected resultant in the tests against Sylvester determinants.
+- The evaluation and interpolation of resultants for ten random pairs with two
+  or three parameters, whose leading coefficients vanish at many nodes, against
+  Sylvester determinants at random points modulo the prime.
 
 ## Limits
 
