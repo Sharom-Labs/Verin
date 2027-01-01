@@ -16,6 +16,7 @@ use std::collections::BinaryHeap;
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 
+use super::variables::degrees;
 use super::{Monomial, MonomialOrder, MultivariateIntegerPolynomial};
 use crate::PolynomialError;
 
@@ -69,6 +70,20 @@ pub(crate) fn divide_exactly(
     }
 }
 
+/// [`divide_exactly`] for a guessed divisor: also `None` when the quotient
+/// grows too long to decide. The caller may only conclude that the guess is
+/// not confirmed.
+pub(crate) fn confirm_division(
+    dividend: &MultivariateIntegerPolynomial,
+    divisor: &MultivariateIntegerPolynomial,
+    run: &Run,
+) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
+    match divide_exactly(dividend, divisor, run) {
+        Err(PolynomialError::Undecided) => Ok(None),
+        result => result,
+    }
+}
+
 fn divide_heap(
     dividend: &MultivariateIntegerPolynomial,
     divisor: &MultivariateIntegerPolynomial,
@@ -85,6 +100,17 @@ fn divide_heap(
         return Err(PolynomialError::DivisionByZero);
     };
     run.check()?;
+    // Degrees in each variable add up in a product, so a quotient term
+    // beyond the difference of the degrees proves the division inexact.
+    let divisor_degrees = degrees(divisor);
+    let mut room = degrees(dividend);
+    for (room, &degree) in room.iter_mut().zip(&divisor_degrees) {
+        match room.checked_sub(degree) {
+            Some(rest) => *room = rest,
+            None if dividend_terms.is_empty() => {}
+            None => return Ok(None),
+        }
+    }
     let mut quotient: Vec<(Monomial, Integer)> = Vec::new();
     let mut heap: BinaryHeap<Pending> = BinaryHeap::new();
     let mut next = 0;
@@ -136,6 +162,14 @@ fn divide_heap(
         let Some(quotient_monomial) = monomial.divide(leading_monomial) else {
             return Ok(None);
         };
+        if quotient_monomial
+            .exponents()
+            .iter()
+            .zip(&room)
+            .any(|(exponent, room)| exponent > room)
+        {
+            return Ok(None);
+        }
         let (quotient_coefficient, rest) = coefficient.divide_floor(leading_coefficient, run)?;
         if !rest.is_zero() {
             return Ok(None);
