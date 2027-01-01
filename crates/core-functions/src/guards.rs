@@ -515,6 +515,15 @@ fn domain(
                         if !retain_opaque {
                             return Ok(None);
                         }
+                        // `Γ(1/3)` exists: only the argument can say more.
+                        if let &[argument] = arguments
+                            && let Some(base) = nonzero_base(ctx, function, argument)?
+                            && facts::nonzero(ctx.facts(base)?.bits)
+                        {
+                            applications = true;
+                            pending.push(argument);
+                            continue;
+                        }
                         opaque.push(expression);
                         continue;
                     }
