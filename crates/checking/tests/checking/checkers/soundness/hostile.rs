@@ -266,7 +266,8 @@ const CHECKERS: &[(&str, Reads, State)] = &[
     }),
     ("jacobian", Reads::Values, |ctx, left, right| {
         let t = variable(ctx);
-        let functions = build(ctx, "Vector", &[ctx.multiply(t, left)?])?;
+        // A matrix with one entry: a vector takes only finite scalars.
+        let functions = matrix(ctx, &[&[ctx.multiply(t, left)?]])?;
         let inputs = vec![Value::Expr(functions), list(&[t])];
         Ok((inputs, Value::Expr(matrix(ctx, &[&[right]])?)))
     }),
@@ -487,10 +488,9 @@ fn none_is_proved(trap: Trap) {
             if !reads.traps().contains(&trap) {
                 continue;
             }
+            // A claim that cannot be stated checks nothing, so it fails.
             let (inputs, output) = match state(ctx, left, right) {
                 Ok(claim) => claim,
-                // Some claims about numbers cannot be stated of matrices.
-                Err(_) if trap == Trap::Matrix => continue,
                 Err(error) => panic!("{operation} with {trap:?} has no claim: {error:?}"),
             };
             let checkers = ctx.registry().checkers(ctx.operation(operation).unwrap());

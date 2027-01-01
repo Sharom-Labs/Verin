@@ -37,8 +37,8 @@ fn with_parameter(ctx: &Ctx<'_>, c: Expr) -> Result<EvidenceLevel, Error> {
 fn a_series_parameter_is_a_finite_number() {
     with_ctx(|ctx| {
         // At c = oo the input is a difference of infinities.
-        for domain in ["ExtendedReals", "ExtendedComplexes"] {
-            let level = with_parameter(ctx, member(ctx, "c", domain));
+        for (name, domain) in [("r", "ExtendedReals"), ("z", "ExtendedComplexes")] {
+            let level = with_parameter(ctx, member(ctx, name, domain));
             assert!(not_proved(level));
         }
         assert_eq!(
