@@ -3,7 +3,7 @@
 //! as ExtendedReals) is not evidence that every member is finite.
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FactBits, IdMap, IdSet, NodeView, StandardDomain,
+    BuiltinFunction, Ctx, Error, Expr, FactBits, FunctionId, IdMap, IdSet, NodeView, StandardDomain,
 };
 
 pub(crate) fn finite_symbol(ctx: &Ctx<'_>, symbol: Expr) -> Result<bool, Error> {
@@ -13,11 +13,53 @@ pub(crate) fn finite_symbol(ctx: &Ctx<'_>, symbol: Expr) -> Result<bool, Error> 
         && facts.bits.contains(FactBits::SCALAR))
 }
 
-/// Whether the parts that sums, products, and powers of `roots` combine can
-/// stand for commuting finite numbers. An infinity (`∞ - ∞` has no value), a
-/// value known only as a member of an extended set, a matrix, a vector, and
-/// an operator cannot: `(x + 1)·∞` is not `x·∞ + ∞`, nor `A·B` `B·A`.
-/// Arguments of other functions are not entered: `∞` may bound an integral.
+/// Registry properties that only functions with complex values have: the
+/// hooks that enclose their values. The crates that own the functions
+/// register them.
+const NUMBER_VALUED: [&str; 4] = [
+    "enclosure",
+    "point_enclosure",
+    "grouped_enclosure",
+    "constant_enclosure",
+];
+/// Functions with complex values and neither an enclosure nor facts.
+const POLYNOMIAL_FAMILIES: [&str; 11] = [
+    "associated_legendre",
+    "bernoulli_polynomial",
+    "chebyshev_first_kind",
+    "chebyshev_second_kind",
+    "gegenbauer",
+    "hermite_physicists",
+    "hermite_probabilists",
+    "jacobi_polynomial",
+    "laguerre",
+    "legendre",
+    "spherical_harmonic",
+];
+
+/// Whether `function` has a finite complex value at finite arguments
+/// wherever it is defined. An unevaluated limit, sum, or integral does not
+/// (its value may be infinite), nor does a set or a truncated series.
+fn number_valued(ctx: &Ctx<'_>, function: FunctionId) -> bool {
+    let registry = ctx.registry();
+    NUMBER_VALUED.iter().any(|name| {
+        registry
+            .property_key(name)
+            .is_some_and(|key| registry.property(function, key).is_some())
+    }) || registry
+        .function_descriptor(function)
+        .is_some_and(|descriptor| {
+            descriptor.decorations.is_empty()
+                && POLYNOMIAL_FAMILIES.contains(&descriptor.name.as_str())
+        })
+}
+
+/// Whether the parts that sums, products, and powers of `roots` combine
+/// stand for commuting finite numbers wherever they are defined. That must
+/// be shown, by a part's facts or by its function: an infinity, an
+/// unevaluated limit (which may be one), a matrix, and an operator are not
+/// such numbers. `(x + 1)·∞` is not `x·∞ + ∞`, nor `A·B` `B·A`.
+/// Symbols are left to [`finite_symbols`].
 fn finite_operands(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
     let mut pending = roots.to_vec();
     let mut seen = IdSet::default();
@@ -25,9 +67,6 @@ fn finite_operands(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
         ctx.check()?;
         match ctx.view(e)? {
             NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => {}
-            NodeView::Function(_) | NodeView::Lambda { .. } | NodeView::Operator { .. } => {
-                return Ok(false);
-            }
             _ if !seen.insert(e) => {}
             NodeView::Call {
                 function,
@@ -39,24 +78,38 @@ fn finite_operands(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
                 pending.extend_from_slice(arguments);
             }
             NodeView::Guarded { value, .. } => pending.push(value),
-            NodeView::Call { .. } | NodeView::Apply { .. } => {
-                let domain = &ctx.stored_facts(e)?.domain;
-                let extended = StandardDomain::EXTENDED_REALS | StandardDomain::EXTENDED_COMPLEXES;
-                if domain.shape.is_some()
-                    || domain.standard.contains(extended)
-                        && !domain.standard.contains(StandardDomain::FINITE)
-                {
-                    return Ok(false);
+            _ if ctx.stored_facts(e)?.is_finite_scalar() => {}
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Piecewise.id() => {
+                pending.extend(arguments.iter().step_by(2));
+            }
+            NodeView::Call {
+                function,
+                arguments,
+            } if number_valued(ctx, function) => {
+                for &argument in arguments {
+                    // A hypergeometric function takes lists of numbers.
+                    match ctx.view(argument)? {
+                        NodeView::Call {
+                            function,
+                            arguments,
+                        } if function == BuiltinFunction::Tuple.id() => {
+                            pending.extend_from_slice(arguments);
+                        }
+                        _ => pending.push(argument),
+                    }
                 }
             }
-            _ => {}
+            _ => return Ok(false),
         }
     }
     Ok(true)
 }
 
 /// Whether `roots` can be read as commutative algebra over ℂ: every symbol
-/// is a finite scalar, and so is every part they combine, as far as known.
+/// is a finite scalar, and so is every part they combine.
 pub(crate) fn finite_symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
     if !finite_operands(ctx, roots)? {
         return Ok(false);

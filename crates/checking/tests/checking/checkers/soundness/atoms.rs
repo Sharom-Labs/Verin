@@ -3,7 +3,7 @@
 
 use verin_kernel::*;
 
-use super::{add, call, certificate, not_proved, power, times, tuple};
+use super::{add, call, certificate, checked, not_proved, power, times, tuple};
 use crate::support::*;
 
 fn expansion(ctx: &Ctx<'_>, input: Expr, result: Expr) -> Result<EvidenceLevel, Error> {
@@ -79,6 +79,53 @@ fn a_finite_function_value_still_distributes() {
         let left = times(ctx, x, add(ctx, &[sine, int(ctx, 1)]));
         let right = add(ctx, &[times(ctx, x, sine), x]);
         assert_eq!(expansion(ctx, left, right)?, EvidenceLevel::VerinProved);
+        Ok(())
+    });
+}
+
+/// The unevaluated limit of `y` as `y` tends to infinity: a value that is
+/// infinite, although nothing in the node says so.
+fn infinite_limit(ctx: &Ctx<'_>) -> Result<Expr, Error> {
+    let y = symbol(ctx, "y");
+    let infinity = ctx.construct_builtin(BuiltinFunction::Infinity, &[])?;
+    Ok(call(ctx, "limit", &[y, y, infinity]))
+}
+
+#[test]
+fn an_unevaluated_limit_may_be_infinite() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let limit = infinite_limit(ctx)?;
+        for value in [limit, call(ctx, "exp", &[limit])] {
+            // At x = -1/2 the left side is infinite, and the right side is
+            // a difference of infinities.
+            let left = times(ctx, add(ctx, &[x, int(ctx, 1)]), value);
+            let right = add(ctx, &[times(ctx, x, value), value]);
+            assert!(not_proved(expansion(ctx, left, right)));
+            assert!(not_proved(checked(
+                ctx,
+                "simplify",
+                &[Value::Expr(left)],
+                Value::Expr(right)
+            )));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_special_function_of_finite_arguments_still_distributes() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        for value in [
+            call(ctx, "gamma_function", &[y]),
+            call(ctx, "bessel_first_kind", &[x, y]),
+            call(ctx, "legendre", &[x, y]),
+        ] {
+            let left = times(ctx, x, add(ctx, &[value, int(ctx, 1)]));
+            let right = add(ctx, &[times(ctx, x, value), x]);
+            assert_eq!(expansion(ctx, left, right)?, EvidenceLevel::VerinProved);
+        }
         Ok(())
     });
 }
