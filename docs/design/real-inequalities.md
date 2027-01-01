@@ -151,9 +151,9 @@ refused, not answered over the reals.
   four variables. Every point, every set of multipliers, every minimum, and every direction of
   descent passed its check.
 - The exact coordinates, Lazard's lifting, and the solution formulas were transcribed too, and run
-  on 177 random formulas with one parameter and one quantified variable. The resulting condition
-  agreed with separate root isolation at all 25 parameter values tried for each. Nothing was
-  completed with two parameters, so towers of two algebraic coordinates, polynomials that vanish on
+  on 227 random formulas with one parameter and one quantified variable. The resulting condition
+  agreed with separate root isolation at all 25 parameter values tried for each. No run
+  with two parameters was finished, so towers of two algebraic coordinates, polynomials that vanish on
   a line, and the added derivatives are **untested in any form**.
 - A transcription tests the method. Whether the crate's own code compiles and does the same is
   open.
