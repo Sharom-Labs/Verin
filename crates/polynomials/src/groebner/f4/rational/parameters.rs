@@ -150,7 +150,7 @@ impl Curve {
     /// Small numbers, which depend on the attempt only.
     fn new(parameters: usize, attempt: u64, base: u64) -> Curve {
         let mut state = attempt.wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        let bound = 30 << (4 * attempt);
+        let bound = 30u64 << (4 * attempt);
         let shift = (0..parameters)
             .map(|_| {
                 state ^= state >> 29;

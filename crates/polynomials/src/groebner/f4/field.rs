@@ -53,6 +53,12 @@ macro_rules! prime_field {
         }
 
         impl $name {
+            /// The negative of a residue.
+            #[allow(dead_code)]
+            pub(super) fn negate(self, value: $coefficient) -> $coefficient {
+                self.modulus.negate(u64::from(value)) as $coefficient
+            }
+
             pub(super) fn new(modulus: Modulus) -> $name {
                 let prime = <$accumulator>::from(modulus.value());
                 $name {

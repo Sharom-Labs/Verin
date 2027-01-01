@@ -16,6 +16,18 @@ pub enum GroebnerAlgorithm {
     F4,
 }
 
+impl GroebnerAlgorithm {
+    /// The work of Buchberger's algorithm before F4 takes over, where both
+    /// take part with `usual`.
+    pub(super) fn head_start(algorithm: Option<GroebnerAlgorithm>, usual: u64) -> u64 {
+        match algorithm {
+            None => usual,
+            Some(GroebnerAlgorithm::Buchberger) => u64::MAX,
+            Some(GroebnerAlgorithm::F4) => 0,
+        }
+    }
+}
+
 impl MultivariateIntegerPolynomial {
     /// [`groebner_basis`](Self::groebner_basis), or
     /// [`groebner_basis_modulo`](Self::groebner_basis_modulo) with a

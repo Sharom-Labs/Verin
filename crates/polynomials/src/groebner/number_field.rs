@@ -20,6 +20,7 @@ use crate::{
     RationalPolynomial,
 };
 
+use super::algorithm::GroebnerAlgorithm;
 use super::buchberger::{Computation, reduced_basis};
 use super::coefficients::Coefficients;
 use super::f4;
@@ -201,8 +202,20 @@ impl MultivariateRationalPolynomial {
         defining: &IntegerPolynomial,
         run: &Run,
     ) -> Result<Vec<MultivariateRationalPolynomial>, PolynomialError> {
+        let basis = Self::groebner_basis_over_number_field_by(None, polynomials, defining, run)?;
+        Ok(basis.expect("Buchberger's algorithm finishes"))
+    }
+
+    /// The same by one algorithm alone, for tests. `None` when F4 gives up.
+    #[doc(hidden)]
+    pub fn groebner_basis_over_number_field_by(
+        algorithm: Option<GroebnerAlgorithm>,
+        polynomials: &[MultivariateRationalPolynomial],
+        defining: &IntegerPolynomial,
+        run: &Run,
+    ) -> Result<Option<Vec<MultivariateRationalPolynomial>>, PolynomialError> {
         let Some((count, order)) = rational_ring(polynomials)? else {
-            return Ok(Vec::new());
+            return Ok(Some(Vec::new()));
         };
         if count == 0 {
             return Err(PolynomialError::DifferentRings);
@@ -222,33 +235,33 @@ impl MultivariateRationalPolynomial {
                 inputs.push(input);
             }
         }
-        basis(
-            &field,
-            &inputs,
-            count,
-            order,
-            factorization.factors[0].0.coefficients(),
-        )?
-        .iter()
-        .map(|element| expanded(element, order, run))
-        .collect()
+        let defining = factorization.factors[0].0.coefficients();
+        let Some(basis) = basis(algorithm, &field, &inputs, count, order, defining)? else {
+            return Ok(None);
+        };
+        let polynomials = basis.iter().map(|element| expanded(element, order, run));
+        polynomials.collect::<Result<_, _>>().map(Some)
     }
 }
 
 /// The reduced basis; `width` is the number of variables without `z`, and
 /// one.
 fn basis(
+    algorithm: Option<GroebnerAlgorithm>,
     field: &NumberField<'_>,
     inputs: &[Sparse<RationalPolynomial>],
     width: usize,
     order: MonomialOrder,
     defining: &[Integer],
-) -> Result<Vec<Sparse<RationalPolynomial>>, PolynomialError> {
+) -> Result<Option<Vec<Sparse<RationalPolynomial>>>, PolynomialError> {
     let mut exact = Computation::new(field, order, width, inputs, false);
-    let meter = Meter::with_limit(f4::LEAST_HEAD_START);
+    let meter = Meter::with_limit(GroebnerAlgorithm::head_start(
+        algorithm,
+        f4::LEAST_HEAD_START,
+    ));
     while !meter.is_exhausted() {
         if let Some(basis) = exact.advance(&meter)? {
-            return Ok(basis.into_iter().map(|g| g.polynomial).collect());
+            return Ok(Some(basis.into_iter().map(|g| g.polynomial).collect()));
         }
     }
     // The proof needs an order that the exact reducer has for homogeneous
@@ -261,11 +274,12 @@ fn basis(
     let reordered: Vec<_> = inputs.iter().map(|f| f.reordered(between)).collect();
     let found = f4::number_field_basis(field, &reordered, width, between, defining)?;
     let result = match found {
-        Some(basis) if between == order => return Ok(basis),
+        Some(basis) if between == order => return Ok(Some(basis)),
         Some(basis) => {
             let generators: Vec<_> = basis.iter().map(|g| g.reordered(order)).collect();
             reduced_basis(field, order, width, &generators, false)?
         }
+        None if algorithm == Some(GroebnerAlgorithm::F4) => return Ok(None),
         None => {
             meter.allow(u64::MAX);
             exact
@@ -273,7 +287,7 @@ fn basis(
                 .expect("an unlimited computation finishes")
         }
     };
-    Ok(result.into_iter().map(|g| g.polynomial).collect())
+    Ok(Some(result.into_iter().map(|g| g.polynomial).collect()))
 }
 
 /// The polynomial in the variables before the last one, whose powers go into

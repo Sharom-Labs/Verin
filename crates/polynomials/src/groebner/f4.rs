@@ -191,6 +191,23 @@ pub(super) fn parametric_basis(
     ))
 }
 
+/// The reduced basis as [`rational_basis`], with the cofactors of its elements
+/// divided by their leading coefficients: for each element pairs of the number
+/// of an input and its cofactor. `None` when F4 gives up.
+pub(super) fn rational_basis_with_cofactors(
+    inputs: &[Sparse<Integer>],
+    width: usize,
+    order: MonomialOrder,
+    run: &Run,
+) -> Result<Option<rational::WithCofactors>, PolynomialError> {
+    settled(rational::basis_with_cofactors(
+        inputs,
+        width,
+        order,
+        &Pace::alone(run),
+    ))
+}
+
 /// What a computation without a rival gives.
 fn settled<T>(result: Result<Option<T>, Stop>) -> Result<Option<T>, PolynomialError> {
     match result {

@@ -154,6 +154,16 @@ impl Matrix {
         self.polynomial(self.reducer[column])
     }
 
+    /// The row of the reducer that leads a column.
+    pub(super) fn reducing_row(&self, column: usize) -> u32 {
+        self.reducer[column]
+    }
+
+    /// The column of the leading monomial of a row.
+    pub(super) fn leading(&self, row: u32) -> u32 {
+        self.columns[self.rows[row as usize].start]
+    }
+
     /// The number of reducers, whose columns come first.
     pub(super) fn reducers(&self) -> usize {
         self.free

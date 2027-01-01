@@ -15,6 +15,7 @@ use crate::{
     PolynomialError,
 };
 
+use super::algorithm::GroebnerAlgorithm;
 use super::buchberger::{Computation, reduced_basis};
 use super::coefficients::Coefficients;
 use super::f4;
@@ -195,12 +196,24 @@ impl MultivariateIntegerPolynomial {
         parameters: usize,
         run: &Run,
     ) -> Result<ParametricGroebnerBasis, PolynomialError> {
+        let basis = Self::groebner_basis_with_parameters_by(None, polynomials, parameters, run)?;
+        Ok(basis.expect("Buchberger's algorithm finishes"))
+    }
+
+    /// The same by one algorithm alone, for tests. `None` when F4 gives up.
+    #[doc(hidden)]
+    pub fn groebner_basis_with_parameters_by(
+        algorithm: Option<GroebnerAlgorithm>,
+        polynomials: &[MultivariateIntegerPolynomial],
+        parameters: usize,
+        run: &Run,
+    ) -> Result<Option<ParametricGroebnerBasis>, PolynomialError> {
         let Some((count, order)) = integer_ring(polynomials)? else {
-            return Ok(ParametricGroebnerBasis {
+            return Ok(Some(ParametricGroebnerBasis {
                 basis: Vec::new(),
                 leading_coefficients: Vec::new(),
                 parameters,
-            });
+            }));
         };
         let Some(variables) = count.checked_sub(parameters) else {
             return Err(PolynomialError::DifferentRings);
@@ -213,7 +226,9 @@ impl MultivariateIntegerPolynomial {
                 inputs.push(collected(&ring, order, variables, &sparse)?);
             }
         }
-        let elements = basis(&ring, &inputs, variables + 1, order)?;
+        let Some(elements) = basis(algorithm, &ring, &inputs, variables + 1, order)? else {
+            return Ok(None);
+        };
         let mut result = Vec::with_capacity(elements.len());
         let mut leading: Vec<MultivariateIntegerPolynomial> = Vec::new();
         for element in &elements {
@@ -223,11 +238,11 @@ impl MultivariateIntegerPolynomial {
                 leading.push(lead);
             }
         }
-        Ok(ParametricGroebnerBasis {
+        Ok(Some(ParametricGroebnerBasis {
             basis: result,
             leading_coefficients: leading,
             parameters,
-        })
+        }))
     }
 }
 
@@ -286,16 +301,20 @@ fn specialized(
 
 /// The reduced basis of nonzero polynomials.
 fn basis(
+    algorithm: Option<GroebnerAlgorithm>,
     ring: &ParameterPolynomials<'_>,
     inputs: &[Sparse<Coefficient>],
     width: usize,
     order: MonomialOrder,
-) -> Result<Vec<Sparse<Coefficient>>, PolynomialError> {
+) -> Result<Option<Vec<Sparse<Coefficient>>>, PolynomialError> {
     let mut exact = Computation::new(ring, order, width, inputs, false);
-    let meter = Meter::with_limit(f4::LEAST_HEAD_START);
+    let meter = Meter::with_limit(GroebnerAlgorithm::head_start(
+        algorithm,
+        f4::LEAST_HEAD_START,
+    ));
     while !meter.is_exhausted() {
         if let Some(basis) = exact.advance(&meter)? {
-            return Ok(basis.into_iter().map(|g| g.polynomial).collect());
+            return Ok(Some(basis.into_iter().map(|g| g.polynomial).collect()));
         }
     }
     // As over a number field.
@@ -305,11 +324,12 @@ fn basis(
     };
     let reordered: Vec<_> = inputs.iter().map(|f| f.reordered(between)).collect();
     let result = match f4::parametric_basis(ring, &reordered, width, between)? {
-        Some(basis) if between == order => return Ok(basis),
+        Some(basis) if between == order => return Ok(Some(basis)),
         Some(basis) => {
             let generators: Vec<_> = basis.iter().map(|g| g.reordered(order)).collect();
             reduced_basis(ring, order, width, &generators, false)?
         }
+        None if algorithm == Some(GroebnerAlgorithm::F4) => return Ok(None),
         None => {
             meter.allow(u64::MAX);
             exact
@@ -317,7 +337,7 @@ fn basis(
                 .expect("an unlimited computation finishes")
         }
     };
-    Ok(result.into_iter().map(|g| g.polynomial).collect())
+    Ok(Some(result.into_iter().map(|g| g.polynomial).collect()))
 }
 
 /// The polynomial in the first `variables` variables. The others go into the

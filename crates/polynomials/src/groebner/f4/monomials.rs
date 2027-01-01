@@ -179,6 +179,25 @@ impl Layout {
             .all(|(d, m)| ((m | self.guard) - d) & self.guard == self.guard)
     }
 
+    /// Append the product of two monomials.
+    pub(super) fn product(
+        &self,
+        left: &[u64],
+        right: &[u64],
+        words: &mut Vec<u64>,
+    ) -> Result<(), Overflow> {
+        let mut union = 0;
+        for (a, b) in left.iter().zip(right) {
+            // The guard bits are clear in both, so the sum fits the word.
+            union |= a + b;
+            words.push(a + b);
+        }
+        if union & self.guard != 0 {
+            return Err(Overflow);
+        }
+        Ok(())
+    }
+
     /// Append the least common multiple of two monomials.
     pub(super) fn least_common_multiple(&self, left: &[u64], right: &[u64], words: &mut Vec<u64>) {
         words.extend(left.iter().zip(right).map(|(&a, &b)| {

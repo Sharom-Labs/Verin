@@ -17,7 +17,6 @@ use super::field::{Field, HalfWord};
 #[derive(Clone, Copy)]
 pub(super) struct Extension<const N: usize> {
     field: HalfWord,
-    modulus: Modulus,
     degree: usize,
     /// `-z^degree` modulo the monic `m`.
     tail: [u32; N],
@@ -67,14 +66,13 @@ impl<const N: usize> Extension<N> {
         }
         Some(Extension {
             field,
-            modulus,
             degree: rest.len(),
             tail,
         })
     }
 
     fn negate(self, value: [u32; N]) -> [u32; N] {
-        value.map(|residue| self.modulus.negate(u64::from(residue)) as u32)
+        value.map(|residue| self.field.negate(residue))
     }
 }
 
