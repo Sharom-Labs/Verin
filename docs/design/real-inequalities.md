@@ -172,8 +172,8 @@ the state described here.
   positive polynomials, or given another variable.
 - **Intervals and extremes:** 6,000 and 1,500 random problems; 2 were undecided.
 - **Linear problems:** 4,000 systems in three and five variables; 6 projections were undecided.
-- **Another system:** a commercial computer algebra system confirmed 16,574 answers of all these kinds as
-  equivalent over the reals. It contradicted none, and gave no answer for 325.
+- **Another system:** a commercial computer algebra system confirmed 16,574 answers (existence,
+  elimination, intervals, and extremes) as equivalent over the reals. It contradicted none, and gave no answer for 325.
 
 No wrong answer was found. One fault came up: the linear projection of an unsatisfiable formula was reported
 as "not linear". To see whether the comparisons would notice a fault, 26 faults were put into a copy

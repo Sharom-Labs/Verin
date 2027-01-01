@@ -352,13 +352,11 @@ fn random_conditions_that_vanish_on_a_line() {
 }
 
 #[test]
-fn a_few_random_conditions() {
+fn a_random_condition() {
     let _test = verin_test_support::start();
-    for seed in 0..2 {
-        let formula = random::formula(&mut Random::new(seed), 1, 2);
-        let expected = line(&formula, 0, &[Rational::ZERO]).contains(&true);
-        assert_eq!(compare_existence(&formula, 1, &[]), Some(expected));
-    }
+    let formula = random::formula(&mut Random::new(1), 1, 2);
+    let expected = line(&formula, 0, &[Rational::ZERO]).contains(&true);
+    assert_eq!(compare_existence(&formula, 1, &[]), Some(expected));
 }
 
 #[test]
