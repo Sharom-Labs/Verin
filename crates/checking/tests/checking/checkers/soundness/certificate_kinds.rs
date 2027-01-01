@@ -87,7 +87,8 @@ fn false_chain(ctx: &Ctx<'_>) -> Result<Certificate, Error> {
 fn sum_certificate(ctx: &Ctx<'_>, kind: &str, term: Expr, n: Expr) -> Result<Certificate, Error> {
     let bounds = (int(ctx, 0), n);
     let (sum, recording) = record(ctx, |ctx| {
-        ctx.sum(term, symbol(ctx, "k"), bounds, SumOptions::default())
+        // The sum waits to be asked for its value.
+        ctx.force(ctx.sum(term, symbol(ctx, "k"), bounds, SumOptions::default())?)
     });
     sum?;
     let wanted = ctx.registry().certificate_kind(kind);
