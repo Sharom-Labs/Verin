@@ -76,6 +76,7 @@ cases! {
     error_function: "error_function(x)", "x" => ["ErrorFunction"];
     complementary_error_function: "complementary_error_function(x)", "x" => ["ComplementaryErrorFunction"];
     imaginary_error_function: "imaginary_error_function(x)", "x" => ["ImaginaryErrorFunction"];
+    bessel_y: "bessel_second_kind(x, order=1/3)", "x" => ["BesselSecondKind"];
     real_phase: "phase(t)", "t" => ["PhaseRealPath"];
     piecewise: "Piecewise((log(x), y > 0), otherwise=x**2)", "x" => ["Piecewise", "LogSlitPlane", "NaturalPower"];
 }
@@ -90,6 +91,27 @@ fn declared_partials_are_reordered_only_when_needed() {
             "∂₂f(x, y)",
             "x",
             &["Application", "Coordinate", "PartialsPerm"],
+        )
+    });
+}
+
+#[test]
+fn second_kind_bessel_orders_outside_the_connection_formula_cite_no_rule() {
+    with_ctx(|ctx| {
+        // sin(πν) = 0, or sin(π(ν + 1/2)) = 0, or not known to be nonzero.
+        for input in [
+            "bessel_second_kind(x, order=0)",
+            "modified_bessel_second_kind(x, order=2)",
+            "bessel_second_kind(x, order=n)",
+            "spherical_bessel_second_kind(x, order=1/2)",
+        ] {
+            cites(ctx, input, "x", &[])?;
+        }
+        cites(
+            ctx,
+            "spherical_bessel_second_kind(x, order=3)",
+            "x",
+            &["SphericalBesselSecondKind"],
         )
     });
 }

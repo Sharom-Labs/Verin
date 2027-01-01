@@ -194,7 +194,7 @@ pub(super) fn metadata(name: &str) -> NotationMetadata {
         ),
         "logarithmic_integral" => unary!(
             logarithmic_integral,
-            Some(|c| integrals::zero(c, "Verin.Rules.logarithmicIntegralZero"))
+            Some(|c| integrals::zero(c, "Verin.Rules.logarithmicIntegralTendstoZero"))
         ),
         "elliptic_integral_first_kind" => entry!(
             elliptic_integral_first_kind,
