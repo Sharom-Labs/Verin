@@ -164,6 +164,8 @@ from the outer coefficients.
   recurrence for the summand. The boundary terms `G(n, high) - G(n, low)` are
   left to the caller: where the summand is zero, the certificate can have a
   pole, and `G` is not zero. Here the range has to reach to `k = n + 1`.
+  Without a recurrence, the answer says whether there is none up to the order,
+  or whether a limit stopped the search.
 - There is no reading of q-terms from expressions, no infinite q-product, and no
   table of q-theorems.
 

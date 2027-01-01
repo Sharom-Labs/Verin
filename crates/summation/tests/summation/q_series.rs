@@ -1,7 +1,10 @@
+use verin_summation::Limit;
 use verin_summation::field::{Field, Fraction, FunctionField};
 use verin_summation::polynomial::evaluate;
 use verin_summation::q_series::Base;
-use verin_summation::q_series::creative::{DoubleTerm, creative_telescoping, verify};
+use verin_summation::q_series::creative::{
+    CreativeTelescoping, DoubleTerm, creative_telescoping, verify,
+};
 use verin_summation::q_series::telescoping::{Telescoper, telescoper};
 use verin_summation::reading::{Constant, Constants};
 
@@ -68,6 +71,25 @@ fn q_harmonic_numbers_do_not_telescope() {
     });
 }
 
+/// The factors `1 - q⁴⁰⁰ x` and `1 - x` are too far apart to go on, which is
+/// not the same as having no recurrence.
+#[test]
+fn a_limit_is_not_an_absence() {
+    with_functions(&["m", "q"], |f, read| {
+        let base = Base::new(f, place(f, read, "q"))?;
+        let term = DoubleTerm {
+            across: read("(1 - q^400*n)/(1 - n)"),
+            along: f.one(),
+            position: place(f, read, "m"),
+        };
+        assert_eq!(
+            creative_telescoping(&base, &term, 1)?,
+            CreativeTelescoping::Undecided(Limit::Degree)
+        );
+        Ok(())
+    });
+}
+
 /// The q-binomial theorem: with `m = qⁿ` the sum of
 /// `[n, k] q^(k(k-1)/2) (-z)ᵏ` satisfies `S(n+1) = (1 - z qⁿ) S(n)`.
 #[test]
@@ -80,7 +102,18 @@ fn the_q_binomial_theorem_by_creative_telescoping() {
             along: read("(1 - q*m)*n/(n - q*m)"),
             position: place(f, read, "m"),
         };
-        let found = creative_telescoping(&base, &term, 2)?.unwrap();
+        // The sum itself does not telescope, and that is an answer.
+        assert_eq!(
+            creative_telescoping(&base, &term, 0)?,
+            CreativeTelescoping::Absent
+        );
+        let CreativeTelescoping::Found {
+            recurrence: found,
+            lowest: true,
+        } = creative_telescoping(&base, &term, 2)?
+        else {
+            panic!("no recurrence of the lowest order");
+        };
         assert_eq!(found.coefficients.len(), 2);
         assert_eq!(
             k.divide(&found.coefficients[0], &found.coefficients[1])?,

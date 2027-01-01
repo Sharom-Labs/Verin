@@ -16,6 +16,7 @@ use verin_polynomials::{Monomial, MultivariateIntegerPolynomial};
 
 use super::Base;
 use super::telescoping::{telescopers, telescopes};
+use crate::Limit;
 use crate::field::{Field, Fraction};
 use crate::polynomial::Polynomial;
 use crate::polynomial_error;
@@ -51,13 +52,28 @@ pub fn is_compatible(base: &Base<'_, '_, '_, '_>, term: &DoubleTerm) -> Result<b
     Ok(first == second)
 }
 
-/// The recurrence of the lowest order, at most `order`. `None` is no proof
-/// that there is none: a degree can be above the limit.
+/// What the search up to an order found.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CreativeTelescoping {
+    Found {
+        recurrence: SummandRecurrence,
+        /// No recurrence has a lower order; `false` where a limit stopped
+        /// the search for one.
+        lowest: bool,
+    },
+    /// There is none up to this order, for `q`, `qⁿ`, and the other
+    /// parameters as indeterminates.
+    Absent,
+    /// None was found, and a limit stopped the search for some order.
+    Undecided(Limit),
+}
+
+/// A recurrence of the lowest order that is found, at most `order`.
 pub fn creative_telescoping(
     base: &Base<'_, '_, '_, '_>,
     term: &DoubleTerm,
     order: usize,
-) -> Result<Option<SummandRecurrence>, Error> {
+) -> Result<CreativeTelescoping, Error> {
     let f = base.functions;
     let k = f.constants;
     if term.position >= k.count || term.position == base.index {
@@ -72,9 +88,11 @@ pub fn creative_telescoping(
         ));
     }
     let right = shifts(base, term, order)?;
+    let mut stopped = false;
     for size in 1..=right.len() {
         k.check()?;
         let found = telescopers(base, &term.across, &right[..size])?;
+        stopped |= found.truncated;
         for (certificate, coefficients) in found.basis {
             if k.is_zero(&coefficients[size - 1]) {
                 continue;
@@ -86,10 +104,17 @@ pub fn creative_telescoping(
             if !verify(base, term, &recurrence)? {
                 return Err(crate::internal("a q-recurrence fails its check"));
             }
-            return Ok(Some(recurrence));
+            return Ok(CreativeTelescoping::Found {
+                recurrence,
+                lowest: !stopped,
+            });
         }
     }
-    Ok(None)
+    Ok(if stopped {
+        CreativeTelescoping::Undecided(Limit::Degree)
+    } else {
+        CreativeTelescoping::Absent
+    })
 }
 
 /// Whether the quotients belong to one term, the last coefficient is not
