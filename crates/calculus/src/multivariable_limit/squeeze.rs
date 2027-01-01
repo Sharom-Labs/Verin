@@ -12,8 +12,7 @@
 //! `Σ αᵢ/kᵢ = 1`, `|u^α| ≤ Σ (αᵢ/kᵢ)·uᵢ^kᵢ`. A mixed term with a positive
 //! coefficient and even exponents is not negative and needs no bound.
 //!
-//! In Lean: `Real.inner_le_nnorm_mul_nnorm`'s relative
-//! `Real.geom_mean_le_arith_mean_weighted`, then
+//! Mathlib has both steps, `Real.geom_mean_le_arith_mean_weighted` and
 //! `tendsto_of_tendsto_of_tendsto_of_le_of_le'` (the squeeze theorem).
 
 use verin_kernel::{Ctx, Rational};
@@ -33,11 +32,13 @@ pub struct Squeeze {
     pub order: Option<Rational>,
 }
 
+type PowersAndScales = (Vec<u32>, Vec<Rational>);
+
 /// The even powers and scales that suit `denominator`.
 pub(super) fn find(
     ctx: &Ctx<'_>,
     denominator: &Polynomial,
-) -> Result<Option<(Vec<u32>, Vec<Rational>)>, Refusal> {
+) -> Result<Option<PowersAndScales>, Refusal> {
     let count = denominator.count;
     let mut powers = Vec::with_capacity(count);
     let mut scales = Vec::with_capacity(count);

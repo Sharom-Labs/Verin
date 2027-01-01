@@ -1,6 +1,6 @@
 //! Limits of quotients of polynomials in several real variables.
 //!
-//! Three answers are proved: a finite limit, by a bound
+//! Three answers come with a certificate: a finite limit, by a bound
 //! ([`squeeze`]); an infinite one, by the same bound of the denominator; and
 //! that there is none, by two paths ([`paths`]). The bound is found for
 //! denominators with pure even powers that dominate their mixed terms; a
@@ -16,7 +16,9 @@ pub mod paths;
 pub(crate) mod polynomial;
 pub mod squeeze;
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, FactBits, NodeView, Rational, Value};
+use verin_kernel::{
+    BuiltinFunction as F, Ctx, Error, Expr, FactBits, NodeView, Rational, StandardDomain, Value,
+};
 
 pub use paths::{Path, PathLimit};
 pub use polynomial::{Fraction, Polynomial};
@@ -129,6 +131,25 @@ struct Ranges {
     all_reals: bool,
 }
 
+/// Whether the variables have values arbitrarily near the point, by their
+/// signs: a limit at -1 in a positive variable would say nothing, and so
+/// would one in an integer.
+fn is_approachable(ctx: &Ctx<'_>, point: &[(Expr, Rational)]) -> Result<bool, Error> {
+    for (variable, value) in point {
+        let facts = ctx.facts(*variable)?;
+        if facts.domain.standard.contains(StandardDomain::INTEGERS) {
+            return Ok(false);
+        }
+        let has = |bits| facts.bits.contains(bits);
+        let positive = has(FactBits::POSITIVE) || has(FactBits::NONNEGATIVE);
+        let negative = has(FactBits::NEGATIVE) || has(FactBits::NONPOSITIVE);
+        if (positive && value.signum() < 0) || (negative && value.signum() > 0) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn ranges(ctx: &Ctx<'_>, point: &[(Expr, Rational)]) -> Result<Ranges, Error> {
     let mut ranges = Ranges {
         real: true,
@@ -203,6 +224,11 @@ fn guarded_domain(
 }
 
 fn decide(ctx: &Ctx<'_>, e: Expr, point: &[(Expr, Rational)]) -> Result<Answer, Refusal> {
+    if !is_approachable(ctx, point)? {
+        return Err(Refusal::Unsupported(
+            "the declared domain of a variable has no values near its point",
+        ));
+    }
     let as_given = read(ctx, e, point, 0)?;
     if as_given.denominator.is_zero() {
         return Err(Refusal::Unsupported("the expression divides by zero"));
@@ -327,6 +353,9 @@ fn verify_answer(
     point: &[(Expr, Rational)],
     answer: &Answer,
 ) -> Result<bool, Refusal> {
+    if !is_approachable(ctx, point)? {
+        return Ok(false);
+    }
     let Some(as_given) = guarded_domain(ctx, e, point, read(ctx, e, point, 0)?)? else {
         return Ok(false);
     };

@@ -151,3 +151,23 @@ fn the_domain_of_the_variables_counts() {
         });
     }
 }
+
+/// A limit where the variable has no values near the point says nothing.
+#[test]
+fn a_point_that_the_variables_do_not_approach() {
+    for domain in ["PositiveReals", "Integers"] {
+        with_ctx(|ctx| {
+            declare(ctx, &[("x", domain), ("y", "Reals")]);
+            let point = [
+                (
+                    parse(ctx, "x"),
+                    Rational::from_integer(Integer::from_i64(-1)),
+                ),
+                (parse(ctx, "y"), Rational::ZERO),
+            ];
+            let answer = multivariable_limit(ctx, parse(ctx, "x + y"), &point)?;
+            assert!(matches!(answer, Answer::Incomplete { .. }), "{domain}");
+            Ok(())
+        });
+    }
+}
