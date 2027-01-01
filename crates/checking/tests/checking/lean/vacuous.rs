@@ -202,3 +202,61 @@ fn a_solution_outside_the_declared_domain_is_not_certified() {
         Ok(())
     });
 }
+
+/// `∫ 1 dx = x` where no neighborhood satisfies the guards, and where the
+/// integrand divides by a zero that does not look it.
+#[test]
+fn an_antiderivative_without_a_neighborhood_is_not_certified() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let a = member(ctx, "a", "Reals");
+        let (zero, one, two) = (int(ctx, 0), int(ctx, 1), int(ctx, 2));
+        let trace = ctx.claim_call(B::Tuple, &[])?;
+        let when = |head, value| relation(ctx, head, x, value);
+        for (guards, expected) in [
+            (vec![when(B::Greater, one), when(B::Less, zero)], false),
+            (vec![when(B::Equal, two)], false),
+            (
+                vec![when(B::GreaterOrEqual, zero), when(B::LessOrEqual, zero)],
+                false,
+            ),
+            (vec![when(B::Greater, one)], true),
+            (vec![relation(ctx, B::Equal, a, two)], true),
+        ] {
+            let payload = vec![
+                ctx.guarded(one, &guards)?,
+                x,
+                ctx.guarded(x, &guards)?,
+                trace,
+            ];
+            let (certified, why) = raised_antiderivative(ctx, payload)?;
+            assert_eq!(certified, expected, "{guards:?}: {why}");
+        }
+        // 1/c for c = (1 + a)² - a² - 2a - 1.
+        let square = ctx.power(ctx.add(one, a)?, two)?;
+        let expanded = ctx.add(ctx.add(ctx.power(a, two)?, ctx.multiply(two, a)?)?, one)?;
+        let hidden = ctx.add(square, ctx.multiply(int(ctx, -1), expanded)?)?;
+        for (denominator, expected) in [(hidden, false), (a, true)] {
+            let f = ctx.power(denominator, int(ctx, -1))?;
+            let payload = vec![f, x, ctx.multiply(f, x)?, trace];
+            let (certified, why) = raised_antiderivative(ctx, payload)?;
+            assert_eq!(certified, expected, "{why}");
+        }
+        Ok(())
+    });
+}
+
+/// As [`raised_kind`]; the claim leaves out the trace.
+fn raised_antiderivative(ctx: &Ctx<'_>, payload: Vec<Expr>) -> Result<(bool, String), Error> {
+    let certificate = Certificate {
+        kind: ctx.registry().certificate_kind("antiderivative").unwrap(),
+        claim: ctx.claim_call(B::Tuple, &payload[..3])?,
+        payload,
+        cites: Vec::new(),
+    };
+    let result = raised_by_acceptance(ctx, &[certificate])?;
+    Ok((
+        result.levels[0] == EvidenceLevel::LeanCertified,
+        result.reasons[0].clone().unwrap_or_default(),
+    ))
+}
