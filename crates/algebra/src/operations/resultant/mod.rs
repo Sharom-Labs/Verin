@@ -62,7 +62,7 @@ impl Reading {
             .index_of(variable)
             .filter(|&index| !roots.iter().any(|root| root.index == index))
             .ok_or_else(crate::operations::degree::not_a_variable)?;
-        generators.check_independent(ctx, &[index], operation)?;
+        generators.check_independent(ctx, &[index], &[variable], operation)?;
         let parts = if roots.is_empty() {
             read_primitive(ctx, &generators, &values)?
         } else {

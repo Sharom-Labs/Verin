@@ -73,6 +73,13 @@ fn parts_that_depend_on_a_variable_are_not_coefficients() {
     with_ctx(|ctx| {
         let result = degree(ctx, "sin(x)*y + x", &["x"]);
         assert!(super::is_not_polynomial(result));
+        // Nor where the variable occurs nowhere else.
+        for hidden in ["sin(x)", "sin(x)*y + 1", "x**y"] {
+            assert!(
+                super::is_not_polynomial(degree(ctx, hidden, &["x"])),
+                "{hidden}"
+            );
+        }
         assert_eq!(degree(ctx, "sin(x)*y**2 + x", &["y"])?.to_i64(), Some(2));
         // A variable the expression does not use.
         assert_eq!(degree(ctx, "y", &["x", "sin(z)"])?.to_i64(), Some(0));
@@ -106,7 +113,7 @@ fn a_value_at_an_operator_over_the_variable_is_not_a_coefficient() {
         let operator = ctx.build_operator(None, ctx.lambda(1, x)?)?;
         let value = ctx.apply(f, &[operator])?;
         let result = ctx.degree(value, &[x], DegreeOptions::default());
-        assert!(result.is_err_and(|e| e.kind == ErrorKind::NotPolynomial));
+        assert!(super::is_not_polynomial(result));
         Ok(())
     });
 }

@@ -165,18 +165,19 @@ impl Generators {
 
 impl Generators {
     /// Refuses a reading in which another generator depends on one of the
-    /// variables at `indices` (`sin(x)` as a coefficient while `x` is the
-    /// variable): such an expression is not a polynomial in the variables.
-    /// Only symbol variables are looked for.
+    /// `variables`, which are the generators at `indices` or do not occur
+    /// as one (`sin(x)` as a coefficient while `x` is the variable): such
+    /// an expression is not a polynomial in the variables. Only symbol
+    /// variables are looked for.
     pub fn check_independent(
         &self,
         ctx: &Ctx<'_>,
         indices: &[usize],
+        variables: &[Expr],
         operation: &str,
     ) -> Result<(), Error> {
         let mut targets = Vec::new();
-        for &index in indices {
-            let variable = self.expressions[index];
+        for &variable in variables {
             if matches!(ctx.view(variable)?, verin_kernel::NodeView::Symbol(_)) {
                 targets.push(variable);
             }
