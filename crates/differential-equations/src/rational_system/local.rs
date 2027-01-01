@@ -62,7 +62,7 @@ fn collect<K: ConstantField>(
     let k = f.constants;
     f.check()?;
     // No solution has a slope above the order of the pole.
-    let mut rank = 0;
+    let mut rank: i64 = 0;
     for entry in matrix.iter().flatten().filter(|entry| !f.is_zero(entry)) {
         rank = rank.max(-order_at_zero(k, entry));
     }
