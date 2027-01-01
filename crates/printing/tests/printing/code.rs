@@ -201,3 +201,16 @@ fn a_power_too_large_to_write_out_is_never_computed_by_python() {
         Ok(())
     });
 }
+
+#[test]
+fn symbols_never_take_the_name_of_a_printed_helper() {
+    with_ctx(|ctx| {
+        for name in ["special", "units", "bytes", "Piecewise", "__import__"] {
+            assert_eq!(
+                code(ctx, symbol(ctx, name)),
+                format!("Symbol(\"{name}\")")
+            );
+        }
+        Ok(())
+    });
+}
