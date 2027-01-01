@@ -209,6 +209,12 @@ pub(crate) fn parts(ctx: &Ctx<'_>, functions: Functions, rule: Expr) -> Result<R
     let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
         return Err(not_a_rule());
     };
+    // The conditions of any side are around the three: where one fails, the
+    // rule says nothing, so they go to the replacement.
+    let (body, guards) = match ctx.view(body)? {
+        NodeView::Guarded { value, conditions } => (value, conditions),
+        _ => (body, &[][..]),
+    };
     let NodeView::Call {
         function,
         arguments: &[pattern, becomes, condition],
@@ -222,7 +228,7 @@ pub(crate) fn parts(ctx: &Ctx<'_>, functions: Functions, rule: Expr) -> Result<R
     Ok(RuleParts {
         arity,
         pattern,
-        becomes,
+        becomes: ctx.guarded(becomes, guards)?,
         condition,
     })
 }

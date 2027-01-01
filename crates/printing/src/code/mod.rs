@@ -641,13 +641,18 @@ impl<'w> Printer<'_, 'w> {
                 if descriptor.name == "rule"
                     && let [lambda] = arguments
                     && let NodeView::Lambda { body, .. } = self.ctx.view(*lambda)?
+                    && let (body, guards) = match self.ctx.view(body)? {
+                        NodeView::Guarded { value, conditions } => (value, conditions),
+                        _ => (body, &[][..]),
+                    }
                     && let NodeView::Call {
                         function: head,
                         arguments: [pattern, becomes, condition],
                     } = self.ctx.view(body)?
                     && head == BuiltinFunction::Tuple.id()
                 {
-                    return self.rule(*pattern, *becomes, *condition);
+                    let becomes = self.ctx.guarded(*becomes, guards)?;
+                    return self.rule(*pattern, becomes, *condition);
                 }
                 if descriptor.name == "sequence_pattern_variable"
                     && let Some((name, minimum)) = verin_rewriting::sequence_spelling(self.ctx, e)
