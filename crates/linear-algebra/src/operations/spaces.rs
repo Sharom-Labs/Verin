@@ -124,7 +124,8 @@ impl Space {
 
     fn cases(self, ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
         let source = expression(self.name(), args, 0)?;
-        let (dense, guards) = elimination_argument(ctx, self.name(), args, 0)?;
+        let (dense, mut guards) = elimination_argument(ctx, self.name(), args, 0)?;
+        super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
         let cases = reduce_cases(ctx, &dense, &guards, take)?;
         let values = cases
             .into_iter()

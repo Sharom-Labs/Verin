@@ -1302,6 +1302,17 @@ def test_matrix_cases_keep_domains_of_erased_entries(operation):
     assert case.condition.substitute({x: 0}).always() is False
 
 
+@pytest.mark.parametrize("operation", ["row_space", "column_space"])
+def test_the_dimension_of_a_space_keeps_the_domains_of_the_entries(operation):
+    from verin import Undefined, log
+
+    x = Symbol("matrix_space_source_domain")
+    dimension = getattr(Matrix([[1, log(x)]]), operation)().generic.dimension
+    assert dimension.substitute({x: 1}).evaluate() == Integer(1)
+    with pytest.raises(Undefined):
+        dimension.substitute({x: 0}).evaluate()
+
+
 @pytest.mark.parametrize("power", range(1, 7))
 @pytest.mark.parametrize("family", ["radical", "trigonometric", "logarithmic"])
 def test_hidden_zero_coefficients_match_literal_zero_in_elimination(power, family):
