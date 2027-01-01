@@ -3,6 +3,7 @@
 //! parameter's sign, `no_limit(...)` for a proved nonexistence, or the
 //! unevaluated `limit(...)`.
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, SymbolOptions, Value,
 };
@@ -10,7 +11,7 @@ use verin_rewriting::substitute_exact;
 
 use super::admissible::{self, Approach};
 use super::outcome::{Outcome, Stop};
-use super::{Answer, Problem, compute, conditions, heads, mentions};
+use super::{Answer as LimitAnswer, Problem, compute, conditions, heads, mentions};
 use crate::series::point::{Point, Side};
 use crate::series::requirements::nonzero_argument;
 
@@ -19,6 +20,11 @@ const SPLIT_DEPTH: u32 = 3;
 
 /// `limit(expression, variable, to, side)`.
 pub(crate) fn limit_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    keeping(ctx, arguments, limit)
+}
+
+fn limit(ctx: &Ctx<'_>, mut input: Input<'_>) -> Result<Answer, Error> {
+    let arguments = input.arguments();
     let [
         Value::Expr(expression),
         Value::Expr(variable),
@@ -68,6 +74,28 @@ pub(crate) fn limit_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
     }
     let mut cites = Vec::new();
     let result = decide(ctx, *expression, *to, problem, 0, &mut cites)?;
+    // `decide` answers for what holds only near the point. A condition on
+    // the parameters alone must hold anyway: `x/y` has no limit at `y = 0`.
+    input.bind(&[*variable]);
+    let output = if heads::states_problem(ctx, result)? {
+        let shown = [*expression, *to];
+        input.attach_showing(ctx, result, &shown, "the head contains the whole problem")?
+    } else if let Some(shown) = every_case_shows(ctx, &mut input, result)? {
+        input.attach_showing(
+            ctx,
+            result,
+            &shown,
+            "every case states the conditions itself",
+        )?
+    } else {
+        input.attach(ctx, result)?
+    };
+    let Value::Expr(result) = *output.value() else {
+        return Err(Error::new(
+            verin_kernel::ErrorKind::Internal,
+            "internal error: a limit is no expression; please report this bug",
+        ));
+    };
     if ctx.recording() {
         let mut theorems = Vec::new();
         for name in cites {
@@ -75,7 +103,41 @@ pub(crate) fn limit_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Valu
         }
         crate::certificates::record_limit(ctx, arguments, *expression, result, theorems)?;
     }
-    Ok(Value::Expr(result))
+    Ok(output)
+}
+
+/// Whether the cases of `result` need no condition beside them, as in
+/// "`0` if `s ≠ 0`, otherwise the unevaluated limit": then what shows all
+/// conditions, the expression and the point, stands for each case.
+fn every_case_shows(
+    ctx: &Ctx<'_>,
+    input: &mut Input<'_>,
+    result: Expr,
+) -> Result<Option<Vec<Expr>>, Error> {
+    let NodeView::Call {
+        function,
+        arguments,
+    } = ctx.view(result)?
+    else {
+        return Ok(None);
+    };
+    if function != BuiltinFunction::Piecewise.id() {
+        return Ok(None);
+    }
+    for &[value, test] in arguments.as_chunks::<2>().0 {
+        if heads::states_problem(ctx, value)? {
+            continue;
+        }
+        // The case is taken only where its test holds.
+        let taken = ctx.guarded(value, &[test])?;
+        if !input.conditions_beyond(ctx, &[taken])?.is_empty() {
+            return Ok(None);
+        }
+    }
+    let [Value::Expr(expression), _, Value::Expr(to), _] = input.arguments() else {
+        return Ok(None);
+    };
+    Ok(Some(vec![*expression, *to]))
 }
 
 /// The point `to` names. `complex_infinity` is not a direction along
@@ -202,7 +264,7 @@ fn build(
     e: Expr,
     to: Expr,
     problem: Problem,
-    answer: Answer,
+    answer: LimitAnswer,
 ) -> Result<Expr, Error> {
     let value = match &answer.outcome {
         Outcome::NoLimit(evidence) => {

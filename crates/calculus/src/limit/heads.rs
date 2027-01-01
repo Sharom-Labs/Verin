@@ -123,6 +123,22 @@ fn problem(ctx: &Ctx<'_>, e: Expr, x: Expr, to: Expr, side: Side) -> Result<Vec<
     Ok(arguments)
 }
 
+/// Whether `value` contains the whole problem: an unevaluated limit or a
+/// proved nonexistence. Its expression is then undefined where the
+/// problem's is.
+pub(crate) fn states_problem(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    let value = match ctx.view(value)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => value,
+    };
+    Ok(match ctx.view(value)? {
+        NodeView::Call { function: head, .. } => {
+            head == function(ctx, LIMIT)? || head == function(ctx, NO_LIMIT)?
+        }
+        _ => false,
+    })
+}
+
 /// `limit(e, x, to[, side])`.
 pub(crate) fn unevaluated(
     ctx: &Ctx<'_>,

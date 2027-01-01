@@ -37,6 +37,8 @@ result that you already have is affected.
 - Antiderivatives lost where the integrand's parameters are defined if its terms canceled:
   the integral of `(x + 1 + log(y) − log(y))·sin(x)`, when written so that the logarithms
   cancel only after expanding, had no condition `y ≠ 0`.
+- `limit(log(y)/x, x, to=infinity)` was 0 without the condition `y ≠ 0`, and so was the
+  limit of a constant at `x → 1/y`.
 - The remainder of a series could lack a logarithm: `log(x)` through `x^-1` had `O(1)`.
 - An equivalent was put into a power that varies: `(Gamma(x)/Stirling(x))^x` tends to
   `exp(1/12)`, not to 1.
