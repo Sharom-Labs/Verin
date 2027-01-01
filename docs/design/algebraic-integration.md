@@ -1,8 +1,9 @@
 # Integration of algebraic functions
 
 **Proposed.** The code in `crates/algebraic-functions` follows this page. It was written
-before it was first compiled, no method of `integrate` uses it, and nothing here changes
-a public name, default, or text. What the owner has to decide is under
+before it was first compiled. `crates/integration/src/algebraic_function` reads and writes
+expressions for it. No method of `integrate` uses it, and nothing here changes a public name,
+default, or text. What the owner has to decide is under
 [open choices](#open-choices).
 
 The page is about the pure algebraic case of Risch's problem: given an algebraic function
@@ -193,7 +194,11 @@ With principal roots the result is an antiderivative
 - $L = \mathbb{Q}(\sqrt{-d})$: with $u = A + \sqrt{-d}\,B$ and $\beta/N = \alpha + \gamma\sqrt{-d}$,
   the real part is $\frac{\alpha}{2} \log(A^2 + d B^2) - \gamma\sqrt{d}\,\arctan(\sqrt{d}\,B/A)$. This
   adds the condition $A \ne 0$, where the arctangent jumps.
-- Other fields: complex logarithms.
+- Other fields: complex principal logarithms.
+
+The expression gets the guard "radicand $> 0$" for every root when a real form is used, then
+every guard that its own derivative needs. It is returned only if the independent derivative
+check of `integrate` confirms it with those guards.
 
 ## Limits on work
 

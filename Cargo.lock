@@ -587,6 +587,7 @@ name = "verin-integration"
 version = "0.0.1"
 dependencies = [
  "verin-algebra",
+ "verin-algebraic-functions",
  "verin-algebraic-numbers",
  "verin-api",
  "verin-arithmetic",

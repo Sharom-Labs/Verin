@@ -12,6 +12,7 @@ description = "Internal part of Verin: indefinite integrals, certified by differ
 test = false
 
 [dependencies]
+verin-algebraic-functions.workspace = true
 verin-core-functions.workspace = true
 verin-incomplete.workspace = true
 verin-kernel.workspace = true

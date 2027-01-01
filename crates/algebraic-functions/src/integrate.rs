@@ -170,8 +170,8 @@ fn on_curve<'r>(model: &Model<'r>, limits: &Limits) -> Result<Found<'r>> {
 
 /// The residue values above each irreducible factor of the denominator
 /// that has a nonzero one.
-fn poles_by_factor<'r>(
-    field: &FunctionField<RationalField<'r>>,
+fn poles_by_factor(
+    field: &FunctionField<RationalField<'_>>,
     rest: &Element<Rational>,
     limits: &Limits,
 ) -> Result<std::result::Result<Vec<PolesByFactor>, IncompleteReason>> {
@@ -335,8 +335,8 @@ fn logarithms<'r>(
 
 /// `Σ multiplicities[i] · divisors[i]` as the difference of its positive
 /// and its negative part.
-fn divisor_pair<'r>(
-    field: &FunctionField<NumberField<'r>>,
+fn divisor_pair(
+    field: &FunctionField<NumberField<'_>>,
     divisors: &[Ideal<Algebraic>],
     multiplicities: &[&Integer],
     limits: &Limits,
