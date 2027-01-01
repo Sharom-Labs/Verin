@@ -34,8 +34,10 @@
 //! **`H` lies in `(F)`.** By induction on the degree. Take the rows that
 //! gave the `h_j`, as many as there are. Their left sides and the `u_k` lie
 //! in `(F)`, so `Σ y_j h_j` does for each of these rows. The square matrix
-//! of the `y_j` is invertible modulo a prime, hence over the rationals, and
-//! each `h_j` is a combination of these sums.
+//! of the integers `y_j` is invertible modulo a prime, hence over the
+//! rationals, and each `h_j` is a combination of these sums. These are the
+//! `y_j` with the denominator `D` of their row: without it their residues
+//! would show nothing for a prime that divides `D`.
 //!
 //! **`F` lies in `(H)`**, by the equations of the generators themselves.
 //! Each has to have a row, which is checked.
@@ -257,8 +259,11 @@ pub(super) fn prove(
             }
             enough = (factors.len() - 1).max(1);
             if step.useful.contains(&row) {
+                let prime = prover.batches[0].primes[0];
+                let (field, scale) = (HalfWord::new(prime), residue(&denominator, prime));
                 let own = &factors[0][step.matrix.reducers()..];
-                matrix.push(own.iter().map(|lanes| lanes[0]).collect());
+                let integers = own.iter().map(|lanes| field.multiply(lanes[0], scale));
+                matrix.push(integers.collect());
             }
         }
         if matrix.len() != step.columns.len() {
