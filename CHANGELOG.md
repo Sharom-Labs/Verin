@@ -72,6 +72,16 @@ result that you already have is affected.
 - Two deferred calls whose content hashes agree could share one result. A hash now
   only says where to look, and contents decide.
 
+### Integrals
+
+- `integrate` finds more elementary integrals with tangents, arctangents, hyperbolic
+  functions, and products of waves with exponentials or logarithms: `x*tan(x)^2`,
+  `x/cos(x)^2`, `x*arctan(x)^2`, `(1 + x*cos(x))*exp(sin(x))`, and, in cases for `a`,
+  `x*exp(a*x)/(1 + a*x)^2`.
+- More integrals that stay say why in `incomplete_parts()`: `exp(sin(x))`, `x*tan(x)`, and
+  `arctan(x)^2` have no elementary antiderivative. With parameters, as in `exp(a*x^3)`,
+  the reason names the values for which this isn't proved.
+
 ### Errors, endless loops, and memory
 
 - Modular gcds of high degree could run forever, and the heuristic gcd and resultants of

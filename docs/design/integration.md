@@ -1056,4 +1056,4 @@ trace/norm descent, the monomial structure tests, and the pole and degree argume
 The existing Lean citations are for the **positive derivative claim only**. Unrecognized
 shapes, unsupported extensions, and resource cutoffs can leave a held integral without negative evidence. A second, uniform algorithm for towers with
 tangents and arctangents decides more, such as `exp(sin(x))`; see
-[completing the Risch algorithm](risch-completion.md) (proposed).
+[completing the Risch algorithm](risch-completion.md).

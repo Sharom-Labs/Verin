@@ -117,3 +117,11 @@ fn obstructions_with_tangents_and_arctangents() {
 fn dependent_generators_get_no_claim() {
     check_risch_attempts(&[("1/(1+log(x)+exp(log(x)+x)+exp(x))", None)]);
 }
+
+/// The sign of a logarithm's argument is free. `log(-cos(x))` would leave out
+/// the points near 0.
+#[test]
+fn logarithms_of_circular_functions_are_defined_near_zero() {
+    let answer = integral("x/cos(x)^2");
+    assert!(answer.contains("log(cos(x))"), "{answer}");
+}

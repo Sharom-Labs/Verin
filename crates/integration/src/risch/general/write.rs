@@ -429,6 +429,16 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
                 .collect();
             argument.push(self.on_circle(axis, sine, &P::new(k, column), m / 2)?);
         }
+        // The sign of an argument is free. A positive lowest coefficient makes
+        // it positive where the tangent is small: cos(x), not -cos(x).
+        let lowest = s.coefficients().iter().find(|c| !c.is_zero());
+        if let Some(lowest) = lowest
+            && let [argument] = argument.as_mut_slice()
+            && let Some(number) = k.as_rational(&lowest.coefficient(k, 0))
+            && number.numerator().is_negative()
+        {
+            *argument = k.negate(argument)?;
+        }
         let s = self.in_residues(vec![P::new(k, argument)])?;
         Ok(LogarithmTerm { q, s })
     }

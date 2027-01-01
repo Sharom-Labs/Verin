@@ -1,10 +1,9 @@
 # Completing the Risch algorithm for transcendental functions
 
-**Proposed.** The code described under [What is written](#what-is-written) has
-not been compiled or run yet. The integrals on this page were worked out by
-hand, and those with functions that are not elementary were differentiated
-numerically outside Verin. The existing algorithm is
-described in [integration](integration.md#transcendental-integration-2026-12-17).
+**Built and tested.** [What is written](#what-is-written) describes the code in
+`crates/integration/src/risch/general/`. [Mixed towers](#mixed-towers) are a design
+only. The existing algorithm is described in
+[integration](integration.md#transcendental-integration-2026-12-17).
 
 The standard is Bronstein, *Symbolic Integration I*, chapters 5 to 9, for
 towers `ℚ(x)(t₁)…(tₙ)` of logarithms, arctangents, exponentials, and tangents.
@@ -65,8 +64,9 @@ Limits that end in no claim: 8 generators, a squarefree denominator above degree
 24 in one generator, multiples of an angle above 64, resonances above 128, and 4
 letters. Where a denominator above degree 24 occurs in a rate, its residues are left
 out of the independence test, which then only admits less.
-An integral that no method solves now costs one more attempt; that cost is not
-measured.
+The arithmetic in the coefficient field has an allowance, counted in terms and sizes of
+numbers and not in time, so that an answer doesn't depend on the machine. An integral that
+no other method solves costs one more attempt.
 
 ### One equation
 
@@ -218,6 +218,12 @@ Where a level of the tower has no elementary integral, terms with other function
 searched whose derivatives, taken away, leave an elementary rest. Then that level is
 integrated again. The elementary algorithm is used unchanged.
 
+`integrate` doesn't use this search yet. The derivative check has no derivatives for these
+functions, so it can't accept such an answer. The derivative of `Ei(u)` also has a cut for
+an argument `u` that isn't known to be real, so `Ei(-x)` would carry a condition that
+leaves out the positive half line. `auto` finds some of these integrals with Rubi's rules, as
+before.
+
 | Level | Term | Candidates | Decided by |
 |---|---|---|---|
 | `t = exp(u)`, power `tʲ`, `w = j u` | `Ei(w − τ)` | `τ` is the value of `w` at a pole of the coefficient, or 0, or `w(∞)` | the parametric equation with the right sides `a`, `Dw/(w − τ)`, `Dv` |
@@ -283,21 +289,6 @@ fundamental theorem of calculus (`intervalIntegral.integral_hasDerivAt_right`). 
 negative answer needs Liouville's theorem, which Mathlib has for
 fields with algebraic steps (`IsLiouville`), and the degree arguments above, which it
 has not.
-
-### Answers along the reals
-
-An answer in `tan(x/2)` has a pole at odd multiples of `π`, even where the
-integrand is regular. So each element is written in `sin x` and `cos x`, by dividing
-numerator and denominator by the same power of `1 + t²`. Each logarithm gets the
-power of `1 + t²` that makes its argument a function of `sin x` and `cos x`, and the
-remaining multiple of `log(1 + cos x)` is 0 where the integrand is regular. An
-arctangent of such an argument could jump, so that answer is refused for real
-`x`. A claim of non-elementarity isn't affected.
-
-Along the reals a logarithm is written `log(|s|)` only if every generator is known to be
-real. `log(x)` is not for negative `x`, and then the answer keeps `log(s)`.
-
-Every answer must pass the independent derivative check before it is used.
 
 ## Mixed towers
 
@@ -413,10 +404,10 @@ vanish. Each side has its own copy of them now.
    `not_elementary` certificate is unchanged and doesn't cover it.
 4. **One algorithm or two.** Once measured, the general algorithm could replace
    the special cases in `nested/`. Until then both stay.
-5. **Other functions in `risch`.** `method="risch"` decides elementary integrals, so an
-   integral with `Ei` is not its answer: the integral stays, with the reason. `auto`
-   gives the other functions, after Rubi. Recommendation: keep this. An own argument for the
-   allowed functions would be a new public name, to be decided by the owner.
+5. **Other functions.** They are not searched in `integrate`, see
+   [Other functions](#other-functions). Error functions, `Si`, and Fresnel integrals are entire
+   and could come first, once the derivative check knows them. `method="risch"` decides
+   elementary integrals, so it would stay without them in any case.
 6. **Hyperbolic functions** are read as `exp(u)`, and answers stay in `exp(u)`.
    Writing them back as `sinh` and `cosh` would match the input.
 7. **Exceptions of a proof with letters.** They are in the sentence of the attempt now, and as data
