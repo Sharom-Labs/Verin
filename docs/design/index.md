@@ -16,10 +16,13 @@ Every page records decisions with the date they were approved. Anything marked
 | [Printing and parsing](printing-and-parsing.md) | `str`, `repr`, LaTeX, `Expression.parse`, decorations |
 | [Core function rules](core-function-rules.md) | Add, multiply, power: each rule, its validity condition, guard, and Lean theorem (`lean/Verin/Rules`) |
 | [Complex-part rules](complex-part-rules.md) | `abs`, `conjugate`, `real_part`, `imaginary_part`, `sign`, `phase`: rules, facts, Lean theorems, enclosures, derivatives (as built, names pending approval) |
+| [Special function theorems](special-function-theorems.md) | Lean theorems about the integral functions, Lambert W, elliptic integrals, hypergeometric series, Bessel, and Airy functions: domains, symmetries, connections, limits (proved, not cited yet) |
 | [Elementary function rules](elementary-function-rules.md) | `exp`, `log`, `sin`, `cos`, `tan`, `sqrt`, `pi`, `E`, `I`: rules, facts, Lean theorems, enclosures (as built, pending approval) |
 | [Piecewise values](piecewise.md) | `Piecewise(..., otherwise=...)`: canonical form, guards on branches, substitution, evaluation, derivatives, printing, completeness (as built on the `piecewise` branch, names pending approval) |
 | [Solving](solving.md) | `solve`: the `Solution` value (cases of sets, unevaluated `solve(...)` for unsolved regions), methods, accessors, the `substitute_solutions` checker, workloads (as built on the `solve` branch, names proposed) |
+| [Real inequalities](real-inequalities.md) | Polynomial inequalities over the reals: solutions, quantifier elimination, least and greatest values, certificates, limits (built and tested, not linked; names proposed) |
 | [Integration](integration.md) | `integrate` first; the shared operation framework; unevaluated results when no method succeeds |
+| [Integration of algebraic functions](algebraic-integration.md) | The algebraic case of Risch's problem after Trager, Davenport, and Bronstein: integral bases, residues, torsion of divisors, proofs that no elementary integral exists, letters with exact conditions, Legendre's normal forms, comparison with FriCAS (built; the last method of `integrate`, which does not report the proofs yet) |
 | [Completing the Risch algorithm](risch-completion.md) | What is missing for a complete decision over transcendental towers, compared with FriCAS; the uniform algorithm with tangents, arctangents, and letters, integrals with `Ei`, `erf`, and related functions, and the design for mixed towers, which is not written |
 | [Algebraic numbers](algebraic-numbers.md) | `root(#1 ↦ p(#1), k)`: canonical form, radical folding, root order, isolation, enclosures, checker (proposed, built on the `algebraic-numbers` branch) |
 | [Vectors and vector calculus](vector-calculus.md) | Standard-frame vectors and points, followed by frame transforms, coordinates, and vector calculus |
@@ -37,8 +40,10 @@ Every page records decisions with the date they were approved. Anything marked
 | [Rewriting](rewriting.md) | `Rule`, `PatternVariable`, `replace_matching`, Python-backed functions |
 | [Parallelism](parallelism.md) | Worker contexts, the pool, thresholds, determinism across thread counts, limits, measurement, defaults, where parallelism pays (proposed; the multi-modular determinant built on the `parallelism` branch) |
 | [Certification](certification.md) | Evidence levels, checkers, recording, the Lean bridge |
+| [Construction theorems](construction-theorems.md) | Lean theorems about calls with any number of arguments, their conditions, roots, rounding, and quantities (proved, not cited yet) |
 | [Construction proof census](construction-proof-census.md) | Which construction rules have a Lean proof, and a proposal so none can be forgotten |
 | [Checker extraction](checker-extraction.md) | Plan to extract the exact checkers with Aeneas and prove them sound: inventory, restructuring, Lean statements, stages, and soundness bugs found (proposed) |
+| [Lean checkers for certificates](lean-certificate-checkers.md) | `lean/Verin/Certificates`: for each kind of certificate a Boolean check for Lean's kernel, and the theorem it proves (proposed; compiled, not yet emitted) |
 | [Formats](formats.md) | Versioned binary formats: header, determinism, the expression table (proposed) |
 | [Errors](errors.md) | The error hierarchy |
 | [The C API](c-api.md) | Handles, workspaces and contexts, errors, strings, generated typed functions, the generic entry point (proposed) |

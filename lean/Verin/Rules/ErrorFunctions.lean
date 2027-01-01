@@ -101,6 +101,39 @@ theorem imaginaryErrorFunctionImaginaryArgument (z : ℂ) :
       rw [← mul_assoc, ← pow_two, Complex.I_sq, neg_one_mul, neg_neg]
     _ = _ := by rw [← h, mul_neg, neg_neg]
 
+/-- On the real line the derivative is real, so the imaginary part keeps its
+    value at 0. -/
+private theorem gaussianPrimitiveReal {g : ℂ → ℂ} {s : ℝ} (h0 : g 0 = 0)
+    (hd : ∀ x, HasDerivAt g (errorScale * Complex.exp ((s : ℂ) * x ^ 2)) x) (x : ℝ) :
+    ∃ r : ℝ, g (x : ℂ) = r := by
+  have h (w : ℝ) : HasDerivAt (fun y : ℝ => (g (y : ℂ)).im) 0 w := by
+    have scale : errorScale = ((2 / Real.sqrt Real.pi : ℝ) : ℂ) := by
+      rw [errorScale, Complex.ofReal_div, Complex.ofReal_ofNat]
+    have h' := hd (w : ℂ)
+    rw [scale, ← Complex.ofReal_pow, ← Complex.ofReal_mul, ← Complex.ofReal_exp,
+      ← Complex.ofReal_mul] at h'
+    exact (Complex.imCLM.hasFDerivAt.comp_hasDerivAt w h'.comp_ofReal).congr_deriv
+      (Complex.ofReal_im (2 / Real.sqrt Real.pi * Real.exp (s * w ^ 2)))
+  have c : (g (x : ℂ)).im = (g ((0 : ℝ) : ℂ)).im :=
+    is_const_of_deriv_eq_zero (fun w => (h w).differentiableAt) (fun w => (h w).deriv) x 0
+  rw [Complex.ofReal_zero, h0, Complex.zero_im] at c
+  exact ⟨(g x).re, Complex.ext rfl (c.trans (Complex.ofReal_im _).symm)⟩
+
+theorem errorFunctionReal (x : ℝ) : ∃ r : ℝ, errorFunction x = r :=
+  gaussianPrimitiveReal (s := -1) errorFunctionZero
+    (fun w => by simpa only [Complex.ofReal_neg, Complex.ofReal_one, neg_one_mul] using
+      hasDerivAtErrorFunction w) x
+
+theorem complementaryErrorFunctionReal (x : ℝ) :
+    ∃ r : ℝ, complementaryErrorFunction x = r := by
+  obtain ⟨r, h⟩ := errorFunctionReal x
+  exact ⟨1 - r, by rw [complementaryErrorFunction, h, Complex.ofReal_sub, Complex.ofReal_one]⟩
+
+theorem imaginaryErrorFunctionReal (x : ℝ) : ∃ r : ℝ, imaginaryErrorFunction x = r :=
+  gaussianPrimitiveReal (s := 1) imaginaryErrorFunctionZero
+    (fun w => by simpa only [Complex.ofReal_one, one_mul] using
+      hasDerivAtImaginaryErrorFunction w) x
+
 open MeasureTheory Set Filter
 open scoped Topology
 
@@ -109,9 +142,11 @@ private theorem gaussian_integral_real {g : ℂ → ℂ} {s : ℝ} (h0 : g 0 = 0
     (g (x : ℂ)).re = (2 / Real.sqrt Real.pi) * ∫ t in (0 : ℝ)..x, Real.exp (s * t ^ 2) := by
   have h (w : ℝ) : HasDerivAt (fun y : ℝ => (g (y : ℂ)).re)
       ((2 / Real.sqrt Real.pi) * Real.exp (s * w ^ 2)) w := by
+    have scale : errorScale = ((2 / Real.sqrt Real.pi : ℝ) : ℂ) := by
+      rw [errorScale, Complex.ofReal_div, Complex.ofReal_ofNat]
     have h' := hd (w : ℂ)
-    rw [errorScale, ← Complex.ofReal_pow, ← Complex.ofReal_mul, ← Complex.ofReal_exp,
-      ← Complex.ofReal_ofNat, ← Complex.ofReal_div, ← Complex.ofReal_mul] at h'
+    rw [scale, ← Complex.ofReal_pow, ← Complex.ofReal_mul, ← Complex.ofReal_exp,
+      ← Complex.ofReal_mul] at h'
     exact h'.real_of_complex
   have hc : Continuous (fun w : ℝ => (2 / Real.sqrt Real.pi) * Real.exp (s * w ^ 2)) := by fun_prop
   have he := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun w _ => h w)

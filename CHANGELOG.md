@@ -128,6 +128,12 @@ result that you already have is affected.
 - If Lean proves only that the listed values are solutions, and not that there are no
   others, certifying still raises `InsufficientEvidence`, and the message says so. The
   message also names any other reason why Lean has no proof.
+- `integrate` finds elementary integrals of functions with roots by Trager's algorithm when every
+  other method leaves them. The integral of `x/sqrt(x^4 + 10*x^2 - 96*x - 71)` is a
+  logarithm, and so is that of `(x^2 - 1)/(x*sqrt(x^4 + a*x^3 + x^2 + a*x + 1))`. Nothing
+  says yet when such an integral is not elementary.
+- Integrals in which `elliptic_integral_first_kind`, `elliptic_integral_second_kind`, or
+  `elliptic_integral_third_kind` contains the variable in its amplitude can be checked numerically.
 - `limit` keeps the later terms of special functions where the leading ones cancel:
   `Gamma(x + 1/2)/Gamma(x) − sqrt(x)` tends to 0 at infinity, and
   `x·(J₀(x)² + Y₀(x)²)` to `2/π`. No Lean theorem states these limits yet, so nothing

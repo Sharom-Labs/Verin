@@ -338,16 +338,59 @@ implications; citing one does not prove its hypotheses.
   The sub-limit alone is insufficient:
   `2π⌊x⌋` skips whole periods (see `Verin/MustFail/Limits.lean`).
 - `gruntzRewrite` uses the implementation's `ω = exp(G)` and exponent `c`;
-  `gruntzRewriteNeg` uses `ω = exp(−G)` and exponent `−c`. The Hardy-field
-  comparability and eventual-nonzero steps (`limitGruntz`,
-  `limitEventuallyNonzero`) remain future work.
+  `gruntzRewriteNeg` uses `ω = exp(−G)` and exponent `−c`.
+  `gruntzRewriteLower` proves that the remaining factor is of a lower class.
+- `GruntzTerms.lean` and `GruntzComparison.lean`: see "Gruntz steps" below.
 
 `crates/checking/src/lean/limits.rs` independently replays finite rational
 answers at either real infinity for univariate rational functions with no
 extra denominator guards. `limitRational` checks the reversed-polynomial
 identities, eventual nonvanishing and the quotient at zero. For example,
 `(x+1)/(2x+3)` tends to `1/2`. This does not need the series checker.
-- `limitGeneralizedLeadingTerm` (cited by the generalized leading terms of `limit/gruntz/generalized.rs`, real exponents of `ω`) is not proved yet: the calculus `c·ω^e·(1 + O(ω^δ))` closed under products, sums with distinct least exponents, `exp` of a bounded argument, and `log`, stated with `Asymptotics.IsEquivalent` along `𝓝[>] 0`.
+
+### Gruntz steps
+
+The scale is `ω = exp(G)`, `G → -∞`. A coefficient `c` is **slow** if
+`c = O(ω^(-ε))` for every `ε > 0`. `gruntzLowerClass` derives this for both
+`c` and `1/c` from `log ‖c‖ / G → 0`, which is Gruntz's comparison, if `c` is
+nonzero near the limit. That last condition is a hypothesis: the theorems
+do not prove Hardy's dichotomy for exp-log functions, that one is either
+zero or nonzero on a whole tail.
+
+| Step | Theorem | Condition |
+|---|---|---|
+| Products | `limitGeneralizedProduct` | none on the coefficients |
+| Sums, any number of equal least exponents | `limitGeneralizedSum` | the coefficients don't cancel; the reciprocal of their sum is slow |
+| Sums with one least exponent, whose coefficient may vanish | `limitGeneralizedSumError`, `limitGeneralizedProductError`, `limitGeneralizedErrorLimit` | slow coefficients |
+| Integer and real powers | `limitGeneralizedIntegerPower`, `limitGeneralizedPower` | nonzero coefficient for a negative integer power, positive for a real power |
+| `exp` of an exponent `> 0` or `= 0` | `limitGeneralizedExpSmall`, `limitGeneralizedExp` | the coefficient is slow |
+| `log` | `limitGeneralizedLog` | `log c + e·log ω` is nonzero with a slow reciprocal |
+| Guards `f ≠ 0`, which then don't change a limit | `limitEventuallyNonzero` | nonzero coefficient |
+| The limit | `limitGruntz`, `limitGruntzDirection` | nonzero coefficient of a lower class |
+| `y → exp(y)`; `x = a ± 1/y` | `gruntzMoveUp`, `limitOneSidedPath` | none |
+
+At exponent zero the result is `f ~ c`, so an infinite limit of `c` is
+covered too. Without slowness the rule is false: `1 = ω⁻¹·ω`
+([counterexamples](../../lean/Verin/MustFail/LeadingTerms.lean)).
+Complex exponents of a power have no theorem; they decide no limit except
+at `e = 0`.
+
+`LimitEquivalents.lean` proves the algebra of `limit/gruntz/equivalent.rs`
+(products, powers, the dominant term of a sum, `log`) and four rows of its
+table: `erfc`, the principal Lambert function, `arsinh`, and `arcosh`.
+`DerivativeGrowth.lean` proves l'Hôpital's rule at `∞/∞` for equivalents
+(`limitEquivalentFromDerivative`) and from it the rows for `erfi`, `Ei`,
+`li`, `Shi`, and `Chi` at `+∞`. They assume the derivative on a tail, which
+fixes the function up to a constant, and a constant doesn't matter here.
+No rule cites these rows yet.
+**The rows for `Γ`, `log Γ`, polygamma, the upper incomplete `Γ`, Airy,
+and Bessel, and the rows at `-∞`, rest on DLMF only.**
+Tails of `Si`, `Ci`, the Fresnel integrals, and other functions are in
+[special function theorems](special-function-theorems.md).
+
+`LimitSides.lean` has `limitSideAbsent` (no limit on one side refutes the
+two-sided one), `limitComposition`, `limitSqueeze`, `limitSqueezeNorm`, and
+`limitPositivePower` with its complex form.
 
 ## Speed
 

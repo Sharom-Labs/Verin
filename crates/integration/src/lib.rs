@@ -11,6 +11,7 @@
 
 mod affine_parts;
 mod algebraic;
+mod algebraic_function;
 mod build;
 mod cases;
 mod certificates;
@@ -30,6 +31,13 @@ mod rubi;
 
 use verin_kernel::{Error, ErrorKind, RegistrationError, RegistryBuilder};
 
+/// Trager's algorithm on expressions. `integrate` uses only the elementary
+/// answers: see the open choices in docs/design/algebraic-integration.md.
+#[doc(hidden)]
+pub use algebraic_function::{
+    AlgebraicAnswer, IncompleteReason, LegendreAnswer, Limits, Obstruction, Scope,
+    integrate_algebraic_function, integrate_in_legendre_form,
+};
 #[doc(hidden)]
 pub use definite::integrate_on_closed_path;
 #[doc(hidden)]

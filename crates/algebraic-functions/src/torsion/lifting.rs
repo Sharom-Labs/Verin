@@ -1,0 +1,200 @@
+//! The function of a principal divisor from its images modulo large primes.
+//!
+//! Over `L` the powers of ideals that define the function have far larger
+//! coefficients than the function itself. Modulo a prime that splits
+//! completely in `L` they cost little, and the function is unique up to a
+//! constant, so its images at the prime ideals above `p`, normalized in the
+//! same way, are images of one function over `L`. Interpolation at the
+//! roots of the modulus gives its coefficients modulo `p`, the Chinese
+//! remainder theorem modulo a product of primes, and rational
+//! reconstruction (Wang 1981) over ℚ.
+//!
+//! What comes out is a candidate. The caller proves that it is right.
+
+use std::cmp::Ordering;
+
+use super::{GoodReductions, ReducibleDivisor, function_modulo};
+use crate::error::{Error, Result};
+use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
+use crate::function_field::{Element, FunctionField};
+use crate::images::{Images, LARGEST_PRIME, agrees, is_prime};
+use crate::outcome::Place;
+use crate::polynomial::{self, Polynomial};
+
+/// Primes that are used at most; about nine digits each.
+const PRIMES: usize = 200;
+
+pub(super) enum Lifted<E> {
+    /// The images fit together over several primes.
+    Candidate(Element<Polynomial<E>>),
+    /// The multiple is not principal at this place, so it is not over `L`.
+    NotPrincipal(Place),
+    /// Too few primes, or a base without reconstruction.
+    Nothing,
+}
+
+/// The function of `order` times the divisor.
+pub(super) fn lifted_function<K: BaseField>(
+    curve: &FunctionField<K>,
+    extended: &FunctionField<AlgebraicExtension<K>>,
+    divisor: &impl ReducibleDivisor<K>,
+    order: usize,
+) -> Result<Lifted<K::Element>> {
+    let base = curve.constants();
+    let constants = extended.constants();
+    if base.letters() > 0 {
+        return Ok(Lifted::Nothing);
+    }
+    let reductions = GoodReductions::new(curve, constants, LARGEST_PRIME)?;
+    let mut known: Option<(Shape, Images)> = None;
+    let mut candidate: Option<Vec<Vec<K::Element>>> = None;
+    let mut used = 0;
+    let mut prime = LARGEST_PRIME + 2;
+    while used < PRIMES {
+        base.run().check()?;
+        prime -= 2;
+        if prime < LARGEST_PRIME / 2 {
+            return Ok(Lifted::Nothing);
+        }
+        if !is_prime(prime) {
+            continue;
+        }
+        let place = Place {
+            prime,
+            letters: Vec::new(),
+        };
+        let above = reductions.above(&place)?;
+        if above.len() != constants.degree() {
+            continue;
+        }
+        let mut images = Vec::with_capacity(above.len());
+        for reduced in &above {
+            let Some(sum) = divisor.reduced(reduced)? else {
+                break;
+            };
+            let field = &reduced.curve;
+            let Some(function) = function_modulo(field, &sum, order)? else {
+                return Ok(Lifted::NotPrincipal(place));
+            };
+            images.push((reduced.generator(), normalized(field, &function)?));
+        }
+        if images.len() != above.len() {
+            continue;
+        }
+        let field = PrimeField::within(base.budget(), prime)?;
+        let Some((shape, residues)) = interpolated(&field, &images)? else {
+            continue;
+        };
+        used += 1;
+        // A shape can only shrink modulo a prime, and it does so for
+        // finitely many.
+        match known.as_ref().map(|(known, _)| shape.cmp(known)) {
+            Some(Ordering::Less) => continue,
+            Some(Ordering::Greater) | None => {
+                known = Some((shape, Images::new(&residues)));
+                candidate = None;
+            }
+            Some(Ordering::Equal) => {}
+        }
+        let Some((shape, images)) = known.as_mut() else {
+            continue;
+        };
+        if let Some(found) = &candidate
+            && agrees(base, &field, found, &residues)?
+        {
+            let element = element(shape, extended, found)?;
+            return Ok(Lifted::Candidate(element));
+        }
+        images.take_in(&field, &residues)?;
+        candidate = images.reconstructed(base)?;
+    }
+    Ok(Lifted::Nothing)
+}
+
+/// The function divided by the leading coefficient of its first nonzero
+/// coordinate.
+fn normalized(
+    field: &FunctionField<PrimeField<'_>>,
+    function: &Element<u64>,
+) -> Result<Element<u64>> {
+    let k = field.constants();
+    let first = function
+        .numerators()
+        .iter()
+        .find(|entry| !entry.is_zero())
+        .ok_or(Error::Internal("a generator is zero"))?;
+    field.scale(function, &k.inverse(&first.leading_coefficient(k))?)
+}
+
+/// The lengths of the numerators and then of the denominator.
+type Shape = Vec<usize>;
+
+/// For each coefficient, in the order of the shape, its residues as the
+/// coefficients of a polynomial in the generator of the constants.
+type Residues = Vec<Vec<u64>>;
+
+/// Interpolates images at the roots of the modulus; `None` when they have
+/// different shapes.
+fn interpolated(
+    field: &PrimeField<'_>,
+    images: &[(u64, Element<u64>)],
+) -> Result<Option<(Shape, Residues)>> {
+    let parts = |element: &Element<u64>| -> Vec<Polynomial<u64>> {
+        let mut parts = element.numerators().to_vec();
+        parts.push(element.denominator().clone());
+        parts
+    };
+    let length = |p: &Polynomial<u64>| p.coefficients().len();
+    let points: Vec<u64> = images.iter().map(|(root, _)| *root).collect();
+    let values: Vec<Vec<Polynomial<u64>>> =
+        images.iter().map(|(_, element)| parts(element)).collect();
+    let Some(first) = values.first() else {
+        return Ok(None);
+    };
+    let shape: Shape = first.iter().map(length).collect();
+    if values
+        .iter()
+        .any(|other| other.iter().map(length).ne(shape.iter().copied()))
+    {
+        return Ok(None);
+    }
+    let mut residues = Vec::with_capacity(shape.iter().sum());
+    for (part, &length) in shape.iter().enumerate() {
+        for power in 0..length {
+            let column: Vec<u64> = values
+                .iter()
+                .map(|parts| parts[part].coefficient(field, power))
+                .collect();
+            let found = polynomial::interpolate(field, &points, &column)?;
+            residues.push(
+                (0..points.len())
+                    .map(|index| found.coefficient(field, index))
+                    .collect(),
+            );
+        }
+    }
+    Ok(Some((shape, residues)))
+}
+
+/// The element with these coefficients.
+fn element<K: BaseField>(
+    shape: &[usize],
+    extended: &FunctionField<AlgebraicExtension<K>>,
+    values: &[Vec<K::Element>],
+) -> Result<Element<Polynomial<K::Element>>> {
+    let constants = extended.constants();
+    let mut entries = values.iter();
+    let mut parts = Vec::with_capacity(shape.len());
+    for &length in shape {
+        let coefficients = entries
+            .by_ref()
+            .take(length)
+            .map(|value| Polynomial::new(constants.base(), value.clone()))
+            .collect();
+        parts.push(Polynomial::new(constants, coefficients));
+    }
+    let denominator = parts
+        .pop()
+        .ok_or(Error::Internal("a function has no denominator"))?;
+    extended.element(parts, denominator)
+}

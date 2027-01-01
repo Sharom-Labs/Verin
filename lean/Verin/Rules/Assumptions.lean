@@ -68,6 +68,20 @@ theorem complexComparison (x y : ℂ) :
     (x < y ↔ x.re < y.re ∧ x.im = y.im) ∧ (x ≤ y ↔ x.re ≤ y.re ∧ x.im = y.im) :=
   ⟨Complex.lt_def, Complex.le_def⟩
 
+/-- A test that compares two values is decided by what is known of their
+    difference, for complex values too. -/
+theorem testsFromDifference (x y : ℂ) :
+    (x = y ↔ x - y = 0) ∧ (y < x ↔ 0 < x - y) ∧ (y ≤ x ↔ 0 ≤ x - y) := by
+  have imaginary : y.im = x.im ↔ 0 = x.im - y.im :=
+    ⟨fun h => (sub_eq_zero.mpr h.symm).symm, fun h => (sub_eq_zero.mp h.symm).symm⟩
+  refine ⟨sub_eq_zero.symm, ?_, ?_⟩
+  · rw [Complex.lt_def, Complex.lt_def, Complex.sub_re, Complex.sub_im, Complex.zero_re,
+      Complex.zero_im]
+    exact and_congr sub_pos.symm imaginary
+  · rw [Complex.le_def, Complex.le_def, Complex.sub_re, Complex.sub_im, Complex.zero_re,
+      Complex.zero_im]
+    exact and_congr sub_nonneg.symm imaginary
+
 theorem strictOrder (x y : ℂ) (h : x < y) : x ≤ y := h.le
 theorem comparableReality (x y : ℂ) (h : x ≤ y) : x.im = 0 ↔ y.im = 0 := by
   rw [(Complex.le_def.mp h).2]

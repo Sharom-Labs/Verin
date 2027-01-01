@@ -3,6 +3,7 @@
 mod engine;
 mod support;
 
+mod algebraic_functions;
 mod certificates;
 mod contours;
 

@@ -358,3 +358,41 @@ fn wrong_hyperbolic_rules_in_named_form_are_refuted() {
         Ok(())
     });
 }
+
+/// Each incomplete elliptic integral of a real amplitude with its
+/// integrand, whose numbers are `m = 1/2` and `n = -2/3`.
+fn elliptic_integrals(ctx: &Ctx<'_>) -> Vec<(Expr, &'static str)> {
+    let x = real(ctx, "x");
+    let (m, n) = (parse(ctx, "1/2"), parse(ctx, "-2/3"));
+    let of = |name, arguments: &[Expr]| call(ctx, name, arguments);
+    vec![
+        (
+            of("elliptic_integral_first_kind", &[x, m]),
+            "1/sqrt(1 - sin(x)^2/2)",
+        ),
+        (
+            of("elliptic_integral_second_kind", &[x, m]),
+            "sqrt(1 - sin(x)^2/2)",
+        ),
+        (
+            of("elliptic_integral_third_kind", &[x, n, m]),
+            "1/((1 + 2*sin(x)^2/3)*sqrt(1 - sin(x)^2/2))",
+        ),
+    ]
+}
+
+#[test]
+#[ignore = "slow: roots of sines need boxes at every point"]
+fn elliptic_integrals_check_in_the_amplitude() {
+    with_ctx(|ctx| {
+        let x = real(ctx, "x");
+        let cases = elliptic_integrals(ctx);
+        for (index, &(e, slope)) in cases.iter().enumerate() {
+            let level = check(ctx, e, x, 1, parse(ctx, slope))?;
+            assert_eq!(level, EvidenceLevel::NumericallyChecked, "{slope}");
+            let (_, other) = cases[(index + 1) % cases.len()];
+            assert!(refuted(check(ctx, e, x, 1, parse(ctx, other))), "{other}");
+        }
+        Ok(())
+    });
+}
