@@ -25,6 +25,9 @@ fn support(ctx: &Ctx<'_>, e: Expr) -> Result<IdSet<Expr>, Error> {
                 pending.push(value);
                 pending.extend(conditions);
             }
+            NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                pending.push(body)
+            }
             _ => {}
         }
     }

@@ -225,7 +225,9 @@ fn mentions(ctx: &Ctx<'_>, e: Expr, targets: &[Expr]) -> Result<bool, Error> {
                 pending.push(value);
                 pending.extend_from_slice(conditions);
             }
-            NodeView::Lambda { body, .. } => pending.push(body),
+            NodeView::Lambda { body, .. } | NodeView::Operator { formula: body, .. } => {
+                pending.push(body)
+            }
             _ => {}
         }
     }
