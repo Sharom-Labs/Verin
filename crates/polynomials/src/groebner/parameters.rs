@@ -190,7 +190,8 @@ impl MultivariateIntegerPolynomial {
     /// given system has more solutions than the basis shows. So a solution
     /// that comes from the basis is always one of the system, but before
     /// saying that there are no others, ask
-    /// [`ParametricGroebnerBasis::holds_at`].
+    /// [`ParametricGroebnerBasis::holds_at`]. For a finite list of bases that
+    /// covers all values see [`groebner_basis_cases`](Self::groebner_basis_cases).
     pub fn groebner_basis_with_parameters(
         polynomials: &[MultivariateIntegerPolynomial],
         parameters: usize,
@@ -270,6 +271,35 @@ impl ParametricGroebnerBasis {
     }
 }
 
+/// The value of a term.
+fn term_at(
+    coefficient: &Integer,
+    exponents: &[u32],
+    values: &[Rational],
+    run: &Run,
+) -> Result<Rational, PolynomialError> {
+    let mut result = Rational::from_integer(coefficient.clone());
+    for (&exponent, base) in exponents.iter().zip(values) {
+        result = result.multiply(&base.power(i64::from(exponent), run)?, run)?;
+    }
+    Ok(result)
+}
+
+/// The value of a polynomial in as many variables as there are values.
+pub(super) fn value_at(
+    polynomial: &MultivariateIntegerPolynomial,
+    values: &[Rational],
+    run: &Run,
+) -> Result<Rational, PolynomialError> {
+    let mut sum = Rational::ZERO;
+    for (monomial, coefficient) in polynomial.terms() {
+        run.check()?;
+        let term = term_at(coefficient, monomial.exponents(), values, run)?;
+        sum = sum.add(&term, run)?;
+    }
+    Ok(sum)
+}
+
 /// The polynomials with values for their last variables.
 fn specialized(
     polynomials: &[MultivariateIntegerPolynomial],
@@ -285,10 +315,7 @@ fn specialized(
         for (monomial, coefficient) in polynomial.terms() {
             run.check()?;
             let (own, parameters) = monomial.exponents().split_at(variables);
-            let mut value = Rational::from_integer(coefficient.clone());
-            for (&exponent, base) in parameters.iter().zip(values) {
-                value = value.multiply(&base.power(i64::from(exponent), run)?, run)?;
-            }
+            let value = term_at(coefficient, parameters, values, run)?;
             terms.push((Monomial::from_slice(own), value));
         }
         let order = polynomial.order();

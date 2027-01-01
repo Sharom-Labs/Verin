@@ -200,6 +200,22 @@ the basis without fractions, and its leading coefficients.
   `holds_at(polynomials, values)` decides equality at one point, by two bases
   over the rationals. No claim "these are all solutions" may be made from the
   leading coefficients alone.
+- **All values.** `groebner_basis_cases(polynomials, count, run)` gives a finite
+  list of cases, each with equations, polynomials that are not 0, and a minimal
+  Gröbner basis. Exactly one case applies at each point, and there its basis
+  generates the same ideal as the input (Kapur, Sun, and Wang 2010, theorem
+  4.3). The system above has four:
+
+  | Equations | Not 0 | Basis |
+  |---|---|---|
+  | | `b`, `a` | `b x - a y`, `a y^2 - b^2` |
+  | `b` | `a` | `x^2 - a`, `a y` |
+  | `a`, `b` | | `x^2`, `x y` |
+  | `a` | `b`, `b^2` | `1` |
+
+  Only the lexicographic order is offered. Each case costs one basis in all
+  variables, and there can be very many cases. The list is not minimal, and
+  conditions are not factored (`b^2` above).
 - F4 works at points modulo primes. The parameters run over the curve `a_i =
   c_i + z^(E^(i-1))`, so the coefficients become functions of `z`. They are
   found by interpolation and the Euclidean algorithm (Monagan, "Maximal quotient
@@ -309,9 +325,9 @@ Nothing here is decided.
 6. **The comparison hook.** `groebner_basis_by`, with `GroebnerAlgorithm`,
    runs one algorithm alone for tests and measurements. It is hidden from the
    documentation of the internal crate. Keep it there?
-7. **Special values of parameters.** A finite list of cases that covers all
-   values (a comprehensive Gröbner system) would replace `holds_at`.
-   Recommended as the next step, before the operation becomes public.
+7. **Special values of parameters.** Return one generic basis with its
+   conditions, or the cases for all values? Recommended: the generic basis,
+   with `holds_at` turned into a stated condition, and the cases on request.
 8. **The Hilbert function by default** for lexicographic bases of ideals with
    infinitely many zeros, where the change of order does not apply.
    Recommended only after a measurement.

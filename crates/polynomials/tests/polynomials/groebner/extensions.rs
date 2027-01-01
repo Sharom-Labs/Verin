@@ -3,8 +3,9 @@
 
 use verin_arithmetic::Rational;
 use verin_polynomials::{
-    GroebnerAlgorithm, IntegerPolynomial, Monomial, MonomialOrder, MultivariateIntegerPolynomial,
-    MultivariateRationalPolynomial, ParametricGroebnerBasis, PolynomialError,
+    GroebnerAlgorithm, GroebnerCase, IntegerPolynomial, Monomial, MonomialOrder,
+    MultivariateIntegerPolynomial, MultivariateRationalPolynomial, ParametricGroebnerBasis,
+    PolynomialError,
 };
 use verin_test_support::start;
 
@@ -208,6 +209,57 @@ fn the_basis_can_be_larger_than_the_ideal_at_a_special_point() {
     assert!(at(3) && !at(0));
     let wrong = result.holds_at(&inputs, &[], &run());
     assert_eq!(wrong, Err(PolynomialError::DifferentRings));
+}
+
+#[test]
+fn cases_for_all_values_of_the_parameters() {
+    let _guard = start();
+    let cases = |inputs: &[MultivariateIntegerPolynomial]| {
+        MultivariateIntegerPolynomial::groebner_basis_cases(inputs, 2, &run()).unwrap()
+    };
+    // By hand: x^2 = z and x y = w.
+    let inputs = parse_all(LEX, 4, &["x^2 - z", "x*y - w"]);
+    // The equations, what is not 0 (with x and y for z and w), and the basis.
+    let expected: [[&[&str]; 3]; 4] = [
+        [&[], &["y", "x"], &["w*x - z*y", "z*y^2 - w^2"]],
+        [&["y"], &["x"], &["x^2 - z", "z*y"]],
+        [&["x", "y"], &[], &["x^2", "x*y"]],
+        [&["x"], &["y", "y^2"], &["1"]],
+    ];
+    let expected = expected.map(|[equations, nonzero, basis]| GroebnerCase {
+        equations: parse_all(LEX, 2, equations),
+        nonzero: parse_all(LEX, 2, nonzero),
+        basis: parse_all(LEX, 4, basis),
+    });
+    assert_eq!(cases(&inputs), expected);
+    // One case for each point, and the basis is right there.
+    for texts in [
+        ["x^2 - z", "x*y - w"],
+        ["z*x - z", "w*y^2 + z*x"],
+        ["z*x^2 + x*y + w", "x*y + w*y + 1"],
+        ["z*x + w*y - 1", "w*x + z*y - 1"],
+    ] {
+        let inputs = parse_all(REVERSE, 4, &texts);
+        let cases = cases(&inputs);
+        for z in -1..=1 {
+            for w in -1..=1 {
+                let values = [rational(z, 1), rational(w, 1)];
+                let mut here = cases.iter().filter(|case| {
+                    let applies = case.applies_at(&values, &run());
+                    applies.unwrap()
+                });
+                let case = here.next().expect("a case for each point");
+                assert!(here.next().is_none(), "{texts:?} at {z}, {w}");
+                let found = ParametricGroebnerBasis {
+                    basis: case.basis.clone(),
+                    leading_coefficients: Vec::new(),
+                    parameters: 2,
+                };
+                let inputs = parse_all(LEX, 4, &texts);
+                assert!(found.holds_at(&inputs, &values, &run()).unwrap());
+            }
+        }
+    }
 }
 
 #[test]

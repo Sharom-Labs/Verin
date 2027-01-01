@@ -17,7 +17,8 @@
 //!
 //! Over a number field ([`number_field`]) and over rational functions in
 //! parameters ([`parameters`]) the same two algorithms work one after the
-//! other, and [`certify`] proves what F4 finds.
+//! other, and [`certify`] proves what F4 finds. [`cases`] covers all values of
+//! the parameters.
 //!
 //! Like factorization, this is a search algorithm: its results are
 //! checked, not verified. A reduced basis is checkable by Buchberger's
@@ -26,6 +27,7 @@
 
 mod algorithm;
 mod buchberger;
+mod cases;
 mod certify;
 mod coefficients;
 mod cofactors;
@@ -56,6 +58,7 @@ use crate::{
 
 pub use algorithm::GroebnerAlgorithm;
 use buchberger::reduced_basis;
+pub use cases::GroebnerCase;
 use coefficients::{Coefficients, Integers, Rationals, Residues};
 pub use cofactors::GroebnerCofactors;
 pub use parameters::ParametricGroebnerBasis;

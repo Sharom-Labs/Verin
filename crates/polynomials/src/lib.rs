@@ -28,7 +28,7 @@ pub use factor::{
 };
 #[doc(hidden)]
 pub use groebner::GroebnerAlgorithm;
-pub use groebner::{GroebnerCofactors, ParametricGroebnerBasis, is_zero_dimensional};
+pub use groebner::{GroebnerCase, GroebnerCofactors, ParametricGroebnerBasis, is_zero_dimensional};
 pub use multivariate::{
     Monomial, MonomialOrder, MultivariateGaussianPolynomial, MultivariateIntegerFactorization,
     MultivariateIntegerPolynomial, MultivariateIrreducibilityEvidence,
