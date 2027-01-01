@@ -19,18 +19,9 @@ fn found(ctx: &Ctx<'_>, input: &str) -> Option<LimitPoints> {
     }
 }
 
-#[test]
-fn bounds_that_are_attained() {
+fn attains(rows: &[(&str, &str, &str)]) {
     with_ctx(|ctx| {
-        for (input, low, high) in [
-            ("sin(x)", "-1", "1"),
-            ("sin(x) + cos(x)", "-sqrt(2)", "sqrt(2)"),
-            ("sin(x)^2", "0", "1"),
-            ("sin(x)*cos(x) + 3 + 1/x", "5/2", "7/2"),
-            // Phases of different growth are independent.
-            ("sin(x) + sin(x^2)", "-2", "2"),
-            ("sin(x + 1/x) + cos(x)/log(x)", "-1", "1"),
-        ] {
+        for &(input, low, high) in rows {
             let points = found(ctx, input).unwrap();
             assert!(equal(ctx, points.inferior, parse(ctx, low)), "{input}");
             assert!(equal(ctx, points.superior, parse(ctx, high)), "{input}");
@@ -39,6 +30,29 @@ fn bounds_that_are_attained() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn bounds_that_are_attained() {
+    attains(&[
+        ("sin(x)", "-1", "1"),
+        ("sin(x) + cos(x)", "-sqrt(2)", "sqrt(2)"),
+        ("sin(x)^2", "0", "1"),
+    ]);
+}
+
+#[test]
+fn bounds_of_products_and_sums_are_attained() {
+    attains(&[
+        ("sin(x)*cos(x) + 3 + 1/x", "5/2", "7/2"),
+        // Phases of different growth are independent.
+        ("sin(x) + sin(x^2)", "-2", "2"),
+    ]);
+}
+
+#[test]
+fn bounds_beside_vanishing_terms_are_attained() {
+    attains(&[("sin(x + 1/x) + cos(x)/log(x)", "-1", "1")]);
 }
 
 #[test]
@@ -79,21 +93,31 @@ fn waves_of_one_growth_are_undecided() {
     });
 }
 
+fn limits_are(rows: &[(&str, &str)]) {
+    for &(input, answer) in rows {
+        let got = real_limit(input, "infinity", LimitSide::Both);
+        assert_eq!(got, answer, "{input}");
+    }
+}
+
 #[test]
-fn limits_of_oscillating_functions() {
-    for (input, answer) in [
+fn limits_of_growing_oscillating_functions() {
+    limits_are(&[
         ("x + sin(x)", "∞"),
         ("x*(2 + sin(x))", "∞"),
-        ("x*sin(1/x) + sin(x)/x", "1"),
-        ("bessel_first_kind(x, 0)", "0"),
         (
             "x*sin(x)",
             "no_limit(x·sin(x), x, ∞, oscillation_bounds(-∞, ∞))",
         ),
-    ] {
-        let got = real_limit(input, "infinity", LimitSide::Both);
-        assert_eq!(got, answer, "{input}");
-    }
+    ]);
+}
+
+#[test]
+fn limits_of_decaying_oscillating_functions() {
+    limits_are(&[
+        ("x*sin(1/x) + sin(x)/x", "1"),
+        ("bessel_first_kind(x, 0)", "0"),
+    ]);
 }
 
 /// The zeros of `J₀` lie arbitrarily far out.

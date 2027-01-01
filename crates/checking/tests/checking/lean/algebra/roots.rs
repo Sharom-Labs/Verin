@@ -141,6 +141,15 @@ fn formal_roots_enter_the_statement_by_their_indices() {
             "{}",
             l.statement
         );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_formal_root_enters_the_statement_by_its_index() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let p = cubic(ctx)?;
         let one = operation(ctx, "root_isolation", |ctx| {
             ctx.root_of(p, x, &Integer::ONE, Default::default())
         })?;
@@ -253,8 +262,7 @@ fn roots_replay() {
     });
 }
 
-#[test]
-fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
+fn binds_the_polynomial(chosen: std::ops::Range<usize>) {
     use verin_format::{read_certificate, write_certificate};
     with_ctx(|ctx| {
         let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
@@ -294,7 +302,10 @@ fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
             (x, x),
             (polynomial, y),
             (ctx.add(polynomial, erased_pole)?, x),
-        ] {
+        ][chosen]
+            .iter()
+            .copied()
+        {
             let mut resumed = honest_step.clone();
             resumed.certificate = Some(c.clone());
             resumed.inputs[0] = Value::Expr(bad_input);
@@ -316,4 +327,14 @@ fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn serialized_root_claims_bind_the_expression_and_variable_to_the_polynomial() {
+    binds_the_polynomial(0..2);
+}
+
+#[test]
+fn serialized_root_claims_bind_the_domain_of_the_expression() {
+    binds_the_polynomial(2..3);
 }

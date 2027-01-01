@@ -120,7 +120,9 @@ fn _verin(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(operations::_unary_deferred, module)?)?;
     module.add_function(wrap_pyfunction!(settings::settings, module)?)?;
     module.add_function(wrap_pyfunction!(interrupts::_mark_main_thread, module)?)?;
-    module.add_function(wrap_pyfunction!(interrupts::_interrupt, module)?)?;
+    module.add_function(wrap_pyfunction!(interrupts::_close_wakeup, module)?)?;
+    module.add_function(wrap_pyfunction!(interrupts::_read_signals, module)?)?;
+    module.add_function(wrap_pyfunction!(interrupts::_open_wakeup, module)?)?;
     module.add_function(wrap_pyfunction!(
         interrupts::_reset_interrupt_after_fork,
         module

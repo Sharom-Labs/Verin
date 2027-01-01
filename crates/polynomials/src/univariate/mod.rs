@@ -3,6 +3,7 @@
 mod integer;
 mod modular;
 mod rational;
+mod transform;
 
 pub use integer::IntegerPolynomial;
 pub use modular::ModularPolynomial;

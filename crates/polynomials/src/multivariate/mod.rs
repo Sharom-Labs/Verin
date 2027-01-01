@@ -12,6 +12,7 @@ mod packed;
 mod product;
 mod rational;
 mod resultant;
+mod sparse_interpolation;
 mod square_free;
 mod variables;
 

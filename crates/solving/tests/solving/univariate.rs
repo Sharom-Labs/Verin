@@ -45,8 +45,7 @@ fn binomials_give_radicals() {
     );
 }
 
-#[test]
-fn a_parameterized_complex_binomial_has_every_root_after_specialization() {
+fn binomial_at(rows: &[(&str, &str)]) {
     use crate::engine::*;
     with_ctx(|ctx| {
         let answer = solve_with(ctx, "2*x^3 = a", "x", "auto")?;
@@ -55,7 +54,7 @@ fn a_parameterized_complex_binomial_has_every_root_after_specialization() {
             "{}",
             cases_text(ctx, answer)
         );
-        for (parameter, expected) in [("0", "0"), ("16", "8"), ("-16", "-8")] {
+        for &(parameter, expected) in rows {
             let replacement = [(parse(ctx, "a"), parse(ctx, parameter))];
             let specialized =
                 ctx.force(ctx.substitute(answer, &replacement, Default::default())?)?;
@@ -79,6 +78,21 @@ fn a_parameterized_complex_binomial_has_every_root_after_specialization() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn a_parameterized_complex_binomial_has_one_root_at_zero() {
+    binomial_at(&[("0", "0")]);
+}
+
+#[test]
+fn a_parameterized_complex_binomial_has_every_root_after_specialization() {
+    binomial_at(&[("16", "8")]);
+}
+
+#[test]
+fn a_parameterized_complex_binomial_has_every_root_of_a_negative_value() {
+    binomial_at(&[("-16", "-8")]);
 }
 
 #[test]
@@ -126,8 +140,7 @@ fn a_closed_real_discriminant_can_be_separated_from_zero() {
     });
 }
 
-#[test]
-fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
+fn quadratic_square_at(rows: &[(&str, &[&str])]) {
     use crate::engine::*;
     with_ctx(|ctx| {
         let answer = solve_with(ctx, "(x^2-1)^2 = a", "x", "auto")?;
@@ -137,11 +150,7 @@ fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
             cases_text(ctx, answer)
         );
         let parameter = parse(ctx, "a");
-        for (at, expected) in [
-            ("0", &["-1", "1"][..]),
-            ("1", &["0", "sqrt(2)", "-sqrt(2)"][..]),
-            ("4", &["sqrt(3)", "-sqrt(3)", "I", "-I"][..]),
-        ] {
+        for &(at, expected) in rows {
             let specialized = ctx.force(ctx.substitute(
                 answer,
                 &[(parameter, parse(ctx, at))],
@@ -161,6 +170,21 @@ fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
         }
         Ok(())
     });
+}
+
+#[test]
+fn a_parameterized_quadratic_square_keeps_its_double_roots() {
+    quadratic_square_at(&[("0", &["-1", "1"][..])]);
+}
+
+#[test]
+fn a_parameterized_quadratic_square_keeps_the_root_zero() {
+    quadratic_square_at(&[("1", &["0", "sqrt(2)", "-sqrt(2)"][..])]);
+}
+
+#[test]
+fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
+    quadratic_square_at(&[("4", &["sqrt(3)", "-sqrt(3)", "I", "-I"][..])]);
 }
 
 #[test]

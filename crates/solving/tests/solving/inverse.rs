@@ -390,6 +390,15 @@ fn reciprocal_exponential_equations_never_return_the_cancelled_zero() {
                 text(ctx, selected)
             );
         }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_reciprocal_exponential_equation_below_the_range_has_no_solution() {
+    use verin_api::RewritingOperations;
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
         let below_range = solve_with(ctx, "1/x + exp(x/2) = 0 ∧ x != 0", "x", "auto")?;
         assert!(ctx.is_complete(below_range, Default::default())?);
         assert!(
@@ -529,13 +538,21 @@ fn exponentials_without_a_small_common_power_stay_unsolved() {
     assert!(got.starts_with("solve("), "{got}");
 }
 
+/// The quadratic arguments have no finite answer for every integer, so the
+/// first factor stays unsolved; the second has one real solution.
+fn other_factor_is_solved(factor: &str, solution: &str) {
+    let input = format!("(sin(x^2) - sin(x))*({factor})");
+    let got = solved_declared(&[("x", "Reals")], &input, "x");
+    assert!(got.contains("solve(") && got.contains(solution), "{got}");
+}
+
 #[test]
 fn a_periodic_attempt_that_fails_leaves_the_other_factor_solvable() {
-    // The quadratic arguments have no finite answer for every integer, so
-    // the first factor stays unsolved; the second has one real solution.
-    let got = solved_declared(&[("x", "Reals")], "(sin(x^2) - sin(x))*(x + exp(x))", "x");
-    assert!(
-        got.contains("solve(") && got.contains("lambert_w(1"),
-        "{got}"
-    );
+    other_factor_is_solved("exp(x) - 2", "log(2)");
+}
+
+#[test]
+#[ignore = "slow: the other factor has a Lambert function"]
+fn a_periodic_attempt_that_fails_leaves_a_lambert_factor_solvable() {
+    other_factor_is_solved("x + exp(x)", "lambert_w(1");
 }

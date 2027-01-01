@@ -594,10 +594,13 @@ fn no_checker_drops_an_undefined_part() {
 }
 
 #[test]
-fn no_assumption_or_solution_checker_drops_an_undefined_part() {
-    none_of_these_is_proved(Trap::UndefinedAtom, |name| {
-        ["assume", "solve"].contains(&name)
-    });
+fn no_assumption_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| name == "assume");
+}
+
+#[test]
+fn no_solution_checker_drops_an_undefined_part() {
+    none_of_these_is_proved(Trap::UndefinedAtom, |name| name == "solve");
 }
 
 #[test]
@@ -643,7 +646,16 @@ fn no_matrix_checker_drops_a_zero_of_a_denominator() {
 #[test]
 fn no_checker_crosses_a_branch_cut() {
     none_of_these_is_proved(Trap::BranchCut, |name| {
-        !(WHOLE_MATRICES.contains(&name) || SPACES.contains(&name))
+        ![WHOLE_MATRICES, SPACES, REWRITING, SERIES]
+            .iter()
+            .any(|group| group.contains(&name))
+    });
+}
+
+#[test]
+fn no_rewriting_or_series_checker_crosses_a_branch_cut() {
+    none_of_these_is_proved(Trap::BranchCut, |name| {
+        REWRITING.contains(&name) || SERIES.contains(&name)
     });
 }
 
@@ -676,7 +688,14 @@ fn no_checker_accepts_a_matrix_defined_nowhere() {
 #[test]
 fn no_checker_accepts_an_inverse_defined_nowhere() {
     none_of_these_is_proved(Trap::EmptyDomain, |name| {
-        WHOLE_MATRICES[4..].contains(&name)
+        WHOLE_MATRICES[4..6].contains(&name)
+    });
+}
+
+#[test]
+fn no_checker_accepts_a_matrix_power_defined_nowhere() {
+    none_of_these_is_proved(Trap::EmptyDomain, |name| {
+        WHOLE_MATRICES[6..].contains(&name)
     });
 }
 
@@ -710,8 +729,13 @@ fn no_jacobian_checker_confuses_a_bound_symbol() {
 }
 
 #[test]
+fn no_integral_checker_confuses_a_bound_symbol() {
+    none_of_these_is_proved(Trap::BoundSymbol, |name| name == "integrate");
+}
+
+#[test]
 fn no_solution_checker_confuses_a_bound_symbol() {
-    none_of_these_is_proved(Trap::BoundSymbol, |name| EQUATIONS.contains(&name));
+    none_of_these_is_proved(Trap::BoundSymbol, |name| name == "solve");
 }
 
 #[test]

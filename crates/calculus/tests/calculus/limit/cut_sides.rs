@@ -6,17 +6,24 @@ use crate::engine::*;
 use super::wrong;
 
 #[test]
-fn logarithms_and_roots_below_the_cut() {
+fn logarithms_below_the_cut() {
     let (left, right) = (LimitSide::Left, LimitSide::Right);
     wrong(&[
         ("log(-1 + I*x)", "0", left, "-π·ⅈ"),
         ("log(-1 + I*x)", "0", right, "π·ⅈ"),
         ("log(-1 - I*x)", "0", right, "-π·ⅈ"),
+        ("log(-1 + I*x + x^2)", "0", left, "-π·ⅈ"),
+    ]);
+}
+
+#[test]
+fn roots_below_the_cut() {
+    let (left, right) = (LimitSide::Left, LimitSide::Right);
+    wrong(&[
         ("sqrt(-1 - I*x)", "0", right, "-ⅈ"),
         ("sqrt(-1 + I*x)", "0", left, "-ⅈ"),
         ("sqrt(-4 + I*x^3)", "0", left, "-2·ⅈ"),
         ("sqrt(-1 - I/x)", "infinity", LimitSide::Both, "-ⅈ"),
-        ("log(-1 + I*x + x^2)", "0", left, "-π·ⅈ"),
     ]);
 }
 

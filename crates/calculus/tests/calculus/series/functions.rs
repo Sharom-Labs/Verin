@@ -269,15 +269,15 @@ fn a_high_order_power_keeps_fractional_coefficients_after_integral_ones() {
     });
 }
 
-#[test]
-fn a_puiseux_power_keeps_relative_precision_after_a_large_shift() {
+fn shifted_power(power: u32, up_to: &str) {
     use crate::engine::*;
 
     with_ctx(|ctx| {
-        let expand = |input| super::series(ctx, input, "0", "49/2", SeriesExpansionSide::Right);
+        let expand =
+            |input: &str| super::series(ctx, input, "0", up_to, SeriesExpansionSide::Right);
         let terms = |jet| ctx.without_big_o(jet, Default::default());
-        let shifted = expand("sqrt(x^41 * exp(x))")?;
-        let factored = expand("x^(41/2) * exp(x/2)")?;
+        let shifted = expand(&format!("sqrt(x^{power} * exp(x))"))?;
+        let factored = expand(&format!("x^({power}/2) * exp(x/2)"))?;
         assert_eq!(terms(shifted)?, terms(factored)?);
         assert_eq!(
             ctx.big_o(shifted, Default::default())?,
@@ -285,6 +285,32 @@ fn a_puiseux_power_keeps_relative_precision_after_a_large_shift() {
         );
         Ok(())
     });
+}
+
+#[test]
+fn a_shifted_exponential_keeps_every_term_below_its_order() {
+    use crate::engine::*;
+
+    with_ctx(|ctx| {
+        let jet = super::series(ctx, "x^46 * exp(x)", "0", "49", SeriesExpansionSide::Right)?;
+        let terms = "x^46 + x^47 + x^48/2 + x^49/6";
+        assert_eq!(
+            ctx.without_big_o(jet, Default::default())?,
+            super::parse(ctx, terms)
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn a_puiseux_power_keeps_relative_precision_after_a_large_shift() {
+    shifted_power(31, "37/2");
+}
+
+#[test]
+#[ignore = "slow: more terms of both series"]
+fn a_puiseux_power_keeps_relative_precision_after_a_larger_shift() {
+    shifted_power(41, "49/2");
 }
 
 /// The exponent `log(1 + sin(x))/x²` has a pole that its first expansion

@@ -365,11 +365,11 @@ change.
    `domain/`), where each entry update is a polynomial product: rows below
    the pivot are independent within a step. A barrier per pivot step, so only
    for expensive entries. *Change:* the step loop; nothing in the kernel.
-5. **Gröbner bases.** Today Buchberger with sugar (`groebner/`): S-pair
-   reductions of one degree are independent but the basis grows between
-   them, so the win needs F4 (parallel sparse row reduction modulo `p`) or
-   the modular approach (bases modulo several primes, then rational
-   reconstruction and a check). *Change:* a new algorithm first; then like 1.
+5. **Gröbner bases.** F4 and Buchberger's algorithm in
+   turns (`groebner/`), on one thread. Candidates: the images modulo different
+   primes (independent, like 1), the rows of one matrix, and the two
+   algorithms themselves. *Change:* see the open choices of
+   [Gröbner bases](groebner-bases.md).
 6. **Checking independent claims.** Sample points and separate claims are
    independent; the checker evaluates expressions. *Change:* worker contexts.
 7. **Lean replay.** Claims are already batched into one Lean process per

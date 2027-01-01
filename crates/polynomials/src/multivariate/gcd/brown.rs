@@ -14,7 +14,7 @@ use verin_execution::{Interrupt, Run, map_in_order};
 use verin_number_theory::{Modulus, remainder_u64};
 
 use super::modular::{IMAGE_BATCH, modular_image};
-use crate::multivariate::exact_division::divide_exactly;
+use crate::multivariate::exact_division::confirm_division;
 use crate::multivariate::modular::{ModularMultivariate, compare_lexicographic};
 use crate::multivariate::variables::{degrees, divide_coefficients, leading_coefficient, scale};
 use crate::primes::{FIRST_PRIME_CANDIDATE, previous_prime};
@@ -271,7 +271,7 @@ fn verify_cofactor(
     {
         return Ok(None);
     }
-    let gcd = match divide_exactly(a, &left, run) {
+    let gcd = match confirm_division(a, &left, run) {
         Ok(Some(gcd)) => gcd,
         Ok(None) | Err(PolynomialError::ExponentOverflow) => return Ok(None),
         Err(error) => return Err(error),
@@ -282,7 +282,7 @@ fn verify_cofactor(
     {
         return Ok(None);
     }
-    let right = match divide_exactly(b, &gcd, run) {
+    let right = match confirm_division(b, &gcd, run) {
         Ok(Some(right)) => right,
         Ok(None) | Err(PolynomialError::ExponentOverflow) => return Ok(None),
         Err(error) => return Err(error),
