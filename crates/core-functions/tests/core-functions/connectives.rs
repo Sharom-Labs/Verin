@@ -139,3 +139,28 @@ fn a_branch_is_kept_where_its_test_may_be_undefined_before_it_is_false() {
         Ok(())
     });
 }
+
+#[test]
+fn a_test_decided_before_an_undefined_operand_decides_its_branch() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let (one, two, zero) = (integer(ctx, 1), integer(ctx, 2), integer(ctx, 0));
+        let same = ctx.construct_builtin(F::Equal, &[zero, zero])?;
+        let differ = ctx.construct_builtin(F::NotEqual, &[zero, zero])?;
+        let reciprocal = ctx.power(symbol(ctx, "y"), integer(ctx, -1))?;
+        let partial = ctx.construct_builtin(F::Greater, &[reciprocal, two])?;
+        let truth = ctx.construct_builtin(F::True, &[])?;
+        let value = |connective, operands: &[Expr]| {
+            let test = ctx.construct_builtin(connective, operands)?;
+            ctx.construct_builtin(F::Piecewise, &[one, test, two, truth])
+        };
+        assert_eq!(value(F::And, &[differ, partial])?, two);
+        assert_eq!(value(F::Or, &[same, partial])?, one);
+        assert_eq!(value(F::Implies, &[differ, partial])?, one);
+        // At `y = 0` these tests have no value, or are still open there.
+        assert_ne!(value(F::And, &[partial, differ])?, two);
+        assert_ne!(value(F::Or, &[partial, same])?, one);
+        assert_ne!(value(F::And, &[same, partial, differ])?, two);
+        Ok(())
+    });
+}

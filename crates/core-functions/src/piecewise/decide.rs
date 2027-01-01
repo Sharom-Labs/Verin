@@ -69,7 +69,8 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
 }
 
 /// Prove that every reachable test is defined, using only the nonzero
-/// facts contributed by earlier operands on the path to that test.
+/// facts contributed by earlier operands on the path to that test. A test
+/// after an operand that decides its connective is not reachable.
 pub fn condition_is_total(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
     condition_total(ctx, condition, &mut Buffer::new(condition), &mut 64)
 }
@@ -102,6 +103,13 @@ fn condition_total(
         let total = (|| {
             for (index, &test) in arguments.iter().enumerate() {
                 if !condition_total(ctx, test, nonzero, remaining)? {
+                    // The operands before it always have a value.
+                    let stop = if on_true { Truth::False } else { Truth::True };
+                    for &earlier in &arguments[..index] {
+                        if decide(ctx, earlier)? == stop {
+                            return Ok(true);
+                        }
+                    }
                     return Ok(false);
                 }
                 if index + 1 != arguments.len()

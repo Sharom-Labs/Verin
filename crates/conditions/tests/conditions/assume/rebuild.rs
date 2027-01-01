@@ -206,3 +206,31 @@ fn a_test_that_is_false_only_where_defined_keeps_its_branch() {
         Ok(())
     });
 }
+
+#[test]
+fn a_branch_goes_where_its_test_fails_before_an_undefined_operand() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (p, zero, one) = (member(ctx, "p", "Reals"), int(ctx, 0), int(ctx, 1));
+        let reciprocal = ctx.power(p, int(ctx, -1))?;
+        let vanishes = relation(ctx, F::Equal, p, zero);
+        // 1/p where p ≠ 0 and 1/p > 1, and 1 where p = 0.
+        let test = ctx.construct_builtin(
+            F::And,
+            &[
+                relation(ctx, F::NotEqual, p, zero),
+                relation(ctx, F::Greater, reciprocal, one),
+            ],
+        )?;
+        let value = ctx.construct_builtin(F::Piecewise, &[reciprocal, test, one, vanishes])?;
+        let options = AssumeOptions {
+            refine: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            ctx.assume(value, vanishes, options)?,
+            ctx.guarded(one, &[vanishes])?
+        );
+        Ok(())
+    });
+}
