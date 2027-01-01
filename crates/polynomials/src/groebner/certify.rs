@@ -41,8 +41,8 @@ use crate::{MonomialOrder, PolynomialError};
 
 use super::buchberger::interreduce;
 use super::coefficients::Coefficients;
-use super::graded::plain;
 use super::pairs::{Pair, update};
+use super::reduction::plain;
 use super::reduction::{Divisor, Divisors, Element, reduce};
 use super::sparse::{Sparse, combine, divides, mask, quotient_into};
 

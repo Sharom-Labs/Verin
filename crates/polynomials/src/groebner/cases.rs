@@ -47,6 +47,7 @@ pub struct GroebnerCase {
 
 impl GroebnerCase {
     /// Whether it is the case for these values.
+    #[doc(hidden)]
     pub fn applies_at(&self, values: &[Rational], run: &Run) -> Result<bool, PolynomialError> {
         for (conditions, zero) in [(&self.equations, true), (&self.nonzero, false)] {
             for condition in conditions {
@@ -73,6 +74,7 @@ impl MultivariateIntegerPolynomial {
     /// though perhaps at no real one. There can be very many cases. Without any
     /// polynomial the ring is not known, and there is no case; the polynomial
     /// 0 gives the one case of the ideal 0.
+    #[doc(hidden)]
     pub fn groebner_basis_cases(
         polynomials: &[MultivariateIntegerPolynomial],
         parameters: usize,

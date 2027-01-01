@@ -22,31 +22,34 @@ mod matrix;
 mod monomials;
 mod pace;
 mod pairs;
-mod rational;
+pub(super) mod rational;
+
+use std::cell::RefCell;
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
-use crate::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError, RationalPolynomial};
+use crate::{MonomialOrder, PolynomialError};
 
+use super::algorithm::GroebnerAlgorithm;
 use super::buchberger::Computation;
-use super::coefficients::Integers;
-use super::number_field::NumberField;
-use super::parameters::ParameterPolynomials;
+use super::coefficients::{Coefficients, Integers};
 use super::reduction::Element;
 use super::sparse::Sparse;
 use field::{Field, HalfWord, Word};
 use monomials::{FIELD_WIDTHS, Layout};
-use pace::{Outcome, Pace, Rival, Stop};
+use pace::{Contender, Rival};
+pub(super) use pace::{Pace, Stop};
 
 /// The work that Buchberger's algorithm may do before F4 starts, so that
 /// small systems never pay for both. See [`Meter`](super::work::Meter) for
-/// the unit, about a nanosecond.
+/// the unit; here it is 15 to 30 instructions. Without the head start F4 is
+/// the faster one from about a tenth of this on, but by little at first.
 pub(super) const LEAST_HEAD_START: u64 = 1 << 22;
 
 /// The same when a coefficient of the input has more than
-/// [`SHORT_COEFFICIENT`] bits: some tenths of a second.
+/// [`SHORT_COEFFICIENT`] bits: a second or two.
 const LONG_HEAD_START: u64 = 400_000_000;
 const SHORT_COEFFICIENT: u64 = 16;
 
@@ -71,7 +74,7 @@ fn head_start(inputs: &[Sparse<Integer>]) -> u64 {
     } else {
         LEAST_HEAD_START
     };
-    least.max(LEAST_HEAD_START + 75 * longest.min(LONGEST_COEFFICIENT).pow(3))
+    least.saturating_add(75 * longest.min(LONGEST_COEFFICIENT).pow(3))
 }
 
 /// The reduced, monic basis modulo a prime, by decreasing leading monomial.
@@ -82,14 +85,13 @@ pub(super) fn modular_basis(
     width: usize,
     order: MonomialOrder,
     modulus: Modulus,
-    run: &Run,
-) -> Result<Option<Vec<Sparse<u64>>>, PolynomialError> {
-    let pace = Pace::alone(run);
+    pace: &Pace<'_>,
+) -> Result<Option<Vec<Sparse<u64>>>, Stop> {
     if modulus.value() >> 32 != 0 {
-        return basis_over(Word::new(modulus), inputs, width, order, &pace);
+        return basis_over(Word::new(modulus), inputs, width, order, pace);
     }
     let inputs: Vec<Sparse<u32>> = inputs.iter().map(|f| mapped(f, |&c| c as u32)).collect();
-    let basis = basis_over(HalfWord::new(modulus), &inputs, width, order, &pace)?;
+    let basis = basis_over(HalfWord::new(modulus), &inputs, width, order, pace)?;
     Ok(basis.map(|basis| basis.iter().map(|g| mapped(g, |&c| u64::from(c))).collect()))
 }
 
@@ -100,13 +102,12 @@ fn basis_over<F: Field>(
     width: usize,
     order: MonomialOrder,
     pace: &Pace<'_>,
-) -> Result<Option<Vec<Sparse<F::Coefficient>>>, PolynomialError> {
+) -> Result<Option<Vec<Sparse<F::Coefficient>>>, Stop> {
     for bits in FIELD_WIDTHS {
         let layout = Layout::new(width - 1, bits, order);
         match engine::basis(field, &layout, inputs, pace) {
-            Ok(basis) => return Ok(Some(basis)),
-            Err(Stop::Failed(error)) => return Err(error),
-            Err(Stop::Overflow | Stop::Overtaken) => {}
+            Err(Stop::Overflow) => {}
+            result => return result.map(Some),
         }
     }
     Ok(None)
@@ -121,6 +122,52 @@ fn mapped<V: Clone, W: Clone>(polynomial: &Sparse<V>, image: impl FnMut(&V) -> W
     }
 }
 
+/// The winner of a race for a basis.
+pub(super) enum Winner<V, T> {
+    Buchberger(Vec<Element<V>>),
+    F4(T),
+}
+
+/// Buchberger's algorithm up to a limit of work, and then F4 in turns with
+/// it. With an `algorithm` only that one, and `None` when F4 gives up.
+pub(super) fn race<R: Coefficients, T>(
+    algorithm: Option<GroebnerAlgorithm>,
+    computation: Computation<'_, R>,
+    head_start: u64,
+    run: &Run,
+    by_f4: impl FnOnce(&Pace<'_>) -> Result<Option<T>, Stop>,
+) -> Result<Option<Winner<R::Value, T>>, PolynomialError> {
+    let mut rival = Rival::new(computation);
+    match algorithm {
+        None => {}
+        Some(GroebnerAlgorithm::Buchberger) => {
+            return rival.finish().map(Winner::Buchberger).map(Some);
+        }
+        Some(GroebnerAlgorithm::F4 | GroebnerAlgorithm::Hilbert) => {
+            return Ok(settled(by_f4(&Pace::alone(run)))?.map(Winner::F4));
+        }
+    }
+    if rival.advance(head_start)? {
+        return rival.finish().map(Winner::Buchberger).map(Some);
+    }
+    let rival = RefCell::new(rival);
+    let found = settled(by_f4(&Pace::against(run, &rival, head_start)))?;
+    let winner = match found {
+        Some(found) => Winner::F4(found),
+        None => Winner::Buchberger(rival.into_inner().finish()?),
+    };
+    Ok(Some(winner))
+}
+
+/// `None` when F4 gave up or was overtaken.
+fn settled<T>(result: Result<Option<T>, Stop>) -> Result<Option<T>, PolynomialError> {
+    match result {
+        Ok(result) => Ok(result),
+        Err(Stop::Failed(error)) => Err(error),
+        Err(Stop::Overflow | Stop::Overtaken) => Ok(None),
+    }
+}
+
 /// The reduced basis over the rationals, each element a primitive integer
 /// polynomial with a positive leading coefficient, by decreasing leading
 /// monomial: by Buchberger's algorithm or by F4, whichever is faster.
@@ -130,110 +177,34 @@ pub(super) fn rational_basis(
     order: MonomialOrder,
     run: &Run,
 ) -> Result<Vec<Sparse<Integer>>, PolynomialError> {
+    Ok(rational_basis_by(None, inputs, width, order, run)?.expect("one of the two finishes"))
+}
+
+/// The same, or by one algorithm alone; `None` when F4 gives up.
+pub(super) fn rational_basis_by(
+    algorithm: Option<GroebnerAlgorithm>,
+    inputs: &[Sparse<Integer>],
+    width: usize,
+    order: MonomialOrder,
+    run: &Run,
+) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
     let ring = Integers { run };
-    let mut rival = Box::new(Rival::new(Computation::new(
-        &ring, order, width, inputs, false,
-    )));
+    let computation = Computation::new(&ring, order, width, inputs, false);
     let head_start = head_start(inputs);
-    if let Some(basis) = rival.advance(head_start)? {
-        return Ok(polynomials(basis));
-    }
-    let pace = Pace::against(run, rival, head_start);
-    match rational::basis(inputs, width, order, &pace) {
-        Ok(Some(basis)) => return Ok(basis),
-        Err(Stop::Failed(error)) => return Err(error),
-        Ok(None) | Err(Stop::Overflow | Stop::Overtaken) => {}
-    }
-    match pace.outcome().expect("there is a rival") {
-        Outcome::Basis(basis) => Ok(polynomials(basis)),
-        Outcome::Unfinished(rival) => rival.finish().map(polynomials),
-        Outcome::Failed(error) => Err(error),
-    }
+    let winner = race(algorithm, computation, head_start, run, |pace| {
+        if algorithm == Some(GroebnerAlgorithm::Hilbert) {
+            rational::basis_by_hilbert_function(inputs, width, order, pace)
+        } else {
+            rational::basis(inputs, width, order, pace)
+        }
+    })?;
+    Ok(winner.map(|winner| match winner {
+        Winner::Buchberger(basis) => polynomials(basis),
+        Winner::F4(basis) => basis,
+    }))
 }
 
-/// [`rational_basis`] by F4 alone; `None` when it gives up.
-pub(super) fn rational_basis_alone(
-    inputs: &[Sparse<Integer>],
-    width: usize,
-    order: MonomialOrder,
-    run: &Run,
-) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
-    settled(rational::basis(inputs, width, order, &Pace::alone(run)))
-}
-
-/// The same by way of the Hilbert function of the homogeneous ideal, which a
-/// basis for the graded reverse lexicographic order gives first.
-pub(super) fn rational_basis_by_hilbert_function(
-    inputs: &[Sparse<Integer>],
-    width: usize,
-    order: MonomialOrder,
-    run: &Run,
-) -> Result<Option<Vec<Sparse<Integer>>>, PolynomialError> {
-    settled(rational::basis_by_hilbert_function(
-        inputs,
-        width,
-        order,
-        &Pace::alone(run),
-    ))
-}
-
-/// The reduced, monic basis over a number field by F4, by decreasing leading
-/// monomial; `None` when it gives up. `defining` has integer coefficients,
-/// the constant first. The order is not the graded lexicographic one.
-pub(super) fn number_field_basis(
-    field: &NumberField<'_>,
-    inputs: &[Sparse<RationalPolynomial>],
-    width: usize,
-    order: MonomialOrder,
-    defining: &[Integer],
-) -> Result<Option<Vec<Sparse<RationalPolynomial>>>, PolynomialError> {
-    let pace = Pace::alone(field.run);
-    settled(rational::number_field::basis(
-        field, inputs, width, order, defining, &pace,
-    ))
-}
-
-/// The same over the rational functions in parameters, with the elements free
-/// of fractions and of common factors.
-pub(super) fn parametric_basis(
-    ring: &ParameterPolynomials<'_>,
-    inputs: &[Sparse<MultivariateIntegerPolynomial>],
-    width: usize,
-    order: MonomialOrder,
-) -> Result<Option<Vec<Sparse<MultivariateIntegerPolynomial>>>, PolynomialError> {
-    let pace = Pace::alone(ring.run);
-    settled(rational::parameters::basis(
-        ring, inputs, width, order, &pace,
-    ))
-}
-
-/// The reduced basis as [`rational_basis`], with the cofactors of its elements
-/// divided by their leading coefficients: for each element pairs of the number
-/// of an input and its cofactor. `None` when F4 gives up.
-pub(super) fn rational_basis_with_cofactors(
-    inputs: &[Sparse<Integer>],
-    width: usize,
-    order: MonomialOrder,
-    run: &Run,
-) -> Result<Option<rational::WithCofactors>, PolynomialError> {
-    settled(rational::basis_with_cofactors(
-        inputs,
-        width,
-        order,
-        &Pace::alone(run),
-    ))
-}
-
-/// What a computation without a rival gives.
-fn settled<T>(result: Result<Option<T>, Stop>) -> Result<Option<T>, PolynomialError> {
-    match result {
-        Ok(result) => Ok(result),
-        Err(Stop::Failed(error)) => Err(error),
-        Err(Stop::Overflow | Stop::Overtaken) => Ok(None),
-    }
-}
-
-fn polynomials(basis: Vec<Element<Integer>>) -> Vec<Sparse<Integer>> {
+pub(super) fn polynomials<V>(basis: Vec<Element<V>>) -> Vec<Sparse<V>> {
     basis
         .into_iter()
         .map(|element| element.polynomial)

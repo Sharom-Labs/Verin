@@ -189,12 +189,16 @@ impl Images {
         let limbs = 1 + available / 64;
         let work = 16 + limbs * limbs;
         let mut denominator = Integer::ONE;
+        let mut scale = vec![1; self.primes.len()];
         let mut values: Vec<Integer> = Vec::with_capacity(range.len());
         for index in range {
-            let residues = self.values.iter().map(|values| values[index]);
-            let value = remainders.combine(residues, pace)?;
-            pace.charge(2 * work)?;
-            let scaled = remainders.symmetric(&value.multiply(&denominator, run)?, pace)?;
+            // The value times the denominator so far.
+            let images = self.primes.iter().zip(&self.values).zip(&scale);
+            let residues = images.map(|((&prime, values), &scale)| {
+                HalfWord::new(prime).multiply(values[index], scale)
+            });
+            let scaled = remainders.combine(residues, pace)?;
+            pace.charge(work)?;
             if scaled.bit_length() + SPARE_BITS <= available {
                 values.push(scaled);
                 continue;
@@ -206,6 +210,10 @@ impl Images {
             denominator.multiply_assign(quotient.denominator(), run)?;
             if denominator.bit_length() > limit || quotient.numerator().bit_length() > limit {
                 return Ok(None);
+            }
+            pace.charge(self.primes.len() as u64 * limbs)?;
+            for (scale, &prime) in scale.iter_mut().zip(&self.primes) {
+                *scale = residue(&denominator, prime);
             }
             for value in &mut values {
                 pace.charge(work)?;

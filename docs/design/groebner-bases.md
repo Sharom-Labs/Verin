@@ -4,11 +4,10 @@ Part of the first stage ("polynomials: rings, factoring, gcd, Gröbner bases",
 [scope](scope.md)). Names below are **proposed**; see
 [open questions](open-questions.md).
 
-**State of the additions of 2026-12-31:** number fields, parameters,
-cofactors from F4, the sparse change of order, signatures, the Hilbert
-function, and the new turns between the two algorithms are written and
-reviewed by reading only. They are **not compiled yet**, no test of them has
-run, and nothing was measured.
+**State:** F4, the turns between the two algorithms, cofactors from F4, and the
+sparse change of order are in use. Number fields and parameters work and are
+tested, but nothing calls them yet, and their names are hidden from the
+documentation of the crate.
 
 ## Operations
 
@@ -86,12 +85,12 @@ what follows describes Buchberger's algorithm.
   reducer by estimating both cross-products: its leading coefficient scales
   the current row, and the current coefficient scales the reducer. The
   original divisor order breaks ties and is unchanged for field reductions.
-- **Modulo a prime** the same code runs over `u64` residues (a field) where F4
-  does not answer.
+- **Modulo a prime** the same code runs over `u64` residues (a field), first up
+  to a limit of work, and then in turns with F4.
 - **Cofactors** (`groebner_basis_with_cofactors`, used while recording) run
   over the rationals and carry, for every element, its expression in the
-  inputs through each S-polynomial, reduction, and normalization; large systems
-  use [F4](#cofactors-from-f4) instead. They can be
+  inputs through each S-polynomial, reduction, and normalization; for larger
+  systems [F4](#cofactors-from-f4) takes its turns. They can be
   much larger than the basis; they cost nothing when recording is off.
 - **Representation.** A working polynomial is flat: exponent rows `[d, e_1,
   ..., e_n]` (`d` the total degree, so graded lexicographic order is slice
@@ -111,13 +110,12 @@ pairs with the least lcm instead, since one degree has far too many. The
 pairs are those that the Gebauer–Möller criteria leave. The reduced basis is
 unique, so no result depends on the algorithm.
 
-- **Modulo a prime** F4 does all the work, for every order and every prime
-  below `2^64`. Rows are reduced in a dense vector of accumulators below
-  `p^2`, so there is one division by `p` per column and not one per product.
-  Monomials are packed into 64-bit words with a guard bit per exponent, in
-  fields of 8, 16, or 32 bits; the computation starts again with wider fields
-  when a guard bit is hit. Beyond 31 bits, and for a single polynomial,
-  Buchberger's algorithm answers.
+- **Modulo a prime** F4 takes every order and every prime below `2^64`. Rows are
+  reduced in a dense vector of accumulators below `p^2`, so there is one
+  division by `p` per column and not one per product. Monomials are packed into
+  64-bit words with a guard bit per exponent, in fields of 8, 16, or 32 bits;
+  the computation starts again with wider fields when a guard bit is hit.
+  Beyond 31 bits Buchberger's algorithm answers.
 - **Over the rationals** the generators are made homogeneous with a last
   variable `t`. The first prime, just below `2^32`, records its matrices and
   which rows gave something. Further primes, four at a time, repeat only
@@ -141,28 +139,38 @@ unique, so no result depends on the algorithm.
   An unlucky prime can therefore cost time but not correctness: the proof
   rejects the candidate, and another first prime is taken. The full argument
   is in the module `f4/rational/proof.rs`.
-- **Both algorithms take turns over the rationals.** F4 needs primes for
-  every bit of the basis and of the factors in its proof. With long
-  coefficients it can take hundreds of times as long as Buchberger's
-  algorithm (measured with an earlier implementation, on three quadrics with
-  coefficients of 1,300 bits); with short ones it is often far faster. The
-  length of the results is not known in advance. So Buchberger's algorithm
-  starts alone with a head start: small for short coefficients in the input,
-  some tenths of a second from 17 bits on, and then growing with the cube of
-  their length up to 400 bits. After that F4 works, and now and then the other
-  one goes on for a share of its work: a half, and a quarter of what goes
-  beyond about a second. The price of a step of Buchberger's algorithm grows
-  with the length of its coefficients; an earlier version that counted terms
-  only gave it too little time. It pauses inside a reduction and goes on from
-  there, so nothing is computed twice. Work is counted, not timed: the turns
-  are the same on every machine and every run, and the result does not
-  depend on them at all.
-- **Order of the attempts** over the rationals. The special methods come
-  first, as before: modular matrix batches with an exact certificate (graded
-  reverse lexicographic order, 6 to 11 variables), elimination for graphs,
-  bivariate systems, and order conversion. The turns replace the fraction-free
-  computation that came last, and the one that supplies a graded basis for
-  order conversion.
+- **Both algorithms take turns.** F4 needs primes for every bit of the basis
+  and of the factors in its proof. With long coefficients it can take hundreds
+  of times as long as Buchberger's algorithm (three quadrics with coefficients
+  of 1,300 bits); with short ones it is often far faster. The length of the
+  results is not known in advance. So Buchberger's algorithm starts alone with
+  a head start, after which F4 works, and now and then the other one goes on
+  for a share of its work. The first of the two to finish gives the basis.
+
+  | Coefficients | Head start, in units of work | About |
+  |---|---|---|
+  | rationals, up to 16 bits | `2^22` | 80 M instructions |
+  | rationals, longer | `4 · 10^8`, and more with the cube of the length up to 400 bits | 8,000 M |
+  | rationals with cofactors | `2^21` | 80 M |
+  | modulo a prime | `2^18` | 3 M |
+
+  The share is a quarter of F4's units, which is about half of its time: a unit
+  of Buchberger's algorithm over the rationals takes 15 to 30 instructions, and
+  one of F4 12 to 18. The price of a step grows with the length of its
+  coefficients and, when it carries them, with the cofactors. The algorithm
+  pauses inside a reduction and goes on from there, so nothing is computed
+  twice. Work is counted, not timed: the turns are the same on every machine
+  and every run, and the result does not depend on them at all.
+- **What the turns cost.** A system that Buchberger's algorithm solves within
+  the head start costs what it did before. Beyond it the result costs up to
+  about three times what the better algorithm would have cost alone; see
+  [the measurements](#f4-against-buchbergers-algorithm-alone).
+- **Order of the attempts** over the rationals. Three special methods come
+  first: elimination for graphs, bivariate systems, and order conversion. The
+  graded basis that order conversion starts from comes from the turns, too.
+  The modular matrix batches with an exact certificate, which did graded
+  reverse lexicographic orders with 6 to 11 variables before, are gone: F4
+  was as fast or faster on all systems measured, mostly 4 to 15 times.
 - **Interruption.** Every row operation charges its work to one counter,
   which checks the run about every 65,000 units (near 0.1 ms). Limits and
   cancellation reach both algorithms.
@@ -177,7 +185,8 @@ root of `m` is meant: the basis holds for each of them.
 - `x^2 - z y` and `x y - 1` with `z^2 = 2` have the lexicographic basis
   `x - z y^2`, `y^3 - z/2`.
 - Small systems are solved by Buchberger's algorithm with exact arithmetic.
-  After a fixed amount of work F4 takes over, in the ring `GF(p)[z]/(m)`. That
+  After a fixed amount of work F4 takes turns with it, in the ring
+  `GF(p)[z]/(m)`. That
   need not be a field: only the pivots have to be invertible, and otherwise
   the next prime is taken. The steps are repeated for further primes, and each
   coefficient is lifted as `deg m` rational numbers.
@@ -244,13 +253,18 @@ graded reverse one is converted by Buchberger's algorithm.
 ### Cofactors from F4
 
 Small systems carry cofactors through Buchberger's algorithm over the
-rationals. After a fixed amount of work F4 computes and proves the basis, and a
+rationals. After a fixed amount of work F4 takes turns with it. It computes and
+proves the basis, and a
 second replay of its steps finds the cofactors modulo primes: the rows of a
 step are a linear system for its new polynomials, and the expressions of the
 rows are known. They are lifted like the basis. Then `Σ c_k f_k` is multiplied
 out over the rationals and compared with the element, so the identity does
 not rest on the lift. If the cofactors have more than about 8 million terms,
 Buchberger's algorithm goes on.
+
+This is what makes recording of larger systems possible: the cofactors of
+Buchberger's algorithm have coefficients that are far longer than necessary, and
+it multiplies them as fractions.
 
 The other two ways were to expand the exact equations of the proof, which
 needs an inverse matrix of integers for each degree, and to keep a chain of
@@ -268,22 +282,20 @@ took `D^3` operations. If the recurrence has the degree `D`, the result is
 right modulo the prime without luck. The exact check over the rationals is
 the one from before.
 
-### Optional algorithms
+### The Hilbert function
 
-These are reached through the hidden `groebner_basis_by` only, until they are
-measured.
+With `GroebnerAlgorithm::Hilbert` (Traverso 1996) F4 first proves a basis for the
+graded reverse lexicographic order. Its Hilbert function says in each degree
+how many leading monomials are missing in the order that is wanted. Steps stop
+when there are enough, and no row that would give nothing needs a proof. It is
+reached through the hidden `groebner_basis_by` only: it was 2.2 times faster on
+cyclic 6 in the graded lexicographic order and 4.7 times faster on eco 6 in the
+lexicographic one, but 20 to 100 percent slower on most other systems.
 
-- **Signatures** (`GroebnerAlgorithm::Signature`; Faugère 2002, Roune and
-  Stillman 2012, Gao, Volny, and Wang 2016, Eder and Faugère 2017): Buchberger's
-  algorithm with regular reductions, modulo a prime or over the rationals. The
-  order of the signatures is Schreyer's. Few reductions give zero, but not none
-  for every regular sequence: `x^2 + y z`, `y^2 + x z`, `z^2 + 2 x y` have one
-  in the lexicographic order and none in the graded reverse one.
-- **Hilbert function** (`GroebnerAlgorithm::Hilbert`; Traverso 1996): F4 first
-  proves a basis for the graded reverse lexicographic order. Its Hilbert
-  function says in each degree how many leading monomials are missing in the
-  order that is wanted. Steps stop when there are enough, and no row that
-  would give nothing needs a proof.
+Buchberger's algorithm with signatures (Faugère 2002, Gao, Volny, and Wang 2016)
+was written and measured, and left out: it was slower than Buchberger's
+algorithm on nearly every system, often by far. Few reductions give zero, but
+each of the others costs more.
 
 ### Proposed in Python
 
@@ -312,32 +324,18 @@ Nothing here is decided.
    be a smaller certificate, with a new payload.
 2. **Modular cofactors:** certificates modulo `p` have none today. F4 could
    give them cheaply; is a certificate for modular bases wanted?
-3. **The two matrix methods.** Modular matrix batches (6 to 11 variables,
-   graded reverse lexicographic order) certify by exact reduction and the
-   Hilbert function, F4 by modular equations with bounds. Keep both, or let
-   one take over once they have been measured against each other?
-4. **Weights of the work counter.** The head start and the cost of a big
-   integer operation relative to a modular one are estimates. They need a
-   measurement; they affect speed only.
-5. **Threads.** The modular images of different primes are independent, and
+3. **Threads.** The modular images of different primes are independent, and
    the two algorithms could run on two threads instead of in turns. Both
    change how much processor time a call uses.
-6. **The comparison hook.** `groebner_basis_by`, with `GroebnerAlgorithm`,
+4. **The comparison hook.** `groebner_basis_by`, with `GroebnerAlgorithm`,
    runs one algorithm alone for tests and measurements. It is hidden from the
    documentation of the internal crate. Keep it there?
-7. **Special values of parameters.** Return one generic basis with its
+5. **Special values of parameters.** Return one generic basis with its
    conditions, or the cases for all values? Recommended: the generic basis,
    with `holds_at` turned into a stated condition, and the cases on request.
-8. **The Hilbert function by default** for lexicographic bases of ideals with
+6. **The Hilbert function by default** for lexicographic bases of ideals with
    infinitely many zeros, where the change of order does not apply.
-   Recommended only after a measurement.
-9. **Turns over number fields and with parameters.** There the two algorithms
-   work one after the other: once F4 has started, Buchberger's algorithm waits
-   until F4 has a basis or gives up. With parameters that can be long after
-   many points on the curve, even where Buchberger's algorithm would soon be
-   done. It can be interrupted, but the run limit is all that bounds it.
-   Recommended: the turns that the rationals have, which need a `Rival` for any
-   ring of coefficients.
+   Not recommended so far, see [above](#the-hilbert-function).
 
 ## Certification
 
@@ -424,4 +422,12 @@ instructions around the call, median of 5 fresh processes (run
 
 Czichowski in graded order is the closest: large coefficients, where big
 integer products in the fraction-free reduction dominate. These numbers are
-from before F4, which has not been measured yet.
+older than F4, which leaves all of these systems to Buchberger's algorithm.
+
+### F4 against Buchberger's algorithm alone
+
+Instructions of one call in millions, before F4 and with it, with the two
+algorithms in turns (2027-01-01; random quadrics have dense coefficients of 4
+bits; "over" has more polynomials than variables).
+
+@TABLE@

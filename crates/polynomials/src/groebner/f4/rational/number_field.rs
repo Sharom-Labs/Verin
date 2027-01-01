@@ -12,9 +12,9 @@ use verin_number_theory::Modulus;
 
 use super::super::super::certify::{self, homogeneous};
 use super::super::super::coefficients::Coefficients;
-use super::super::super::graded::plain;
 use super::super::super::number_field::NumberField;
 use super::super::super::reduction::Element;
+use super::super::super::reduction::plain;
 use super::super::super::sparse::Sparse;
 use super::super::engine::{Engine, learn};
 use super::super::extension::Extension;
@@ -36,7 +36,7 @@ type Integral = Sparse<Vec<Integer>>;
 
 /// The reduced basis; the order is the lexicographic or the graded reverse
 /// lexicographic one. `None` when F4 gives up.
-pub(in crate::groebner::f4) fn basis(
+pub(in crate::groebner) fn basis(
     field: &NumberField<'_>,
     inputs: &[Sparse<RationalPolynomial>],
     width: usize,

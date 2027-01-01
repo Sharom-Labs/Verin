@@ -1,5 +1,5 @@
-//! Cross-check the complete graded basis over Q with a small, unoptimized
-//! reference. It uses neither modular images nor pair criteria and performs
+//! Cross-check the complete graded basis over Q, and that of F4 alone, with a
+//! small, unoptimized reference. It uses neither modular images nor pair criteria and performs
 //! its own ordinary multivariate division, including final interreduction.
 
 use std::cmp::Ordering;
@@ -9,14 +9,16 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 use verin_polynomials::{
-    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+    GroebnerAlgorithm, Monomial, MonomialOrder, MultivariateIntegerPolynomial,
+    MultivariateRationalPolynomial,
 };
 use verin_test_support::start;
 
 const VARIABLES: usize = 6;
 const ORDER: MonomialOrder = MonomialOrder::GradedReverseLexicographic;
-const FIRST_PRIME: u64 = 2_147_483_647;
-const SECOND_PRIME: u64 = 2_147_483_629;
+/// The first two primes that F4 takes over the rationals.
+const FIRST_PRIME: u64 = 4_294_967_291;
+const SECOND_PRIME: u64 = 4_294_967_279;
 type Powers = [u32; VARIABLES];
 type Poly = BTreeMap<Term, Rational>;
 
@@ -203,7 +205,7 @@ fn generators(lead: Integer, tail: Integer) -> Vec<MultivariateIntegerPolynomial
 
 // Dense but redundant: x5 times the sum of all degree-two monomials.
 // Keep the ideal small enough for a plain all-pairs oracle while supplying
-// enough input to exercise the graded matrix route.
+// several generators of each degree.
 fn with_redundancy(
     mut input: Vec<MultivariateIntegerPolynomial>,
 ) -> Vec<MultivariateIntegerPolynomial> {
@@ -225,6 +227,12 @@ fn verify(
         actual.iter().map(terms).eq(expected),
         "unexpected exact basis: {actual:?}"
     );
+    let algorithm = GroebnerAlgorithm::F4;
+    let f4 = MultivariateIntegerPolynomial::groebner_basis_by(algorithm, input, None, run)
+        .unwrap()
+        .expect("F4 gives the basis");
+    let public = MultivariateIntegerPolynomial::groebner_basis(input, run).unwrap();
+    assert_eq!(f4, public);
     actual
 }
 
@@ -300,7 +308,7 @@ fn a_modular_basis_containing_all_inputs_can_fail_an_exact_s_pair() {
     // f=x²+2048yz, g=xy-z², h=y²+1024yz, i=xz²+z³,
     // j=yz²+1024z³, and z⁴. These are already reduced modulo p.
     // Over Q every input still belongs to the proposed ideal, but
-    // y*f-x*g reduces to (2048*1024²-1)z³ = p*z³, not zero.
+    // y*f-x*g reduces to (2048*1024²-1)z³ = p*z³, not zero, for p = 2^31-1.
     let input = with_redundancy(vec![
         polynomial([(powers(&[0, 0]), Integer::ONE), (powers(&[1, 2]), n(2048))]),
         polynomial([(powers(&[0, 1]), Integer::ONE), (powers(&[2, 2]), n(-1))]),
@@ -321,7 +329,7 @@ fn a_modular_basis_containing_all_inputs_can_fail_an_exact_s_pair() {
     let z_cubed = Monomial::new(powers(&[2, 2, 2]).to_vec());
     let image = MultivariateIntegerPolynomial::groebner_basis_modulo(
         &input,
-        Modulus::new(FIRST_PRIME).unwrap(),
+        Modulus::new((1 << 31) - 1).unwrap(),
         &run,
     )
     .unwrap();

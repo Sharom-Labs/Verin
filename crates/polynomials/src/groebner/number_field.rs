@@ -5,10 +5,8 @@
 //! the generator is: a basis over the field holds for each of them.
 //!
 //! Small systems are solved by Buchberger's algorithm with exact arithmetic.
-//! Beyond a limit of counted work F4 takes over modulo primes
-//! ([`f4::number_field_basis`]), with the exact proof of
-//! [`certify`](super::certify). If it gives up, Buchberger's algorithm goes
-//! on from where it was.
+//! Beyond a limit of counted work it takes turns with F4 modulo primes, which
+//! has the exact proof of [`certify`](super::certify).
 
 use std::collections::HashMap;
 
@@ -23,9 +21,9 @@ use crate::{
 use super::algorithm::GroebnerAlgorithm;
 use super::buchberger::{Computation, reduced_basis};
 use super::coefficients::Coefficients;
-use super::f4;
+use super::f4::{self, Winner};
 use super::sparse::{Sparse, compare};
-use super::work::Meter;
+use super::work::of_rational_product;
 use super::{convert, rational_ring};
 
 /// The field as a ring of coefficients: residues of least degree.
@@ -119,6 +117,15 @@ impl Coefficients for NumberField<'_> {
         RationalPolynomial::constant(Rational::ONE)
     }
 
+    fn work_per_product(&self, factor: &RationalPolynomial) -> u64 {
+        // Each of the numbers by those of the other factor, and then by those
+        // of the defining polynomial.
+        let degree = self.degree() as u64;
+        let numbers = factor.coefficients().iter();
+        let work: u64 = numbers.map(of_rational_product).sum();
+        2 * degree * work
+    }
+
     fn elimination(
         &self,
         a: &RationalPolynomial,
@@ -197,6 +204,7 @@ impl MultivariateRationalPolynomial {
     /// conjugate fields are isomorphic. [`PolynomialError::NotInvertible`] if
     /// `defining` is not irreducible over the rationals, and
     /// [`PolynomialError::Undecided`] if that is not decided.
+    #[doc(hidden)]
     pub fn groebner_basis_over_number_field(
         polynomials: &[MultivariateRationalPolynomial],
         defining: &IntegerPolynomial,
@@ -254,16 +262,6 @@ fn basis(
     order: MonomialOrder,
     defining: &[Integer],
 ) -> Result<Option<Vec<Sparse<RationalPolynomial>>>, PolynomialError> {
-    let mut exact = Computation::new(field, order, width, inputs, false);
-    let meter = Meter::with_limit(GroebnerAlgorithm::head_start(
-        algorithm,
-        f4::LEAST_HEAD_START,
-    ));
-    while !meter.is_exhausted() {
-        if let Some(basis) = exact.advance(&meter)? {
-            return Ok(Some(basis.into_iter().map(|g| g.polynomial).collect()));
-        }
-    }
     // The proof needs an order that the exact reducer has for homogeneous
     // polynomials. From a basis in another graded order the one in the graded
     // lexicographic order is near.
@@ -271,23 +269,22 @@ fn basis(
         MonomialOrder::GradedLexicographic => MonomialOrder::GradedReverseLexicographic,
         _ => order,
     };
-    let reordered: Vec<_> = inputs.iter().map(|f| f.reordered(between)).collect();
-    let found = f4::number_field_basis(field, &reordered, width, between, defining)?;
-    let result = match found {
-        Some(basis) if between == order => return Ok(Some(basis)),
-        Some(basis) => {
+    let exact = Computation::new(field, order, width, inputs, false);
+    let head_start = f4::LEAST_HEAD_START;
+    let winner = f4::race(algorithm, exact, head_start, field.run, |pace| {
+        let reordered: Vec<_> = inputs.iter().map(|f| f.reordered(between)).collect();
+        f4::rational::number_field::basis(field, &reordered, width, between, defining, pace)
+    })?;
+    let result = match winner {
+        None => return Ok(None),
+        Some(Winner::F4(basis)) if between == order => return Ok(Some(basis)),
+        Some(Winner::F4(basis)) => {
             let generators: Vec<_> = basis.iter().map(|g| g.reordered(order)).collect();
             reduced_basis(field, order, width, &generators, false)?
         }
-        None if GroebnerAlgorithm::excludes_buchberger(algorithm) => return Ok(None),
-        None => {
-            meter.allow(u64::MAX);
-            exact
-                .advance(&meter)?
-                .expect("an unlimited computation finishes")
-        }
+        Some(Winner::Buchberger(basis)) => basis,
     };
-    Ok(Some(result.into_iter().map(|g| g.polynomial).collect()))
+    Ok(Some(f4::polynomials(result)))
 }
 
 /// The polynomial in the variables before the last one, whose powers go into

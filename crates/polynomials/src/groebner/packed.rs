@@ -35,17 +35,13 @@ impl Layout {
         Self::for_width(row.width, row.leading()[0])
     }
 
-    pub(super) fn for_width(width: usize, degree: u32) -> Option<Self> {
+    fn for_width(width: usize, degree: u32) -> Option<Self> {
         if !(4..=MAX_WIDTH).contains(&width) {
             return None;
         }
         let bits = u64::BITS / (width as u32 - 1);
         let mask = (1u64 << bits) - 1;
         (u64::from(degree) <= mask).then_some(Self { bits, width, mask })
-    }
-
-    pub(super) fn degree_fits(self, degree: u32) -> bool {
-        u64::from(degree) <= self.mask
     }
 
     pub(super) fn pack(self, row: &[u32]) -> u64 {

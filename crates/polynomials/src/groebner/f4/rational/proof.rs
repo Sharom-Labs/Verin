@@ -219,7 +219,7 @@ pub(super) fn prove(
     }
     let generic = generic_degrees(trace, pace)?;
     let size: usize = candidate.polynomials.iter().map(Vec::len).sum();
-    let mut used = candidate.primes.chunks_exact(LANES);
+    let mut used = candidate.primes.as_chunks::<LANES>().0.iter();
     for (number, step) in trace.steps.iter().enumerate() {
         // The last step is none of the homogeneous ones.
         let skips = number < trace.homogeneous
@@ -247,7 +247,7 @@ pub(super) fn prove(
                 }
                 while prover.batches.len() <= index {
                     let batch = match used.next() {
-                        Some(batch) => std::array::from_fn(|lane| batch[lane]),
+                        Some(batch) => *batch,
                         None => match primes.batch(pace)? {
                             Some(batch) => batch,
                             None => return Ok(Verdict::TooLarge),
@@ -408,9 +408,11 @@ impl Prover {
         let remainders = self.remainders[factors.len() - 1]
             .as_ref()
             .expect("they were prepared");
-        let used: Vec<usize> = (0..factors[0].len())
-            .filter(|&index| factors.iter().any(|batch| batch[index] != [0; LANES]))
-            .collect();
+        let mut used: Vec<usize> = Vec::with_capacity(factors[0].len());
+        used.extend(
+            (0..factors[0].len())
+                .filter(|&index| factors.iter().any(|batch| batch[index] != [0; LANES])),
+        );
         // So many terms at most, each with less than so many bits.
         let terms = u64::from((used.len() + 1).next_power_of_two().trailing_zeros());
         let Some(limit) = remainders.bits().checked_sub(1 + terms) else {

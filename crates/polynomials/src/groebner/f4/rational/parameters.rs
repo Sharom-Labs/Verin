@@ -23,8 +23,8 @@ use verin_number_theory::Modulus;
 
 use super::super::super::certify::{self, homogeneous};
 use super::super::super::coefficients::Coefficients;
-use super::super::super::graded::plain;
 use super::super::super::parameters::{INNER, ParameterPolynomials};
+use super::super::super::reduction::plain;
 use super::super::super::reduction::{Element, remove_content};
 use super::super::super::sparse::Sparse;
 use super::super::engine::{Engine, Step, learn};
@@ -48,7 +48,7 @@ const MOST_VALUES: usize = 1 << 26;
 
 /// The reduced basis; the order is the lexicographic or the graded reverse
 /// lexicographic one. `None` when F4 gives up.
-pub(in crate::groebner::f4) fn basis(
+pub(in crate::groebner) fn basis(
     ring: &ParameterPolynomials<'_>,
     inputs: &[Sparse<Coefficient>],
     width: usize,

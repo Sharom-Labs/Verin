@@ -25,6 +25,16 @@ pub(crate) struct Element<V> {
     pub sugar: u64,
 }
 
+/// The polynomial without cofactors, with its degree for the sugar.
+pub(super) fn plain<V: Clone>(polynomial: Sparse<V>) -> Element<V> {
+    let sugar = u64::from(polynomial.leading()[0]);
+    Element {
+        polynomial,
+        cofactors: Vec::new(),
+        sugar,
+    }
+}
+
 /// A divisor's leading row, its mask, and its index into the elements.
 #[derive(Clone, Debug)]
 pub(crate) struct Divisor {
@@ -223,6 +233,9 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
             divisor_bits,
         ));
         let (s, t) = ring.elimination(&element.polynomial.coefficients[index], leading)?;
+        if R::FIELD {
+            meter.charge(of_field_cancellation(ring, &element, divisor, &t));
+        }
         quotient_into(
             element.polynomial.row(index),
             divisor.polynomial.leading(),
@@ -274,6 +287,23 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
         }
     }
     Ok(Reduction::Finished(element))
+}
+
+/// What a cancellation over a field costs besides the work of residues: the
+/// length of the coefficients, and the cofactors.
+fn of_field_cancellation<R: Coefficients>(
+    ring: &R,
+    element: &Element<R::Value>,
+    divisor: &Element<R::Value>,
+    factor: &R::Value,
+) -> u64 {
+    let terms = |cofactors: &[Sparse<R::Value>]| -> u64 {
+        cofactors.iter().map(|cofactor| cofactor.len() as u64).sum()
+    };
+    let (kept, multiplied) = (terms(&element.cofactors), terms(&divisor.cofactors));
+    let products = divisor.polynomial.len() as u64 + multiplied;
+    (16 * (kept + multiplied))
+        .saturating_add(products.saturating_mul(ring.work_per_product(factor)))
 }
 
 /// Divides an integer polynomial by its signed content.

@@ -1,7 +1,7 @@
 //! Gröbner bases over the rationals with cofactors: Buchberger's algorithm
 //! carries them through every step, and F4 finds them after the basis.
 
-use verin_arithmetic::Rational;
+use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
 use crate::{MonomialOrder, MultivariateRationalPolynomial, PolynomialError};
@@ -9,9 +9,9 @@ use crate::{MonomialOrder, MultivariateRationalPolynomial, PolynomialError};
 use super::algorithm::GroebnerAlgorithm;
 use super::buchberger::Computation;
 use super::coefficients::Rationals;
+use super::f4::{self, Winner};
 use super::sparse::Sparse;
-use super::work::Meter;
-use super::{convert, f4, rational_ring};
+use super::{convert, rational_ring};
 
 /// A reduced Gröbner basis over the rationals with, for each element, its
 /// cofactors: `basis[i] = Σ_k cofactors[i][k] * inputs[k]`.
@@ -54,27 +54,22 @@ impl MultivariateRationalPolynomial {
             inputs.push(convert::from_rational(polynomial)?);
         }
         let ring = Rationals { run };
-        let mut exact = Computation::new(&ring, order, count + 1, &inputs, true);
-        let meter = Meter::with_limit(GroebnerAlgorithm::head_start(
-            algorithm,
-            COFACTORS_HEAD_START,
-        ));
-        let mut elements = None;
-        while elements.is_none() && !meter.is_exhausted() {
-            elements = exact.advance(&meter)?;
-        }
-        let elements = match elements {
-            Some(elements) => elements,
-            None => {
-                let result = cofactors_by_f4(&inputs, count + 1, order, run)?;
-                if result.is_some() || GroebnerAlgorithm::excludes_buchberger(algorithm) {
-                    return Ok(result);
-                }
-                meter.allow(u64::MAX);
-                exact
-                    .advance(&meter)?
-                    .expect("an unlimited computation finishes")
+        let exact = Computation::new(&ring, order, count + 1, &inputs, true);
+        let head_start = COFACTORS_HEAD_START;
+        let winner = f4::race(algorithm, exact, head_start, run, |pace| {
+            let mut integral = Vec::with_capacity(inputs.len());
+            for input in &inputs {
+                integral.push(convert::cleared(input, run)?);
             }
+            let found = f4::rational::basis_with_cofactors(&integral, count + 1, order, pace)?;
+            Ok(found.map(|found| (integral, found)))
+        })?;
+        let elements = match winner {
+            None => return Ok(None),
+            Some(Winner::F4((integral, found))) => {
+                return expressed(found, &inputs, &integral, order, run).map(Some);
+            }
+            Some(Winner::Buchberger(elements)) => elements,
         };
         let mut basis = Vec::with_capacity(elements.len());
         let mut cofactors = Vec::with_capacity(elements.len());
@@ -91,38 +86,39 @@ impl MultivariateRationalPolynomial {
 }
 
 /// The work of Buchberger's algorithm with cofactors before F4 takes over.
-const COFACTORS_HEAD_START: u64 = 1 << 26;
+const COFACTORS_HEAD_START: u64 = 1 << 21;
 
-fn cofactors_by_f4(
+/// What F4 found for the integral multiples of the inputs.
+fn expressed(
+    (elements, parts): f4::rational::WithCofactors,
     inputs: &[Sparse<Rational>],
-    width: usize,
+    integral: &[Sparse<Integer>],
     order: MonomialOrder,
     run: &Run,
-) -> Result<Option<GroebnerCofactors>, PolynomialError> {
-    let mut integral = Vec::with_capacity(inputs.len());
-    for input in inputs {
-        integral.push(convert::cleared(input, run)?);
-    }
-    let found = f4::rational_basis_with_cofactors(&integral, width, order, run)?;
-    let Some((elements, parts)) = found else {
-        return Ok(None);
-    };
+) -> Result<GroebnerCofactors, PolynomialError> {
+    let width = inputs.first().map_or(1, |input| input.width);
     let zero = MultivariateRationalPolynomial::zero(width - 1, order);
     let mut basis = Vec::with_capacity(elements.len());
     let mut cofactors = Vec::with_capacity(elements.len());
     for (element, parts) in elements.iter().zip(parts) {
         basis.push(convert::monic(element, order, run)?);
         let mut row = vec![zero.clone(); inputs.len()];
-        for (number, mut cofactor) in parts {
+        for part in parts {
             // The integral input is this multiple of the given one.
+            let number = part.generator;
             let integral = Rational::from_integer(integral[number].coefficients[0].clone());
-            let scale = integral.divide(&inputs[number].coefficients[0], run)?;
-            for coefficient in &mut cofactor.coefficients {
-                *coefficient = coefficient.multiply(&scale, run)?;
+            let scale = integral
+                .divide(&inputs[number].coefficients[0], run)?
+                .divide(&Rational::from_integer(part.denominator), run)?;
+            let numerator = &part.numerator;
+            let mut cofactor = Sparse::with_capacity(numerator.width, numerator.len());
+            for (index, value) in numerator.coefficients.iter().enumerate() {
+                let value = Rational::from_integer(value.clone()).multiply(&scale, run)?;
+                cofactor.push(numerator.row(index), value);
             }
             row[number] = convert::to_rational(&cofactor, order, run)?;
         }
         cofactors.push(row);
     }
-    Ok(Some(GroebnerCofactors { basis, cofactors }))
+    Ok(GroebnerCofactors { basis, cofactors })
 }

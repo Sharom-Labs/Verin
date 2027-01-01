@@ -70,6 +70,14 @@ result that you already have is affected.
 - Two deferred calls whose content hashes agree could share one result. A hash now
   only says where to look, and contents decide.
 
+### Speed
+
+- Gröbner bases of larger systems use the F4 algorithm: Katsura 7 is 10 to 20 times
+  faster in the graded orders, and some systems that took minutes take less than a second.
+  A few systems of medium size take up to 2.5 times as long.
+- Recording a Gröbner basis of a larger system is 2 to 50 times faster. The recorded
+  cofactors of such a system are other, much shorter ones.
+
 ### Errors, endless loops, and memory
 
 - Modular gcds of high degree could run forever, and the heuristic gcd and resultants of

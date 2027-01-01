@@ -24,6 +24,8 @@ pub(super) struct Remainders {
     parts: Vec<Part>,
     /// The product of the primes.
     pub(super) product: Integer,
+    /// Half of it, rounded down.
+    half: Integer,
     bits: u64,
 }
 
@@ -63,6 +65,7 @@ impl Remainders {
         let bits = product.bit_length();
         Ok(Remainders {
             parts,
+            half: product.shift_right_toward_zero(1),
             product,
             bits,
         })
@@ -94,14 +97,21 @@ impl Remainders {
             return Ok(self.bits);
         }
         pace.charge((self.parts.len() * (4 + words)) as u64)?;
-        let mut sum = vec![0u64; words];
+        // Mostly few words, and there are many numbers.
+        let (mut short, mut long) = ([0u64; 8], Vec::new());
+        let sum = if words <= short.len() {
+            &mut short[..words]
+        } else {
+            long.resize(words, 0);
+            &mut long[..]
+        };
         for (part, residue) in self.parts.iter().zip(residues) {
             let digit = part.modulus.reduce(u64::from(residue) * part.inverse);
-            add_product(&mut sum, digit, &part.fraction);
+            add_product(sum, digit, &part.fraction);
         }
         // The distance from an integer, on either side.
         if sum[words - 1] >> 63 != 0 {
-            for word in &mut sum {
+            for word in sum.iter_mut() {
                 *word = !*word;
             }
         }
@@ -134,7 +144,7 @@ impl Remainders {
     /// The number of least absolute value that is congruent to `value`.
     pub(super) fn symmetric(&self, value: &Integer, pace: &Pace<'_>) -> Result<Integer, Stop> {
         let (_, remainder) = value.divide_floor(&self.product, pace.run())?;
-        Ok(if remainder.shift_left(1) > self.product {
+        Ok(if remainder > self.half {
             remainder.subtract(&self.product)
         } else {
             remainder

@@ -8,14 +8,14 @@
 mod cofactors;
 mod fractions;
 mod lift;
-pub(super) mod number_field;
-pub(super) mod parameters;
+pub(in crate::groebner) mod number_field;
+pub(in crate::groebner) mod parameters;
 mod primes;
 mod proof;
 mod remainders;
 mod trace;
 
-use verin_arithmetic::{Integer, Rational};
+use verin_arithmetic::Integer;
 
 use super::super::certify::homogeneous;
 use super::super::sparse::Sparse;
@@ -24,6 +24,7 @@ use super::monomials::{FIELD_WIDTHS, Layout};
 use super::pace::{Pace, Stop};
 use crate::MonomialOrder;
 
+pub(in crate::groebner) use cofactors::Cofactor;
 use cofactors::{Cofactors, cofactors, multiply_back};
 use lift::candidate;
 use primes::{LANES, Primes};
@@ -38,7 +39,7 @@ const ATTEMPTS: usize = 3;
 /// `order`: integer coefficients without a common factor, the leading one
 /// positive, by decreasing leading monomial. `None` when an exponent is too
 /// large or there is no proof.
-pub(super) fn basis(
+pub(in crate::groebner) fn basis(
     inputs: &[Sparse<Integer>],
     width: usize,
     order: MonomialOrder,
@@ -76,12 +77,12 @@ struct Options<'a> {
 }
 
 /// A basis, and the cofactors of its elements if they were asked for.
-pub(super) type WithCofactors = (Vec<Sparse<Integer>>, Cofactors);
+pub(in crate::groebner) type WithCofactors = (Vec<Sparse<Integer>>, Cofactors);
 
 /// The same as [`basis`] with the cofactors of the elements divided by their
 /// leading coefficients. That these give the elements has been checked. `None`
 /// also if the cofactors are too large.
-pub(super) fn basis_with_cofactors(
+pub(in crate::groebner) fn basis_with_cofactors(
     inputs: &[Sparse<Integer>],
     width: usize,
     order: MonomialOrder,
@@ -96,10 +97,10 @@ pub(super) fn basis_with_cofactors(
     let nonzero: Vec<usize> = (0..inputs.len())
         .filter(|&i| !inputs[i].is_zero())
         .collect();
-    for (number, _) in cofactors.iter_mut().flatten() {
-        *number = nonzero[*number];
+    for cofactor in cofactors.iter_mut().flatten() {
+        cofactor.generator = nonzero[cofactor.generator];
     }
-    let right = multiply_back(&basis, &cofactors, inputs, pace)?;
+    let right = multiply_back(&basis, &cofactors, inputs, order, pace)?;
     Ok(right.then_some((basis, cofactors)))
 }
 
@@ -114,11 +115,14 @@ fn any_basis(
     // A constant generates everything, and a homogeneous ideal has none
     // unless it is given.
     if let Some(number) = inputs.iter().position(|p| p.is_constant()) {
-        let (mut one, mut cofactor) = (Sparse::zero(width), Sparse::zero(width));
+        let mut one = Sparse::zero(width);
         one.push(&vec![0; width], Integer::ONE);
-        let constant = Rational::from_integer(inputs[number].coefficients[0].clone());
-        cofactor.push(&vec![0; width], constant.reciprocal()?);
-        return Ok(Some((vec![one], vec![vec![(number, cofactor)]])));
+        let cofactor = Cofactor {
+            generator: number,
+            denominator: inputs[number].coefficients[0].clone(),
+            numerator: one.clone(),
+        };
+        return Ok(Some((vec![one], vec![vec![cofactor]])));
     }
     let generators: Vec<Sparse<Integer>> = inputs.iter().map(|p| homogeneous(p)).collect();
     let hilbert = match wanted {

@@ -74,7 +74,7 @@ fn assert_all_agree(inputs: &[MultivariateIntegerPolynomial], modulus: Option<Mo
 
 /// Up to `polynomials` polynomials with up to `terms` terms of total degree
 /// at most `degree`, and coefficients from `coefficient`.
-fn random_system(
+pub(super) fn random_system(
     generator: &mut Generator,
     order: MonomialOrder,
     count: usize,
@@ -97,7 +97,7 @@ fn random_system(
         .collect()
 }
 
-fn small(generator: &mut Generator) -> Integer {
+pub(super) fn small(generator: &mut Generator) -> Integer {
     integer(generator.below(19) as i64 - 9)
 }
 
@@ -174,6 +174,43 @@ fn many_random_systems_over_the_rationals() {
         // No modulus.
         (inputs, 0)
     });
+}
+
+#[test]
+#[ignore = "slow: the change of order against F4 on 300 systems with finitely many zeros"]
+fn a_change_of_order_gives_the_basis_of_f4() {
+    let mut generator = Generator::new(4406);
+    for trial in 0..300 {
+        // A pure power of each variable, so the lexicographic basis comes from
+        // the graded one.
+        let count = 4 + trial % 2;
+        let mut inputs = random_system(&mut generator, LEX, count, [2, 3, 2], small);
+        for index in 0..count {
+            let mut exponents = vec![0; count];
+            exponents[index] = 2 + (index == trial % count) as u32;
+            let power = (Monomial::new(exponents), integer(1));
+            let lower = random_system(&mut generator, LEX, count, [1, 3, 1], small);
+            let terms = lower[0].terms().iter().cloned().chain([power]).collect();
+            inputs.push(MultivariateIntegerPolynomial::new(count, LEX, terms).unwrap());
+        }
+        assert_eq!(public(&inputs, None), f4(&inputs, None), "{inputs:?}");
+    }
+}
+
+/// Large enough that both algorithms get their turns.
+#[test]
+#[ignore = "slow: systems that take longer than the head start"]
+fn turns_give_the_basis_of_each_algorithm() {
+    for inputs in [
+        systems::katsura(5, GRADED),
+        systems::eco(7, REVERSE),
+        systems::noon(5, REVERSE),
+        systems::cyclic(6, REVERSE),
+    ] {
+        for p in [None, Some(modulus(32_003)), Some(modulus(LARGE_PRIME))] {
+            assert_all_agree(&inputs, p);
+        }
+    }
 }
 
 #[test]
@@ -293,8 +330,9 @@ fn exponents_at_the_limits_of_the_packed_fields() {
             }
         }
     }
-    // Beyond the widest field F4 gives up, and the operation goes on.
-    let inputs = inputs(REVERSE, (1 << 31) - 1);
+    // Beyond the widest field F4 gives up, and the operation goes on. In this
+    // order Buchberger's algorithm meets no degree of 2^32.
+    let inputs = inputs(LEX, (1 << 31) - 1);
     let p = modulus(101);
     let none = by(GroebnerAlgorithm::F4, &inputs, Some(p), &run());
     assert_eq!(none, Ok(None));

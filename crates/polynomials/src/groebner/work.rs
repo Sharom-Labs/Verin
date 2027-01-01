@@ -8,6 +8,8 @@
 
 use std::cell::Cell;
 
+use verin_arithmetic::Rational;
+
 /// The work a computation has done, and how much it may do before it has to
 /// pause.
 pub(crate) struct Meter {
@@ -71,6 +73,15 @@ pub(crate) fn of_content(terms: usize, bits: u64) -> u64 {
     (terms as u64)
         .saturating_mul(8 + 2 * words)
         .saturating_add(4 * of_product(words, words).saturating_add(words))
+}
+
+/// The work to add a product with `factor` to a fraction: several common
+/// divisors, which cost the square of the length.
+#[inline]
+pub(crate) fn of_rational_product(factor: &Rational) -> u64 {
+    let bits = factor.numerator().bit_length() + factor.denominator().bit_length();
+    let words = bits / u64::from(u64::BITS);
+    32 + bits + 4 * of_product(words, words)
 }
 
 /// The word products in a product of numbers of so many words. Beyond

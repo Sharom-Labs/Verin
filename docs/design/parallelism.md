@@ -365,7 +365,7 @@ change.
    `domain/`), where each entry update is a polynomial product: rows below
    the pivot are independent within a step. A barrier per pivot step, so only
    for expensive entries. *Change:* the step loop; nothing in the kernel.
-5. **Gröbner bases.** F4 and, over the rationals, Buchberger's algorithm in
+5. **Gröbner bases.** F4 and Buchberger's algorithm in
    turns (`groebner/`), on one thread. Candidates: the images modulo different
    primes (independent, like 1), the rows of one matrix, and the two
    algorithms themselves. *Change:* see the open choices of

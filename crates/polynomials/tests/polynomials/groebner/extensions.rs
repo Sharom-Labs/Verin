@@ -1,5 +1,7 @@
-//! Bases over number fields and with parameters, cofactors from F4, and the
-//! optional algorithms: each by F4 alone against Buchberger's algorithm.
+//! Bases over number fields and with parameters, cofactors from F4, and
+//! bases by way of the Hilbert function: each by F4 alone against Buchberger's algorithm.
+
+use std::time::Duration;
 
 use verin_arithmetic::Rational;
 use verin_polynomials::{
@@ -9,8 +11,9 @@ use verin_polynomials::{
 };
 use verin_test_support::start;
 
+use super::f4::{random_system, small};
 use super::{parse_all, systems, to_rational};
-use crate::support::{expired_run, integer, modulus, rational, run};
+use crate::support::{Generator, expired_run, integer, modulus, rational, run};
 
 const LEX: MonomialOrder = MonomialOrder::Lexicographic;
 const GRADED: MonomialOrder = MonomialOrder::GradedLexicographic;
@@ -320,6 +323,88 @@ fn too_many_parameters_are_refused() {
     assert_eq!(result, Err(PolynomialError::DifferentRings));
 }
 
+/// Irreducible, of several degrees and with leading coefficients that are
+/// not 1.
+const FIELDS: [&[i64]; 6] = [
+    &[1, 0, 1],
+    &[-2, 0, 1],
+    &[1, 1, 1],
+    &[-2, 0, 0, 3],
+    &[5, -4, 0, 2],
+    &[1, 1, 1, 1, 1],
+];
+
+/// Random systems whose last variable is the generator of a number field, or
+/// whose last ones are parameters: F4 alone, Buchberger's algorithm alone,
+/// and both in turns give the same. One that takes long is left out.
+fn sweep(seed: u64, trials: usize) {
+    let mut generator = Generator::new(seed);
+    let mut compared = 0;
+    let mut add = |results: [Result<String, PolynomialError>; 3], inputs: &dyn std::fmt::Debug| {
+        let interrupted = |r: &Result<_, _>| matches!(r, Err(PolynomialError::Interrupted(_)));
+        if !results.iter().any(interrupted) {
+            assert!(results[0].is_ok(), "{results:?}: {inputs:?}");
+            assert_eq!(results[0], results[1], "{inputs:?}");
+            assert_eq!(results[0], results[2], "{inputs:?}");
+            compared += 1;
+        }
+    };
+    let algorithms = [
+        Some(GroebnerAlgorithm::Buchberger),
+        Some(GroebnerAlgorithm::F4),
+        None,
+    ];
+    for trial in 0..trials {
+        let order = ORDERS[trial % 3];
+        let count = 2 + trial / 3 % 3;
+        let inputs = random_system(&mut generator, order, count, [3, 3, 3], small);
+        let field = defining(FIELDS[trial % FIELDS.len()]);
+        let rational = all_rational(&inputs);
+        let results = algorithms.map(|algorithm| {
+            let run = run().within(Duration::from_secs(2));
+            MultivariateRationalPolynomial::groebner_basis_over_number_field_by(
+                algorithm, &rational, &field, &run,
+            )
+            .map(|basis| format!("{:?}", basis.expect("F4 gives the basis")))
+        });
+        add(results, &(&field, &inputs));
+        let parameters = 1 + trial % (count - 1);
+        let results = algorithms.map(|algorithm| {
+            let run = run().within(Duration::from_secs(2));
+            MultivariateIntegerPolynomial::groebner_basis_with_parameters_by(
+                algorithm, &inputs, parameters, &run,
+            )
+            .map(|basis| format!("{:?}", basis.expect("F4 gives the basis")))
+        });
+        add(results, &(parameters, &inputs));
+    }
+    assert!(10 * compared > 19 * trials, "{compared} of {}", 2 * trials);
+}
+
+#[test]
+fn random_systems_over_fields_and_with_parameters() {
+    let _guard = start();
+    sweep(4411, 4);
+}
+
+#[test]
+#[ignore = "slow: 900 random systems over number fields, and with parameters"]
+fn many_random_systems_over_fields_and_with_parameters() {
+    sweep(4412, 900);
+}
+
+#[test]
+#[ignore = "slow: cofactors of 900 random systems"]
+fn cofactors_of_many_random_systems_multiply_back() {
+    let mut generator = Generator::new(4413);
+    for trial in 0..900 {
+        let count = 1 + trial / 3 % 3;
+        let order = ORDERS[trial % 3];
+        let inputs = random_system(&mut generator, order, count, [3, 3, 2], small);
+        check_cofactors(&all_rational(&inputs));
+    }
+}
+
 /// The basis and its cofactors by F4 alone; the cofactors multiply back.
 fn check_cofactors(inputs: &[MultivariateRationalPolynomial]) {
     let run = run();
@@ -384,7 +469,7 @@ fn by(
 }
 
 #[test]
-fn the_optional_algorithms_give_the_same_basis() {
+fn the_hilbert_function_gives_the_same_basis() {
     let _guard = start();
     for order in ORDERS {
         for inputs in [
@@ -396,25 +481,11 @@ fn the_optional_algorithms_give_the_same_basis() {
         ] {
             for prime in [None, Some(101)] {
                 let expected = by(GroebnerAlgorithm::Buchberger, &inputs, prime);
-                for algorithm in [GroebnerAlgorithm::Hilbert, GroebnerAlgorithm::Signature] {
-                    let found = by(algorithm, &inputs, prime);
-                    assert_eq!(found, expected, "{algorithm:?}, {prime:?}: {inputs:?}");
-                }
+                let found = by(GroebnerAlgorithm::Hilbert, &inputs, prime);
+                assert_eq!(found, expected, "{prime:?}: {inputs:?}");
             }
         }
     }
-}
-
-#[test]
-fn signatures_predict_reductions_to_zero() {
-    let _guard = start();
-    let zeros = |order| {
-        let inputs = parse_all(order, 3, &["x^2 + y*z", "y^2 + x*z", "z^2 + 2*x*y"]);
-        MultivariateIntegerPolynomial::groebner_zero_reductions(&inputs, modulus(101), &run())
-            .unwrap()
-    };
-    // Counted with a separate short program.
-    assert_eq!(ORDERS.map(zeros), [1, 1, 0]);
 }
 
 #[test]
@@ -438,13 +509,6 @@ fn an_interrupt_stops_each_of_them() {
     let cofactors =
         MultivariateRationalPolynomial::groebner_basis_with_cofactors_by(f4, &rationals, &run);
     assert!(interrupted(cofactors.err()));
-    let signatures = MultivariateIntegerPolynomial::groebner_basis_by(
-        GroebnerAlgorithm::Signature,
-        &inputs,
-        None,
-        &run,
-    );
-    assert!(interrupted(signatures.err()));
 }
 
 #[test]

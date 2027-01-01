@@ -18,9 +18,8 @@ use crate::{
 use super::algorithm::GroebnerAlgorithm;
 use super::buchberger::{Computation, reduced_basis};
 use super::coefficients::Coefficients;
-use super::f4;
+use super::f4::{self, Winner};
 use super::sparse::{Sparse, compare};
-use super::work::Meter;
 use super::{convert, integer_ring};
 
 /// The order of the terms of a coefficient, which no result depends on.
@@ -192,6 +191,7 @@ impl MultivariateIntegerPolynomial {
     /// saying that there are no others, ask
     /// [`ParametricGroebnerBasis::holds_at`]. For a finite list of bases that
     /// covers all values see [`groebner_basis_cases`](Self::groebner_basis_cases).
+    #[doc(hidden)]
     pub fn groebner_basis_with_parameters(
         polynomials: &[MultivariateIntegerPolynomial],
         parameters: usize,
@@ -251,6 +251,7 @@ impl ParametricGroebnerBasis {
     /// Whether the basis with these values of the parameters generates the
     /// same ideal as `polynomials`, from which it was computed, do with them.
     /// The answer is exact; it takes two Gröbner bases without parameters.
+    #[doc(hidden)]
     pub fn holds_at(
         &self,
         polynomials: &[MultivariateIntegerPolynomial],
@@ -334,37 +335,26 @@ fn basis(
     width: usize,
     order: MonomialOrder,
 ) -> Result<Option<Vec<Sparse<Coefficient>>>, PolynomialError> {
-    let mut exact = Computation::new(ring, order, width, inputs, false);
-    let meter = Meter::with_limit(GroebnerAlgorithm::head_start(
-        algorithm,
-        f4::LEAST_HEAD_START,
-    ));
-    while !meter.is_exhausted() {
-        if let Some(basis) = exact.advance(&meter)? {
-            return Ok(Some(basis.into_iter().map(|g| g.polynomial).collect()));
-        }
-    }
     // As over a number field.
     let between = match order {
         MonomialOrder::GradedLexicographic => MonomialOrder::GradedReverseLexicographic,
         _ => order,
     };
-    let reordered: Vec<_> = inputs.iter().map(|f| f.reordered(between)).collect();
-    let result = match f4::parametric_basis(ring, &reordered, width, between)? {
-        Some(basis) if between == order => return Ok(Some(basis)),
-        Some(basis) => {
+    let exact = Computation::new(ring, order, width, inputs, false);
+    let winner = f4::race(algorithm, exact, f4::LEAST_HEAD_START, ring.run, |pace| {
+        let reordered: Vec<_> = inputs.iter().map(|f| f.reordered(between)).collect();
+        f4::rational::parameters::basis(ring, &reordered, width, between, pace)
+    })?;
+    let result = match winner {
+        None => return Ok(None),
+        Some(Winner::F4(basis)) if between == order => return Ok(Some(basis)),
+        Some(Winner::F4(basis)) => {
             let generators: Vec<_> = basis.iter().map(|g| g.reordered(order)).collect();
             reduced_basis(ring, order, width, &generators, false)?
         }
-        None if GroebnerAlgorithm::excludes_buchberger(algorithm) => return Ok(None),
-        None => {
-            meter.allow(u64::MAX);
-            exact
-                .advance(&meter)?
-                .expect("an unlimited computation finishes")
-        }
+        Some(Winner::Buchberger(basis)) => basis,
     };
-    Ok(Some(result.into_iter().map(|g| g.polynomial).collect()))
+    Ok(Some(f4::polynomials(result)))
 }
 
 /// The polynomial in the first `variables` variables. The others go into the

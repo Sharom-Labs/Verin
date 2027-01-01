@@ -154,6 +154,11 @@ impl<const L: usize> Lanes<L> {
     fn map<T>(self, f: impl Fn(HalfWord, usize) -> T) -> [T; L] {
         std::array::from_fn(|lane| f(self.fields[lane], lane))
     }
+
+    /// The negative of an element.
+    pub(super) fn negate(self, value: [u32; L]) -> [u32; L] {
+        self.map(|field, lane| field.negate(value[lane]))
+    }
 }
 
 /// An array of any length with a default value, which plain arrays lack.
