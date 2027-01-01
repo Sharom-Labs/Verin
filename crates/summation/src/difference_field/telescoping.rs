@@ -44,8 +44,8 @@ pub struct Solutions<E> {
 pub enum Telescoper<E> {
     /// `g` with `g(n+1) - g(n) = f(n)`, checked.
     Found(Element<E>),
-    /// No element of the tower is one, if `proved`.
-    Absent { proved: bool },
+    /// No element of the tower is one, if `exhaustive`.
+    Absent { exhaustive: bool },
 }
 
 impl<K: ConstantField> Tower<'_, K> {
@@ -77,12 +77,12 @@ impl<K: ConstantField> Tower<'_, K> {
                     return Err(crate::internal("a telescoper fails its check"));
                 }
                 // The identity of functions does not reach the values.
-                return Ok(Telescoper::Absent { proved: false });
+                return Ok(Telescoper::Absent { exhaustive: false });
             }
             return Ok(Telescoper::Found(g));
         }
         Ok(Telescoper::Absent {
-            proved: self.is_proved() && !found.truncated,
+            exhaustive: self.is_exhaustive() && !found.truncated,
         })
     }
 

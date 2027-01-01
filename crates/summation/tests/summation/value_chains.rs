@@ -1,17 +1,22 @@
 use verin_summation::field::Field;
 use verin_summation::infinite::hypergeometric::{Condition, Theorem};
-use verin_summation::infinite::value_proof::{Limit, prove, verify};
+use verin_summation::infinite::value_chain::{Limit, derive, verify};
 
 use crate::support::{constant, with_functions};
 
-fn assert_chain(theorem: Theorem, parameters: &[&str], chain: &[Theorem], open: Option<Theorem>) {
+fn assert_chain(
+    theorem: Theorem,
+    parameters: &[&str],
+    expected: &[Theorem],
+    open: Option<Theorem>,
+) {
     with_functions(&["a", "b", "c"], |f, read| {
         let parameters: Vec<_> = parameters.iter().map(|text| constant(read, text)).collect();
-        let proof = prove(f, theorem, &parameters)?.unwrap();
-        let found: Vec<Theorem> = proof.links.iter().map(|link| link.theorem).collect();
-        assert_eq!(found, chain);
-        assert_eq!(proof.rests_on, open);
-        for link in &proof.links {
+        let chain = derive(f, theorem, &parameters)?.unwrap();
+        let found: Vec<Theorem> = chain.links.iter().map(|link| link.theorem).collect();
+        assert_eq!(found, expected);
+        assert_eq!(chain.rests_on, open);
+        for link in &chain.links {
             assert!(verify(f, link)?);
             // No part can be changed.
             let mut wrong = link.clone();
@@ -28,27 +33,27 @@ fn assert_chain(theorem: Theorem, parameters: &[&str], chain: &[Theorem], open: 
 }
 
 #[test]
-fn theorems_are_proved_with_their_limits() {
+fn theorems_follow_from_their_limits() {
     use Theorem::{Bailey, Dixon, Gauss, GaussSecond, Kummer, Watson, Whipple};
     assert_chain(Gauss, &["a", "b", "c"], &[Gauss], None);
     assert_chain(Bailey, &["a", "c"], &[Bailey], None);
     assert_chain(Kummer, &["a", "b"], &[Kummer], None);
     assert_chain(Whipple, &["a", "c", "b"], &[Whipple, Bailey], None);
     assert_chain(Dixon, &["a", "b", "c"], &[Dixon, Kummer], None);
-    // Gauss's second theorem is not proved here, and that is said.
+    // Gauss's second theorem is not derived here, and that is said.
     assert_chain(Watson, &["a", "b", "c"], &[Watson], Some(GaussSecond));
 }
 
 /// For Gauss's theorem the boundary term vanishes exactly where the series
 /// converges.
 #[test]
-fn the_region_of_a_proof_is_stated() {
+fn the_region_of_a_chain_is_stated() {
     with_functions(&["a", "b", "c"], |f, read| {
         let parameters = ["a", "b", "c"].map(|text| constant(read, text));
-        let proof = prove(f, Theorem::Gauss, &parameters)?.unwrap();
-        assert_eq!(proof.links[0].limit, Limit::One);
+        let chain = derive(f, Theorem::Gauss, &parameters)?.unwrap();
+        assert_eq!(chain.links[0].limit, Limit::One);
         assert_eq!(
-            proof.links[0].region,
+            chain.links[0].region,
             [Condition::PositiveRealPart(constant(read, "c - a - b"))]
         );
         Ok(())
@@ -60,21 +65,21 @@ fn the_region_of_a_proof_is_stated() {
 fn the_bound_of_all_series_is_a_condition() {
     with_functions(&["a", "b"], |f, read| {
         let parameters = ["a", "b"].map(|text| constant(read, text));
-        let proof = prove(f, Theorem::Kummer, &parameters)?.unwrap();
+        let chain = derive(f, Theorem::Kummer, &parameters)?.unwrap();
         for text in ["1 - b", "-b"] {
             let condition = Condition::PositiveRealPart(constant(read, text));
-            assert!(proof.links[0].region.contains(&condition), "{text}");
+            assert!(chain.links[0].region.contains(&condition), "{text}");
         }
         Ok(())
     });
 }
 
-/// A number does not move, so there is no proof for one value alone.
+/// A number does not move, so there is no chain for one value alone.
 #[test]
 fn the_moving_parameter_is_a_symbol() {
     with_functions(&["a", "b"], |f, read| {
         let parameters = ["a", "b", "7/2"].map(|text| constant(read, text));
-        assert!(prove(f, Theorem::Gauss, &parameters)?.is_none());
+        assert!(derive(f, Theorem::Gauss, &parameters)?.is_none());
         Ok(())
     });
 }

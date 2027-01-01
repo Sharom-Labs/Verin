@@ -44,20 +44,20 @@ fn indefinite_sums_agree_with_their_terms() {
 }
 
 #[test]
-fn what_has_no_telescoper_is_proved_to_have_none() {
+fn what_has_no_telescoper_is_said_to_have_none() {
     with_ctx(|ctx| {
         let n = parse(ctx, "n");
         for text in ["1/n", "factorial(n)", "2^n/n"] {
             assert_eq!(
                 indefinite_sum(ctx, parse(ctx, text), n, 1)?,
-                Indefinite::NoTelescoper { proved: true },
+                Indefinite::NoTelescoper { exhaustive: true },
                 "{text}"
             );
         }
         // For a symbol, special values such as 1 are not covered.
         assert_eq!(
             indefinite_sum(ctx, parse(ctx, "a^n/n"), n, 1)?,
-            Indefinite::NoTelescoper { proved: false }
+            Indefinite::NoTelescoper { exhaustive: false }
         );
         assert_eq!(
             indefinite_sum(ctx, parse(ctx, "sin(n)"), n, 1)?,

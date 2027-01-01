@@ -270,6 +270,25 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         }
     }
 
+    /// Notes that `e` must not vanish; `false` where it is not a rational
+    /// function that could be looked at.
+    pub fn keep_guard(
+        &self,
+        e: Expr,
+        found: &mut Vec<Polynomial<Constant>>,
+    ) -> Result<bool, Error> {
+        if !self.is_rational(e)? {
+            return Ok(false);
+        }
+        self.divisors(e, found)?;
+        let value = self.read(e)?;
+        if self.f.is_zero(&value) {
+            return Ok(false);
+        }
+        keep_divisor(self.f.constants, &value, found)?;
+        Ok(true)
+    }
+
     /// The bases of negative powers in a rational function.
     fn divisors(&self, e: Expr, found: &mut Vec<Polynomial<Constant>>) -> Result<(), Error> {
         let ctx = self.ctx();

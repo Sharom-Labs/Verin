@@ -50,6 +50,9 @@ pub fn gcd<K: Field>(
     a: &Polynomial<K::Element>,
     b: &Polynomial<K::Element>,
 ) -> Result<Polynomial<K::Element>, Error> {
+    if let Some(common) = k.common_divisor(a, b)? {
+        return Ok(common);
+    }
     let (mut x, mut y) = (a.clone(), b.clone());
     while !y.is_zero() {
         let (_, r) = divide_with_remainder(k, &x, &y)?;

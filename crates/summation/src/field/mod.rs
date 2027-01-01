@@ -12,8 +12,11 @@
 
 mod extension;
 mod function;
+mod integers;
 mod parameters;
 mod roots;
+mod scales;
+mod work;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Rational};
 
@@ -23,6 +26,7 @@ pub use extension::ExtensionField;
 pub use function::{Fraction, FunctionField};
 pub use parameters::{ParameterField, ParameterFraction};
 pub use roots::{integer_roots, roots};
+pub use work::{WORK, is_work_limit};
 
 /// A field and the operations on its elements.
 pub trait Field {
@@ -42,6 +46,16 @@ pub trait Field {
     /// where the generic answer is used); in an extension by a reducible
     /// modulus, a zero divisor gives [`not_a_field`].
     fn inverse(&self, a: &Self::Element) -> Result<Self::Element, Error>;
+
+    /// The monic greatest common divisor of two polynomials, where the field
+    /// has a better way than Euclid's algorithm.
+    fn common_divisor(
+        &self,
+        _a: &Polynomial<Self::Element>,
+        _b: &Polynomial<Self::Element>,
+    ) -> Result<Option<Polynomial<Self::Element>>, Error> {
+        Ok(None)
+    }
 
     fn is_one(&self, a: &Self::Element) -> bool {
         *a == self.one()
@@ -82,6 +96,21 @@ pub trait ConstantField: Field {
     fn integer_value(&self, a: &Self::Element) -> Option<i64> {
         let value = self.rational_value(a)?;
         value.is_integer().then(|| value.numerator().to_i64())?
+    }
+
+    /// The exponents of these elements, none of them zero, over some that
+    /// are multiplicatively independent: one row for each of those. `None`
+    /// where the field cannot say. Elements are positive in the sense of
+    /// [`ConstantField::is_negative`].
+    fn exponents(&self, _values: &[Self::Element]) -> Result<Option<Vec<Vec<i64>>>, Error> {
+        Ok(None)
+    }
+
+    /// Whether `-a` is the one of `a` and `-a` that products are written
+    /// with.
+    fn is_negative(&self, a: &Self::Element) -> bool {
+        self.rational_value(a)
+            .is_some_and(|value| value.signum() < 0)
     }
 
     /// A square root in the field, if there is one.

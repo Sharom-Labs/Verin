@@ -38,7 +38,7 @@ pub struct Tower<'b, K: ConstantField> {
     products: Vec<Fraction<K::Element>>,
     sums: Vec<Element<K::Element>>,
     /// Every adjoined product and sum was proved to be new.
-    proved: bool,
+    exhaustive: bool,
 }
 
 impl<'b, K: ConstantField> Tower<'b, K> {
@@ -48,7 +48,7 @@ impl<'b, K: ConstantField> Tower<'b, K> {
             from,
             products: Vec::new(),
             sums: Vec::new(),
-            proved: !functions.constants.is_generic(),
+            exhaustive: !functions.constants.is_generic(),
         }
     }
 
@@ -65,8 +65,8 @@ impl<'b, K: ConstantField> Tower<'b, K> {
     /// Whether the shift leaves only the constants unchanged, which the
     /// proofs that something has no telescoper need. Never with parameters,
     /// whose special values can bring new relations.
-    pub fn is_proved(&self) -> bool {
-        self.proved
+    pub fn is_exhaustive(&self) -> bool {
+        self.exhaustive
     }
 
     pub fn rational(&self, value: Fraction<K::Element>) -> Element<K::Element> {
@@ -108,8 +108,8 @@ impl<'b, K: ConstantField> Tower<'b, K> {
                 let start = self.functions.constant(&start);
                 g.subtract(self.functions, &self.rational(start))
             }
-            Telescoper::Absent { proved } => {
-                self.proved &= proved;
+            Telescoper::Absent { exhaustive } => {
+                self.exhaustive &= exhaustive;
                 self.sums.push(f.clone());
                 Ok(self.sum(self.sums.len() - 1))
             }

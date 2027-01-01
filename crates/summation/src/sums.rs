@@ -6,7 +6,7 @@
 //! summands have values by polygamma functions, a telescoper has a limit,
 //! and a hypergeometric series may have one of the classical values.
 
-use verin_kernel::{Ctx, Error, Expr};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, NodeView};
 
 use crate::difference_field::{Element, Telescoper, Tower};
 use crate::field::{ConstantField, Field, FunctionField, ParameterField, integer_roots};
@@ -57,8 +57,8 @@ pub enum Indefinite {
     /// `Σ_{j=from}^{n-1} f(j)` as an expression in `n`, for `n ≥ from`.
     Value(Answer),
     /// No polynomial in the sums and products of the summand, and in new
-    /// products of this kind, is a telescoper: a theorem if `proved`.
-    NoTelescoper { proved: bool },
+    /// products of this kind, is a telescoper: a theorem if `exhaustive`.
+    NoTelescoper { exhaustive: bool },
     /// The term at this index is not defined.
     Undefined { index: i64 },
     /// The summand is not of a form that is read.
@@ -92,7 +92,9 @@ pub fn indefinite_sum(
     let read = with_summand(ctx, summand, n, from, |reader, tower, summand| {
         let g = match tower.telescoper(&summand.element)? {
             Telescoper::Found(g) => g,
-            Telescoper::Absent { proved } => return Ok(Indefinite::NoTelescoper { proved }),
+            Telescoper::Absent { exhaustive } => {
+                return Ok(Indefinite::NoTelescoper { exhaustive });
+            }
         };
         let start = reader.f.constant(&tower.initial_value(&g)?);
         let value = g.subtract(reader.f, &tower.rational(start))?;
@@ -167,16 +169,39 @@ fn with_summand<'c, 'w, T>(
         return Ok(Read::Unsupported);
     }
     let summand = ctx.force_tree(summand)?;
-    let Some(found) = parameters(ctx, n, &[summand])? else {
+    // A quotient that was simplified brings its conditions with it.
+    let (summand, guards) = match ctx.view(summand)? {
+        NodeView::Guarded { value, conditions } => {
+            let mut nonzero = Vec::with_capacity(conditions.len());
+            for &condition in conditions {
+                let Some(&[left, right]) =
+                    crate::build::arguments_of(ctx, condition, BuiltinFunction::NotEqual)?
+                else {
+                    return Ok(Read::Unsupported);
+                };
+                nonzero.push(crate::build::subtract(ctx, left, right)?);
+            }
+            (value, nonzero)
+        }
+        _ => (summand, Vec::new()),
+    };
+    let mut expressions = guards.clone();
+    expressions.push(summand);
+    let Some(found) = parameters(ctx, n, &expressions)? else {
         return Ok(Read::Unsupported);
     };
     let constants = ParameterField::new(ctx, found.expressions.len());
     let functions = FunctionField::new(&constants);
     let reader = Reader::new(&functions, n, &found);
     let mut tower = Tower::new(&functions, from);
-    let Some(summand) = reader.summand(&mut tower, summand)? else {
+    let Some(mut summand) = reader.summand(&mut tower, summand)? else {
         return Ok(Read::Unsupported);
     };
+    for guard in guards {
+        if !reader.keep_guard(guard, &mut summand.divisors)? {
+            return Ok(Read::Unsupported);
+        }
+    }
     let mut undefined = summand.undefined;
     for divisor in &summand.divisors {
         let first = integer_roots(&constants, divisor)?

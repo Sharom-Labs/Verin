@@ -5,20 +5,22 @@
 //!
 //! Elements are reduced fractions of integer polynomials, the
 //! denominator's leading term positive, so equal values are equal data.
-//! While [`ParameterField::recording`] is on, the numerator of every
-//! inverted element is kept: the generic answer holds where none of them
-//! vanishes, and the special cases are where one does.
+//! For which values of the parameters an answer holds is the concern of
+//! [`crate::validity`].
+//!
+//! Every operation counts its work, and one that would exceed what is left
+//! is refused before it is begun: see [`ParameterField::spend`].
 //!
 //! The same type as in `verin-integration`; see "Shared algebra" in
 //! docs/design/recurrences-and-summation.md.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 
 use verin_kernel::{Ctx, Error, Integer, Rational};
 use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Polynomial};
 
-use super::{ConstantField, Field, factor_square_free_parts};
-use crate::polynomial::{self, Polynomial as FieldPolynomial};
+use super::Field;
+use crate::polynomial::Polynomial as FieldPolynomial;
 use crate::polynomial_error;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,10 +32,8 @@ pub struct ParameterFraction {
 pub struct ParameterField<'c, 'w> {
     pub ctx: &'c Ctx<'w>,
     pub count: usize,
-    pub recording: Cell<bool>,
-    /// Irreducible-or-not polynomials that must not vanish, without
-    /// repeats; constants are never kept.
-    pub conditions: RefCell<Vec<Polynomial>>,
+    /// The work that is left.
+    pub(super) work: Cell<u64>,
 }
 
 pub const ORDER: MonomialOrder = MonomialOrder::Lexicographic;
@@ -43,12 +43,11 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         ParameterField {
             ctx,
             count,
-            recording: Cell::new(false),
-            conditions: RefCell::new(Vec::new()),
+            work: Cell::new(super::work::WORK),
         }
     }
 
-    fn polynomial_constant(&self, value: Integer) -> Polynomial {
+    pub(super) fn polynomial_constant(&self, value: Integer) -> Polynomial {
         Polynomial::constant(self.count, ORDER, value)
     }
 
@@ -105,6 +104,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
                 denominator: self.polynomial_constant(Integer::ONE),
             });
         }
+        self.spend_common(&numerator, &denominator)?;
         let run = self.ctx.run();
         let (mut numerator, mut denominator) =
             match (numerator.terms().len(), denominator.terms().len()) {
@@ -144,6 +144,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         if polynomial_is_one(p) || polynomial_is_one(q) {
             return Ok([self.polynomial_constant(Integer::ONE), p.clone(), q.clone()]);
         }
+        self.spend_common(p, q)?;
         if p.terms().len() == 1 || q.terms().len() == 1 {
             let common = common_term(p, q, self.ctx)?;
             let (value, monomial) = &common;
@@ -202,24 +203,6 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         }
         Polynomial::new(self.count, ORDER, terms).map_err(polynomial_error)
     }
-
-    pub fn record(&self, polynomial: &Polynomial) {
-        if !self.recording.get() || constant_value(polynomial).is_some() {
-            return;
-        }
-        let mut conditions = self.conditions.borrow_mut();
-        let normalized = if polynomial
-            .leading_term()
-            .is_some_and(|(_, c)| c.is_negative())
-        {
-            polynomial.negate()
-        } else {
-            polynomial.clone()
-        };
-        if !conditions.contains(&normalized) {
-            conditions.push(normalized);
-        }
-    }
 }
 
 /// The greatest common term of `a` and `b`, one of which is a term: the
@@ -257,7 +240,7 @@ fn polynomial_is_one(polynomial: &Polynomial) -> bool {
     matches!(polynomial.terms(), [(monomial, c)] if monomial.total_degree() == 0 && *c == Integer::ONE)
 }
 
-fn constant_value(polynomial: &Polynomial) -> Option<Integer> {
+pub(super) fn constant_value(polynomial: &Polynomial) -> Option<Integer> {
     match polynomial.terms() {
         [] => Some(Integer::ZERO),
         [(monomial, value)] if monomial.total_degree() == 0 => Some(value.clone()),
@@ -312,8 +295,8 @@ impl Field for ParameterField<'_, '_> {
         if b.numerator.is_zero() {
             return Ok(a.clone());
         }
-        let run = self.ctx.run();
         if a.denominator == b.denominator {
+            self.spend(1 + a.numerator.terms().len() as u64 + b.numerator.terms().len() as u64)?;
             let numerator = a.numerator.add(&b.numerator).map_err(polynomial_error)?;
             return self.normalize(numerator, a.denominator.clone());
         }
@@ -321,24 +304,14 @@ impl Field for ParameterField<'_, '_> {
         // = (a b' + b a') / (g a' b'), and only g can share a factor with
         // the new numerator. Smaller gcds than reducing the full product.
         let [common, left_rest, right_rest] = self.cancel(&a.denominator, &b.denominator)?;
-        let left = a
-            .numerator
-            .multiply(&right_rest, run)
-            .map_err(polynomial_error)?;
-        let right = b
-            .numerator
-            .multiply(&left_rest, run)
-            .map_err(polynomial_error)?;
+        let left = self.product(&a.numerator, &right_rest)?;
+        let right = self.product(&b.numerator, &left_rest)?;
         let numerator = left.add(&right).map_err(polynomial_error)?;
         if numerator.is_zero() {
             return Ok(self.zero());
         }
         let [_, numerator, common] = self.cancel(&numerator, &common)?;
-        let denominator = common
-            .multiply(&left_rest, run)
-            .map_err(polynomial_error)?
-            .multiply(&right_rest, run)
-            .map_err(polynomial_error)?;
+        let denominator = self.product(&self.product(&common, &left_rest)?, &right_rest)?;
         Ok(self.reduced(numerator, denominator))
     }
 
@@ -358,13 +331,9 @@ impl Field for ParameterField<'_, '_> {
         if a.numerator.is_zero() || b.numerator.is_zero() {
             return Ok(self.zero());
         }
-        let run = self.ctx.run();
         // Unit denominators leave no factors to cancel.
         if polynomial_is_one(&a.denominator) && polynomial_is_one(&b.denominator) {
-            let numerator = a
-                .numerator
-                .multiply(&b.numerator, run)
-                .map_err(polynomial_error)?;
+            let numerator = self.product(&a.numerator, &b.numerator)?;
             return Ok(ParameterFraction {
                 numerator,
                 denominator: a.denominator.clone(),
@@ -374,10 +343,8 @@ impl Field for ParameterField<'_, '_> {
         // against the other denominator leaves a reduced product.
         let [_, left, right_denominator] = self.cancel(&a.numerator, &b.denominator)?;
         let [_, right, left_denominator] = self.cancel(&b.numerator, &a.denominator)?;
-        let numerator = left.multiply(&right, run).map_err(polynomial_error)?;
-        let denominator = left_denominator
-            .multiply(&right_denominator, run)
-            .map_err(polynomial_error)?;
+        let numerator = self.product(&left, &right)?;
+        let denominator = self.product(&left_denominator, &right_denominator)?;
         Ok(self.reduced(numerator, denominator))
     }
 
@@ -388,100 +355,18 @@ impl Field for ParameterField<'_, '_> {
         })
     }
 
+    fn common_divisor(
+        &self,
+        a: &FieldPolynomial<ParameterFraction>,
+        b: &FieldPolynomial<ParameterFraction>,
+    ) -> Result<Option<FieldPolynomial<ParameterFraction>>, Error> {
+        self.gcd_over_integers(a, b).map(Some)
+    }
+
     fn inverse(&self, a: &ParameterFraction) -> Result<ParameterFraction, Error> {
         if a.numerator.is_zero() {
             return Err(crate::internal("a parameter fraction inverted at zero"));
         }
-        self.record(&a.numerator);
         self.normalize(a.denominator.clone(), a.numerator.clone())
-    }
-}
-
-impl ConstantField for ParameterField<'_, '_> {
-    fn factor(
-        &self,
-        p: &FieldPolynomial<ParameterFraction>,
-    ) -> Result<Vec<(FieldPolynomial<ParameterFraction>, usize)>, Error> {
-        factor_square_free_parts(self, p, |part| self.factor_over_integers(part))
-    }
-
-    fn is_generic(&self) -> bool {
-        self.count > 0
-    }
-
-    fn rational_value(&self, a: &ParameterFraction) -> Option<Rational> {
-        self.as_rational(a)
-    }
-}
-
-impl ParameterField<'_, '_> {
-    /// The irreducible factors of a square-free `p`, by clearing
-    /// denominators and factoring in the variable and the parameters
-    /// together.
-    fn factor_over_integers(
-        &self,
-        p: &FieldPolynomial<ParameterFraction>,
-    ) -> Result<Vec<FieldPolynomial<ParameterFraction>>, Error> {
-        let run = self.ctx.run();
-        let count = self.count + 1;
-        let order = ORDER;
-        // Clear denominators: multiply every coefficient by the product of
-        // the distinct denominators.
-        let mut denominators: Vec<&Polynomial> = Vec::new();
-        for c in p.coefficients() {
-            if !denominators.contains(&&c.denominator) {
-                denominators.push(&c.denominator);
-            }
-        }
-        let mut common = Polynomial::constant(self.count, order, Integer::ONE);
-        for denominator in &denominators {
-            common = common
-                .multiply(denominator, run)
-                .map_err(polynomial_error)?;
-        }
-        // Variable 0 is t, then the parameters.
-        let mut terms = Vec::new();
-        for (power, c) in p.coefficients().iter().enumerate() {
-            let scale = common
-                .divide_exact(&c.denominator, run)
-                .map_err(polynomial_error)?;
-            let numerator = c
-                .numerator
-                .multiply(&scale, run)
-                .map_err(polynomial_error)?;
-            for (monomial, value) in numerator.terms() {
-                let mut exponents = vec![power as u32];
-                exponents.extend_from_slice(monomial.exponents());
-                terms.push((Monomial::new(exponents), value.clone()));
-            }
-        }
-        let whole = Polynomial::new(count, order, terms).map_err(polynomial_error)?;
-        let factorization = whole.factor(run).map_err(polynomial_error)?;
-        let mut factors = Vec::new();
-        for (factor, _) in factorization.factors {
-            // Coefficients in t, each a polynomial in the parameters.
-            let mut coefficients: Vec<Vec<(Monomial, Integer)>> = Vec::new();
-            for (monomial, value) in factor.terms() {
-                let exponents = monomial.exponents();
-                let power = exponents[0] as usize;
-                if coefficients.len() <= power {
-                    coefficients.resize(power + 1, Vec::new());
-                }
-                coefficients[power].push((Monomial::from_slice(&exponents[1..]), value.clone()));
-            }
-            if coefficients.len() <= 1 {
-                continue;
-            }
-            let mut elements = Vec::with_capacity(coefficients.len());
-            for terms in coefficients {
-                let numerator =
-                    Polynomial::new(self.count, order, terms).map_err(polynomial_error)?;
-                let one = Polynomial::constant(self.count, order, Integer::ONE);
-                elements.push(self.polynomial_fraction(numerator, one)?);
-            }
-            let factor = FieldPolynomial::new(self, elements);
-            factors.push(polynomial::monic(self, &factor)?);
-        }
-        Ok(factors)
     }
 }

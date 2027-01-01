@@ -36,9 +36,9 @@ pub enum Telescoper {
     /// `y`.
     Found(Fraction<Constant>),
     /// There is no q-hypergeometric `G`, for `q` an indeterminate; `k`, with
-    /// the difference 1, is not q-hypergeometric. `proved`
+    /// the difference 1, is not q-hypergeometric. `exhaustive`
     /// is for symbols other than `q` never set: special values can have one.
-    Absent { proved: bool },
+    Absent { exhaustive: bool },
 }
 
 struct NormalForm {
@@ -251,6 +251,6 @@ pub fn telescoper(
         }
     }
     Ok(Telescoper::Absent {
-        proved: !found.truncated && k.count == 1,
+        exhaustive: !found.truncated && k.count == 1,
     })
 }

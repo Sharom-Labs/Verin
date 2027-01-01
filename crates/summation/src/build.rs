@@ -53,7 +53,12 @@ pub fn divide(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Result<Expr, Error> {
     multiply(ctx, &[a, inverse])
 }
 
+/// `base^exponent`, and `base` itself for the exponent one, which
+/// construction keeps where it doesn't know that the base is finite.
 pub fn power(ctx: &Ctx<'_>, base: Expr, exponent: i64) -> Result<Expr, Error> {
+    if exponent == 1 {
+        return Ok(base);
+    }
     ctx.power(base, integer(ctx, exponent)?)
 }
 

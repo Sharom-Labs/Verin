@@ -33,7 +33,7 @@ fn assert_sum(tower: &Tower<'_, Constants<'_, '_>>, summand: &Element<Constant>)
 fn assert_none(tower: &Tower<'_, Constants<'_, '_>>, summand: &Element<Constant>) {
     assert_eq!(
         tower.telescoper(summand).unwrap(),
-        Telescoper::Absent { proved: true }
+        Telescoper::Absent { exhaustive: true }
     );
 }
 
@@ -86,7 +86,7 @@ fn factorials_and_powers() {
         let mut tower = Tower::new(f, 1);
         let factorial = tower.adjoin_product(&read("n + 1"))?.unwrap();
         let power = tower.adjoin_product(&read("2"))?.unwrap();
-        assert!(tower.is_proved());
+        assert!(tower.is_exhaustive());
         let n = tower.rational(read("n"));
         assert_sum(&tower, &times(f, &n, &factorial));
         assert_sum(&tower, &times(f, &n, &power));

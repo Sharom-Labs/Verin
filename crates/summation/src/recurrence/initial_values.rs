@@ -96,12 +96,14 @@ pub fn solve<K: ConstantField>(
             (found.basis(k)?, delay, found.limit)
         }
     };
-    let (particular, proved) = match particular_solution(k, recurrence, &problem.right)? {
+    let (particular, exhaustive) = match particular_solution(k, recurrence, &problem.right)? {
         Particular::Found(sequence) => (Some(sequence), true),
         // With one term, a solution in hypergeometric terms has a part
         // with the same products that solves the recurrence alone. Several
         // terms could be similar to each other, so there nothing is proved.
-        Particular::NotFound { proved, .. } => (None, proved && problem.right.terms.len() == 1),
+        Particular::NotFound { exhaustive, .. } => {
+            (None, exhaustive && problem.right.terms.len() == 1)
+        }
     };
     fit(
         k,
@@ -109,7 +111,7 @@ pub fn solve<K: ConstantField>(
         &basis,
         delay,
         particular.as_ref(),
-        limit.or((!proved).then_some(Limit::Degree)),
+        limit.or((!exhaustive).then_some(Limit::Degree)),
     )
 }
 

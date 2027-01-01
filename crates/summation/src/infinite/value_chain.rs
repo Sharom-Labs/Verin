@@ -1,4 +1,4 @@
-//! Proofs of summation theorems, with the limits at infinity.
+//! Summation theorems derived from one another, with the limits at infinity.
 //!
 //! Let one parameter `c` move by `s` in each step, and let `S(c)` be the
 //! series and `V(c)` its claimed value. Four parts give `S = V`:
@@ -63,11 +63,11 @@ pub struct Link {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct ValueProof {
+pub struct ValueChain {
     /// Each link ends where the next one starts.
     pub links: Vec<Link>,
-    /// The theorem at the end that is not proved here; with `None` the
-    /// proof is whole.
+    /// The theorem at the end that is only cited; with `None` the
+    /// chain is whole.
     pub rests_on: Option<Theorem>,
 }
 
@@ -99,13 +99,13 @@ fn plan(theorem: Theorem, parameters: &[ParameterFraction]) -> Option<(Vec<i64>,
     })
 }
 
-/// Proves the theorem for the symbols `parameters` of the field, or gives
+/// Derives the theorem for the symbols `parameters` of the field, or gives
 /// `None` where no plan is known or a part fails.
-pub fn prove(
+pub fn derive(
     f: &Functions<'_, '_, '_>,
     theorem: Theorem,
     parameters: &[ParameterFraction],
-) -> Result<Option<ValueProof>, Error> {
+) -> Result<Option<ValueChain>, Error> {
     let k = f.constants;
     let mut links = Vec::new();
     let mut current = (theorem, parameters.to_vec());
@@ -115,7 +115,7 @@ pub fn prove(
         let Some((step, mut limit)) = plan(theorem, &parameters) else {
             // The binomial series is the definition of the power.
             let known = theorem == Theorem::Binomial;
-            return Ok((!links.is_empty()).then_some(ValueProof {
+            return Ok((!links.is_empty()).then_some(ValueChain {
                 links,
                 rests_on: (!known).then_some(theorem),
             }));
@@ -147,7 +147,7 @@ pub fn prove(
         links.push(link);
         match next {
             Limit::One => {
-                return Ok(Some(ValueProof {
+                return Ok(Some(ValueChain {
                     links,
                     rests_on: None,
                 }));

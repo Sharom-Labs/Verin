@@ -10,7 +10,7 @@
 //! class of factors that differ by integer shifts, and one for each element
 //! of a basis of coprime integers of the leading coefficients.
 
-use verin_kernel::{Error, Integer, Rational};
+use verin_kernel::Error;
 
 use super::{Element, Key, Tower};
 use crate::field::{ConstantField, Field, Fraction, integer_roots};
@@ -53,9 +53,7 @@ impl<K: ConstantField> Tower<'_, K> {
             }
         }
         let scale = ratio.numerator.leading_coefficient(k);
-        let sign = k
-            .rational_value(&scale)
-            .is_some_and(|value| value.signum() < 0);
+        let sign = k.is_negative(&scale);
         let positive = if sign {
             f.negate(ratio)?
         } else {
@@ -66,7 +64,11 @@ impl<K: ConstantField> Tower<'_, K> {
         quotients.push(&positive);
         let count = self.products.len();
         let mut rows = self.orbit_exponents(&quotients)?;
-        let known = match scales(k, &quotients)? {
+        let scales: Vec<_> = quotients
+            .iter()
+            .map(|quotient| quotient.numerator.leading_coefficient(k))
+            .collect();
+        let known = match k.exponents(&scales)? {
             Some(more) => {
                 rows.extend(more);
                 true
@@ -117,10 +119,10 @@ impl<K: ConstantField> Tower<'_, K> {
             if known {
                 return Ok(Err(ProductError::TooLarge));
             }
-            // Constants that are not rational numbers are not compared, so
+            // Some constants are not compared, such as algebraic numbers, so
             // that two products may be related without notice. Identities
             // hold all the same.
-            self.proved = false;
+            self.exhaustive = false;
             self.products.push(positive);
             let mut products = vec![0; count];
             products.push(1);
@@ -138,70 +140,4 @@ impl<K: ConstantField> Tower<'_, K> {
         let value = f.scale(&root, &k.inverse(&start)?)?;
         Ok(Ok(Element::new(f, Key { sign, ..key }, value)))
     }
-}
-
-/// The exponents of the leading coefficients, positive rational numbers,
-/// over a basis of coprime integers; `None` when one is not a number.
-fn scales<K: ConstantField>(
-    k: &K,
-    quotients: &[&Fraction<K::Element>],
-) -> Result<Option<Vec<Vec<i64>>>, Error> {
-    let mut values: Vec<Rational> = Vec::with_capacity(quotients.len());
-    for quotient in quotients {
-        match k.rational_value(&quotient.numerator.leading_coefficient(k)) {
-            Some(value) if value.signum() > 0 => values.push(value),
-            _ => return Ok(None),
-        }
-    }
-    let run = k.ctx().run();
-    let mut basis: Vec<Integer> = Vec::new();
-    let mut waiting: Vec<Integer> = Vec::new();
-    for value in &values {
-        waiting.push(value.numerator().clone());
-        waiting.push(value.denominator().clone());
-    }
-    // Each step keeps the products of powers that can be written, and
-    // makes the product of all entries smaller or their number larger.
-    'next: while let Some(value) = waiting.pop() {
-        k.check()?;
-        if value == Integer::ONE {
-            continue;
-        }
-        for index in 0..basis.len() {
-            let common = basis[index].gcd(&value, run)?;
-            if common == Integer::ONE {
-                continue;
-            }
-            if basis[index] == value {
-                continue 'next;
-            }
-            let old = basis.swap_remove(index);
-            waiting.push(old.divide_floor(&common, run)?.0);
-            waiting.push(value.divide_floor(&common, run)?.0);
-            waiting.push(common);
-            continue 'next;
-        }
-        basis.push(value);
-    }
-    let mut rows = Vec::with_capacity(basis.len());
-    for base in &basis {
-        let mut row = Vec::with_capacity(values.len());
-        for value in &values {
-            let mut exponent = 0;
-            for (part, sign) in [(value.numerator(), 1), (value.denominator(), -1)] {
-                let mut part = part.clone();
-                loop {
-                    let (quotient, remainder) = part.divide_floor(base, run)?;
-                    if !remainder.is_zero() {
-                        break;
-                    }
-                    part = quotient;
-                    exponent += sign;
-                }
-            }
-            row.push(exponent);
-        }
-        rows.push(row);
-    }
-    Ok(Some(rows))
 }

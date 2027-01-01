@@ -53,7 +53,7 @@ fn q_harmonic_numbers_do_not_telescope() {
         let base = Base::new(f, 0)?;
         assert_eq!(
             telescoper(&base, &f.one(), &read("1/(1 - n)"))?,
-            Telescoper::Absent { proved: true }
+            Telescoper::Absent { exhaustive: true }
         );
         // The difference of two of them does, up to a constant.
         let Telescoper::Found(y) = telescoper(&base, &f.one(), &read("1/(1 - q*n) - 1/(1 - n)"))?
@@ -78,7 +78,8 @@ fn a_limit_is_not_an_absence() {
     with_functions(&["m", "q"], |f, read| {
         let base = Base::new(f, place(f, read, "q"))?;
         let term = DoubleTerm {
-            across: read("q^400"),
+            // More than the reader multiplies out.
+            across: f.power(&read("q^200"), 2)?,
             along: f.one(),
             position: place(f, read, "m"),
         };

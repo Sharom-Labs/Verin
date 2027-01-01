@@ -58,7 +58,7 @@ fn rational_solutions_are_one_class() {
 }
 
 /// The numbers of involutions, and Apéry's numbers for ζ(3), are not sums
-/// of hypergeometric terms: all factors are linear, so that is proved.
+/// of hypergeometric terms: all factors are linear, so that is a theorem.
 #[test]
 fn none_is_a_theorem_when_the_factors_are_linear() {
     assert_dimension(&["-(n + 1)", "-1", "1"], 0, None);

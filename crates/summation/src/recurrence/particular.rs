@@ -16,10 +16,10 @@ use crate::sequence::{Sequence, Term, lift};
 pub enum Particular<E> {
     Found(Sequence<E>),
     /// The term of the right side with this index has no such solution. A
-    /// solution `u Π ρ` with rational `u` does not exist if `proved`.
+    /// solution `u Π ρ` with rational `u` does not exist if `exhaustive`.
     NotFound {
         term: usize,
-        proved: bool,
+        exhaustive: bool,
     },
 }
 
@@ -58,7 +58,7 @@ pub fn particular_solution<K: ConstantField>(
         else {
             return Ok(Particular::NotFound {
                 term: index,
-                proved: !solutions.truncated,
+                exhaustive: !solutions.truncated,
             });
         };
         let scale = extension.inverse(&c[0])?;

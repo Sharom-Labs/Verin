@@ -54,7 +54,7 @@ fn values_that_contradict_the_recurrence_are_found() {
     });
 }
 
-/// The involutions have no closed form of this kind, which is proved.
+/// The involutions have no closed form of this kind, which is a theorem.
 #[test]
 fn a_recurrence_without_hypergeometric_solutions() {
     with_functions(&[], |f, read| {
@@ -90,7 +90,7 @@ fn recurrences_of_order_one_by_a_sum() {
         let mut tower = Tower::new(f, 0);
         let y = solve_first_order(&mut tower, &recurrence, &right, &integers(k, &[1])[0])?.unwrap();
         assert_eq!(tower.sums().len(), 1);
-        assert!(tower.is_proved());
+        assert!(tower.is_exhaustive());
         assert_eq!(tower.values(&y, 7)?, integers(k, &[1, 0, 1, 2, 9, 44, 265]));
         Ok(())
     });

@@ -8,7 +8,7 @@
 //!   of the denominator;
 //! - [`hypergeometric`]: the classical theorems with their conditions;
 //! - [`shift_certificate`]: a check of those theorems by telescoping;
-//! - [`value_proof`]: those theorems proved, with the limits;
+//! - [`value_chain`]: those theorems derived from one another, with the limits;
 //! - [`telescoped`]: the limit of a telescoper.
 
 pub mod convergence;
@@ -19,4 +19,4 @@ pub mod rational;
 pub mod shift_certificate;
 pub mod telescoped;
 mod theorems;
-pub mod value_proof;
+pub mod value_chain;
