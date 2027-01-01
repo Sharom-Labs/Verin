@@ -153,3 +153,27 @@ fn bound_symbols_of_different_domains_are_set_aside_one_after_another() {
         Ok(())
     });
 }
+
+#[test]
+fn the_whole_is_tried_after_a_part_brings_a_condition() {
+    with_ctx(|ctx| {
+        let (a, x) = (placeholder(ctx, "a"), symbol(ctx, "x"));
+        let zero = int(ctx, 0);
+        let on = |e| relation(ctx, BuiltinFunction::NotEqual, e, zero);
+        let reduce = rule(ctx, call(ctx, "h", &[a]), ctx.guarded(a, &[on(a)])?);
+        let rules = rule_set(ctx, &[reduce, f_to_g(ctx)]);
+        let e = call(ctx, "f", &[call(ctx, "h", &[x])]);
+        let expected = ctx.guarded(call(ctx, "g", &[x]), &[on(x)])?;
+        let innermost = ReplaceOptions {
+            order: Order::Innermost,
+            ..ReplaceOptions::default()
+        };
+        assert_eq!(replace_matching(ctx, e, &rules, innermost)?, expected);
+        let repeat = ReplaceOptions {
+            repeat: true,
+            ..ReplaceOptions::default()
+        };
+        assert_eq!(replace_matching(ctx, e, &rules, repeat)?, expected);
+        Ok(())
+    });
+}

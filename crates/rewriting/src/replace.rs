@@ -106,7 +106,15 @@ impl Pass<'_, '_, '_> {
             },
             Order::Innermost => {
                 let rebuilt = self.descend(value)?;
-                self.try_at(rebuilt)?.unwrap_or(rebuilt)
+                // A rewritten part may bring conditions, which move out of
+                // the rebuilt call: a pattern matches the call itself.
+                match self.ctx.view(rebuilt)? {
+                    NodeView::Guarded { value, conditions } => match self.try_at(value)? {
+                        Some(output) => self.ctx.guarded(output, conditions)?,
+                        None => rebuilt,
+                    },
+                    _ => self.try_at(rebuilt)?.unwrap_or(rebuilt),
+                }
             }
         };
         let result = if guards.is_empty() {
