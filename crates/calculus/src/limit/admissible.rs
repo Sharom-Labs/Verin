@@ -69,11 +69,16 @@ pub(super) fn approach(ctx: &Ctx<'_>, problem: Problem) -> Result<Approach, Erro
         ctx.construct_builtin(BuiltinFunction::Element, &[to, set])?
     };
     let known = verin_rewriting::decide_condition(ctx, condition)?;
-    if known == Truth::True || (known != Truth::False && is_always(ctx, condition)?) {
+    // Where the point is undefined, so is the condition, which then stays.
+    if known.proved()
+        || (!known.refuted()
+            && is_always(ctx, condition)?
+            && verin_rewriting::condition_is_total(ctx, condition)?)
+    {
         return Ok(Approach::Possible);
     }
     let fails = ctx.construct_builtin(BuiltinFunction::Not, &[condition])?;
-    Ok(if known == Truth::False || is_always(ctx, fails)? {
+    Ok(if known.refuted() || is_always(ctx, fails)? {
         Approach::Impossible
     } else {
         Approach::Under(condition)

@@ -85,6 +85,35 @@ mechanism below; [Converted](#converted) lists what it covers since.
 | `numeric`, `enclosure` | box | nothing to keep | an undefined value raises |
 | `to_text`, `to_python`, storage | text, bytes | kept | guards are printed and stored |
 
+### Callers of a decided condition
+
+Facts can settle a condition only where it is defined: `1/a ≠ 0` is true at
+every `a` except 0. A caller that then drops the condition drops `a ≠ 0` too.
+`verin_rewriting::decide_condition` used to answer `True` for both, so its
+callers couldn't tell. It now returns a `Decision`:
+`Everywhere(value)`, `WhereDefined(value)`, or `Unknown`. There is no
+conversion to a truth value without a choice: `proved()` and `everywhere()`
+are strict, and `where_defined(reason)` wants to know what else excludes the
+other points.
+
+| Caller | Was | Now |
+|---|---|---|
+| `integration/cases.rs` `choose` | took one branch without the condition's domain: **lost** | `WhereDefined` leaves the condition as a guard of the branch |
+| `integration/rubi/wave.rs` (poles), `rubi/region.rs` | dropped the guard: **lost** | only a condition true everywhere is dropped |
+| `integration/rubi/mod.rs` (rule conditions), `rubi/coordinate.rs`, `affine_parts.rs`, `algebraic.rs`, `algebraic/euler.rs`, `algebraic/merge.rs`, `rational/binomial.rs`, `risch/trig.rs` | settled conditions on coefficients without their domain: **lost** | `where_defined`; `integrate` attaches the domain of the integrand's parameters once, at the end |
+| `integration/algebraic/binomial.rs`, `rubi/checked.rs` | the variable itself, or an argument containing it | strict |
+| `calculus/potential/general.rs` | dropped a requirement: **lost** | strict, then `always` |
+| `calculus/series/general.rs` (sum of a logarithm's tail) | dropped the convergence condition: **lost** | strict; a condition false wherever defined refuses |
+| `solving/when.rs` `implied` (not a caller, same fault) | ignored the guards `assume` left | a guard that the given condition doesn't state means "not proved" |
+| `discrete` `truth` (asks `always`) | the same | `Unknown` where the condition may have no value |
+| rule conditions (`rewriting/conditions.rs` `decide`) | asks `always`, declines guarded conditions | unchanged: **open** for a partial condition without a guard |
+
+`verin_core_functions::decide` has the same meaning ("true where defined") and
+about 45 more callers, in `solving` (through `build::decide`),
+`linear-algebra`, `sets`, and `conditions`. They were listed but not traced:
+**open**. `piecewise` construction already asks `condition_is_total`. The
+same type should replace its answer.
+
 ## The mechanism
 
 `verin_core_functions::border` extends `generator_guards`, which compares

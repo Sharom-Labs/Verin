@@ -536,13 +536,19 @@ fn tuple<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<Option<&'w [Expr]>, Error> {
     })
 }
 
+/// The truth of `condition` at every point; `Unknown` also where it is
+/// decided but may have no value, because the callers drop a settled
+/// condition.
 fn truth(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     Ok(match ctx.view(condition)? {
         NodeView::Call { function, .. } if function == B::True.id() => Truth::True,
         NodeView::Call { function, .. } if function == B::False.id() => Truth::False,
         // `always == False` is only one counterexample, not a proof that
         // the condition is uniformly false. Decide its negation instead.
-        NodeView::Call { .. } if ctx.operation("always").is_some() => {
+        NodeView::Call { .. }
+            if ctx.operation("always").is_some()
+                && verin_rewriting::condition_is_total(ctx, condition)? =>
+        {
             let always = |e| ctx.call_named("always", &[Value::Expr(e)]);
             if always(condition)? == Value::Truth(Truth::True) {
                 Truth::True

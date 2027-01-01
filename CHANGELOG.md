@@ -34,6 +34,9 @@ result that you already have is affected.
   `y ≠ 0`: the sum of 1 was 1.
 - `gcd(log(y), x)` was 1 without the condition `y ≠ 0`, and the elements of a Gröbner
   basis lost the conditions of coefficients that they don't show.
+- Antiderivatives lost where the integrand's parameters are defined if its terms canceled:
+  the integral of `(x + 1 + log(y) − log(y))·sin(x)`, when written so that the logarithms
+  cancel only after expanding, had no condition `y ≠ 0`.
 - The remainder of a series could lack a logarithm: `log(x)` through `x^-1` had `O(1)`.
 - An equivalent was put into a power that varies: `(Gamma(x)/Stirling(x))^x` tends to
   `exp(1/12)`, not to 1.

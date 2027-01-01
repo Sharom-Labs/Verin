@@ -94,7 +94,10 @@ fn a_counterexample_does_not_discard_a_parameter_region() {
         assert_eq!(ctx.always(nz, Default::default())?, Truth::False);
         assert_eq!(ctx.sometimes(nz, Default::default())?, Truth::True);
         // Integration must split on a symbolic slope, not treat it as zero.
-        assert_eq!(verin_rewriting::decide_condition(ctx, nz)?, Truth::Unknown);
+        assert_eq!(
+            verin_rewriting::decide_condition(ctx, nz)?,
+            verin_rewriting::Decision::Unknown
+        );
         Ok(())
     });
 }

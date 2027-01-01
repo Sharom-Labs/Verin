@@ -69,8 +69,87 @@ pub fn has_domain_of(ctx: &Ctx<'_>, condition: Expr, others: &[Expr]) -> Result<
     verin_core_functions::defined_with(ctx, &values, others)
 }
 
+/// What the facts say about a condition, and where.
+///
+/// `1/a ≠ 0` is true at every `a` where it has a value, and has none at
+/// `a = 0`. Whoever replaces such a condition by `True` loses `a ≠ 0`, so
+/// this isn't a [`Truth`]: a caller has to choose between [`proved`],
+/// which is false here, and [`where_defined`], which wants a reason.
+///
+/// [`proved`]: Decision::proved
+/// [`where_defined`]: Decision::where_defined
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use]
+pub enum Decision {
+    /// The condition has this value at every point.
+    Everywhere(bool),
+    /// It has this value wherever it has one, and may have none.
+    WhereDefined(bool),
+    Unknown,
+}
+
+impl Decision {
+    /// True at every point, so that the condition can be dropped.
+    pub fn proved(self) -> bool {
+        self == Decision::Everywhere(true)
+    }
+
+    /// True nowhere. A method that needs the condition can't be used; this
+    /// says nothing about where the negation is defined.
+    pub fn refuted(self) -> bool {
+        matches!(
+            self,
+            Decision::Everywhere(false) | Decision::WhereDefined(false)
+        )
+    }
+
+    /// The answer at every point; `Unknown` where the condition may have no
+    /// value.
+    pub fn everywhere(self) -> Truth {
+        match self {
+            Decision::Everywhere(true) => Truth::True,
+            Decision::Everywhere(false) => Truth::False,
+            Decision::WhereDefined(_) | Decision::Unknown => Truth::Unknown,
+        }
+    }
+
+    /// The answer at the points where the condition has a value. Right only
+    /// if the other points are excluded by something else: `reason` says
+    /// what.
+    pub fn where_defined(self, reason: &'static str) -> Truth {
+        debug_assert!(!reason.is_empty(), "say what excludes the other points");
+        match self {
+            Decision::Everywhere(value) | Decision::WhereDefined(value) => {
+                if value {
+                    Truth::True
+                } else {
+                    Truth::False
+                }
+            }
+            Decision::Unknown => Truth::Unknown,
+        }
+    }
+}
+
+/// Decides `condition` from facts alone, uniformly on its parameters:
+/// "false" means impossible, not only that a counterexample exists.
+pub fn decide_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<Decision, Error> {
+    let value = match from_facts(ctx, condition)? {
+        Truth::True => true,
+        Truth::False => false,
+        Truth::Unknown | Truth::UnknownWith(_) => return Ok(Decision::Unknown),
+    };
+    Ok(
+        if verin_core_functions::condition_is_total(ctx, condition)? {
+            Decision::Everywhere(value)
+        } else {
+            Decision::WhereDefined(value)
+        },
+    )
+}
+
 /// Decides from facts where the condition is defined.
-pub fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     use BuiltinFunction as F;
     let NodeView::Call {
         function,

@@ -110,7 +110,7 @@ fn domain_facts(
 fn covered(ctx: &Ctx<'_>, conditions: &[Expr], requirements: &[Expr]) -> Result<bool, Error> {
     for &condition in requirements {
         if conditions.contains(&condition)
-            || verin_rewriting::decide_condition(ctx, condition)? == Truth::True
+            || verin_rewriting::decide_condition(ctx, condition)?.proved()
         {
             continue;
         }
