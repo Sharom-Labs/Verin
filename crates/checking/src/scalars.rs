@@ -56,19 +56,27 @@ fn number_valued(ctx: &Ctx<'_>, function: FunctionId) -> bool {
         })
 }
 
-/// Whether the parts that sums, products, and powers of `roots` combine
+/// Whether `roots` can be read as commutative algebra over ℂ: every symbol
+/// is a finite scalar, and the parts that sums, products, and powers combine
 /// stand for commuting finite numbers wherever they are defined. That must
 /// be shown, by a part's facts or by its function: an infinity, an
 /// unevaluated limit (which may be one), a matrix, and an operator are not
 /// such numbers. `(x + 1)·∞` is not `x·∞ + ∞`, nor `A·B` `B·A`.
-/// Symbols are left to [`finite_symbols`].
-fn finite_operands(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
+pub(crate) fn finite_symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
     let mut pending = roots.to_vec();
     let mut seen = IdSet::default();
+    // Parts that are not combined, or are known as numbers without looking
+    // inside: only their symbols are left to check.
+    let mut inside = Vec::new();
     while let Some(e) = pending.pop() {
         ctx.check()?;
         match ctx.view(e)? {
-            NodeView::Integer(_) | NodeView::Rational(_) | NodeView::Symbol(_) => {}
+            NodeView::Integer(_) | NodeView::Rational(_) => {}
+            NodeView::Symbol(_) => {
+                if !finite_symbol(ctx, e)? {
+                    return Ok(false);
+                }
+            }
             _ if !seen.insert(e) => {}
             NodeView::Call {
                 function,
@@ -79,13 +87,17 @@ fn finite_operands(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
             {
                 pending.extend_from_slice(arguments);
             }
-            NodeView::Guarded { value, .. } => pending.push(value),
-            _ if ctx.stored_facts(e)?.is_finite_scalar() => {}
+            NodeView::Guarded { value, conditions } => {
+                pending.push(value);
+                inside.extend_from_slice(conditions);
+            }
+            _ if ctx.stored_facts(e)?.is_finite_scalar() => inside.push(e),
             NodeView::Call {
                 function,
                 arguments,
             } if function == BuiltinFunction::Piecewise.id() => {
                 pending.extend(arguments.iter().step_by(2));
+                inside.extend(arguments.iter().skip(1).step_by(2));
             }
             NodeView::Call {
                 function,
@@ -107,19 +119,13 @@ fn finite_operands(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
             _ => return Ok(false),
         }
     }
-    Ok(true)
+    has_finite_symbols(ctx, inside)
 }
 
-/// Whether `roots` can be read as commutative algebra over ℂ: every symbol
-/// is a finite scalar, and so is every part they combine.
-pub(crate) fn finite_symbols(ctx: &Ctx<'_>, roots: &[Expr]) -> Result<bool, Error> {
-    if !finite_operands(ctx, roots)? {
-        return Ok(false);
-    }
-    let mut roots = roots.iter().copied();
-    let mut pending = Vec::new();
+/// Whether every symbol in `pending` is a finite scalar.
+fn has_finite_symbols(ctx: &Ctx<'_>, mut pending: Vec<Expr>) -> Result<bool, Error> {
     let mut seen = IdSet::default();
-    while let Some(e) = pending.pop().or_else(|| roots.next()) {
+    while let Some(e) = pending.pop() {
         ctx.check()?;
         match ctx.view(e)? {
             NodeView::Symbol(_) => {
