@@ -68,6 +68,22 @@ fn elementary_integrals_with_a_letter_hold_where_they_are_defined() {
     }
 }
 
+/// `log(x + √(x² + a))`, whose argument is zero for `a = 0` and `x < 0`.
+#[test]
+fn a_value_where_a_logarithm_has_no_argument_on_a_branch_is_an_exception() {
+    let run = Run::unlimited();
+    let k = ParameterField::new(&run, 1);
+    let integrand = over_root(&k, &[(1, 0)], &[(1, 0)], &[(1, 1), (0, 0), (1, 0)]);
+    let limits = Limits::default();
+    let found = integrate_with_letters(&k, &integrand, &limits).unwrap();
+    assert!(matches!(found.integral, Integral::Elementary(_)));
+    let exceptions = exceptions(&k, &integrand, &found.validity, &limits)
+        .unwrap()
+        .unwrap();
+    let zero = rational(0, 1, &RationalField::new(&run));
+    assert!(exceptions.values.iter().any(|(value, _)| *value == zero));
+}
+
 #[test]
 fn a_first_kind_differential_is_decided_outside_finitely_many_values() {
     let run = Run::unlimited();

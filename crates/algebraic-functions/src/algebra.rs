@@ -150,6 +150,23 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Algebra<E> {
         Ok(trace)
     }
 
+    /// The norm over `K(x)`, up to sign: zero exactly for zero and the zero
+    /// divisors.
+    pub(crate) fn norm<K: Field<Element = E>>(
+        &self,
+        k: &K,
+        a: &[Fraction<E>],
+    ) -> Result<Fraction<E>> {
+        let mut cleared = Vec::with_capacity(self.dimension());
+        let mut below = Polynomial::one(k);
+        for row in self.multiplication_rows(k, a)? {
+            let (numerators, common) = over_common_denominator(k, &row)?;
+            cleared.push(numerators);
+            below = polynomial::multiply(k, &below, &common)?;
+        }
+        Fraction::new(k, linear::determinant(k, &cleared)?, below)
+    }
+
     /// The same algebra over a larger field of constants.
     pub(crate) fn with_constants<L: Field>(
         &self,

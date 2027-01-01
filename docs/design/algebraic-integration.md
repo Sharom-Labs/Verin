@@ -176,7 +176,7 @@ What each answer says about numbers in place of the letters differs:
 
 | Answer with letters | For values |
 |---|---|
-| `Elementary` | Holds at every value where nothing in the integrand and in the integral becomes undefined, by continuity |
+| `Elementary` | Holds at every value where nothing in the integrand and in the integral becomes undefined, by continuity. An argument of a logarithm must not vanish on any branch, so its norm is asked about: $x + \sqrt{x^2 + a}$ needs $a \ne 0$ |
 | `FirstKind`, `SecondKind` | No elementary integral at any value where none of finitely many polynomials vanishes |
 | `NotTorsion` | **Nothing.** The answer is for independent letters only |
 

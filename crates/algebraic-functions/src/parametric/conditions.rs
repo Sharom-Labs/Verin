@@ -10,6 +10,7 @@ use verin_arithmetic::{Integer, Rational};
 use verin_polynomials::MultivariateIntegerPolynomial as Integral;
 
 use super::WithLetters;
+use crate::algebra::Algebra;
 use crate::error::Result;
 use crate::field::{AlgebraicExtension, Field, ParameterField, ParameterFraction};
 use crate::fraction::Fraction;
@@ -128,21 +129,30 @@ pub(super) fn of_integral<'r>(
     if let Some(lead) = cleared(k, &modulus)?.pop() {
         conditions.push(Condition::nonzero(lead));
     }
+    let algebra = Algebra::new(k, &integrand.extensions)?
+        .with_constants::<AlgebraicExtension<ParameterField<'r>>>(&|c: &Fraction<
+            ParameterFraction,
+        >| {
+            constants.embed_fraction(c)
+        })?;
     for term in &integral.logarithms {
         for c in term.coefficient.coefficients() {
             conditions.push(Condition::nonzero(c.denominator().clone()));
         }
-        let mut nonzero = Vec::new();
         for c in &term.argument {
             if c.is_zero() {
                 continue;
             }
-            let (above, below) = norms(k, constants, c)?;
-            nonzero.extend(above);
-            conditions.push(Condition { polynomials: below });
+            conditions.push(Condition {
+                polynomials: norms(k, constants, c)?.1,
+            });
         }
+        // Nonzero coordinates are not enough where the curve falls apart:
+        // `x + √(x² + a)` is zero for `a = 0` and `x < 0`. The norm is the
+        // product of the values on all branches.
+        let norm = algebra.norm(constants, &term.argument)?;
         conditions.push(Condition {
-            polynomials: nonzero,
+            polynomials: norms(k, constants, &norm)?.0,
         });
     }
     simplified(k, conditions)
