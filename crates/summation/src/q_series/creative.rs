@@ -3,9 +3,13 @@
 //! `Σ cⱼ F(n+j, k) = G(n, k+1) - G(n, k)`.
 //!
 //! `qⁿ` is a parameter of the field, and a step of `n` multiplies it by `q`.
-//! The recurrence for `S` follows by adding over `k`, where `G` vanishes at
-//! both ends of the range; that is for the caller to check, since it is
-//! about the range. The identity itself is checked by expanding.
+//! The identity is checked by expanding. It is not yet a recurrence for `S`:
+//! adding over `low ≤ k < high` gives
+//! `Σ cⱼ Σₖ F(n+j, k) = G(n, high) - G(n, low)`, and the right side is for the
+//! caller, since it is about the range. `F(n, high) = 0` does not make
+//! `G(n, high)` zero, because the certificate can have a pole there: for the
+//! q-binomial theorem `G(n, n+1)` is not zero, and the range has to reach to
+//! `n + 2`, past the last term of `F(n+1, k)`.
 
 use verin_kernel::{Error, Integer};
 use verin_polynomials::{Monomial, MultivariateIntegerPolynomial};
@@ -28,11 +32,13 @@ pub struct DoubleTerm {
     pub position: usize,
 }
 
+/// `Σ cⱼ F(n+j, k) = G(n, k+1) - G(n, k)`: a recurrence for the summand, and
+/// for its sum only together with the boundary terms of `G`.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Recurrence {
+pub struct SummandRecurrence {
     /// `c₀, …, c_J`, functions of `qⁿ`; the last is not zero.
     pub coefficients: Vec<Constant>,
-    /// `G(n, k)/F(n, k)`.
+    /// `G(n, k)/F(n, k)`. Where it has a pole, `G` is a limit.
     pub certificate: Fraction<Constant>,
 }
 
@@ -45,13 +51,13 @@ pub fn is_compatible(base: &Base<'_, '_, '_, '_>, term: &DoubleTerm) -> Result<b
     Ok(first == second)
 }
 
-/// The recurrence of the lowest order, at most `order`; `None` when there
-/// is none with this method.
+/// The recurrence of the lowest order, at most `order`. `None` is no proof
+/// that there is none: a degree can be above the limit.
 pub fn creative_telescoping(
     base: &Base<'_, '_, '_, '_>,
     term: &DoubleTerm,
     order: usize,
-) -> Result<Option<Recurrence>, Error> {
+) -> Result<Option<SummandRecurrence>, Error> {
     let f = base.functions;
     let k = f.constants;
     if term.position >= k.count || term.position == base.index {
@@ -73,7 +79,7 @@ pub fn creative_telescoping(
             if k.is_zero(&coefficients[size - 1]) {
                 continue;
             }
-            let recurrence = Recurrence {
+            let recurrence = SummandRecurrence {
                 coefficients,
                 certificate,
             };
@@ -86,15 +92,24 @@ pub fn creative_telescoping(
     Ok(None)
 }
 
-/// Whether `Σ cⱼ F(n+j, k)/F(n, k) = ρ(x) y(q x) - y(x)`.
+/// Whether the quotients belong to one term, the last coefficient is not
+/// zero, and `Σ cⱼ F(n+j, k)/F(n, k) = ρ(x) y(q x) - y(x)`.
 pub fn verify(
     base: &Base<'_, '_, '_, '_>,
     term: &DoubleTerm,
-    recurrence: &Recurrence,
+    recurrence: &SummandRecurrence,
 ) -> Result<bool, Error> {
     let Some(order) = recurrence.coefficients.len().checked_sub(1) else {
         return Ok(false);
     };
+    if base
+        .functions
+        .constants
+        .is_zero(&recurrence.coefficients[order])
+        || !is_compatible(base, term)?
+    {
+        return Ok(false);
+    }
     telescopes(
         base,
         &term.across,

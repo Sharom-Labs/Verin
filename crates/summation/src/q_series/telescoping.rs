@@ -35,7 +35,8 @@ pub struct Solutions {
 pub enum Telescoper {
     /// `y`.
     Found(Fraction<Constant>),
-    /// There is no q-hypergeometric `G`, for `q` an indeterminate. `proved`
+    /// There is no q-hypergeometric `G`, for `q` an indeterminate; `k`, with
+    /// the difference 1, is not q-hypergeometric. `proved`
     /// is for symbols other than `q` never set: special values can have one.
     Absent { proved: bool },
 }

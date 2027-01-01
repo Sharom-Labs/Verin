@@ -1,4 +1,5 @@
 use verin_summation::field::{Field, Fraction, FunctionField};
+use verin_summation::polynomial::evaluate;
 use verin_summation::q_series::Base;
 use verin_summation::q_series::creative::{DoubleTerm, creative_telescoping, verify};
 use verin_summation::q_series::telescoping::{Telescoper, telescoper};
@@ -88,6 +89,15 @@ fn the_q_binomial_theorem_by_creative_telescoping() {
         let mut wrong = found.clone();
         wrong.coefficients[0] = k.add(&wrong.coefficients[0], &k.one())?;
         assert!(!verify(&base, &term, &wrong)?);
+        // Nothing is no recurrence.
+        let mut empty = found.clone();
+        empty.coefficients = vec![k.zero(); 2];
+        empty.certificate = f.zero();
+        assert!(!verify(&base, &term, &empty)?);
+        // At k = n + 1 the term is zero and the certificate has a pole, so
+        // the boundary term there is not zero.
+        let end = constant(read, "q*m");
+        assert!(k.is_zero(&evaluate(k, &found.certificate.denominator, &end)?));
         // Quotients that do not fit together are refused.
         let wrong = DoubleTerm {
             along: read("(1 - q*m)*n/(n - m)"),

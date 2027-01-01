@@ -2,8 +2,11 @@
 //! rational function of `x = qᵏ`, and a step of `k` is `x ↦ q x`.
 //!
 //! `q` is one of the parameters of the field of constants, so it is an
-//! indeterminate and no root of unity. An answer holds for every number `q`
-//! at which no denominator in it vanishes.
+//! indeterminate and no root of unity. An answer, as an identity at `x = qᵏ`,
+//! holds for a number `q` only where no denominator in the term and in the
+//! answer vanishes for any `k` of the range: a root of unity, 0, and 1 can
+//! fail for some `k` and not for others. That nothing exists says nothing
+//! about any number `q`.
 //!
 //! - [`telescoping`]: q-Gosper, for several summands at once;
 //! - [`creative`]: q-Zeilberger, recurrences for a sum in `n` by `qⁿ`.
