@@ -225,7 +225,9 @@ fn by_decomposition(problem: &QuantifiedFormula, work: &Work<'_>) -> Result<Form
     }
     let formula = problem.formula.rename(&target, names.len(), work.run())?;
     // With all derivatives of the factors in the free variables, the signs
-    // tell any two cells apart (Thom's lemma), so the second try succeeds.
+    // tell any two cells apart (Thom's lemma), unless a factor vanishes on a
+    // whole line, which takes three free variables. So the second try succeeds
+    // or that is what stops it.
     for derivatives in [0, free.len()] {
         let projection = Projection::new(names.len(), &formula, false, derivatives, work)?;
         let mut decomposition = Decomposition {
@@ -246,7 +248,7 @@ fn by_decomposition(problem: &QuantifiedFormula, work: &Work<'_>) -> Result<Form
             return result.rename(&names, problem.variable_count, work.run());
         }
     }
-    Err(Stop::Limit(Limit::CertificateRejected))
+    Err(Stop::Limit(Limit::VanishingPolynomial))
 }
 
 /// Which cells of a line to visit.

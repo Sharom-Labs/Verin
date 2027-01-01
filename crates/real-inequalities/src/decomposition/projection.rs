@@ -122,7 +122,10 @@ impl Projection {
 
     /// Closes a level under differentiation in its variable. By Thom's lemma
     /// the signs of all derivatives tell the roots apart (Hong's and Brown's
-    /// way to a projection that can define every cell).
+    /// way to a projection that can define every cell), except over a point
+    /// where a factor vanishes on the whole line: all its derivatives vanish
+    /// there too, while Lazard's lifting still cuts that line. An irreducible
+    /// factor does so only over two or more variables.
     fn add_derivatives(&mut self, level: usize, work: &Work<'_>) -> Result<(), Stop> {
         let mut index = 0;
         while index < self.levels[level].len() {

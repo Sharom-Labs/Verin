@@ -31,7 +31,8 @@ pub enum Limit {
     /// The certificate found did not pass its check. The answer is withheld.
     CertificateRejected,
     /// The projection meets a polynomial that vanishes on a whole line, which
-    /// the covering method doesn't treat.
+    /// the covering method doesn't treat; or, in quantifier elimination, the
+    /// signs don't tell the cells of such a line apart.
     VanishingPolynomial,
 }
 
