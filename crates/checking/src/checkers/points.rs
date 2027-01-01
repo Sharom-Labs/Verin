@@ -3,10 +3,88 @@
 //! checked so results are identical on every run and thread count.
 
 use verin_arithmetic::{Integer, Rational};
-use verin_kernel::{Ctx, Error, Expr, IdHasher, IdMap, IdSet, NodeView, StandardDomain, SymbolId};
+use verin_kernel::{
+    Ctx, Error, Expr, IdHasher, IdMap, IdSet, NodeView, StandardDomain, SymbolId, Truth,
+};
 
+use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
 use super::truth::satisfies;
+
+/// The box precision at which a sampled value is compared with the ends of
+/// its symbol's interval.
+const INTERVAL_PRECISION: u64 = 64;
+/// Candidates tried for one symbol; from the middle one on, they are placed
+/// inside the symbol's interval.
+const CANDIDATES: usize = 32;
+
+/// The arguments of the `Interval` in which `symbol` is declared, if any:
+/// the one kind of domain whose members the symbol's facts do not describe
+/// completely.
+fn declared_interval(ctx: &Ctx<'_>, symbol: Expr) -> Result<Option<[Expr; 4]>, Error> {
+    let Some(set) = ctx.facts(symbol)?.domain.custom else {
+        return Ok(None);
+    };
+    Ok(match ctx.view(set)? {
+        NodeView::Call {
+            function,
+            arguments,
+        } if Some(function) == ctx.registry().function("Interval") => {
+            <[Expr; 4]>::try_from(arguments).ok()
+        }
+        _ => None,
+    })
+}
+
+/// `symbols` with the symbols in the ends of their intervals (and so on),
+/// in canonical order: a point must place each symbol between its ends.
+pub(crate) fn with_interval_ends(
+    ctx: &Ctx<'_>,
+    mut found: Vec<(SymbolId, Expr)>,
+) -> Result<Vec<(SymbolId, Expr)>, Error> {
+    let mut next = 0;
+    while let Some(&(_, symbol)) = found.get(next) {
+        next += 1;
+        if let Some([lower, upper, ..]) = declared_interval(ctx, symbol)? {
+            for end in symbols(ctx, &[lower, upper])? {
+                if !found.contains(&end) {
+                    found.push(end);
+                }
+            }
+        }
+    }
+    found.sort_by(|a, b| ctx.compare(a.1, b.1));
+    Ok(found)
+}
+
+/// Moves a real `value` between the ends of an interval that are exact
+/// numbers.
+fn place(
+    evaluator: &mut Evaluator<'_, '_>,
+    [lower, upper, ..]: [Expr; 4],
+    value: &Rational,
+) -> Result<Rational, Error> {
+    let run = evaluator.ctx.run();
+    let exact = |end: Evaluation| match end {
+        Evaluation::Value(end) if end.is_real() => Some(end.real),
+        _ => None,
+    };
+    let (lower, upper) = (
+        exact(evaluator.value(lower)?),
+        exact(evaluator.value(upper)?),
+    );
+    let size = value.abs();
+    Ok(match (lower, upper) {
+        (Some(lower), Some(upper)) => {
+            // size/(1 + size) lies in [0, 1).
+            let part = size.multiply(&size.add(&Rational::ONE, run)?.reciprocal()?, run)?;
+            lower.add(&upper.subtract(&lower, run)?.multiply(&part, run)?, run)?
+        }
+        (Some(lower), None) => lower.add(&size, run)?,
+        (None, Some(upper)) => upper.subtract(&size, run)?,
+        (None, None) => value.clone(),
+    })
+}
 
 /// SplitMix64: tiny, fast, and good enough to spread sample points.
 pub(crate) struct Sampler {
@@ -52,8 +130,14 @@ impl Sampler {
         )?)
     }
 
-    /// A value satisfying the symbol's facts, or `None` if none was found.
-    fn value(&mut self, ctx: &Ctx<'_>, symbol: Expr) -> Result<Option<Gaussian>, Error> {
+    /// A value satisfying the symbol's facts and not outside its interval
+    /// (as far as `known` decides the ends), or `None` if none was found.
+    fn value(
+        &mut self,
+        ctx: &Ctx<'_>,
+        symbol: Expr,
+        known: &IdMap<SymbolId, Gaussian>,
+    ) -> Result<Option<Gaussian>, Error> {
         let facts = ctx.facts(symbol)?;
         let domain = facts.domain.standard;
         let integral =
@@ -61,11 +145,23 @@ impl Sampler {
         let real = integral
             || domain.contains(StandardDomain::RATIONALS)
             || domain.contains(StandardDomain::REALS);
-        for _ in 0..32 {
+        let mut interval = declared_interval(ctx, symbol)?.map(|ends| {
+            let evaluator = Evaluator::new(ctx, known, Some(INTERVAL_PRECISION), 0);
+            (evaluator, ends)
+        });
+        for candidate in 0..CANDIDATES {
             let mut value = Gaussian::real(self.rational(integral, ctx)?);
             // Two in three complex values are off the real line.
             if !real && !self.next().is_multiple_of(3) {
                 value.imaginary = self.rational(false, ctx)?;
+            }
+            if let Some((evaluator, ends)) = &mut interval {
+                if candidate >= CANDIDATES / 2 {
+                    value.real = place(evaluator, *ends, &value.real)?;
+                }
+                if evaluator.within(&Evaluation::Value(value.clone()), *ends)? == Truth::False {
+                    continue;
+                }
             }
             if satisfies(&value, domain, facts.bits) != Some(false) {
                 return Ok(Some(value));
@@ -75,7 +171,9 @@ impl Sampler {
     }
 
     /// One point for every symbol, or `None` if some symbol's facts could
-    /// not be met.
+    /// not be met, or its value was not shown to lie in its interval: a
+    /// claim is made only for members of the declared domains, so a point
+    /// outside them refutes nothing.
     pub(crate) fn point(
         &mut self,
         ctx: &Ctx<'_>,
@@ -83,10 +181,22 @@ impl Sampler {
     ) -> Result<Option<IdMap<SymbolId, Gaussian>>, Error> {
         let mut point = IdMap::with_capacity_and_hasher(symbols.len(), IdHasher);
         for &(id, symbol) in symbols {
-            match self.value(ctx, symbol)? {
+            match self.value(ctx, symbol, &point)? {
                 Some(value) => point.insert(id, value),
                 None => return Ok(None),
             };
+        }
+        // Again with every value known, for ends that hold symbols.
+        for &(id, symbol) in symbols {
+            if let Some(ends) = declared_interval(ctx, symbol)?
+                && let Some(value) = point.get(&id)
+            {
+                let member = Evaluation::Value(value.clone());
+                let mut evaluator = Evaluator::new(ctx, &point, Some(INTERVAL_PRECISION), 0);
+                if evaluator.within(&member, ends)? != Truth::True {
+                    return Ok(None);
+                }
+            }
         }
         Ok(Some(point))
     }
