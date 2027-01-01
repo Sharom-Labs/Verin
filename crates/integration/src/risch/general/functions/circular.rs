@@ -95,7 +95,7 @@ pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, v: &F) -
                 for _ in 0..harmonic {
                     size = k.multiply(&size, &k.integer(4)?)?;
                 }
-                for (candidate, pair) in candidates.into_iter().zip(constants.chunks_exact(2)) {
+                for (candidate, pair) in candidates.into_iter().zip(constants.as_chunks::<2>().0) {
                     if pair.iter().all(|c| k.is_zero(c)) {
                         continue;
                     }

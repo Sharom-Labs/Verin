@@ -10,8 +10,9 @@ fn over_tower(ctx: &Ctx<'_>, input: &str) -> Result<TowerIntegral, Error> {
     integrate_over_tower(ctx, parse(ctx, input), parse(ctx, "x"))
 }
 
-/// The derivative of `answer` is `input` at a few points beyond 1, with the
-/// letters at the given values.
+/// The derivative of `answer` is `input` at two or more of six points, with the
+/// letters at the given values. `Ei` of an argument that is not known to be
+/// real has a cut, where the derivative is undefined.
 fn check_derivative(
     ctx: &Ctx<'_>,
     input: &str,
@@ -21,23 +22,28 @@ fn check_derivative(
     let x = parse(ctx, "x");
     let f = parse(ctx, input);
     let back = ctx.force(ctx.derivative(answer, x, DerivativeOptions::default())?)?;
-    for point in ["5/4", "27/10"] {
+    let mut compared = 0;
+    for point in ["5/4", "27/10", "1/10", "1/20", "9", "12"] {
         let mut values = vec![(x, parse(ctx, point))];
         for &(name, value) in letters {
             values.push((parse(ctx, name), parse(ctx, value)));
         }
         let at = |e| ctx.substitute(e, &values, Default::default());
-        let delta = ctx.add(at(back)?, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
-        assert!(
-            match evaluate_closed(ctx, delta, 44)? {
-                ClosedEvaluation::Real(RealComponent::Exact(q)) => q.is_zero(),
-                ClosedEvaluation::Real(RealComponent::Enclosed(b)) => b.contains_zero(),
-                _ => false,
-            },
-            "{input} at {point}: {}",
-            text(ctx, answer)
-        );
+        let value = at(back).and_then(|derivative| {
+            let delta = ctx.add(derivative, ctx.multiply(parse(ctx, "-1"), at(f)?)?)?;
+            evaluate_closed(ctx, delta, 44)
+        });
+        let agrees = match value {
+            Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => continue,
+            Err(error) => return Err(error),
+            Ok(ClosedEvaluation::Real(RealComponent::Exact(q))) => q.is_zero(),
+            Ok(ClosedEvaluation::Real(RealComponent::Enclosed(b))) => b.contains_zero(),
+            Ok(_) => false,
+        };
+        assert!(agrees, "{input} at {point}: {}", text(ctx, answer));
+        compared += 1;
     }
+    assert!(compared >= 2, "{input}: {}", text(ctx, answer));
     Ok(())
 }
 

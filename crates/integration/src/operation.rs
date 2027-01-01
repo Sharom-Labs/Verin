@@ -182,7 +182,7 @@ pub(crate) fn integrate_at_depth(
     } else {
         integrator.recheck_disequalities(value, result)?
     };
-    let parameters = integrator.parameter_domain(value, result)?;
+    let parameters = parameter_domain(ctx, variable, value, result)?;
     if !guards.is_empty() || !parameters.is_empty() {
         let guards = [guards.as_slice(), parameters.as_slice()].concat();
         result = ctx.guarded(result, &guards)?;
@@ -1026,63 +1026,6 @@ impl Integrator<'_, '_> {
         ctx.guarded(value, &needed)
     }
 
-    /// Where the integrand is undefined at every value of the variable, so
-    /// is the integral: the conditions on the parameters that `result`
-    /// doesn't show. Methods that read coefficients as numbers of a field
-    /// rely on this (see [`crate::DOMAIN_IS_ATTACHED`]), also for the solved
-    /// terms of an integral that is otherwise left.
-    fn parameter_domain(&self, integrand: Expr, result: Expr) -> Result<Vec<Expr>, Error> {
-        let ctx = self.ctx;
-        if !ctx
-            .stored_facts(integrand)?
-            .bits
-            .contains(FactBits::HAS_PARTIAL)
-        {
-            return Ok(Vec::new());
-        }
-        let mut shown = vec![result];
-        self.left_integrands(result, &mut shown)?;
-        let mut dependence = Dependence::new(self.variable);
-        let mut conditions = Vec::new();
-        for condition in verin_core_functions::generator_guards(ctx, &[integrand], &shown)? {
-            if !dependence.mentions(ctx, condition)? {
-                conditions.push(condition);
-            }
-        }
-        Ok(conditions)
-    }
-
-    /// Adds the integrands of the integrals left in `result`. Only terms and
-    /// factors count: a branch of a `Piecewise` shows its domain only where
-    /// the branch is taken.
-    fn left_integrands(&self, result: Expr, shown: &mut Vec<Expr>) -> Result<(), Error> {
-        let ctx = self.ctx;
-        let integral = ctx.registry().function(crate::INTEGRAL);
-        let mut pending = vec![result];
-        while let Some(part) = pending.pop() {
-            ctx.check()?;
-            match ctx.view(part)? {
-                NodeView::Guarded { value, .. } => pending.push(value),
-                NodeView::Call {
-                    function,
-                    arguments,
-                } => {
-                    if function == BuiltinFunction::Add.id()
-                        || function == BuiltinFunction::Multiply.id()
-                    {
-                        pending.extend_from_slice(arguments);
-                    } else if Some(function) == integral
-                        && let &[integrand, _] = arguments
-                    {
-                        shown.push(integrand);
-                    }
-                }
-                _ => {}
-            }
-        }
-        Ok(())
-    }
-
     /// `value` with every guard its derivative needs (branch cuts, roots'
     /// zeros): the claim `value′ = integrand` holds where they do.
     pub(crate) fn with_derivative_guards(&self, value: Expr) -> Result<Expr, Error> {
@@ -1106,4 +1049,64 @@ impl Integrator<'_, '_> {
             _ => Ok(value),
         }
     }
+}
+
+/// Where the integrand is undefined at every value of the variable, so
+/// is the integral: the conditions on the parameters that `result`
+/// doesn't show. Methods that read coefficients as numbers of a field
+/// rely on this (see [`crate::DOMAIN_IS_ATTACHED`]), also for the solved
+/// terms of an integral that is otherwise left.
+pub(crate) fn parameter_domain(
+    ctx: &Ctx<'_>,
+    variable: Expr,
+    integrand: Expr,
+    result: Expr,
+) -> Result<Vec<Expr>, Error> {
+    if !ctx
+        .stored_facts(integrand)?
+        .bits
+        .contains(FactBits::HAS_PARTIAL)
+    {
+        return Ok(Vec::new());
+    }
+    let mut shown = vec![result];
+    left_integrands(ctx, result, &mut shown)?;
+    let mut dependence = Dependence::new(variable);
+    let mut conditions = Vec::new();
+    for condition in verin_core_functions::generator_guards(ctx, &[integrand], &shown)? {
+        if !dependence.mentions(ctx, condition)? {
+            conditions.push(condition);
+        }
+    }
+    Ok(conditions)
+}
+
+/// Adds the integrands of the integrals left in `result`. Only terms and
+/// factors count: a branch of a `Piecewise` shows its domain only where
+/// the branch is taken.
+fn left_integrands(ctx: &Ctx<'_>, result: Expr, shown: &mut Vec<Expr>) -> Result<(), Error> {
+    let integral = ctx.registry().function(crate::INTEGRAL);
+    let mut pending = vec![result];
+    while let Some(part) = pending.pop() {
+        ctx.check()?;
+        match ctx.view(part)? {
+            NodeView::Guarded { value, .. } => pending.push(value),
+            NodeView::Call {
+                function,
+                arguments,
+            } => {
+                if function == BuiltinFunction::Add.id()
+                    || function == BuiltinFunction::Multiply.id()
+                {
+                    pending.extend_from_slice(arguments);
+                } else if Some(function) == integral
+                    && let &[integrand, _] = arguments
+                {
+                    shown.push(integrand);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }

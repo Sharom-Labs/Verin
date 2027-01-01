@@ -7,7 +7,7 @@
 //! Written from the mathematics in Bronstein, *Symbolic Integration I*,
 //! chapters 5 to 9.
 use super::*;
-use crate::operation::Method;
+use crate::operation::parameter_domain;
 use crate::polynomial::Pair;
 use verin_kernel::{ErrorKind, Rational, StandardDomain};
 use verin_polynomials::MultivariateIntegerPolynomial as Multi;
@@ -42,6 +42,10 @@ const LARGEST_DEGREE: usize = 4096;
 const LARGEST_RESULTANT: usize = 24;
 /// Generators besides the integration variable.
 const MOST_GENERATORS: usize = 8;
+
+/// Arithmetic in the field, in the units of `K::allowance`. Most integrands
+/// need far less, and this algorithm runs after every other one failed.
+const MOST_WORK: u64 = 300_000;
 
 /// Why a computation ended without a value. Only the integration algorithm
 /// itself may state [`Stop::NotElementary`].
@@ -87,7 +91,7 @@ enum Found {
 /// them.
 pub(super) fn decide(b: &Builder<'_, '_>, e: Expr) -> Result<super::tower::Decision<Expr>, Error> {
     use super::tower::Decision;
-    match integrate_in_tower(b, e) {
+    match integrate_in_tower(b, e, Allowed::Elementary) {
         Ok(Found::Elementary(answer)) if answer.conditions.is_empty() => {
             Ok(Decision::Elementary(answer.value))
         }
@@ -133,7 +137,11 @@ pub fn integrate_over_tower(
             .standard
             .contains(StandardDomain::REALS),
     };
+    // The reading forgets where a part of the integrand has no value, such as
+    // `1/a`, if that part cancels.
     let describe = |integral: Integral| -> Result<(Expr, Vec<Expr>), Error> {
+        let domain = parameter_domain(ctx, variable, integrand, integral.value)?;
+        let value = ctx.guarded(integral.value, &domain)?;
         let b = Builder {
             ctx,
             variable,
@@ -145,9 +153,9 @@ pub fn integrate_over_tower(
             .iter()
             .map(|c| build::parameter_polynomial(&b, c))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok((integral.value, conditions))
+        Ok((value, conditions))
     };
-    match integrate_in_tower(&b, integrand) {
+    match integrate_in_tower(&b, integrand, Allowed::Special) {
         Ok(Found::Elementary(integral)) => {
             let (value, nonzero) = describe(integral)?;
             Ok(TowerIntegral::Elementary { value, nonzero })
@@ -169,11 +177,14 @@ pub fn integrate_over_tower(
     }
 }
 
-fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
+/// With [`Allowed::Special`], an integral that is not elementary is searched
+/// for other functions as well.
+fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr, allowed: Allowed) -> Outcome<Found> {
     let Some(plan) = read::plan(b, e)? else {
         return Err(Stop::Unsupported);
     };
     let k = K::new(b.ctx, plan.variables());
+    k.allowance.set(MOST_WORK);
     let letters = Letters::new(&k, plan.first_letter());
     let reading = read::read(b, &k, &letters, &plan, e)?;
     let (tower, f) = (&reading.tower, &reading.value);
@@ -203,6 +214,9 @@ fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
     } else {
         reason
     };
+    if allowed == Allowed::Elementary {
+        return Ok(Found::Other(reason, None));
+    }
     let answer = match reduce::integrate(tower, f, Allowed::Special) {
         Ok(answer) => answer,
         Err(Stop::NotElementary(stronger @ Obstruction::WithFunctions(_))) => {
@@ -220,14 +234,14 @@ fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
 }
 
 /// An answer is used only if the independent derivative check accepts it.
-/// `method="risch"` decides elementary integrals and gives no others.
+/// That check has no derivatives for `Ei`, `erf`, and the other functions
+/// that are not elementary, so integrals with them are not searched here.
 /// Where a condition on the letters fails, the integrand is integrated again
 /// at those values.
 fn integrate(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
     let b = i.builder(vec![])?;
-    let integral = match integrate_in_tower(&b, e) {
+    let integral = match integrate_in_tower(&b, e, Allowed::Elementary) {
         Ok(Found::Elementary(integral)) => integral,
-        Ok(Found::Other(_, Some(integral))) if i.method == Method::Automatic => integral,
         Ok(Found::Other(_, _)) | Err(Stop::NotElementary(_) | Stop::Unsupported) => {
             return Ok(None);
         }
