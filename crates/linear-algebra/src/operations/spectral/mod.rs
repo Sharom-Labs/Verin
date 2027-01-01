@@ -728,7 +728,7 @@ pub(super) fn tuple<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<&'a [Expr], Error> {
 
 fn factor_value(ctx: &Ctx<'_>, args: &[Value], head: &str, index: usize) -> Result<Value, Error> {
     let (parts, guards) = fields(ctx, receiver(args)?, head)?;
-    Ok(Value::Expr(with_guards(ctx, parts[index], &guards)?))
+    super::part_of(ctx, parts, parts[index], guards)
 }
 
 fn sequence_fields<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<(&'a [Expr], Vec<Expr>), Error> {

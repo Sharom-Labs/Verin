@@ -18,12 +18,14 @@ pub(crate) mod solve;
 pub(crate) mod spaces;
 pub(crate) mod spectral;
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value,
+};
 
 use verin_core_functions::border::{Answer, Input};
 
 use crate::exact::rational::RationalMatrix;
-use crate::matrix::{Dense, read_dense, split_guards};
+use crate::matrix::{Dense, read_dense, split_guards, with_guards};
 
 pub(crate) fn invalid(parameter: &str, message: impl Into<String>) -> Error {
     Error::new(
@@ -182,6 +184,60 @@ pub(crate) fn keep_entry_domains(
         output,
     )?);
     Ok(())
+}
+
+/// One part of a structured result, such as `L` of an LU decomposition. It
+/// exists where the whole result does: where all `parts` are defined and the
+/// result's `guards` hold.
+pub(crate) fn part_of(
+    ctx: &Ctx<'_>,
+    parts: &[Expr],
+    part: Expr,
+    guards: Vec<Expr>,
+) -> Result<Value, Error> {
+    let whole = [Value::List(parts.iter().map(|&e| Value::Expr(e)).collect())];
+    verin_core_functions::border::keeping(ctx, &whole, |ctx, mut input| {
+        input.require(guards);
+        input.attach(ctx, part)
+    })
+    .and_then(|part| without_proved_constants(ctx, part))
+}
+
+/// Leaves out conditions `c ≠ 0` on constants that the exact zero test proves
+/// nonzero: the factors of a number matrix may divide by `4 - √5`. A constant
+/// that it can't decide keeps its condition.
+fn without_proved_constants(ctx: &Ctx<'_>, part: Value) -> Result<Value, Error> {
+    use verin_algebra::zero::{Zero, classify};
+    let Value::Expr(part) = part else {
+        return Ok(part);
+    };
+    let (value, mut conditions) = split_guards(ctx, part)?;
+    let mut failed = None;
+    conditions.retain(|&condition| {
+        let constant = match ctx.view(condition) {
+            Ok(NodeView::Call {
+                function,
+                arguments: &[constant, zero],
+            }) if function == BuiltinFunction::NotEqual.id()
+                && matches!(ctx.view(zero), Ok(NodeView::Integer(z)) if z.is_zero()) =>
+            {
+                constant
+            }
+            _ => return true,
+        };
+        match classify(ctx, constant) {
+            Ok(zero) => zero != Zero::No,
+            Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => true,
+            Err(error) => {
+                failed = Some(error);
+                true
+            }
+        }
+    });
+    match failed {
+        Some(error) => Err(error),
+        None => Ok(Value::Expr(with_guards(ctx, value, &conditions)?)),
+    }
 }
 
 /// The entries as rationals, if every entry is an integer or a rational.

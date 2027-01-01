@@ -40,6 +40,8 @@ result that you already have is affected.
 - `limit(log(y)/x, x, to=infinity)` was 0 without the condition `y ≠ 0`, and so was the
   limit of a constant at `x → 1/y`.
 - The series of `1 + x⁹/y` up to `x⁵` was `1 + O(x⁶)` without the condition `y ≠ 0`.
+- The factor `L` of the LU decomposition of `[1/y]` was `[1]`, and the limit of `1/x + 1/y`
+  from the left `-∞` in the evidence that `x → 0` has no limit, both without `y ≠ 0`.
 - The remainder of a series could lack a logarithm: `log(x)` through `x^-1` had `O(1)`.
 - An equivalent was put into a power that varies: `(Gamma(x)/Stirling(x))^x` tends to
   `exp(1/12)`, not to 1.
