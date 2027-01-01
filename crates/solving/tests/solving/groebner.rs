@@ -266,3 +266,24 @@ fn exact_algebraic_fibres_complete_coupled_polynomial_systems() {
         });
     }
 }
+
+#[test]
+fn a_family_restricted_to_one_point_is_not_called_infinite() {
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let free = solve_with(ctx, "x*y = 1", "x, y", "auto")?;
+        assert_eq!(
+            ctx.solution_is_finite(free, Default::default())?,
+            Truth::False
+        );
+        // The only solution is (2, 1/2).
+        let one = solve_with(ctx, "x*y = 1 ∧ x ∈ FiniteSet(2)", "x, y", "auto")?;
+        assert_ne!(
+            ctx.solution_is_finite(one, Default::default())?,
+            Truth::False,
+            "{}",
+            cases_text(ctx, one)
+        );
+        Ok(())
+    });
+}
