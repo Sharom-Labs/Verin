@@ -109,12 +109,12 @@ impl MultivariateIntegerPolynomial {
         if variable >= self.variable_count() {
             return Err(PolynomialError::DifferentRings);
         }
-        let a = split(self, variable);
+        let a = split(self, variable)?;
         let Some(m) = degree(&a).filter(|&m| m >= 1) else {
             return Ok(None);
         };
         let derivative = self.derivative(variable, run)?;
-        let b = split(&derivative, variable);
+        let b = split(&derivative, variable)?;
         let Some(resultant) = resultant_of(&a, &b, run)? else {
             return Ok(Some(self.zero_like()));
         };
@@ -142,7 +142,7 @@ impl MultivariateIntegerPolynomial {
         if variable >= self.variable_count() {
             return Err(PolynomialError::DifferentRings);
         }
-        Ok((split(self, variable), split(other, variable)))
+        Ok((split(self, variable)?, split(other, variable)?))
     }
 
     fn zero_like(&self) -> Polynomial {

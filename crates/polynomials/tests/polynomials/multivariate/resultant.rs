@@ -4,7 +4,7 @@
 //! inputs specialized at integer points.
 
 use verin_arithmetic::Integer;
-use verin_polynomials::{MonomialOrder, MultivariateIntegerPolynomial};
+use verin_polynomials::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
 use crate::support::{Generator, MANY_CASES, expired_run, integer, product, run, sparse};
 
@@ -468,4 +468,15 @@ fn dense_pairs_with_two_parameters_match_sylvester_determinants() {
             assert_against_sylvester(&a, &b, POINTS.len());
         }
     }
+}
+
+#[test]
+fn huge_degrees_decline_without_a_dense_list() {
+    let _test = verin_test_support::start();
+    let high = sparse(2, "x^4294967295 + y");
+    let low = sparse(2, "x + 1");
+    let declined = PolynomialError::Undecided;
+    assert_eq!(high.resultant(&low, 0, &run()), Err(declined.clone()));
+    assert_eq!(high.discriminant(0, &run()), Err(declined.clone()));
+    assert_eq!(high.pseudo_divide(&low, 0, &run()), Err(declined));
 }
