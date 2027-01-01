@@ -344,3 +344,30 @@ fn a_binder_keeps_the_conditions_of_its_body_and_range() {
         Ok(())
     });
 }
+
+#[test]
+fn an_argument_a_function_ignores_leaves_its_condition() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x")?, symbol(ctx, "y")?);
+        let zero = integer(ctx, 0)?;
+        let inverse = ctx.power(y, integer(ctx, -1)?)?;
+        let expected = ctx.guarded(
+            zero,
+            &[ctx.construct_builtin(BuiltinFunction::NotEqual, &[y, zero])?],
+        )?;
+        let constant = ctx.lambda(1, zero)?;
+        assert_eq!(ctx.apply(constant, &[inverse])?, expected);
+        assert_eq!(ctx.apply(constant, &[x])?, zero);
+        // The body of z ↦ z - z has no z left.
+        let slot = ctx.slot(0)?;
+        let negated = ctx.multiply(integer(ctx, -1)?, slot)?;
+        let difference = ctx.lambda(1, ctx.add(slot, negated)?)?;
+        assert_eq!(ctx.apply(difference, &[inverse])?, expected);
+        // Of two arguments, only the ignored one asks for a condition.
+        let second = ctx.lambda(2, ctx.slot(1)?)?;
+        assert_eq!(ctx.apply(second, &[x, inverse])?, inverse);
+        let value = ctx.apply(second, &[inverse, x])?;
+        assert!(accounts_for(ctx, value, y)?);
+        Ok(())
+    });
+}

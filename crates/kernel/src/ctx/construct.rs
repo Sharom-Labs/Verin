@@ -804,7 +804,11 @@ impl<'w> Ctx<'w> {
                         ),
                     ));
                 }
-                self.instantiate_nested(body, &arguments, outer)?
+                let result = self.instantiate_nested(body, &arguments, outer)?;
+                if self.may_be_undefined(&arguments)? {
+                    self.require_ignored(body, &arguments, result, &mut guards)?;
+                }
+                result
             }
             _ => {
                 if guards.is_empty() {
@@ -821,6 +825,47 @@ impl<'w> Ctx<'w> {
             }
         };
         self.guarded(result, guards.as_slice())
+    }
+
+    /// Requires, for the arguments a lambda with this `body` ignores, the
+    /// conditions under which they are defined: an application is undefined
+    /// where an argument is, so `(z ↦ 0)(1/y)` is 0 where `y ≠ 0`. An
+    /// argument whose conditions cannot be told is required to equal itself.
+    #[cold]
+    #[inline(never)]
+    fn require_ignored(
+        &self,
+        body: Expr,
+        arguments: &[Expr],
+        result: Expr,
+        guards: &mut Handles,
+    ) -> Result<(), Error> {
+        let Some(keep) = self.registry().keep_definedness else {
+            return Ok(());
+        };
+        for (position, &argument) in arguments.iter().enumerate() {
+            if !self.may_be_undefined(&[argument])?
+                || self.has_free_slot(body, 0, &|slot| slot as usize == position)?
+            {
+                continue;
+            }
+            let mut ignored = Handles::with_capacity(1);
+            ignored.push(argument);
+            let mut construction = Construction {
+                ctx: self,
+                function: BuiltinFunction::Tuple.id(),
+                arguments: ignored,
+                guards: Handles::with_capacity(0),
+                cited: None,
+                added: None,
+            };
+            if keep(&mut construction, &[result])? {
+                guards.extend_from_slice(construction.guards.as_slice());
+            } else {
+                guards.push(self.claim_call(BuiltinFunction::Equal, &[argument, argument])?);
+            }
+        }
+        Ok(())
     }
 
     #[inline]
