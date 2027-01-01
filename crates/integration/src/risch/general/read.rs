@@ -3,93 +3,12 @@
 //! transcendental over the ones before it and adds no constant. Symbols
 //! free of the variable are letters, the last variables of the field.
 use super::letters::MOST_LETTERS;
+use super::shapes::{Family, Shape, head_value, power, primitive_rate};
 use super::*;
-use verin_kernel::{FunctionId, IdMap};
+use verin_kernel::IdMap;
 
 /// Multiples of one argument above this give polynomials of that degree.
 const LARGEST_MULTIPLE: i64 = 64;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Shape {
-    Exp,
-    Sinh,
-    Cosh,
-    Tanh,
-    Coth,
-    Sech,
-    Csch,
-    Sin,
-    Cos,
-    Sec,
-    Csc,
-    Tan,
-    Cot,
-    Log,
-    Arctan,
-    Artanh,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Family {
-    Exponential,
-    Circular,
-    Primitive,
-}
-
-impl Shape {
-    fn of(ctx: &Ctx<'_>, function: FunctionId) -> Option<Shape> {
-        for (builtin, shape) in [
-            (B::Exp, Shape::Exp),
-            (B::Log, Shape::Log),
-            (B::Sin, Shape::Sin),
-            (B::Cos, Shape::Cos),
-            (B::Tan, Shape::Tan),
-        ] {
-            if function == builtin.id() {
-                return Some(shape);
-            }
-        }
-        for (name, shape) in [
-            ("sinh", Shape::Sinh),
-            ("cosh", Shape::Cosh),
-            ("tanh", Shape::Tanh),
-            ("coth", Shape::Coth),
-            ("sech", Shape::Sech),
-            ("csch", Shape::Csch),
-            ("sec", Shape::Sec),
-            ("csc", Shape::Csc),
-            ("cot", Shape::Cot),
-            ("arctan", Shape::Arctan),
-            ("artanh", Shape::Artanh),
-        ] {
-            if Some(function) == ctx.registry().function(name) {
-                return Some(shape);
-            }
-        }
-        None
-    }
-
-    fn family(self) -> Family {
-        match self {
-            Shape::Exp
-            | Shape::Sinh
-            | Shape::Cosh
-            | Shape::Tanh
-            | Shape::Coth
-            | Shape::Sech
-            | Shape::Csch => Family::Exponential,
-            Shape::Sin | Shape::Cos | Shape::Sec | Shape::Csc | Shape::Tan | Shape::Cot => {
-                Family::Circular
-            }
-            Shape::Log | Shape::Arctan | Shape::Artanh => Family::Primitive,
-        }
-    }
-
-    /// Rational in the tangent of half the argument only.
-    fn needs_half(self) -> bool {
-        matches!(self, Shape::Sin | Shape::Cos | Shape::Sec | Shape::Csc)
-    }
-}
 
 struct Head {
     call: Expr,
@@ -295,23 +214,6 @@ impl Values<'_, '_, '_> {
         self.known.insert(e, value.clone());
         Ok(value)
     }
-}
-
-/// An integer power; a negative one of zero is not a field element.
-fn power(k: &K<'_, '_>, base: &F, n: i64) -> Outcome<F> {
-    if n < 0 && k.is_zero(base) {
-        return Err(Stop::Unsupported);
-    }
-    let base = if n < 0 {
-        k.inverse(base)?
-    } else {
-        base.clone()
-    };
-    let mut value = k.one();
-    for _ in 0..n.unsigned_abs() {
-        value = k.multiply(&value, &base)?;
-    }
-    Ok(value)
 }
 
 fn greatest_common_divisor(mut a: u64, mut b: u64) -> u64 {
@@ -552,7 +454,7 @@ pub(super) fn read<'a, 'c, 'w>(
         } else if axis > tower.generators.len() {
             return Err(crate::internal("generators are out of order").into());
         }
-        let value = head_value(k, head, &k.parameter(axis)?)?;
+        let value = head_value(k, head.shape, head.multiple, &k.parameter(axis)?)?;
         values.known.insert(head.call, value);
     }
     let value = values.read(e)?;
@@ -561,74 +463,4 @@ pub(super) fn read<'a, 'c, 'w>(
         symbols,
         value,
     })
-}
-
-/// The derivative of a logarithm or an inverse function of `u`, given `Du`.
-fn primitive_rate(k: &K<'_, '_>, shape: Shape, u: &F, derivative: &F) -> Outcome<F> {
-    let square = k.multiply(u, u)?;
-    let denominator = match shape {
-        Shape::Log => u.clone(),
-        Shape::Arctan => k.add(&k.one(), &square)?,
-        Shape::Artanh => k.subtract(&k.one(), &square)?,
-        _ => return Err(crate::internal("not a primitive generator").into()),
-    };
-    if k.is_zero(&denominator) {
-        return Err(Stop::Unsupported);
-    }
-    Ok(k.divide(derivative, &denominator)?)
-}
-
-/// A call in terms of its generator `t`.
-fn head_value(k: &K<'_, '_>, head: &Head, t: &F) -> Outcome<F> {
-    let (numerator, denominator) = match head.shape.family() {
-        Family::Primitive => return Ok(t.clone()),
-        Family::Exponential => {
-            // z = exp(u): sinh u = (z² − 1)/(2z), cosh u = (z² + 1)/(2z).
-            let z = power(k, t, head.multiple)?;
-            if head.shape == Shape::Exp {
-                return Ok(z);
-            }
-            let square = k.multiply(&z, &z)?;
-            let sinh = k.subtract(&square, &k.one())?;
-            let cosh = k.add(&square, &k.one())?;
-            let double = k.multiply(&z, &k.integer(2)?)?;
-            match head.shape {
-                Shape::Sinh => (sinh, double),
-                Shape::Csch => (double, sinh),
-                Shape::Cosh => (cosh, double),
-                Shape::Sech => (double, cosh),
-                Shape::Tanh => (sinh, cosh),
-                _ => (cosh, sinh),
-            }
-        }
-        Family::Circular => {
-            // (1 + ⅈt)ᵐ = r + ⅈs has the angle of tan(m v), t = tan(v).
-            let (mut r, mut s) = (k.one(), k.zero());
-            for _ in 0..head.multiple.unsigned_abs() {
-                (r, s) = (
-                    k.subtract(&r, &k.multiply(&s, t)?)?,
-                    k.add(&s, &k.multiply(&r, t)?)?,
-                );
-            }
-            if head.multiple < 0 {
-                s = k.negate(&s)?;
-            }
-            let (rr, ss) = (k.multiply(&r, &r)?, k.multiply(&s, &s)?);
-            let norm = k.add(&rr, &ss)?;
-            let cosine = k.subtract(&rr, &ss)?;
-            let sine = k.multiply(&k.multiply(&r, &s)?, &k.integer(2)?)?;
-            match head.shape {
-                Shape::Tan => (s, r),
-                Shape::Cot => (r, s),
-                Shape::Sin => (sine, norm),
-                Shape::Csc => (norm, sine),
-                Shape::Cos => (cosine, norm),
-                _ => (norm, cosine),
-            }
-        }
-    };
-    if k.is_zero(&denominator) {
-        return Err(Stop::Unsupported);
-    }
-    Ok(k.divide(&numerator, &denominator)?)
 }

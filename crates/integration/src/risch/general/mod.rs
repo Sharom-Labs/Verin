@@ -22,6 +22,7 @@ mod logarithmic;
 mod read;
 mod reduce;
 mod scalars;
+mod shapes;
 mod tower;
 mod write;
 
