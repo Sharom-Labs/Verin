@@ -185,6 +185,16 @@ pub fn checked_operations() -> impl Iterator<Item = &'static str> {
         .map(|&(operation, _, _)| operation)
 }
 
+/// Every certificate kind that [`check_certificate`] can check, for tests
+/// that each has a false certificate.
+pub fn checked_certificate_kinds() -> impl Iterator<Item = &'static str> {
+    ALL.iter()
+        .flat_map(|checks| checks.certificates)
+        .filter(|(_, checker)| checker.is_some())
+        .map(|&(kind, _)| kind)
+        .chain([REWRITE_CHAIN])
+}
+
 fn split_guards<'w>(ctx: &Ctx<'w>, e: Expr) -> Result<(Expr, &'w [Expr]), Error> {
     Ok(match ctx.view(e)? {
         NodeView::Guarded { value, conditions } => (value, conditions),

@@ -3,6 +3,10 @@
 //! who overlooks the trap, and every checker states with them a claim that
 //! would hold if they were equal. A new checker must be added to
 //! [`CHECKERS`], and a new trap to [`Trap`].
+//!
+//! Some checkers read only closed problems, so these claims cannot fail for
+//! them: `closed_claims` has false claims that they do read. It also lists
+//! the checkers that never prove a claim.
 
 use std::collections::BTreeSet;
 
@@ -153,24 +157,24 @@ type Claim = (Vec<Value>, Value);
 /// A claim that would hold if the two sides were equal.
 type State = fn(&Ctx<'_>, Expr, Expr) -> Result<Claim, Error>;
 
-fn list(items: &[Expr]) -> Value {
+pub(super) fn list(items: &[Expr]) -> Value {
     Value::List(items.iter().map(|&item| Value::Expr(item)).collect())
 }
 
-fn integer(value: i64) -> Value {
+pub(super) fn integer(value: i64) -> Value {
     Value::Integer(Integer::from_i64(value))
 }
 
-fn text(value: &str) -> Value {
+pub(super) fn text(value: &str) -> Value {
     Value::Text(value.into())
 }
 
 /// The variable of the claims that need one.
-fn variable(ctx: &Ctx<'_>) -> Expr {
+pub(super) fn variable(ctx: &Ctx<'_>) -> Expr {
     symbol(ctx, "t")
 }
 
-fn build(ctx: &Ctx<'_>, name: &str, arguments: &[Expr]) -> Result<Expr, Error> {
+pub(super) fn build(ctx: &Ctx<'_>, name: &str, arguments: &[Expr]) -> Result<Expr, Error> {
     ctx.construct(ctx.registry().function(name).unwrap(), arguments)
 }
 

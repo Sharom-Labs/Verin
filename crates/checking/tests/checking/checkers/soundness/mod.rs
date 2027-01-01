@@ -3,6 +3,8 @@
 //! be `VerinProved` or `LeanCertified`. Refusing or refuting it is fine.
 
 mod atoms;
+mod certificate_kinds;
+mod closed_claims;
 mod generator_domains;
 mod hostile;
 mod interval_domains;

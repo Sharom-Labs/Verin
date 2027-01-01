@@ -1182,3 +1182,33 @@ Revisit whether `entry_domain=` should remain on the matrix value. The
 current design uses `Matrix(rows, entry_domain=R)` and
 `Matrix(M, entry_domain=R)`, not a per-operation option. See
 [matrices](expressions-and-types.md#matrices).
+
+## Identities with an unevaluated integral or sum (2026-12-31)
+
+The checker of algebraic identities treats the parts that it does not read
+as finite numbers, so it must know that they are. An unevaluated
+`integral(...)`, `sum(...)`, or `limit(...)` may be infinite, and
+`(x + 1)·a − a = x·a` is then false. *For now:* such an identity is refused
+(`Unsupported`), also where the integral or sum is harmless. The identity
+itself may be true, and only its proof is missing.
+
+*How to admit harmless ones again (not built):* such a part counts as finite
+if one of these holds.
+
+- The step that built it carries a fact that it converges (a sum) or that
+  its integrand is integrable (a definite integral).
+- It is an indefinite integral, and its integrand is continuous on the
+  stated domain. Then an antiderivative exists there, and its values are
+  finite.
+
+To settle before building it:
+
+- The fact must be checked, not only recorded: otherwise the producer
+  decides what the checker trusts. A certificate has to carry it, so that
+  it survives saving and Lean replay.
+- The fact holds under conditions, such as `abs(x) < 1`. The identity is then
+  proved only with these as premises or as guards of the result.
+- An indefinite integral is fixed only up to a constant. Two occurrences of
+  the same expression must stand for the same antiderivative, as they do in
+  the identity above.
+- A limit has no such fact yet, and stays refused.
