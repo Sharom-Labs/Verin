@@ -185,3 +185,19 @@ fn integers_past_the_decimal_length_limit_are_hexadecimal() {
         Ok(())
     });
 }
+
+#[test]
+fn a_power_too_large_to_write_out_is_never_computed_by_python() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (two, huge) = (integer(ctx, 2), integer(ctx, 10_000_000_000));
+        let reciprocal = power(ctx, two, negate(ctx, huge));
+        assert_eq!(
+            code(ctx, multiply(ctx, &[x, reciprocal])),
+            "x/Integer(2)**10000000000"
+        );
+        let tuple = call(ctx, BuiltinFunction::Tuple, &[x, power(ctx, two, huge)]);
+        assert_eq!(code(ctx, tuple), "Tuple(x, Integer(2)**10000000000)");
+        Ok(())
+    });
+}

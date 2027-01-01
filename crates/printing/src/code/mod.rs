@@ -955,6 +955,11 @@ impl<'w> Printer<'_, 'w> {
     /// exponent's magnitude.
     fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
         let (exponent, view) = resolve(self.ctx, exponent, false)?;
+        // A power of integers stays a power only when it is too large to
+        // write out. Python must not compute it with its own ints.
+        if matches!(view, NodeView::Integer(_)) && self.is_numeric(base)? {
+            self.wrap_integer = true;
+        }
         self.expression(base, level::PRIMARY)?;
         self.out.push_str("**");
         match view {
