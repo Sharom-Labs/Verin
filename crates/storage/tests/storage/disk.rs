@@ -237,10 +237,6 @@ fn sweeps_remove_abandoned_temporary_files() {
 #[test]
 #[ignore = "slow: temporary directory and threads"]
 fn concurrent_writers_never_give_a_wrong_answer() {
-    // With short hashes calls share files, and replace each other's entries.
-    if SHORT_HASHES {
-        return;
-    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     // Two caches on one folder stand in for two processes.
@@ -268,6 +264,10 @@ fn concurrent_writers_never_give_a_wrong_answer() {
             });
         }
     });
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     assert_eq!(entry_files(directory.path()).len(), 20);
     let statistics = caches[0].statistics();
     assert!(
