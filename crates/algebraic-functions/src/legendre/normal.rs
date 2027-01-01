@@ -25,7 +25,7 @@
 //! `Π(ν; φ|m) + Π(m/ν; φ|m) = F(φ|m) + artanh(s tan φ/Δ)/s`,
 //! `s² = (ν − 1)(1 − m/ν)`
 //!
-//! (Byrd and Friedman, *Handbook of Elliptic Integrals*, 1971, 117.02; the
+//! (NIST Digital Library of Mathematical Functions, 19.7.8 with `αω = k`; the
 //! real part of the last term is a logarithm of an absolute value), and
 //! `m/ν < 1` belongs to a function without poles.
 

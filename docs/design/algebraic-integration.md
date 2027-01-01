@@ -1,13 +1,14 @@
 # Integration of algebraic functions
 
-**Proposed.** The code in `crates/algebraic-functions` follows this page. It was written
-before it was first compiled. `crates/integration/src/algebraic_function` reads and writes
-expressions for it. No method of `integrate` uses it, and nothing here changes a public name,
-default, or text. What the owner has to decide is under
+**Proposed, and not compiled yet.** The code in `crates/algebraic-functions` follows this page.
+Neither it nor its tests have been built or run: what was checked, and how, is under
+[what has been checked](#what-has-been-checked). `crates/integration/src/algebraic_function`
+reads and writes expressions for it. No method of `integrate` uses it, and nothing here
+changes a public name, default, or text. What the owner has to decide is under
 [open choices](#open-choices).
 
 The page is about the pure algebraic case of Risch's problem: given an algebraic function
-$f$ over $\mathbb{Q}(x)$, find an elementary function whose derivative is $f$, or prove that
+$f$ over $K(x)$, with $K = \mathbb{Q}$ or $K = \mathbb{Q}(a, b, \dots)$ for letters, find an elementary function whose derivative is $f$, or prove that
 there is none. Every answer is one of three, and the third is never reported as the second:
 
 | Answer | What it says |
@@ -121,9 +122,17 @@ pole at infinity; that element is the function.
 and $p \ge 3$, is injective on all torsion, $p$-torsion included (Katz 1981, appendix). So
 the order $N$ of the class modulo $\mathfrak{p}$ is the only possible order over $L$:
 
-1. Find the order modulo the first good prime, trying $1, 2, 3, \dots$.
-2. Compare with a second good prime. Different orders: **not torsion**.
-3. Otherwise test whether $N D_j$ is principal over $L$. If not: **not torsion**.
+1. Find the order modulo the first good prime, trying $1, 2, 3, \dots$. Each class is kept as an
+   ideal of bounded degree that is reduced after every addition (Hess 2002, section 8), so a
+   step costs the same at 200 as at 2.
+2. Compare with up to three more good primes. Different orders: **not torsion**.
+3. Otherwise look for the function of $N D_j$. Over $L$ the ideal powers have huge coefficients,
+   so the function is computed modulo primes below $2^{31}$ that split completely in $L$, and
+   lifted by the Chinese remainder theorem and rational reconstruction (Wang 1981). If the
+   multiple is not principal modulo one of them, it is not over $L$: **not torsion**.
+4. What was lifted is a candidate. It is proved by step 5: when the differential that is left
+   has no pole at all, the residues agree, and as the $\beta_j$ are independent over
+   $\mathbb{Q}$, every divisor is right. If a pole is left, the function is computed over $L$.
 
 There is no bound on the order in the argument; the limit on the search gives `Incomplete`.
 
@@ -148,10 +157,103 @@ $$\int f\,dx = g + \sum_j \frac{\beta_j}{N_j} \log u_j + \frac1n \int \mathrm{Tr
 | Obstruction | Statement |
 |---|---|
 | `SecondKind` | A pole at infinity is left that no function of $E$ removes |
-| `NotTorsion` | Two primes of good reduction with different orders, or one with the order $N$ while $N D_j$ is not principal |
+| `NotTorsion` | Two places of good reduction with different orders, or one with the order $N$ while $N D_j$ is not principal |
 | `FirstKind` | The differential left has no poles and is not zero |
 
-`NotTorsion` carries the primes and orders, so the finding can be repeated.
+`NotTorsion` carries the places and orders, so the finding can be repeated.
+
+## Letters
+
+Symbols in the integrand are independent letters, and everything above runs over
+$K = \mathbb{Q}(a, b, \dots)$. Residues, factoring, and the splitting field are over $K$. A place
+of good reduction is then a prime $p$ with an integer for each letter: reduction modulo a
+maximal ideal of $\mathbb{Z}[a, b, \dots]$, or first at the values and then modulo $p$. Both steps
+are injective on torsion where the conditions for good reduction hold: the first in
+characteristic 0 (Serre and Tate 1968, section 1, lemma 2), the second as before. So different
+orders at two places prove that the class is not torsion **for the letters**.
+
+What each answer says about numbers in place of the letters differs:
+
+| Answer with letters | For values |
+|---|---|
+| `Elementary` | Holds at every value where nothing in the integrand and in the integral becomes undefined, by continuity |
+| `FirstKind`, `SecondKind` | No elementary integral at any value where none of finitely many polynomials vanishes |
+| `NotTorsion` | **Nothing.** The answer is for independent letters only |
+
+*First and second kind.* The proof is a computation. It takes the same path for values at which
+no element vanishes that was found to be nonzero on the way. `ParameterField` records these
+elements, and the conditions are that their irreducible factors do not vanish. These are
+sufficient conditions, computed exactly; some of the values they leave out can be harmless. With
+one letter, `parametric::exceptions` puts in each rational value that is left out and
+integrates again, so that every rational value has an answer: $\int dx/\sqrt{x^3 + a}$ is not
+elementary for $a \ne 0$, and is $-2/\sqrt{x}$ for $a = 0$. Irrational exceptional values are
+listed by their polynomials and not decided.
+
+*Torsion.* Specialization is injective on torsion, so a multiple that is principal for the
+letters stays so. The other direction is false: a class of infinite order becomes torsion at
+special values. $\int x\,dx/\sqrt{x^4 + 10x^2 - 96x - a}$ is not elementary for the letter $a$, and is
+elementary for $a = 71$. Silverman (1983, theorem C) proves injectivity at all values of large
+height, for a family without constant part. His bound is not computed here and the hypothesis is
+not checked, so this theorem is not used. Masser and Zannier (2010) prove
+finiteness for two independent sections, which is another question. `exceptions` therefore refuses,
+and a caller has to put in the value first.
+
+Other constants, such as $\sqrt2$, $\pi$, or $\sin 1$, are read as letters too. An integral is right
+for any values of its letters. A proof that there is none would need their independence, so the
+answer is `DependentConstants` instead.
+
+## Legendre's normal forms
+
+`legendre::legendre_form` is an optional answer after `NotElementary`, for
+$\int R(x)\,dx/\sqrt{P(x)}$ with a square-free cubic or quartic $P$ and rational coefficients, along
+the real line. The steps are those of Labahn and Mutrie (1997). Instead of factoring $P$ into
+real quadratics, they start from a fixed point of an involution.
+
+1. **Coordinate.** An involution of the line that permutes the four branch points in pairs has two
+   fixed points. They are roots of the covariant $B^3 - 4ABC + 8A^2D$ of degree at most 6, where
+   $A = P$, $B = P'$, $C = P''/2$, and $D = P^{(3)}/6$. For such a point $p$, with $c = -B/(4A)$ there and
+   $v = (x - p)/(1 - c(x - p))$: $dx/\sqrt P = dv/\sqrt{G(v^2)}$ with a quadratic $G$. All constants are in
+   $\mathbb{Q}(p, \sqrt{\operatorname{disc} G})$, of degree at most 12, a real field in which signs are decided
+   exactly. A real $p$ is taken with $\operatorname{disc} G > 0$ and $P > 0$ at it or at its partner.
+2. **Reduction.** The part of the integrand even in $v$ is reduced with derivatives of
+   $v\,h(v^2)\sqrt G$ to $1$, $v^2$, and $1/(v^2 - n)$. The odd part is elementary.
+3. **Normal form**, by the signs of the roots of $G = d(V - V_1)(V - V_2)$:
+
+| Roots | $\sin\varphi$ | $m$ | $\kappa^{-2}$ |
+|---|---|---|---|
+| $0 < V_1 < V_2$ | $v/\sqrt{V_1}$ | $V_1/V_2$ | $d V_2$ |
+| $V_1 = -f < 0 < V_2$ | $v\sqrt{(V_2 + f)/(V_2(v^2 + f))}$ | $V_2/(V_2 + f)$ | $-d(V_2 + f)$ |
+| $V_1 = -f_1 < V_2 = -f_2 < 0$ | $v/\sqrt{v^2 + f_2}$ | $1 - f_2/f_1$ | $d f_1$ |
+
+Then $dv/\sqrt G = \kappa\,d\varphi/\sqrt{1 - m\sin^2\varphi}$ and $0 < m < 1$. In each row $\sin\varphi$ increases from
+$-1$ to $1$ on a whole interval with $G > 0$. So the amplitude stays in $(-\pi/2, \pi/2)$, where
+Verin defines the incomplete integrals, and no formula jumps inside an interval. This is
+why $\cos\varphi = \dots$, the usual choice for two real branch points, is not used: its amplitude runs to
+$\pi$.
+
+- Four real branch points give two pieces, for $v^2 < V_1$ and for the other interval. Two give one.
+  None gives one with a gap at the point $v = \infty$. Constants of integration of different
+  pieces are unrelated.
+- A pole inside the interval would put the characteristic $\nu$ above 1, past the cut of
+  $\Pi$. There $\Pi(\nu) + \Pi(m/\nu) = F + {}$a logarithm is used, and every characteristic is below 1.
+- Each form is checked before it is returned: the derivative is an identity of rational functions of
+  $x$ over the real field, in `legendre/certificate.rs`, and shares no step with the reduction. With
+  Mathlib's `intervalIntegral.integral_hasDerivAt_right` for the three defining integrals, the
+  identities would give a formal proof.
+
+Refused with a reason: a radicand of another degree or with a square factor, one without positive
+values, and poles outside $\mathbb{Q}(p)$. Hyperelliptic integrals have no normal form of this kind and
+get none.
+
+**Example.** $\int dx/\sqrt{1 - x^4} = \frac{1}{\sqrt2}\,F\!\left(\arcsin\frac{\sqrt2\,x}{\sqrt{1 + x^2}} \,\Big|\, \frac12\right)$ for
+$1 - x^4 > 0$.
+
+## Classical criteria
+
+Goursat (1887): $\int f\,dx/\sqrt P$ is elementary when $f(\sigma x) = -f(x)$ for an involution $\sigma$ that
+permutes the branch points. Chebyshev (1853): $\int x^m(1 + x^n)^p\,dx$ is elementary exactly when $p$,
+$(m+1)/n$, or $(m+1)/n + p$ is an integer. Neither has code of its own. Both have to come out
+of the general method, and the tests check that on both sides of the criterion.
 
 ## Certificates
 
@@ -191,10 +293,16 @@ With principal roots the result is an antiderivative
 
 - All real: $\beta \log |u|$ where the roots are real, that is, where the radicands are
   positive.
-- $L = \mathbb{Q}(\sqrt{-d})$: with $u = A + \sqrt{-d}\,B$ and $\beta/N = \alpha + \gamma\sqrt{-d}$,
-  the real part is $\frac{\alpha}{2} \log(A^2 + d B^2) - \gamma\sqrt{d}\,\arctan(\sqrt{d}\,B/A)$. This
-  adds the condition $A \ne 0$, where the arctangent jumps.
-- Other fields: complex principal logarithms.
+- None real: $L$ is normal, so complex conjugation for a suitable embedding is an
+  automorphism $\tau$, found among the roots of the modulus in $L$. Let $F = \mathbb{Q}(\theta)$ be its
+  fixed field and $L = F(\delta)$ with $\delta = s - \tau(s)$ and $d = -\delta^2 > 0$. With $u = A + \delta B$ and
+  $\beta/N = \alpha + \gamma\delta$ over $F$, the real part of $\frac{\beta}{N}\log u$ is
+  $\frac{\alpha}{2} \log(A^2 + d B^2) - \gamma\sqrt{d}\,\arctan(\sqrt{d}\,B/A)$. This
+  adds the condition $A \ne 0$, where the arctangent jumps. Any real root of the minimal
+  polynomial of $\theta$ can be taken.
+- With letters, the same when the modulus has no letters in it and the letters are real.
+  Otherwise whether the constants are real depends on the values, and the logarithms are
+  complex and principal.
 
 The expression gets the guard "radicand $> 0$" for every root when a real form is used, then
 every guard that its own derivative needs. It is returned only if the independent derivative
@@ -207,10 +315,10 @@ Each is a field of `Limits` and has its own `IncompleteReason`.
 | Limit | Default | What is counted |
 |---|---|---|
 | `field_degree` | 16 | $[E : \mathbb{Q}(x)]$ |
-| `residue_field_degree` | 8 | $[L : \mathbb{Q}]$ |
+| `residue_field_degree` | 24 | $[L : K]$ |
 | `pole_dimension` | 96 | $n$ times the degree of a factor of $D$ |
 | `divisor_degree` | 1,000 | Degree of the zeros of $N D_j$ |
-| `torsion_order` | 250 | The search modulo a prime |
+| `torsion_order` | 250 | The search at a place |
 | `prime` | 1,000 | The largest prime tried |
 
 Every loop over polynomials checks the `Run`, so cancellation and time limits work as
@@ -256,25 +364,38 @@ one logarithm with a function of order 1.
 
 Covered:
 
-- coefficients in $\mathbb{Q}$, and algebraic functions of total degree at most 16: one root,
-  several roots, nested roots, and roots of any monic equation;
-- residues in any number field of degree at most 8 that splits their polynomials;
-- all three proofs that no elementary integral exists.
+- coefficients in $\mathbb{Q}$ or with letters, and algebraic functions of total degree at most 16:
+  one root, several roots, nested roots, and roots of any monic equation;
+- residues in any field of degree at most 24 over $K$ that splits their polynomials, with a
+  real form when it has no real embedding;
+- all three proofs that no elementary integral exists;
+- elliptic integrals over $\mathbb{Q}$ in Legendre's normal forms.
 
 Not covered (`Incomplete`, or not read at all):
 
-- parameters in the integrand, and constants such as $\sqrt2$ or $\pi$ in it;
+- proofs with constants such as $\sqrt2$ or $\pi$: algebraic numbers in the integrand are not
+  read as elements of a number field;
+- values of the letters at which a class becomes torsion;
 - curves that are reducible over $\mathbb{C}$;
 - roots over transcendental functions, the mixed case. `hermite::reduce`,
   `BasisDerivatives`, and `Superelliptic::function_field` take any `Derivation` for it. What
   is missing is the residue criterion and the polynomial part over a tower;
-- elliptic integrals in closed form;
+- normal forms with letters, whose signs would have to be known, and for curves of genus above 1;
 - simplifying the functions $u_j$. They are correct and can be much longer than needed.
 
-Work grows fastest in step 3 of the torsion test, in ideal products over $L$ for a large
-degree times order. Computing the function of $N D_j$ modulo primes and lifting it, or as a
-product of small functions as Davenport's and Trager's methods for the order do, would be
-the next improvement.
+**Speed.** What costs most, and what is done about it:
+
+| Step | Method |
+|---|---|
+| The order of a class | Bounded ideals instead of powers |
+| The function of a multiple | Images modulo primes, then lifting, without letters |
+| Common divisors over $L$ | Modulo primes (Langemyr and McCallum 1989; Encarnación 1995), with a proof by division and by the degree at one prime |
+| Linear systems over $K[x]$ | One fraction-free elimination for all right sides |
+| Integral basis | Explicit for one root. Round 2 for towers; the local method of van Hoeij (1994) is **not** built |
+
+With letters, functions of multiples are computed over $L$, and a large order is slow. None of this
+has been timed in Verin. A prototype in another language, with the old torsion step, took more
+than 4 seconds on 16 of 39 random cases.
 
 ## Comparison with FriCAS
 
@@ -289,14 +410,14 @@ reports, not about wrong integrals.
 | Several roots | Primitive element | Coefficients usually grow | Any order of monomials, no primitive element |
 | Hermite reduction | Integral basis; change of variable so that the integrand is integral at infinity | What is not integral at infinity afterwards is returned unevaluated, without saying that this is a proof | `SecondKind` as a proof |
 | Residues | Resultant; special cases: rational residues, pairs, even polynomials, pure cubes, and a trace argument that assumes a doubly transitive Galois group | Errors "implementation incomplete" (constant residues, irrational residues, several nonlinear factors, trace zero) | One method: splitting field and a basis over $\mathbb{Z}$, with a limit on the degree |
-| Torsion | Orders modulo one or two primes, then the function | No limit on the search for the order; one prime over a number field; a failure does not say whether it is a proof | Two primes in every case, conditions for good reduction checked with a proof, limits, and the evidence in the answer |
+| Torsion | Orders modulo one or two primes, then the function | No limit on the search for the order; one prime over a number field; a failure does not say whether it is a proof | At least two places in every case, conditions for good reduction checked with a proof, limits, and the evidence in the answer |
 | Divisors | Ideals with an integral basis; faster code for hyperelliptic curves | Errors for singular points and some hyperelliptic cases | One representation, no special cases; slower on hyperelliptic curves |
-| Parameters | Replaced by random integers for the torsion test | The order found that way is a guess, which the function then confirms; a failure proves nothing | Not covered |
+| Parameters | Replaced by random integers for the torsion test | The order found that way is a guess, which the function then confirms; a failure proves nothing | Generic answers with exact conditions; the torsion test at two places is a proof for the letters |
 | Mixed case | Logarithmic terms by a heuristic over an algebraic field | Errors "implementation incomplete" otherwise | Not covered; the interface is ready |
-| Elliptic integrals | Given for square roots of cubics and quartics | | Not covered |
+| Elliptic integrals | Given for square roots of cubics and quartics | | Real normal forms with their intervals, checked by differentiation |
 | Answer | Unevaluated integral, or an error | Three outcomes look alike | `Elementary`, `NotElementary`, or `Incomplete` with the reason |
 
-To match it: parameters, the mixed case, and elliptic integrals. Better by design: irrational
+To match it: the mixed case. Better by design: irrational
 residues, proofs kept apart from giving up, and limits. None of this has been measured against
 FriCAS yet. The integration files of Hebisch and Blake are good test data for that.
 
@@ -309,13 +430,13 @@ $u = N(x)/(M(x)\,y)$ that turns the integrand into a rational function of $u$.
 |---|---|---|
 | Functions | One root of index 2, 3, or 4; `nested` handles some roots within roots and symbolic exponents | Any tower up to the limit |
 | Bounds | $\deg N \le 8$, $M$ from few factors | None on the answer; limits on work |
-| Parameters | Yes, in the coefficients | No |
+| Parameters | Yes, in the coefficients | Yes, with conditions |
 | Answers | Short, as the substitution is short | Sometimes long |
 | Several unrelated logarithms | No: one substitution gives all of them | Yes |
 | No answer | Says nothing | A proof, or a reason |
 
 They complement each other. A caller that wants both should search for a substitution first,
-for the shorter answer and for parameters, and use this algorithm for the decision. The search
+for the shorter answer, and use this algorithm for the decision. The search
 is not reused here, since none of its steps is one of this algorithm.
 
 ## Open choices
@@ -332,28 +453,70 @@ is not reused here, since none of its steps is one of this algorithm.
    work on, so it is left for later. The alternative is a module of `integration`.
 4. **Limits.** The defaults above are guesses until measured.
 5. **Shorter functions.** Whether to spend work on simplifying $u_j$ before returning them.
-6. **Parameters.** Generic answers with conditions need a decision on how to state a torsion
-   order that holds only for special values. Recommendation: integrals with parameters only
-   when the certificate confirms them, and never a proof that there is none.
-7. **Elliptic integrals** as an answer to `NotElementary` for square roots of cubics and
-   quartics.
+6. **Letters.** How to say "not elementary" when it holds outside some values, and when it holds
+   only for independent letters. Recommendation: the first with its conditions as a guard, the
+   second as a remark that names no conclusion for values.
+7. **Normal forms.** Proposed for users, correct usage first:
+
+   ```python
+   integrate(1/sqrt(1 - x**4), x, elliptic=True)   # proposed
+   ```
+
+   Recommendation: `elliptic=False` by default, as the pieces have unrelated constants, and an
+   answer with several pieces as a `piecewise` with their conditions.
+8. **The limit 24** for residue fields. A general quintic needs 120 and is refused, after factoring
+   over a field of degree 20. Recommendation: measure, and lower it if that hurts.
+
+## What has been checked
+
+By script, outside Verin, with 25 to 40 digits:
+
+- every row of the table of normal forms with its first, second, and third kinds, poles inside and
+  outside the interval, and the odd part, by numerical derivatives;
+- the coordinate and the normal form of $1/\sqrt P$ for twelve $P$ at 97 points each: every point with
+  $P > 0$ not too close to a branch point was in exactly one piece, with the right derivative;
+- the orders in Chebyshev's example modulo nine primes: always 8 for $a = 71$, and different ones
+  for $a = 72$;
+- the closed forms of the examples with $a$, and of Goursat's two, by derivatives;
+- the elimination of `linear.rs`, on 4,000 small integer matrices.
+
+Not checked: that anything compiles, every test, every speed claim, and the reduction to $1$, $v^2$,
+and $1/(v^2 - n)$ as a program. Its result is checked at run time before it is returned.
 
 ## References
 
 - M. Bronstein, *Symbolic Integration Tutorial*, ISSAC 1998; *Integration of elementary
   functions*, J. Symbolic Computation 9 (1990).
+- B. Carlson, *Elliptic Integrals*, chapter 19 of the NIST Digital Library of Mathematical
+  Functions (19.7.8 for the change of the characteristic).
+- P. Chebyshev, *Sur l'intégration des différentielles irrationnelles*, J. Math. Pures Appl. 18
+  (1853).
 - H. Cohen, *A Course in Computational Algebraic Number Theory*, Springer 1993.
 - J. H. Davenport, *On the Integration of Algebraic Functions*, LNCS 102, Springer 1981.
 - P. Domich, R. Kannan, L. Trotter, *Hermite normal form computation using modulo determinant
   arithmetic*, Math. of Operations Research 12 (1987).
+- M. Encarnación, *Computing GCDs of polynomials over algebraic number fields*, J. Symbolic
+  Computation 20 (1995).
 - D. Ford, *On the computation of the maximal order in a Dedekind domain*, thesis, Ohio State
   1978.
+- É. Goursat, *Note sur quelques intégrales pseudo-elliptiques*, Bull. Soc. Math. France 15 (1887).
 - A. Grothendieck, *SGA 1*, exposé XIII.
 - F. Hess, *Computing Riemann–Roch spaces in algebraic function fields and related topics*,
   J. Symbolic Computation 33 (2002).
 - N. Katz, *Galois properties of torsion points on abelian varieties*, Inventiones 62 (1981).
+- G. Labahn, M. Mutrie, *Reduction of elliptic integrals to Legendre normal form*, University of
+  Waterloo (1997).
+- L. Langemyr, S. McCallum, *The computation of polynomial greatest common divisors over an
+  algebraic number field*, J. Symbolic Computation 8 (1989).
+- D. Masser, U. Zannier, *Torsion anomalous points and families of elliptic curves*, American J. of
+  Math. 132 (2010).
 - T. Mulders, A. Storjohann, *On lattice reduction for polynomial matrices*, J. Symbolic
   Computation 35 (2003).
-- J. Silverman, *The Arithmetic of Elliptic Curves*, 2nd edition, Springer 2009.
+- J.-P. Serre, J. Tate, *Good reduction of abelian varieties*, Annals of Math. 88 (1968).
+- J. Silverman, *Heights and the specialization map for families of abelian varieties*, J. reine
+  angew. Math. 342 (1983); *The Arithmetic of Elliptic Curves*, 2nd edition, Springer 2009.
 - B. Trager, *Algebraic factoring and rational function integration*, SYMSAC 1976;
   *Integration of Algebraic Functions*, thesis, MIT 1984.
+- M. van Hoeij, *An algorithm for computing an integral basis in an algebraic function field*,
+  J. Symbolic Computation 18 (1994).
+- P. Wang, *A p-adic algorithm for univariate partial fractions*, SYMSAC 1981.
