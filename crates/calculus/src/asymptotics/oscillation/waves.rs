@@ -334,6 +334,8 @@ impl Engine<'_, '_> {
                 if ctx.has_free_symbol(order, self.scale.y)? {
                     return self.undecided("a Bessel function whose order varies");
                 }
+                // Records where the order is defined.
+                let order = self.read(order, memo)?;
                 let small = self.power_germ(u, &whole(-2))?;
                 let inverse = self.power_germ(u, &whole(-1))?;
                 let even = self.tail(Tail::BesselEven(order), small)?;
