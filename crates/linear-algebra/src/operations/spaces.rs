@@ -1,10 +1,11 @@
 //! Row and column spaces share elimination and the structured case protocol.
 
+use verin_core_functions::border::{keeping, keeping_cases};
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Value};
 
 use super::parameter_cases::{construct, defer, join};
 use super::reduction::{Reduced, reduce};
-use super::{elimination_argument, expression, invalid, rational_matrix};
+use super::{elimination_argument, expression, invalid, open_elimination, rational_matrix};
 use crate::matrix::{Dense, read_dense, split_guards, with_guards};
 use crate::symbolic::reduction_cases::{conjunction, reduce_cases};
 
@@ -124,18 +125,18 @@ impl Space {
 
     fn cases(self, ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
         let source = expression(self.name(), args, 0)?;
-        let (dense, mut guards) = elimination_argument(ctx, self.name(), args, 0)?;
         // Each case's vectors can lack an entry that a pivot cancelled.
-        super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
-        let cases = reduce_cases(ctx, &dense, &guards, take)?;
-        let values = cases
-            .into_iter()
-            .map(|case| {
+        let values = keeping_cases(ctx, args, |ctx, mut input| {
+            let dense = open_elimination(ctx, self.name(), &mut input, 0)?;
+            let mut cases = input.into_cases(ctx)?;
+            for case in reduce_cases(ctx, &dense, cases.conditions(), take)? {
                 let reduced = Reduced::Symbolic(case);
                 let vectors = self.basis(ctx, &dense, &reduced)?;
-                self.result(ctx, source, &vectors, reduced.guards())
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+                let value = self.result(ctx, source, &vectors, &[])?;
+                cases.add(ctx, value, reduced.guards())?;
+            }
+            Ok(cases)
+        })?;
         join(ctx, &values)
     }
 }
@@ -223,15 +224,18 @@ pub(super) fn contains(
         return with_guards(ctx, condition, guards);
     }
     // The condition compares entries; where one is undefined, so is it.
-    let mut guards = guards.to_vec();
-    super::keep_entry_domains(ctx, &augmented, &[], &mut guards)?;
-    super::keep_entry_domains(ctx, source, &[], &mut guards)?;
-    let cases = reduce_cases(ctx, &augmented, &guards, usize::MAX)?;
-    let compatible = cases
-        .iter()
-        .filter(|case| !case.pivots.contains(&basis.len()))
-        .map(|case| conjunction(ctx, &case.guards))
-        .collect::<Result<Vec<_>, _>>()?;
-    let condition = ctx.construct_builtin(F::Or, &compatible)?;
-    with_guards(ctx, condition, &guards)
+    let list = |entries: &[Expr]| Value::List(entries.iter().map(|&e| Value::Expr(e)).collect());
+    let compared = [list(&augmented.entries), list(&source.entries)];
+    let value = keeping(ctx, &compared, |ctx, mut input| {
+        input.require(guards.iter().copied());
+        let known = input.conditions_beyond(ctx, &[])?;
+        let compatible = reduce_cases(ctx, &augmented, &known, usize::MAX)?
+            .iter()
+            .filter(|case| !case.pivots.contains(&basis.len()))
+            .map(|case| conjunction(ctx, &case.guards))
+            .collect::<Result<Vec<_>, _>>()?;
+        input.require(known);
+        input.attach(ctx, ctx.construct_builtin(F::Or, &compatible)?)
+    })?;
+    expression("contains", &[value], 0)
 }

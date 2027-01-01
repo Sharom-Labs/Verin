@@ -1,7 +1,7 @@
 //! An operation run by `keeping` cannot return a result that forgot where
 //! its arguments are defined.
 
-use verin_core_functions::border::keeping;
+use verin_core_functions::border::{keeping, keeping_cases};
 
 use super::*;
 
@@ -71,6 +71,29 @@ fn outer_and_required_conditions_survive_a_new_description() {
         let found = conditions(ctx, &result);
         assert_eq!(found.len(), 2);
         assert!(found.contains(&x_nonzero) && found.contains(&y_nonzero));
+        Ok(())
+    });
+}
+
+#[test]
+fn every_case_gets_them_besides_its_own() {
+    let _test = verin_test_support::start();
+    with_context(|ctx| {
+        let (x, y) = (symbol(ctx, "x"), symbol(ctx, "y"));
+        let (zero, one) = (integer(ctx, 0), integer(ctx, 1));
+        let inverse = ctx.power(x, integer(ctx, -1))?;
+        let nonzero = ctx.construct_builtin(BuiltinFunction::NotEqual, &[x, zero])?;
+        let case = ctx.construct_builtin(BuiltinFunction::Equal, &[y, zero])?;
+        let arguments = [Value::Expr(inverse)];
+        let results = keeping_cases(ctx, &arguments, |ctx, input| {
+            let mut cases = input.into_cases(ctx)?;
+            assert_eq!(cases.conditions(), &[nonzero]);
+            cases.add(ctx, one, &[case])?;
+            cases.add(ctx, zero, &[])?;
+            Ok(cases)
+        })?;
+        assert_eq!(results[0], ctx.guarded(one, &[case, nonzero])?);
+        assert_eq!(results[1], ctx.guarded(zero, &[nonzero])?);
         Ok(())
     });
 }

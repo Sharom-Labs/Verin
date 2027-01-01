@@ -72,16 +72,78 @@ pub fn keeping(
     arguments: &[Value],
     operation: impl FnOnce(&Ctx<'_>, Input<'_>) -> Result<Answer, Error>,
 ) -> Result<Value, Error> {
-    let input = Input {
-        arguments,
-        opened: vec![false; arguments.len()],
-        parts: Vec::new(),
-        conditions: Vec::new(),
-    };
-    Ok(operation(ctx, input)?.0)
+    Ok(operation(ctx, Input::new(arguments))?.0)
+}
+
+/// The results of a method that splits cases, for [`keeping_cases`]. Only
+/// [`Input::into_cases`] makes one, and every result added gets all the
+/// conditions of the arguments besides those of its own case.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Cases {
+    conditions: Vec<Expr>,
+    values: Vec<Expr>,
+}
+
+impl Cases {
+    /// Where the arguments are defined: what holds in every case, so that
+    /// the method can leave out cases that contradict it.
+    pub fn conditions(&self) -> &[Expr] {
+        &self.conditions
+    }
+
+    /// Adds the result `value` of the case in which `case` holds. The
+    /// conditions are all attached, also those that `value` shows: they are
+    /// read off the result to tell the cases apart.
+    pub fn add(&mut self, ctx: &Ctx<'_>, value: Expr, case: &[Expr]) -> Result<(), Error> {
+        let mut conditions = case.to_vec();
+        for &condition in &self.conditions {
+            if !conditions.contains(&condition) {
+                conditions.push(condition);
+            }
+        }
+        self.values.push(if conditions.is_empty() {
+            value
+        } else {
+            ctx.guarded(value, &conditions)?
+        });
+        Ok(())
+    }
+
+    /// How many results were added.
+    pub fn count(&self) -> usize {
+        self.values.len()
+    }
+}
+
+/// As [`keeping`], for a method with one result per case. Each result
+/// carries its conditions, in the order in which the cases were added.
+pub fn keeping_cases(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    operation: impl FnOnce(&Ctx<'_>, Input<'_>) -> Result<Cases, Error>,
+) -> Result<Vec<Expr>, Error> {
+    Ok(operation(ctx, Input::new(arguments))?.values)
 }
 
 impl<'a> Input<'a> {
+    fn new(arguments: &'a [Value]) -> Self {
+        Input {
+            arguments,
+            opened: vec![false; arguments.len()],
+            parts: Vec::new(),
+            conditions: Vec::new(),
+        }
+    }
+
+    /// Starts a split into cases, with every condition of the arguments.
+    pub fn into_cases(mut self, ctx: &Ctx<'_>) -> Result<Cases, Error> {
+        Ok(Cases {
+            conditions: self.conditions_beyond(ctx, &[])?,
+            values: Vec::new(),
+        })
+    }
+
     /// The arguments as given, for certificates and for options that are no
     /// expressions.
     pub fn arguments(&self) -> &'a [Value] {

@@ -10,6 +10,7 @@ pub(super) mod singular;
 
 use std::sync::{Arc, LazyLock, Mutex};
 
+use verin_core_functions::border::keeping;
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Rational,
     Settings, Truth, Value,
@@ -193,14 +194,16 @@ fn eigenvalue_prefix(
         Catalog::Rational(spectrum) => order.prefix(ctx, spectrum, take),
         Catalog::Symbolic(roots) => {
             let dense = matrix::read_dense(ctx, SPECTRUM, matrix)?;
+            let entries = [Value::List(
+                dense.entries.iter().map(|&e| Value::Expr(e)).collect(),
+            )];
             order
                 .symbolic_prefix(ctx, roots, take)?
                 .into_iter()
                 .map(|root| {
                     // An eigenvalue needs every entry, also one it doesn't show.
-                    let mut conditions = Vec::new();
-                    super::keep_entry_domains(ctx, &dense, &[root], &mut conditions)?;
-                    with_guards(ctx, root, &conditions)
+                    let value = keeping(ctx, &entries, |ctx, input| input.attach(ctx, root))?;
+                    super::expression(SPECTRUM, &[value], 0)
                 })
                 .collect()
         }
