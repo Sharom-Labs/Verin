@@ -15,3 +15,4 @@ mod products;
 mod rational_sums;
 mod solutions;
 mod theorems;
+mod value_proofs;

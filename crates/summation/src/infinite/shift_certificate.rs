@@ -161,10 +161,23 @@ pub fn shift_relation<K: ConstantField>(
     theorem: Theorem,
     parameters: &[K::Element],
 ) -> Result<Option<ShiftRelation<K::Element>>, Error> {
+    match step_of(theorem) {
+        Some(step) => shift_relation_by(f, theorem, parameters, step),
+        None => Ok(None),
+    }
+}
+
+/// The certificate for another step: one integer for each parameter.
+pub fn shift_relation_by<K: ConstantField>(
+    f: &FunctionField<'_, K>,
+    theorem: Theorem,
+    parameters: &[K::Element],
+    step: Vec<i64>,
+) -> Result<Option<ShiftRelation<K::Element>>, Error> {
     let k = f.constants;
-    let Some(step) = step_of(theorem) else {
-        return Ok(None);
-    };
+    if step.len() != parameters.len() {
+        return Err(crate::internal("a step is needed for each parameter"));
+    }
     let mut next = Vec::with_capacity(parameters.len());
     for (parameter, step) in parameters.iter().zip(&step) {
         next.push(k.add(parameter, &k.integer(*step)?)?);
