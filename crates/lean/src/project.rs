@@ -81,7 +81,13 @@ impl LeanProject {
             Some(_) => &["@verin_osr_replay", "@verin"],
             None => &[],
         };
-        let stamp = (root.to_path_buf(), sources.clone(), build_stamp(root));
+        let mut built = build_stamp(root);
+        if let Some((rules, _)) = &osr {
+            for library in [&root.join("../lean"), rules] {
+                built.push_str(&build_stamp(library));
+            }
+        }
+        let stamp = (root.to_path_buf(), sources.clone(), built);
         // The freshness check (about 3 s on Verin's project, mostly Lake
         // reading Mathlib's traces) runs beside `lake env` (about 1.5 s),
         // once per process for the same sources and build outputs.
@@ -236,7 +242,8 @@ fn replay_dependency(root: &Path) -> Result<Option<(PathBuf, String)>, LeanError
     Ok(Some((path, revision.trim().to_string())))
 }
 
-/// Projects (root, [`source_hash`], [`build_stamp`]) whose build was found
+/// Projects (root, [`source_hash`], [`build_stamp`]; the hashes and stamps
+/// of the libraries in other folders included) whose build was found
 /// current in this process.
 static CURRENT: Mutex<Vec<(PathBuf, String, String)>> = Mutex::new(Vec::new());
 

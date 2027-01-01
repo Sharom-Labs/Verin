@@ -31,6 +31,15 @@ fn open_replay_project(root: &Path) {
         builds(root),
         ["build --no-build -q @verin_osr_replay @verin"]
     );
+    // Checked once, and again after either library was rebuilt.
+    LeanProject::at(&replay).unwrap();
+    assert_eq!(builds(root).len(), 1);
+    for (count, library) in [(2, "lean"), (3, "rules")] {
+        let trace = root.join(library).join(".lake/build/lib/lean/Module.trace");
+        std::fs::write(trace, "built again").unwrap();
+        LeanProject::at(&replay).unwrap();
+        assert_eq!(builds(root).len(), count, "{library}");
+    }
 }
 
 #[test]
