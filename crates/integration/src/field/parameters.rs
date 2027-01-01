@@ -200,7 +200,7 @@ impl<'c, 'w> ParameterField<'c, 'w> {
         Polynomial::new(self.count, ORDER, terms).map_err(polynomial_error)
     }
 
-    pub(super) fn record(&self, polynomial: &Polynomial) {
+    pub(crate) fn record(&self, polynomial: &Polynomial) {
         if !self.recording.get() || constant_value(polynomial).is_some() {
             return;
         }

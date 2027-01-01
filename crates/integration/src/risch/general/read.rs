@@ -1,8 +1,10 @@
 //! Expressions as elements of a tower. Arguments with rational ratios
 //! share one generator; every generator is admitted by a proof that it is
-//! transcendental over the ones before it and adds no constant.
+//! transcendental over the ones before it and adds no constant. Symbols
+//! free of the variable are letters, the last variables of the field.
+use super::letters::MOST_LETTERS;
 use super::*;
-use verin_kernel::{FunctionId, IdMap, Integer};
+use verin_kernel::{FunctionId, IdMap};
 
 /// Multiples of one argument above this give polynomials of that degree.
 const LARGEST_MULTIPLE: i64 = 64;
@@ -112,6 +114,7 @@ struct Group {
 pub(super) struct Plan {
     heads: Vec<Head>,
     groups: Vec<Group>,
+    pub(super) letters: Vec<Expr>,
 }
 
 /// How a generator is written in the answer.
@@ -131,9 +134,29 @@ pub(super) enum Symbol {
 
 impl Plan {
     /// Variables of the field: the integration variable, one for each
-    /// group, and one more for the sine of each circle.
+    /// group, one more for the sine of each circle, and the letters.
     pub(super) fn variables(&self) -> usize {
+        self.first_letter() + self.letters.len()
+    }
+
+    pub(super) fn first_letter(&self) -> usize {
         1 + self.groups.len() + self.groups.iter().filter(|g| g.circle).count()
+    }
+
+    pub(super) fn letter_names(&self, ctx: &Ctx<'_>) -> Result<Vec<String>, Error> {
+        self.letters
+            .iter()
+            .enumerate()
+            .map(|(i, &letter)| {
+                Ok(match ctx.view(letter)? {
+                    NodeView::Symbol(id) => match ctx.symbol_definition(id)?.name {
+                        "" => format!("c{}", i + 1),
+                        name => name.to_string(),
+                    },
+                    _ => return Err(crate::internal("a letter is a symbol")),
+                })
+            })
+            .collect()
     }
 }
 
@@ -144,6 +167,7 @@ fn collect(
     e: Expr,
     seen: &mut IdMap<Expr, bool>,
     heads: &mut Vec<(Expr, Shape, Expr)>,
+    letters: &mut Vec<Expr>,
 ) -> Result<bool, Error> {
     if let Some(&known) = seen.get(&e) {
         return Ok(known);
@@ -152,15 +176,17 @@ fn collect(
     let readable = match ctx.view(e)? {
         NodeView::Integer(_) | NodeView::Rational(_) => true,
         _ if e == dependence.variable() => true,
-        // Other constants would need a proof of independence.
-        _ if !dependence.mentions(ctx, e)? => false,
+        NodeView::Symbol(_) => {
+            letters.push(e);
+            true
+        }
         NodeView::Call {
             function,
             arguments,
         } if function == B::Add.id() || function == B::Multiply.id() => {
             let mut all = true;
             for &argument in arguments {
-                all = all && collect(ctx, dependence, argument, seen, heads)?;
+                all = all && collect(ctx, dependence, argument, seen, heads, letters)?;
             }
             all
         }
@@ -171,8 +197,10 @@ fn collect(
             && reading::integer_exponent(ctx, exponent)?
                 .is_some_and(|n| n.unsigned_abs() <= LARGEST_MULTIPLE as u64) =>
         {
-            collect(ctx, dependence, base, seen, heads)?
+            collect(ctx, dependence, base, seen, heads, letters)?
         }
+        // Other constants would need a proof of independence.
+        _ if !dependence.mentions(ctx, e)? => false,
         NodeView::Call {
             function,
             arguments: &[argument],
@@ -183,7 +211,7 @@ fn collect(
                 } else {
                     argument
                 };
-                let all = collect(ctx, dependence, argument, seen, heads)?;
+                let all = collect(ctx, dependence, argument, seen, heads, letters)?;
                 if all {
                     heads.push((e, shape, argument));
                 }
@@ -310,19 +338,26 @@ pub(super) fn plan(b: &Builder<'_, '_>, e: Expr) -> Outcome<Option<Plan>> {
     let ctx = b.ctx;
     let mut dependence = Dependence::new(b.variable);
     let mut calls = Vec::new();
+    let mut letters = Vec::new();
     let mut seen = IdMap::default();
-    if !collect(ctx, &mut dependence, e, &mut seen, &mut calls)?
+    if !collect(ctx, &mut dependence, e, &mut seen, &mut calls, &mut letters)?
+        || letters.len() > MOST_LETTERS
         || calls.len() > 4 * MOST_GENERATORS
     {
         return Ok(None);
     }
     // Compare the arguments with every call as its own indeterminate.
-    let k = &K::new(ctx, calls.len() + 1);
+    let k = &K::new(ctx, calls.len() + 1 + letters.len());
     let mut values = Values {
         k,
         known: IdMap::default(),
     };
     values.known.insert(b.variable, k.parameter(0)?);
+    for (i, &letter) in letters.iter().enumerate() {
+        values
+            .known
+            .insert(letter, k.parameter(calls.len() + 1 + i)?);
+    }
     // Each group: its family, the first argument, and for each member the
     // position of its head and its ratio to the first argument.
     let mut found = Vec::<(Family, Expr, F, Vec<(usize, Rational)>)>::new();
@@ -405,6 +440,7 @@ pub(super) fn plan(b: &Builder<'_, '_>, e: Expr) -> Outcome<Option<Plan>> {
     Ok(Some(Plan {
         heads: heads.into_iter().map(|(_, head)| head).collect(),
         groups,
+        letters,
     }))
 }
 
@@ -418,6 +454,7 @@ pub(super) struct Reading<'a, 'c, 'w> {
 pub(super) fn read<'a, 'c, 'w>(
     b: &Builder<'_, '_>,
     k: &'a K<'c, 'w>,
+    letters: &'a Letters,
     plan: &Plan,
     e: Expr,
 ) -> Outcome<Reading<'a, 'c, 'w>> {
@@ -426,12 +463,17 @@ pub(super) fn read<'a, 'c, 'w>(
         known: IdMap::default(),
     };
     values.known.insert(b.variable, k.parameter(0)?);
+    for (i, &letter) in plan.letters.iter().enumerate() {
+        values.known.insert(letter, k.parameter(letters.first + i)?);
+    }
     let mut tower = Tower {
         field: k,
         generators: vec![Generator {
             kind: Kind::Primitive,
             rate: k.one(),
+            argument: None,
         }],
+        letters,
     };
     let mut symbols = vec![Symbol::Plain(b.variable)];
     let mut sine = 1 + plan.groups.len();
@@ -440,7 +482,8 @@ pub(super) fn read<'a, 'c, 'w>(
         let group = &plan.groups[head.group];
         if axis == tower.generators.len() {
             let argument = values.read(group.argument)?;
-            let rate = k.multiply(&tower.derive(&argument)?, &k.rational(&group.factor))?;
+            let scaled = k.multiply(&argument, &k.rational(&group.factor))?;
+            let rate = tower.derive(&scaled)?;
             let angle = || b.multiply(&[b.rational(&group.factor)?, group.argument]);
             let (generator, symbol) = match group.family {
                 Family::Exponential => {
@@ -449,7 +492,14 @@ pub(super) fn read<'a, 'c, 'w>(
                     }
                     let kind = Kind::Exponential;
                     let call = b.function("exp", angle()?)?;
-                    (Generator { kind, rate }, Symbol::Plain(call))
+                    (
+                        Generator {
+                            kind,
+                            rate,
+                            argument: Some(scaled),
+                        },
+                        Symbol::Plain(call),
+                    )
                 }
                 Family::Circular => {
                     // exp(2ⅈu) must be independent; `t` stands for ⅈ.
@@ -468,19 +518,33 @@ pub(super) fn read<'a, 'c, 'w>(
                     } else {
                         Symbol::Tangent { angle }
                     };
-                    (Generator { kind, rate }, symbol)
+                    (
+                        Generator {
+                            kind,
+                            rate,
+                            argument: None,
+                        },
+                        symbol,
+                    )
                 }
                 Family::Primitive => {
                     let rate = primitive_rate(k, head.shape, &argument, &rate)?;
                     let found = tower.solutions(axis, &k.zero(), std::slice::from_ref(&rate))?;
                     if found
                         .iter()
-                        .any(|s| s.constants.iter().any(|c| !c.is_zero()))
+                        .any(|s| s.constants.iter().any(|c| !k.is_zero(c)))
                     {
                         return Err(Stop::Unsupported);
                     }
                     let kind = Kind::Primitive;
-                    (Generator { kind, rate }, Symbol::Plain(head.call))
+                    (
+                        Generator {
+                            kind,
+                            rate,
+                            argument: (head.shape == Shape::Log).then_some(argument),
+                        },
+                        Symbol::Plain(head.call),
+                    )
                 }
             };
             tower.generators.push(generator);

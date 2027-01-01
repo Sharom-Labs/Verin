@@ -1,5 +1,6 @@
 //! The integration algorithm over the admitted tower: normal poles, then
 //! special poles and powers of the top generator, then the field below.
+use super::functions::{self, Term};
 use super::*;
 use crate::field::RationalField;
 use crate::rational::{Factoring, LogarithmTerm};
@@ -7,15 +8,34 @@ use crate::rational::{Factoring, LogarithmTerm};
 /// Why there is no elementary antiderivative.
 pub(in crate::risch) enum Obstruction {
     Residues,
-    Exponential { power: i64 },
-    Primitive { power: usize },
-    TangentPole { order: usize },
+    Exponential {
+        power: i64,
+    },
+    Primitive {
+        power: usize,
+    },
+    TangentPole {
+        order: usize,
+    },
     Tangent,
+    /// Nor with error functions and exponential and logarithmic integrals.
+    WithFunctions(Box<Obstruction>),
+    /// With letters: where the proof holds.
+    Generic {
+        reason: Box<Obstruction>,
+        scope: String,
+    },
 }
 
 impl std::fmt::Display for Obstruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::WithFunctions(reason) => write!(
+                f,
+                "{reason} There is none with error functions, exponential integrals, and \
+                 logarithmic integrals either."
+            ),
+            Self::Generic { reason, scope } => write!(f, "{reason}{scope}"),
             Self::Residues => f.write_str(
                 "A residue at a normal pole is not constant, after Hermite reduction; \
                  Liouville residues must be constant.",
@@ -44,22 +64,38 @@ impl std::fmt::Display for Obstruction {
     }
 }
 
-/// `exact + Σ Σ_α α log(s(α)) + Σ c log(t² + 1)`; each logarithm names the
-/// generator its argument is a polynomial in.
+/// `exact + Σ Σ_α α log(s(α)) + Σ c log(t² + 1)` and the terms that are not
+/// elementary; each logarithm names the generator its argument is a
+/// polynomial in.
+#[derive(Clone)]
 pub(super) struct Answer {
     pub(super) exact: F,
     pub(super) logarithms: Vec<(usize, LogarithmTerm<F>)>,
-    pub(super) tangents: Vec<(usize, Rational)>,
+    /// The coefficients are constants.
+    pub(super) tangents: Vec<(usize, F)>,
+    pub(super) functions: Vec<Term>,
+}
+
+/// Which functions an answer may have.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Allowed {
+    Elementary,
+    /// Also error functions, exponential integrals, and polylogarithms.
+    Special,
 }
 
 type RealTower<'a, 'c, 'w> = Tower<'a, K<'c, 'w>>;
 
-pub(super) fn integrate(tower: &RealTower<'_, '_, '_>, f: &F) -> Outcome<Answer> {
+/// An antiderivative whose derivative was compared with `f` in the field of
+/// the tower.
+pub(super) fn integrate(tower: &RealTower<'_, '_, '_>, f: &F, allowed: Allowed) -> Outcome<Answer> {
     let k = tower.field;
+    let given = f;
     let mut answer = Answer {
         exact: k.zero(),
         logarithms: Vec::new(),
         tangents: Vec::new(),
+        functions: Vec::new(),
     };
     let mut f = f.clone();
     for axis in (0..tower.generators.len()).rev() {
@@ -67,12 +103,62 @@ pub(super) fn integrate(tower: &RealTower<'_, '_, '_>, f: &F) -> Outcome<Answer>
         if k.is_zero(&f) {
             break;
         }
-        f = level(tower, axis, &f, &mut answer)?;
+        f = match allowed {
+            Allowed::Elementary => level(tower, axis, &f, &mut answer)?,
+            Allowed::Special => special_level(tower, axis, &f, &mut answer)?,
+        };
     }
     if !k.is_zero(&f) {
         return Err(crate::internal("integration left a constant").into());
     }
+    // The comparison records no conditions: it is no step of the search.
+    if !k.without_conditions(|| certificate::confirms_answer(tower, given, &answer))? {
+        return Err(crate::internal("an antiderivative has the wrong derivative").into());
+    }
     Ok(answer)
+}
+
+/// A level that is elementary, or becomes so when the derivatives of other
+/// terms are taken away.
+fn special_level(
+    tower: &RealTower<'_, '_, '_>,
+    axis: usize,
+    f: &F,
+    answer: &mut Answer,
+) -> Outcome<F> {
+    let k = tower.field;
+    let before = answer.clone();
+    let reason = match level(tower, axis, f, answer) {
+        Err(Stop::NotElementary(reason)) => reason,
+        other => return other,
+    };
+    *answer = before;
+    let found = functions::search(tower, axis, f)?;
+    let refuse = |reason: Obstruction| {
+        if found.complete {
+            Stop::NotElementary(Obstruction::WithFunctions(Box::new(reason)))
+        } else {
+            Stop::NotElementary(reason)
+        }
+    };
+    if found.terms.is_empty() {
+        return Err(refuse(reason));
+    }
+    let mut rest = f.clone();
+    for term in &found.terms {
+        let derivative = term
+            .checked_derivative(tower)?
+            .ok_or_else(|| crate::internal("a special function was found wrongly"))?;
+        rest = k.subtract(&rest, &derivative)?;
+    }
+    match level(tower, axis, &rest, answer) {
+        Ok(below) => {
+            answer.functions.extend(found.terms);
+            Ok(below)
+        }
+        Err(Stop::NotElementary(_)) => Err(refuse(reason)),
+        Err(other) => Err(other),
+    }
 }
 
 /// Integrates everything in `f` that the generator takes part in, and
@@ -81,7 +167,7 @@ fn level(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, answer: &mut Answer)
     let k = tower.field;
     let reduced = tower.reduce(axis, f)?;
     answer.exact = k.add(&answer.exact, &reduced.exact)?;
-    let mut polynomial = reduced.polynomial;
+    let mut polynomial = reduced.polynomial.clone();
     if !reduced.proper.is_zero() {
         let terms = residues(tower, axis, &reduced.proper, &reduced.squarefree)?;
         for term in terms {
@@ -93,14 +179,8 @@ fn level(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, answer: &mut Answer)
     match tower.generators[axis].kind {
         Kind::Primitive => primitive(tower, axis, polynomial, answer),
         Kind::Exponential => {
-            let order = reduced.order as i64;
-            let principal = reduced.principal.coefficients().iter().enumerate();
-            let positive = polynomial.coefficients().iter().enumerate().skip(1);
-            let terms: Vec<_> = principal
-                .map(|(i, c)| (i as i64 - order, c))
-                .chain(positive.map(|(i, c)| (i as i64, c)))
-                .collect();
-            exponential(tower, axis, &terms, answer)?;
+            // The logarithms change only the power 0.
+            exponential(tower, axis, &powers(&reduced), answer)?;
             Ok(polynomial.coefficient(k, 0))
         }
         Kind::Tangent => {
@@ -115,6 +195,17 @@ fn level(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, answer: &mut Answer)
             tangent(tower, axis, polynomial, answer)
         }
     }
+}
+
+/// The coefficients of all powers of an exponential but the power 0.
+pub(super) fn powers(reduced: &super::tower::Reduced<F>) -> Vec<(i64, F)> {
+    let order = reduced.order as i64;
+    let principal = reduced.principal.coefficients().iter().enumerate();
+    let positive = reduced.polynomial.coefficients().iter().enumerate();
+    principal
+        .map(|(i, c)| (i as i64 - order, c.clone()))
+        .chain(positive.skip(1).map(|(i, c)| (i as i64, c.clone())))
+        .collect()
 }
 
 /// The residue criterion: the simple part has an elementary integral up to
@@ -133,31 +224,46 @@ fn residues(
     let motion = tower.derive_polynomial(axis, &d)?;
     let resultant = rational::logarithm::resultant_in_t(k, &a, &d, &motion)?;
     let resultant = p::monic(k, &resultant)?;
-    let Some(coefficients) = resultant
+    let varies = |c: &&F| !tower.letters.is_constant(c);
+    if let Some(c) = resultant.coefficients().iter().find(varies) {
+        assume_varies(tower, c)?;
+        return Err(Stop::NotElementary(Obstruction::Residues));
+    }
+    let rational = resultant
         .coefficients()
         .iter()
         .map(|c| k.as_rational(c))
-        .collect::<Option<Vec<_>>>()
-    else {
-        k.check()?;
-        // `as_rational` is exact for the constants of this field, ℚ.
-        return Err(
-            if resultant.coefficients().iter().all(|c| k.is_constant(c)) {
-                Stop::Unsupported
-            } else {
-                Stop::NotElementary(Obstruction::Residues)
-            },
-        );
+        .collect::<Option<Vec<_>>>();
+    let factors = match rational {
+        Some(coefficients) => {
+            let q = &RationalField { ctx: k.ctx };
+            q.irreducible_factors(&Polynomial::new(q, coefficients))?
+                .iter()
+                .map(|factor| p::map(q, k, factor, |c| Ok(k.rational(c))))
+                .collect::<Result<Vec<_>, _>>()?
+        }
+        // Its coefficients have letters.
+        None => k.factor_over_integers(&resultant)?,
     };
-    let q = &RationalField { ctx: k.ctx };
-    let factors = q
-        .irreducible_factors(&Polynomial::new(q, coefficients))?
-        .iter()
-        .map(|factor| p::map(q, k, factor, |c| Ok(k.rational(c))))
-        .collect::<Result<Vec<_>, _>>()?;
     Ok(rational::logarithm::differential(
         k, &a, &d, &motion, factors,
     )?)
+}
+
+/// Record that an element is not constant: a partial derivative in some
+/// generator is not zero.
+fn assume_varies(tower: &RealTower<'_, '_, '_>, c: &F) -> Result<(), Error> {
+    let k = tower.field;
+    if !tower.letters.any() {
+        return Ok(());
+    }
+    for axis in 0..tower.generators.len() {
+        let partial = k.partial(c, axis)?;
+        if !k.is_zero(&partial) {
+            return k.assume_nonzero(&partial);
+        }
+    }
+    Ok(())
 }
 
 /// The polynomial part of `Σ_α α Ds/s`, for `s` monic in the generator.
@@ -214,18 +320,20 @@ pub(super) fn trace(k: &K<'_, '_>, q: &P, r: &P) -> Result<F, Error> {
 }
 
 /// A solution with the first right side taken once, scaled to that.
-fn particular(k: &K<'_, '_>, found: Vec<Solution<F>>) -> Result<Option<(F, Vec<Rational>)>, Error> {
-    let run = k.ctx.run();
+pub(super) fn particular(
+    k: &K<'_, '_>,
+    found: Vec<Solution<F>>,
+) -> Result<Option<(F, Vec<F>)>, Error> {
     for solution in found {
-        let Some(first) = solution.constants.first().filter(|c| !c.is_zero()) else {
+        let Some(first) = solution.constants.first().filter(|c| !k.is_zero(c)) else {
             continue;
         };
-        let scale = first.reciprocal()?;
+        let scale = k.inverse(first)?;
         let constants = solution.constants[1..]
             .iter()
-            .map(|c| c.multiply(&scale, run))
+            .map(|c| k.multiply(c, &scale))
             .collect::<Result<Vec<_>, _>>()?;
-        let value = k.multiply(&solution.value, &k.rational(&scale))?;
+        let value = k.multiply(&solution.value, &scale)?;
         return Ok(Some((value, constants)));
     }
     Ok(None)
@@ -267,7 +375,7 @@ fn primitive(
         let [c] = constants.as_slice() else {
             return Err(crate::internal("a solution has the wrong length").into());
         };
-        let c = k.divide(&k.rational(&c.negate()), &k.integer(n as i64 + 1)?)?;
+        let c = k.divide(&k.negate(c)?, &k.integer(n as i64 + 1)?)?;
         let term = p::add(
             k,
             &Polynomial::monomial(k, value, n),
@@ -286,12 +394,13 @@ fn primitive(
 fn exponential(
     tower: &RealTower<'_, '_, '_>,
     axis: usize,
-    terms: &[(i64, &F)],
+    terms: &[(i64, F)],
     answer: &mut Answer,
 ) -> Outcome<()> {
     let k = tower.field;
     let t = k.parameter(axis)?;
-    for &(power, a) in terms {
+    for (power, a) in terms {
+        let power = *power;
         if k.is_zero(a) {
             continue;
         }
@@ -337,12 +446,10 @@ fn tangent_poles(
                 &rate,
                 std::slice::from_ref(&right),
             )?;
-            let run = k.ctx.run();
             let mut solved = None;
             for solution in found {
-                if let Some(c) = solution.constants.first().filter(|c| !c.is_zero()) {
-                    let scale = Rational::ONE.divide(c, run).map_err(Error::from)?;
-                    solved = Some(p::scale(k, &solution.value, &k.rational(&scale))?);
+                if let Some(c) = solution.constants.first().filter(|c| !k.is_zero(c)) {
+                    solved = Some(p::scale(k, &solution.value, &k.inverse(c)?)?);
                     break;
                 }
             }
@@ -388,10 +495,10 @@ fn tangent(
     let linear = polynomial.coefficient(k, 1);
     if !k.is_zero(&linear) {
         let c = k.divide(&linear, &k.multiply(&rate, &k.integer(2)?)?)?;
-        if !k.is_constant(&c) {
+        if !tower.letters.is_constant(&c) {
+            assume_varies(tower, &c)?;
             return Err(Stop::NotElementary(Obstruction::Tangent));
         }
-        let c = k.as_rational(&c).ok_or(Stop::Unsupported)?;
         answer.tangents.push((axis, c));
     }
     Ok(polynomial.coefficient(k, 0))

@@ -35,6 +35,10 @@ pub use definite::integrate_on_closed_path;
 #[doc(hidden)]
 pub use definite::{NumericLogRay, NumericPath, NumericWavePanel, numeric_path, pending_integral};
 pub use function::INTEGRAL;
+/// The tower algorithm by itself, without the search of `integrate` and its
+/// derivative check.
+#[doc(hidden)]
+pub use risch::{TowerIntegral, integrate_over_tower};
 
 /// Private calculus/integration interoperability for an arc-length pullback.
 #[doc(hidden)]

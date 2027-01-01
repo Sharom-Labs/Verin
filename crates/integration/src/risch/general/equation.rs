@@ -6,7 +6,8 @@ use super::*;
 #[derive(Clone, Debug)]
 pub(super) struct Solution<E> {
     pub(super) value: E,
-    pub(super) constants: Vec<Rational>,
+    /// Elements of the constants ℚ(letters) of `K`.
+    pub(super) constants: Vec<F>,
 }
 
 /// A partial solution of `A Dq + B q = Σ cⱼ Gⱼ`, with what is left of the
@@ -14,7 +15,7 @@ pub(super) struct Solution<E> {
 struct Member<E> {
     value: Polynomial<E>,
     left: Polynomial<E>,
-    constants: Vec<Rational>,
+    constants: Vec<F>,
 }
 
 /// `A Dq + B q = Σ cⱼ Gⱼ` in polynomials, for `q` of degree at most `bound`.
@@ -28,8 +29,9 @@ struct Cleared<'a, E> {
 }
 
 impl<C: Scalars> Tower<'_, C> {
-    /// A basis over ℚ of all `(y, c)` with `Dy + f y = Σ cⱼ rights[j]`, `y`
-    /// in the tower of this height and `cⱼ` rational.
+    /// A basis over ℚ(letters) of all `(y, c)` with
+    /// `Dy + f y = Σ cⱼ rights[j]`, `y` in the tower of this height and `cⱼ`
+    /// in ℚ(letters).
     pub(super) fn solutions(
         &self,
         height: usize,
@@ -48,6 +50,11 @@ impl<C: Scalars> Tower<'_, C> {
             .collect::<Result<Vec<_>, _>>()?;
         let d = self.solution_denominator(axis, [&numerator, &denominator], &rights)?;
 
+        k.assume_nonzero(&numerator.leading_coefficient(k))?;
+        for (a, _) in &rights {
+            k.assume_nonzero(&a.leading_coefficient(k))?;
+        }
+
         // y = q/d: Dq + (f − Dd/d) q = d Σ cⱼ gⱼ.
         let (rate, rate_denominator) = rational::lowest_terms(
             k,
@@ -62,6 +69,7 @@ impl<C: Scalars> Tower<'_, C> {
             .iter()
             .map(|(a, e)| rational::lowest_terms(k, &p::multiply(k, a, &d)?, e))
             .collect::<Result<Vec<_>, _>>()?;
+        k.assume_nonzero(&rate.leading_coefficient(k))?;
         let degree = rights
             .iter()
             .filter_map(|(a, e)| Some(a.degree()? as i64 - e.degree_or_zero() as i64))
@@ -77,10 +85,11 @@ impl<C: Scalars> Tower<'_, C> {
         };
         let b = clear(&rate, &rate_denominator)?;
         let count = rights.len();
+        let (zero, one) = self.zero_and_one();
         let mut members = Vec::with_capacity(count);
         for (j, (n, e)) in rights.iter().enumerate() {
-            let mut constants = vec![Rational::ZERO; count];
-            constants[j] = Rational::ONE;
+            let mut constants = vec![zero.clone(); count];
+            constants[j] = one.clone();
             members.push(Member {
                 value: Polynomial::zero(),
                 left: clear(n, e)?,
@@ -127,13 +136,15 @@ impl<C: Scalars> Tower<'_, C> {
     ) -> Outcome<Vec<Solution<C::Element>>> {
         let k = self.field;
         let count = rights.len();
+        let (zero, one) = self.zero_and_one();
         if !k.is_zero(f) {
+            k.assume_nonzero(f)?;
             return rights
                 .iter()
                 .enumerate()
                 .map(|(j, g)| {
-                    let mut constants = vec![Rational::ZERO; count];
-                    constants[j] = Rational::ONE;
+                    let mut constants = vec![zero.clone(); count];
+                    constants[j] = one.clone();
                     Ok(Solution {
                         value: k.divide(g, f)?,
                         constants,
@@ -143,7 +154,7 @@ impl<C: Scalars> Tower<'_, C> {
         }
         let vectors: Vec<_> = rights.iter().map(|g| vec![g.clone()]).collect();
         let mut found: Vec<_> = k
-            .relations(&vectors)?
+            .constant_relations(self.letters.first, &vectors)?
             .into_iter()
             .map(|constants| Solution {
                 value: k.zero(),
@@ -153,10 +164,19 @@ impl<C: Scalars> Tower<'_, C> {
         for value in k.constant_basis()? {
             found.push(Solution {
                 value,
-                constants: vec![Rational::ZERO; count],
+                constants: vec![zero.clone(); count],
             });
         }
         Ok(found)
+    }
+
+    /// As constants of a solution.
+    fn zero_and_one(&self) -> (F, F) {
+        let constants = self.field.real_field();
+        (
+            constants.rational_constant(&Rational::ZERO),
+            constants.rational_constant(&Rational::ONE),
+        )
     }
 
     /// The combinations of members in which the given vectors cancel.
@@ -170,7 +190,7 @@ impl<C: Scalars> Tower<'_, C> {
             return Ok(members);
         }
         let count = members.first().map_or(0, |m| m.constants.len());
-        k.relations(vectors)?
+        k.constant_relations(self.letters.first, vectors)?
             .iter()
             .map(|weights| self.combine(&members, weights, count))
             .collect()
@@ -179,26 +199,26 @@ impl<C: Scalars> Tower<'_, C> {
     fn combine(
         &self,
         members: &[Member<C::Element>],
-        weights: &[Rational],
+        weights: &[F],
         count: usize,
     ) -> Outcome<Member<C::Element>> {
         let k = self.field;
-        let run = k.ctx().run();
+        let constants = k.real_field();
+        let (zero, _) = self.zero_and_one();
         let mut sum = Member {
             value: Polynomial::zero(),
             left: Polynomial::zero(),
-            constants: vec![Rational::ZERO; count],
+            constants: vec![zero.clone(); count],
         };
         for (member, weight) in members.iter().zip(weights) {
-            if weight.is_zero() {
+            if weight.numerator.is_zero() {
                 continue;
             }
-            let scalar = k.number(weight);
+            let scalar = k.embed_constant(weight);
             sum.value = p::add(k, &sum.value, &p::scale(k, &member.value, &scalar)?)?;
             sum.left = p::add(k, &sum.left, &p::scale(k, &member.left, &scalar)?)?;
             for (total, c) in sum.constants.iter_mut().zip(&member.constants) {
-                let term = c.multiply(weight, run).map_err(Error::from)?;
-                *total = total.add(&term, run).map_err(Error::from)?;
+                *total = constants.add_multiple(total, c, weight)?;
             }
         }
         Ok(sum)
@@ -249,6 +269,7 @@ impl<C: Scalars> Tower<'_, C> {
         let generator = &self.generators[axis];
         let algebraic = b.degree_or_zero() > a.degree_or_zero();
         let lead = if algebraic { b } else { a }.leading_coefficient(k);
+        k.assume_nonzero(&b.leading_coefficient(k))?;
         let rate = k.divide(&b.coefficient(k, shift), &lead)?;
         for j in (0..=bound).rev() {
             k.check()?;

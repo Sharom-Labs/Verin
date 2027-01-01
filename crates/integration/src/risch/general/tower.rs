@@ -16,6 +16,9 @@ pub(super) struct Generator<E> {
     pub(super) kind: Kind,
     /// An element of the field of the generators before this one.
     pub(super) rate: E,
+    /// `u` if the generator is `exp(u)` or `log(u)`, for the functions that
+    /// are not elementary. The elementary algorithm uses only the rate.
+    pub(super) argument: Option<E>,
 }
 
 /// Generator `i` is variable `i` of the field. Generator 0 is the
@@ -25,6 +28,7 @@ pub(super) struct Generator<E> {
 pub(super) struct Tower<'a, C: Scalars> {
     pub(super) field: &'a C,
     pub(super) generators: Vec<Generator<C::Element>>,
+    pub(super) letters: &'a Letters,
 }
 
 /// `f = polynomial + principal/sʳ + rest/normal`, with `s` the special
@@ -75,7 +79,7 @@ pub(super) fn evaluate<C: Field>(
 
 /// `(n, rest)` with `poly = primeⁿ rest` and `rest` not divisible; `poly`
 /// nonzero and `prime` of positive degree.
-pub(super) fn split_power<C: Field>(
+pub(super) fn split_power<C: Scalars>(
     k: &C,
     poly: &Polynomial<C::Element>,
     prime: &Polynomial<C::Element>,
@@ -85,6 +89,7 @@ pub(super) fn split_power<C: Field>(
     while !rest.is_zero() {
         let (quotient, remainder) = p::divide_with_remainder(k, &rest, prime)?;
         if !remainder.is_zero() {
+            k.assume_nonzero(&remainder.leading_coefficient(k))?;
             break;
         }
         rest = quotient;
@@ -215,71 +220,5 @@ impl<C: Scalars> Tower<'_, C> {
             proper,
             squarefree: reduced.squarefree,
         })
-    }
-
-    /// A basis of the rational `λ` for which `Σ λᵢ values[i]` can be a
-    /// logarithmic derivative of the tower of this height, or a rational
-    /// multiple of one. The conditions are necessary: such a derivative has
-    /// no Hermite part, is bounded at the special places and at infinity,
-    /// and has there a value of the same kind one level down, plus an
-    /// integer multiple of the rate of an exponential. Over the constants
-    /// it is 0. For a derivative `Du` they are also sufficient, so the rates
-    /// of an admitted tower stay independent.
-    pub(super) fn combinations(
-        &self,
-        height: usize,
-        mut values: Vec<C::Element>,
-    ) -> Outcome<Vec<Vec<Rational>>> {
-        let k = self.field;
-        let count = values.len();
-        if self.generators[..height]
-            .iter()
-            .any(|g| g.kind == Kind::Tangent)
-        {
-            let values: Vec<_> = values
-                .into_iter()
-                .map(|v| Polynomial::constant(k, v))
-                .collect();
-            return C::complex_combinations(self, height, &values);
-        }
-        let mut conditions = vec![Vec::new(); count];
-        for axis in (0..height).rev() {
-            k.check()?;
-            for (value, row) in values.iter_mut().zip(&mut conditions) {
-                let reduced = self.reduce(axis, value)?;
-                let constant = reduced.polynomial.coefficient(k, 0);
-                let growing = p::subtract(
-                    k,
-                    &reduced.polynomial,
-                    &Polynomial::constant(k, constant.clone()),
-                )?;
-                row.push(self.assemble(axis, &growing)?);
-                row.push(reduced.exact);
-                if let Some(prime) = self.special(axis) {
-                    let special = p::power(k, &prime, reduced.order as u32)?;
-                    row.push(self.quotient(axis, &reduced.principal, &special)?);
-                }
-                *value = constant;
-            }
-            let generator = &self.generators[axis];
-            if generator.kind == Kind::Exponential {
-                values.push(generator.rate.clone());
-                let length = conditions.first().map_or(0, Vec::len);
-                conditions.push(vec![k.zero(); length]);
-            }
-        }
-        for (value, row) in values.into_iter().zip(&mut conditions) {
-            row.push(value);
-        }
-        let mut found = k.relations(&conditions)?;
-        for relation in &mut found {
-            relation.truncate(count);
-        }
-        // A relation among the rates of the tower alone would contradict
-        // its admission.
-        if found.iter().any(|r| r.iter().all(Rational::is_zero)) {
-            return Err(Stop::Unsupported);
-        }
-        Ok(found)
     }
 }

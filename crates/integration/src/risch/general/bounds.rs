@@ -98,6 +98,13 @@ impl<C: Scalars> Tower<'_, C> {
         if residues.is_zero() {
             return Err(crate::internal("a fraction was not in lowest terms").into());
         }
+        self.letters.keep(Use::NoInteger(
+            residues
+                .coefficients()
+                .iter()
+                .map(|c| k.components(c))
+                .collect(),
+        ));
         for n in k.integer_roots(&residues)? {
             if n <= 0 {
                 continue;
@@ -174,10 +181,16 @@ impl<C: Scalars> Tower<'_, C> {
                         &r.leading_coefficient(k),
                         &k.multiply(&e.leading_coefficient(k), &generator.rate)?,
                     )?;
-                    if let Some(n) = k.as_number(&lead).map(|n| n.negate())
-                        && n.is_integer()
-                    {
-                        bound = bound.max(n.numerator().to_i64().unwrap_or(i64::MAX));
+                    match k.as_number(&lead) {
+                        Some(n) if n.is_integer() => {
+                            let n = n.negate().numerator().to_i64();
+                            bound = bound.max(n.unwrap_or(i64::MAX));
+                        }
+                        Some(_) => {}
+                        None => self.letters.keep(Use::NoInteger(vec![
+                            k.components(&lead),
+                            k.components(&k.one()),
+                        ])),
                     }
                 }
                 Ok(bound)
@@ -211,16 +224,23 @@ impl<C: Scalars> Tower<'_, C> {
                     let [value, motion] = solution.constants.as_slice() else {
                         return Err(crate::internal("a relation has the wrong length").into());
                     };
-                    if value.is_zero() {
-                        if !motion.is_zero() {
+                    if value.numerator.is_zero() {
+                        if !motion.numerator.is_zero() {
                             return Err(Stop::Unsupported);
                         }
                         continue;
                     }
-                    let run = k.ctx().run();
-                    let n = motion.divide(value, run).map_err(Error::from)?;
-                    if n.is_integer() {
-                        bound = bound.max(n.numerator().to_i64().unwrap_or(i64::MAX));
+                    let constants = k.real_field();
+                    let n = constants.quotient(motion, value)?;
+                    match constants.rational_value(&n) {
+                        Some(n) if n.is_integer() => {
+                            bound = bound.max(n.numerator().to_i64().unwrap_or(i64::MAX));
+                        }
+                        Some(_) => {}
+                        None => self.letters.keep(Use::NoInteger(vec![
+                            vec![n],
+                            vec![constants.rational_constant(&Rational::ONE)],
+                        ])),
                     }
                 }
                 Ok(bound)

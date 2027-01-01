@@ -1,18 +1,24 @@
 //! The Risch algorithm for towers of logarithms, arctangents, exponentials,
-//! and tangents over ℚ(x), in any order and height. It rests on one function,
-//! [`Tower::solutions`]: a basis over ℚ of all solutions of the parametric
+//! and tangents over ℚ(letters)(x), in any order and height. It rests on one function,
+//! [`Tower::solutions`]: a basis over the constants of all solutions of the parametric
 //! Risch equation, found one level at a time with the whole solution space
 //! carried along. See docs/design/risch-completion.md.
 //!
 //! Written from the mathematics in Bronstein, *Symbolic Integration I*,
 //! chapters 5 to 9.
 use super::*;
+use crate::operation::Method;
 use crate::polynomial::Pair;
 use verin_kernel::{ErrorKind, Rational, StandardDomain};
+use verin_polynomials::MultivariateIntegerPolynomial as Multi;
 
 mod bounds;
+mod certificate;
 mod equation;
+mod functions;
+mod letters;
 mod linear;
+mod logarithmic;
 mod read;
 mod reduce;
 mod scalars;
@@ -20,6 +26,8 @@ mod tower;
 mod write;
 
 use equation::Solution;
+use letters::{Letters, Use};
+use reduce::Allowed;
 pub(super) use reduce::Obstruction;
 use scalars::Scalars;
 use tower::{Generator, Kind, Tower, evaluate, least_common_multiple};
@@ -54,38 +62,171 @@ impl From<Error> for Stop {
     }
 }
 
+/// An antiderivative as an expression.
+struct Integral {
+    value: Expr,
+    /// The expressions of the field's variables.
+    parameters: Vec<Expr>,
+    /// Polynomials in the letters. Where one of them vanishes, the value
+    /// can be undefined though the integral exists.
+    conditions: Vec<Multi>,
+}
+
+enum Found {
+    Elementary(Integral),
+    /// Not elementary, and an integral with other functions if there is
+    /// one.
+    Other(Obstruction, Option<Integral>),
+}
+
 /// An antiderivative, a proof that there is no elementary one, or neither.
-/// The antiderivative is not checked here.
+/// The antiderivative is not checked here. One that holds only under
+/// conditions on letters is no answer for the caller, who has no place for
+/// them.
 pub(super) fn decide(b: &Builder<'_, '_>, e: Expr) -> Result<super::tower::Decision<Expr>, Error> {
     use super::tower::Decision;
     match integrate_in_tower(b, e) {
-        Ok(answer) => Ok(Decision::Elementary(answer)),
-        Err(Stop::NotElementary(reason)) => Ok(Decision::NonElementary(
-            super::tower::Obstruction::General(reason),
-        )),
-        Err(Stop::Unsupported) => Ok(Decision::Unsupported),
+        Ok(Found::Elementary(answer)) if answer.conditions.is_empty() => {
+            Ok(Decision::Elementary(answer.value))
+        }
+        Ok(Found::Other(reason, _)) | Err(Stop::NotElementary(reason)) => Ok(
+            Decision::NonElementary(super::tower::Obstruction::General(reason)),
+        ),
+        Ok(Found::Elementary(_)) | Err(Stop::Unsupported) => Ok(Decision::Unsupported),
         Err(Stop::Failed(error)) => Err(error),
     }
 }
 
-fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Expr> {
+/// What the algorithm says of one integrand.
+#[derive(Debug)]
+pub enum TowerIntegral {
+    /// An elementary antiderivative, wherever none of the expressions is 0.
+    Elementary { value: Expr, nonzero: Vec<Expr> },
+    /// A proof, in words, that there is no elementary antiderivative, and
+    /// perhaps one with other functions, under its conditions.
+    NotElementary {
+        reason: String,
+        other: Option<(Expr, Vec<Expr>)>,
+    },
+    /// The integrand is no element of an admitted tower, or a limit was
+    /// reached. This says nothing about the integral.
+    Undecided,
+}
+
+/// The algorithm by itself, for one integrand as written.
+pub fn integrate_over_tower(
+    ctx: &Ctx<'_>,
+    integrand: Expr,
+    variable: Expr,
+) -> Result<TowerIntegral, Error> {
+    let b = Builder {
+        ctx,
+        variable,
+        parameters: Vec::new(),
+        real: ctx
+            .facts(variable)?
+            .domain
+            .standard
+            .contains(StandardDomain::REALS),
+    };
+    let describe = |integral: Integral| -> Result<(Expr, Vec<Expr>), Error> {
+        let b = Builder {
+            ctx,
+            variable,
+            parameters: integral.parameters,
+            real: false,
+        };
+        let conditions = integral
+            .conditions
+            .iter()
+            .map(|c| build::parameter_polynomial(&b, c))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((integral.value, conditions))
+    };
+    match integrate_in_tower(&b, integrand) {
+        Ok(Found::Elementary(integral)) => {
+            let (value, nonzero) = describe(integral)?;
+            Ok(TowerIntegral::Elementary { value, nonzero })
+        }
+        Ok(Found::Other(reason, other)) => Ok(TowerIntegral::NotElementary {
+            reason: reason.to_string(),
+            other: other.map(describe).transpose()?,
+        }),
+        Err(Stop::NotElementary(reason)) => Ok(TowerIntegral::NotElementary {
+            reason: reason.to_string(),
+            other: None,
+        }),
+        Err(Stop::Unsupported) => Ok(TowerIntegral::Undecided),
+        Err(Stop::Failed(error)) => Err(error),
+    }
+}
+
+fn integrate_in_tower(b: &Builder<'_, '_>, e: Expr) -> Outcome<Found> {
     let Some(plan) = read::plan(b, e)? else {
         return Err(Stop::Unsupported);
     };
     let k = K::new(b.ctx, plan.variables());
-    let reading = read::read(b, &k, &plan, e)?;
-    let answer = reduce::integrate(&reading.tower, &reading.value)?;
-    write::Writer::new(b, &k, reading.symbols)?.answer(&answer)
+    let letters = Letters::new(&k, plan.first_letter());
+    let reading = read::read(b, &k, &letters, &plan, e)?;
+    let (tower, f) = (&reading.tower, &reading.value);
+    let reason = match reduce::integrate(tower, f, Allowed::Elementary) {
+        Ok(answer) => {
+            let writer = write::Writer::new(b, &k, &letters, &plan, reading.symbols)?;
+            return Ok(Found::Elementary(writer.integral(&answer, &reading.value)?));
+        }
+        Err(Stop::NotElementary(reason)) => reason,
+        Err(other) => return Err(other),
+    };
+    let reason = if letters.any() {
+        let scope = letters
+            .exceptions(&k)?
+            .describe(&letters, &plan.letter_names(b.ctx)?);
+        Obstruction::Generic {
+            reason: Box::new(reason),
+            scope,
+        }
+    } else {
+        reason
+    };
+    let answer = match reduce::integrate(tower, f, Allowed::Special) {
+        Ok(answer) => answer,
+        Err(Stop::NotElementary(stronger @ Obstruction::WithFunctions(_))) => {
+            return Ok(Found::Other(stronger, None));
+        }
+        Err(Stop::NotElementary(_) | Stop::Unsupported) => return Ok(Found::Other(reason, None)),
+        Err(other) => return Err(other),
+    };
+    let writer = write::Writer::new(b, &k, &letters, &plan, reading.symbols)?;
+    match writer.integral(&answer, &reading.value) {
+        Ok(integral) => Ok(Found::Other(reason, Some(integral))),
+        Err(Stop::Unsupported) => Ok(Found::Other(reason, None)),
+        Err(other) => Err(other),
+    }
 }
 
 /// An answer is used only if the independent derivative check accepts it.
-fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
+/// `method="risch"` decides elementary integrals and gives no others.
+/// Where a condition on the letters fails, the integrand is integrated again
+/// at those values.
+fn integrate(i: &Integrator<'_, '_>, e: Expr, depth: u32) -> Result<Option<Expr>, Error> {
     let b = i.builder(vec![])?;
-    let super::tower::Decision::Elementary(answer) = decide(&b, e)? else {
-        return Ok(None);
+    let integral = match integrate_in_tower(&b, e) {
+        Ok(Found::Elementary(integral)) => integral,
+        Ok(Found::Other(_, Some(integral))) if i.method == Method::Automatic => integral,
+        Ok(Found::Other(_, _)) | Err(Stop::NotElementary(_) | Stop::Unsupported) => {
+            return Ok(None);
+        }
+        Err(Stop::Failed(error)) => return Err(error),
     };
-    let answer = i.with_derivative_guards(answer)?;
-    Ok(i.checked_candidate(e, answer)?.then_some(answer))
+    let answer = i.with_derivative_guards(integral.value)?;
+    if !i.checked_candidate(e, answer)? {
+        return Ok(None);
+    }
+    if integral.conditions.is_empty() {
+        return Ok(Some(answer));
+    }
+    let b = i.builder(integral.parameters)?;
+    crate::cases::split(i, &b, e, answer, &integral.conditions, depth).map(Some)
 }
 
 /// Integrates terms that every other method left, one by one and then the
@@ -93,12 +234,13 @@ fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>, Error> {
 /// each success from `terms` to `known`.
 pub(crate) fn integrate_terms(
     i: &Integrator<'_, '_>,
+    depth: u32,
     terms: &mut Vec<Expr>,
     known: &mut Vec<Expr>,
 ) -> Result<(), Error> {
     let mut index = 0;
     while index < terms.len() {
-        match integrate(i, terms[index])? {
+        match integrate(i, terms[index], depth)? {
             Some(answer) => {
                 known.push(answer);
                 terms.remove(index);
@@ -108,7 +250,7 @@ pub(crate) fn integrate_terms(
     }
     if terms.len() > 1 {
         let sum = i.builder(vec![])?.add(terms)?;
-        if let Some(answer) = integrate(i, sum)? {
+        if let Some(answer) = integrate(i, sum, depth)? {
             known.push(answer);
             terms.clear();
         }

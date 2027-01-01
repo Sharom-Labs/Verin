@@ -3,7 +3,8 @@
 //! with sines or cosines each element is written in `S = sin u` and
 //! `C = cos u`: `1/(1 + t²) = (1 + C)/2`, `t/(1 + t²) = S/2`, and
 //! `t²/(1 + t²) = (1 − C)/2`.
-use super::read::Symbol;
+use super::functions::Writing;
+use super::read::{Plan, Symbol};
 use super::reduce::{Answer, trace};
 use super::*;
 use crate::build::{Expressible, logarithms};
@@ -12,6 +13,7 @@ use crate::rational::LogarithmTerm;
 
 pub(super) struct Writer<'a, 'b, 'c, 'w> {
     k: &'a K<'b, 'w>,
+    letters: &'a Letters,
     /// The expressions of the field's variables, with the cosine in the
     /// place of the tangent for a circle.
     /// It is real only if every generator is: along a real variable
@@ -27,10 +29,21 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
     pub(super) fn new(
         b: &Builder<'c, 'w>,
         k: &'a K<'b, 'w>,
+        letters: &'a Letters,
+        plan: &Plan,
         symbols: Vec<Symbol>,
     ) -> Result<Self, Error> {
         let mut parameters = vec![b.variable; k.count];
         let mut real = b.real;
+        for (i, &letter) in plan.letters.iter().enumerate() {
+            parameters[letters.first + i] = letter;
+            real &= b
+                .ctx
+                .facts(letter)?
+                .domain
+                .standard
+                .contains(StandardDomain::REALS);
+        }
         for (axis, symbol) in symbols.iter().enumerate() {
             match *symbol {
                 // The argument of a tangent is made of earlier generators.
@@ -53,6 +66,7 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
         }
         Ok(Writer {
             k,
+            letters,
             builder: Builder {
                 ctx: b.ctx,
                 variable: b.variable,
@@ -64,14 +78,76 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
         })
     }
 
-    pub(super) fn answer(&self, answer: &Answer) -> Outcome<Expr> {
+    /// The expression and what it needs of the letters, for an integrand
+    /// `f`. Where a denominator of `f` vanishes as a whole, there is nothing
+    /// to integrate, so that is no condition.
+    pub(super) fn integral(self, answer: &Answer, f: &F) -> Outcome<Integral> {
+        let value = self.answer(answer)?;
+        let conditions = if self.letters.any() {
+            self.conditions(answer, f)?
+        } else {
+            Vec::new()
+        };
+        Ok(Integral {
+            value,
+            parameters: self.builder.parameters,
+            conditions,
+        })
+    }
+
+    /// The answer is an identity of rational functions in the letters, the
+    /// variable, and the generators. It survives every value of the letters
+    /// at which no denominator becomes the zero polynomial.
+    fn conditions(&self, answer: &Answer, f: &F) -> Outcome<Vec<Multi>> {
+        let k = self.k;
+        let mut denominators = vec![answer.exact.denominator.clone()];
+        for (_, c) in &answer.tangents {
+            denominators.push(c.denominator.clone());
+        }
+        for (_, term) in &answer.logarithms {
+            for c in term.q.coefficients() {
+                denominators.push(c.denominator.clone());
+            }
+            for c in term.s.coefficients().iter().flat_map(|c| c.coefficients()) {
+                denominators.push(c.denominator.clone());
+            }
+        }
+        for term in &answer.functions {
+            for element in term.elements() {
+                denominators.push(element.denominator.clone());
+            }
+            for divisor in term.divisors(k)? {
+                denominators.push(divisor.numerator.clone());
+            }
+        }
+        let undefined = self.letters.zeros(k, &f.denominator)?;
+        let mut conditions = Vec::new();
+        for denominator in &denominators {
+            for set in self.letters.zeros(k, denominator)? {
+                if undefined.contains(&set) {
+                    continue;
+                }
+                // Of several polynomials with only common zeros, one that
+                // is not zero is enough. The values where this one is zero
+                // get a case of their own, which is right there too.
+                if let Some(first) = set.into_iter().next()
+                    && !conditions.contains(&first)
+                {
+                    conditions.push(first);
+                }
+            }
+        }
+        Ok(conditions)
+    }
+
+    fn answer(&self, answer: &Answer) -> Outcome<Expr> {
         let k = self.k;
         let b = &self.builder;
         let mut terms = vec![k.expression(b, &self.on_circles(&answer.exact)?)?];
         // The coefficient of log(1 + t²) for each tangent.
         let mut weights = vec![k.zero(); self.symbols.len()];
         for (axis, c) in &answer.tangents {
-            weights[*axis] = k.add(&weights[*axis], &k.rational(c))?;
+            weights[*axis] = k.add(&weights[*axis], c)?;
         }
         for (axis, term) in &answer.logarithms {
             if self.real_variable && term.q.degree_or_zero() > 1 && self.has_tangent(*axis, term)? {
@@ -122,6 +198,15 @@ impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
             };
             let weight = k.multiply(weight, &k.integer(factor)?)?;
             terms.push(b.multiply(&[k.expression(b, &weight)?, b.logarithm(argument, b.real)?])?);
+        }
+        let element = |f: &F| self.on_circles(f);
+        let writing = Writing {
+            k,
+            builder: b,
+            element: &element,
+        };
+        for term in &answer.functions {
+            terms.push(term.write(&writing)?);
         }
         Ok(b.add(&terms)?)
     }

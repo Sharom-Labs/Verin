@@ -662,7 +662,7 @@ impl Integrator<'_, '_> {
         remaining: &mut Vec<Expr>,
         known: &mut Vec<Expr>,
     ) -> Result<(), Error> {
-        crate::risch::integrate_terms(self, remaining, known)
+        crate::risch::integrate_terms(self, depth, remaining, known)
             .map_err(|error| self.partial(depth, input, error, known, [&*remaining, &[], &[]]))
     }
 
