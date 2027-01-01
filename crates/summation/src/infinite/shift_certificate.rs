@@ -27,7 +27,7 @@ use verin_kernel::Error;
 use super::growth::leading;
 use super::hypergeometric::{Value, ratio_of};
 use super::theorems::{Theorem, statement};
-use crate::field::{ConstantField, Field, Fraction, FunctionField};
+use crate::field::{ConstantField, Field, Fraction, FunctionField, integer_roots};
 use crate::polynomial::{self, Polynomial};
 use crate::recurrence::rational_solutions::rational_solutions;
 use crate::shift::shift_fraction;
@@ -203,23 +203,33 @@ pub fn shift_relation_by<K: ConstantField>(
         return Ok(None);
     };
     let multiplier = f.scale(multiplier, &k.inverse(&c[0])?)?;
-    let growth = leading(f, &ratio)?;
-    let at_border = growth.degree == 0
-        && k.rational_value(&growth.scale)
-            .is_none_or(|scale| scale.abs() == verin_kernel::Rational::ONE);
-    let degree = multiplier.numerator.degree_or_zero() as i64
-        - multiplier.denominator.degree_or_zero() as i64;
     let relation = ShiftRelation {
         step,
         factor,
-        power: if at_border {
-            Some(k.add(&growth.next, &k.integer(degree)?)?)
-        } else {
-            None
-        },
+        power: boundary_power(f, &ratio, &multiplier)?,
         multiplier,
     };
     Ok(verify_shift(f, theorem, parameters, &relation)?.then_some(relation))
+}
+
+/// The exponent of `n` in `R(n) tₙ`, for terms with this quotient at the
+/// border of the disk of convergence.
+fn boundary_power<K: ConstantField>(
+    f: &FunctionField<'_, K>,
+    ratio: &Fraction<K::Element>,
+    multiplier: &Fraction<K::Element>,
+) -> Result<Option<K::Element>, Error> {
+    let k = f.constants;
+    let growth = leading(f, ratio)?;
+    let at_border = growth.degree == 0
+        && k.rational_value(&growth.scale)
+            .is_none_or(|scale| scale.abs() == verin_kernel::Rational::ONE);
+    if !at_border {
+        return Ok(None);
+    }
+    let degree = multiplier.numerator.degree_or_zero() as i64
+        - multiplier.denominator.degree_or_zero() as i64;
+    Ok(Some(k.add(&growth.next, &k.integer(degree)?)?))
 }
 
 /// `t'ₙ/tₙ` for two series of one theorem with the same argument.
@@ -247,8 +257,9 @@ fn terms_quotient<K: ConstantField>(
     Ok(Some(quotient))
 }
 
-/// Whether `λ` is the quotient of the values, `R(0) = 0`, and the identity
-/// holds, by expanding it.
+/// Whether `λ` is the quotient of the values, `R(0) = 0`, `R` has no pole at
+/// `0, 1, 2, …`, where the identity is added up, its growth is the one
+/// given, and the identity holds, by expanding it.
 pub fn verify_shift<K: ConstantField>(
     f: &FunctionField<'_, K>,
     theorem: Theorem,
@@ -276,7 +287,10 @@ pub fn verify_shift<K: ConstantField>(
     Ok(
         value_quotient(k, &old.value, &new.value)?.as_ref() == Some(&relation.factor)
             && k.is_zero(&relation.multiplier.numerator.coefficient(k, 0))
-            && !k.is_zero(&relation.multiplier.denominator.coefficient(k, 0))
+            && integer_roots(k, &relation.multiplier.denominator)?
+                .last()
+                .is_none_or(|root| *root < 0)
+            && boundary_power(f, &ratio, &relation.multiplier)? == relation.power
             && difference == f.subtract(&terms, &f.constant(&relation.factor))?,
     )
 }

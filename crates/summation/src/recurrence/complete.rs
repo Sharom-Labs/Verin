@@ -214,7 +214,8 @@ fn search<K: ConstantField>(
         }
     }
     if found.dimension() == order {
-        found.limit = None;
+        // A full basis, which special parameters can make dependent.
+        found.limit = k.is_generic().then_some(Limit::Parameters);
     }
     Ok((found, types))
 }

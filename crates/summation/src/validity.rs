@@ -21,6 +21,9 @@ use crate::polynomial_error;
 use crate::reading::{Constant, Constants};
 use crate::shift::distance;
 
+/// How many of the first indices are looked at for implied conditions.
+const FIRST: i64 = 8;
+
 /// The conditions, without repeats and without those that follow from the
 /// others by a shift of the index.
 #[derive(Clone, Debug, Default)]
@@ -260,5 +263,39 @@ impl Validity {
             self.add_divisor(k, p)?;
         }
         Ok(())
+    }
+
+    /// Without the conditions on parameters that follow from the others: a
+    /// polynomial in the index without a root from `from` on is not zero at
+    /// each of the first indices, and neither is a factor of such a value.
+    pub fn without_implied(mut self, k: &ParameterField<'_, '_>, from: i64) -> Result<Self, Error> {
+        let mut values = Vec::new();
+        for p in &self.without_roots {
+            for step in 0..FIRST {
+                let Some(at) = from.checked_add(step) else {
+                    break;
+                };
+                values.push(polynomial::evaluate(k, p, &k.integer(at)?)?);
+            }
+        }
+        let mut kept = Vec::with_capacity(self.nonzero.len());
+        for p in self.nonzero {
+            k.check()?;
+            let below = k.inverse(&k.polynomial_fraction(p.clone(), k.one().denominator)?)?;
+            let mut implied = false;
+            for value in &values {
+                // p divides the value, up to a number.
+                let quotient = k.multiply(value, &below)?;
+                if quotient.denominator.total_degree().unwrap_or(0) == 0 {
+                    implied = true;
+                    break;
+                }
+            }
+            if !implied {
+                kept.push(p);
+            }
+        }
+        self.nonzero = kept;
+        Ok(self)
     }
 }

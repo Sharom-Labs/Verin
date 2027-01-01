@@ -60,8 +60,9 @@ pub enum Solution<E> {
         values: Vec<E>,
         sequence: Sequence<E>,
     },
-    /// The value at this index is not determined by the others and was not
-    /// given.
+    /// The recurrence and the values before do not determine the value at
+    /// this index, and it was not given. Values given later, or a later
+    /// index where the leading coefficient vanishes, can still do so.
     Free { index: i64 },
     /// No sequence has the given values: the value at this index, or the
     /// recurrence that ends there, contradicts those before.
@@ -153,46 +154,60 @@ pub fn fit<K: ConstantField>(
     for term in particular.iter().flat_map(|sequence| &sequence.terms) {
         pass(term.singular_indices(k)?);
     }
+    // Where the lowest coefficient vanishes, the values from there on forget
+    // one before: a solution outside the span can enter it. Past the last
+    // such index each value determines the one before, so that a solution
+    // not in the span there never is.
+    let (reduced, _) = recurrence.without_low_zeros(k)?;
+    let settled = integer_roots(k, &reduced.coefficients()[0])?
+        .last()
+        .map_or(start, |last| start.max(last.saturating_add(1)));
     let given = problem
         .values
         .last_key_value()
         .map_or(problem.from, |(index, _)| *index);
-    let length = start
-        .max(given)
-        .checked_sub(problem.from)
-        .and_then(|length| length.checked_add(order as i64 + 1));
-    let Some(length) = length.filter(|length| *length <= WINDOW) else {
-        return Ok(Solution::NoClosedForm {
-            limit: Some(Limit::Window),
-        });
-    };
-    let all = match first_values(k, problem, length as usize)? {
-        Ok(all) => all,
-        Err(obstacle) => return Ok(obstacle),
-    };
-
-    let Some(particular) = particular else {
-        return Ok(Solution::NoClosedForm { limit });
-    };
-    let particular = particular.starting_at(k, start)?;
-    let skipped = (start - problem.from) as usize;
-    let mut rows = vec![Vec::with_capacity(basis.len()); order];
-    for term in basis {
-        let alone = Sequence {
-            from: start,
-            terms: vec![term.clone()],
+    let (all, particular, constants) = loop {
+        let length = start
+            .max(given)
+            .checked_sub(problem.from)
+            .and_then(|length| length.checked_add(order as i64 + 1));
+        let Some(length) = length.filter(|length| *length <= WINDOW) else {
+            return Ok(Solution::NoClosedForm {
+                limit: Some(Limit::Window),
+            });
         };
-        for (row, value) in rows.iter_mut().zip(alone.values(k, order)?) {
-            row.push(value);
+        let all = match first_values(k, problem, length as usize)? {
+            Ok(all) => all,
+            Err(obstacle) => return Ok(obstacle),
+        };
+        let Some(particular) = particular else {
+            return Ok(Solution::NoClosedForm { limit });
+        };
+        let particular = particular.starting_at(k, start)?;
+        let mut rows = vec![Vec::with_capacity(basis.len()); order];
+        for term in basis {
+            let alone = Sequence {
+                from: start,
+                terms: vec![term.clone()],
+            };
+            for (row, value) in rows.iter_mut().zip(alone.values(k, order)?) {
+                row.push(value);
+            }
         }
-    }
-    let mut right = Vec::with_capacity(order);
-    for (value, known) in all[skipped..].iter().zip(particular.values(k, order)?) {
-        right.push(k.subtract(value, &known)?);
-    }
-    let Some(constants) = linear_algebra::solve(k, &rows, &right, basis.len())? else {
-        return Ok(Solution::NoClosedForm { limit });
+        let skipped = (start - problem.from) as usize;
+        let mut right = Vec::with_capacity(order);
+        for (value, known) in all[skipped..].iter().zip(particular.values(k, order)?) {
+            right.push(k.subtract(value, &known)?);
+        }
+        if let Some(constants) = linear_algebra::solve(k, &rows, &right, basis.len())? {
+            break (all, particular, constants);
+        }
+        if settled <= start {
+            return Ok(Solution::NoClosedForm { limit });
+        }
+        start = settled;
     };
+    let skipped = (start - problem.from) as usize;
     let mut terms = particular.terms;
     for (term, constant) in basis.iter().zip(&constants) {
         if !k.is_zero(constant) {

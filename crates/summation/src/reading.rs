@@ -63,6 +63,9 @@ fn nested_sum(ctx: &Ctx<'_>, e: Expr, n: Expr) -> Result<Option<(Expr, Expr, Exp
     };
     if ctx.registry().function("sum") != Some(function)
         || !matches!(ctx.view(lambda)?, NodeView::Lambda { arity: 1, .. })
+        // With `n` in the body as well as its own index, putting `n` for the
+        // index would mix the two up.
+        || build::mentions(ctx, lambda, n)?
     {
         return Ok(None);
     }
@@ -164,6 +167,11 @@ pub struct Summand {
     pub sums: Vec<Expr>,
     /// Polynomials in `n` that the summand divides by.
     pub divisors: Vec<Polynomial<Constant>>,
+    /// The same for the terms of nested sums, in their index.
+    pub inner_divisors: Vec<Polynomial<Constant>>,
+    /// The first index from the start of the tower on at which a nested sum
+    /// is not defined.
+    pub undefined: Option<i64>,
 }
 
 impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
@@ -376,6 +384,8 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
             element: Element::zero(),
             sums: Vec::new(),
             divisors: Vec::new(),
+            inner_divisors: Vec::new(),
+            undefined: None,
         };
         let Some(element) = self.element(tower, e, &mut summand)? else {
             return Ok(None);
@@ -427,6 +437,14 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
                         let Some(inverse) = base.inverse(f)? else {
                             return Ok(None);
                         };
+                        // The rational factor of the base divides too, even
+                        // where it cancels later.
+                        for (_, coefficient) in base.terms() {
+                            let divisor = &coefficient.numerator;
+                            if divisor.degree_or_zero() > 0 && !summand.divisors.contains(divisor) {
+                                summand.divisors.push(divisor.clone());
+                            }
+                        }
                         base = inverse;
                     }
                     if exponent.abs() > SLOPE {
@@ -555,21 +573,43 @@ impl<'f, 'b, 'c, 'w> Reader<'f, 'b, 'c, 'w> {
         if low > tower.from || tower.from - low > TERMS {
             return Ok(None);
         }
-        let known = summand.divisors.len();
-        let Some(inner) = self.element(tower, body, summand)? else {
+        let outer = std::mem::take(&mut summand.divisors);
+        let outer_undefined = summand.undefined.take();
+        let inner = self.element(tower, body, summand)?;
+        let own = std::mem::replace(&mut summand.divisors, outer);
+        let Some(inner) = inner else {
             return Ok(None);
         };
-        // The inner terms have to exist from `low` on.
-        for divisor in &summand.divisors[known..] {
-            if integer_roots(k, divisor)?
-                .iter()
-                .any(|root| *root >= low && *root < tower.from)
-            {
-                return Ok(None);
+        // The inner terms have to exist from `low` on. Where one after the
+        // start of the tower does not, neither do the sums that reach it.
+        let mut missing = summand.undefined;
+        for divisor in own {
+            for root in integer_roots(k, &divisor)? {
+                if root >= tower.from {
+                    missing = Some(missing.map_or(root, |index| index.min(root)));
+                } else if root >= low {
+                    return Ok(None);
+                }
+            }
+            // The terms start at `low`, and a condition at the start of the
+            // tower.
+            let divisor = crate::shift::shift(k, &divisor, low - tower.from)?;
+            if !summand.inner_divisors.contains(&divisor) {
+                summand.inner_divisors.push(divisor);
             }
         }
+        let missing = missing.map(|index| index.saturating_sub(beyond).max(tower.from));
+        summand.undefined = match (outer_undefined, missing) {
+            (Some(x), Some(y)) => Some(x.min(y)),
+            (x, y) => x.or(y),
+        };
         let mut before = k.zero();
         if low < tower.from {
+            // The formulas of products and of sums in the body start with
+            // the tower, and need not hold before.
+            if !self.is_rational(body)? {
+                return Ok(None);
+            }
             let Some(inner) = inner.as_rational(f) else {
                 return Ok(None);
             };

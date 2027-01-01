@@ -171,16 +171,17 @@ pub fn hypergeometric_solutions<K: ConstantField>(
     for a in &numerators {
         for b in &denominators {
             k.check()?;
-            if found.dimension() >= order {
-                // The solutions of different classes are linearly
-                // independent, and there are no more than the order.
-                found.limit = None;
-                return Ok(found);
-            }
             if overlaps(k, a, b, &close)? {
                 continue;
             }
             solutions_with(k, &recurrence, a, b, &mut found)?;
+            if found.dimension() >= order {
+                // The solutions of different classes are linearly
+                // independent, and there are no more than the order. For
+                // special parameters they can become dependent.
+                found.limit = k.is_generic().then_some(Limit::Parameters);
+                return Ok(found);
+            }
         }
     }
     Ok(found)

@@ -168,3 +168,15 @@ fn a_certificate_vanishes_at_infinity_under_the_hypothesis() {
         Ok(())
     });
 }
+
+/// The growth of the boundary term is part of what is checked.
+#[test]
+fn a_certificate_with_a_wrong_power_is_refused() {
+    with_functions(&["a", "b", "c"], |f, read| {
+        let parameters = ["a", "b", "c"].map(|text| constant(read, text));
+        let mut found = shift_relation(f, Theorem::Gauss, &parameters)?.unwrap();
+        found.power = None;
+        assert!(!verify_shift(f, Theorem::Gauss, &parameters, &found)?);
+        Ok(())
+    });
+}

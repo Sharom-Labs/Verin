@@ -69,7 +69,11 @@ impl<K: ConstantField> Tower<'_, K> {
             }
             let g = g.scale(self.functions, &k.inverse(&c[0])?)?;
             if !self.telescopes(f, &g)? {
-                if self.is_defined(f)? {
+                let mut defined = self.is_defined(f)?;
+                for sum in &self.sums()[..level] {
+                    defined = defined && self.is_defined(sum)?;
+                }
+                if defined {
                     return Err(crate::internal("a telescoper fails its check"));
                 }
                 // The identity of functions does not reach the values.

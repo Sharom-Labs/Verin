@@ -22,6 +22,9 @@ use crate::validity::Validity;
 /// The most terms added one by one before a formula starts.
 const PREFIX: i64 = 1 << 10;
 
+/// The largest magnitude of a first index.
+const START: u64 = 1 << 40;
+
 /// What must hold for the value to be the sum.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Requirement {
@@ -160,6 +163,9 @@ fn with_summand<'c, 'w, T>(
         &Summand,
     ) -> Result<T, Error>,
 ) -> Result<Read<T>, Error> {
+    if from.unsigned_abs() > START {
+        return Ok(Read::Unsupported);
+    }
     let summand = ctx.force_tree(summand)?;
     let Some(found) = parameters(ctx, n, &[summand])? else {
         return Ok(Read::Unsupported);
@@ -171,13 +177,18 @@ fn with_summand<'c, 'w, T>(
     let Some(summand) = reader.summand(&mut tower, summand)? else {
         return Ok(Read::Unsupported);
     };
+    let mut undefined = summand.undefined;
     for divisor in &summand.divisors {
-        if let Some(index) = integer_roots(&constants, divisor)?
+        let first = integer_roots(&constants, divisor)?
             .into_iter()
-            .find(|root| *root >= from)
-        {
-            return Ok(Read::Undefined(index));
-        }
+            .find(|root| *root >= from);
+        undefined = match (undefined, first) {
+            (Some(x), Some(y)) => Some(x.min(y)),
+            (x, y) => x.or(y),
+        };
+    }
+    if let Some(index) = undefined {
+        return Ok(Read::Undefined(index));
     }
     Ok(Read::Done(body(&reader, &tower, &summand)?))
 }
@@ -191,10 +202,11 @@ fn requirements(
 ) -> Result<Vec<Requirement>, Error> {
     let k = reader.f.constants;
     let mut valid = Validity::default();
-    for divisor in &summand.divisors {
+    for divisor in summand.divisors.iter().chain(&summand.inner_divisors) {
         valid.add_divisor(k, divisor)?;
     }
     valid.include(k, &answer)?;
+    let valid = valid.without_implied(k, from)?;
     let mut found = Vec::new();
     for polynomial in &valid.without_roots {
         found.push(Requirement::NoIntegerRoot {
@@ -323,15 +335,15 @@ fn infinite_element<'c, 'w>(
     for value in before {
         prefix = k.add(&prefix, value)?;
     }
+    let Some(series_value) = reader.series_value(&closed.value)? else {
+        return Ok(undecided);
+    };
     let ctx = reader.ctx();
     let value = crate::build::add(
         ctx,
         &[
             reader.constant(&prefix)?,
-            crate::build::multiply(
-                ctx,
-                &[reader.constant(first)?, reader.series_value(&closed.value)?],
-            )?,
+            crate::build::multiply(ctx, &[reader.constant(first)?, series_value])?,
         ],
     )?;
     valid.add_constant(k, &prefix)?;
@@ -369,8 +381,15 @@ fn telescoped<'c, 'w>(
     let needed = limit.terms.keys().map(Vec::len).max().unwrap_or(0);
     let mut sums = Vec::with_capacity(needed);
     for (index, difference) in tower.sums()[..needed].iter().enumerate() {
-        // Sums that do not occur are written too, which costs little: the
-        // earlier ones are simpler than the summand.
+        // A sum that does not occur may diverge: it only keeps its place.
+        let occurs = limit
+            .terms
+            .keys()
+            .any(|exponents| exponents.get(index).is_some_and(|exponent| *exponent > 0));
+        if !occurs {
+            sums.push(crate::build::integer(reader.ctx(), 0)?);
+            continue;
+        }
         match infinite_element(reader, tower, index, difference, &mut own)? {
             Found::Value(value, _, hypotheses) if hypotheses.is_empty() => sums.push(value),
             _ => return Ok(None),

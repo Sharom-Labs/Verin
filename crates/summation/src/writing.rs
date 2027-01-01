@@ -260,8 +260,9 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
     }
 
     /// The value of a hypergeometric series; gamma functions in the
-    /// denominator at a pole make it zero.
-    pub fn series_value(&self, value: &Value<Constant>) -> Result<Expr, Error> {
+    /// denominator at a pole make it zero. `None` where the value is zero or
+    /// not according to a symbol, and no quotient of gamma functions says so.
+    pub fn series_value(&self, value: &Value<Constant>) -> Result<Option<Expr>, Error> {
         let (k, ctx) = (self.f.constants, self.ctx());
         let mut factors = vec![self.constant(&value.scale)?];
         for (argument, above) in &value.gammas {
@@ -272,7 +273,7 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
                 if *above {
                     return Err(crate::internal("a value has a pole that was not excluded"));
                 }
-                return build::integer(ctx, 0);
+                return Ok(Some(build::integer(ctx, 0)?));
             }
             let gamma = self.gamma(self.constant(argument)?)?;
             factors.push(if *above {
@@ -289,11 +290,37 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
             factors.push(ctx.power(self.pi()?, exponent)?);
         }
         for (base, count, above) in &value.pochhammers {
+            // For a small number c the factors are multiplied.
+            if let Some(count) = k
+                .integer_value(count)
+                .filter(|count| (0..=STEPS).contains(count))
+            {
+                let mut product = k.one();
+                for step in 0..count {
+                    product = k.multiply(&product, &k.add(base, &k.integer(step)?)?)?;
+                }
+                if k.is_zero(&product) {
+                    if *above {
+                        return Ok(Some(build::integer(ctx, 0)?));
+                    }
+                    return Err(crate::internal("a value has a pole that was not excluded"));
+                }
+                let product = if *above {
+                    product
+                } else {
+                    k.inverse(&product)?
+                };
+                factors.push(self.constant(&product)?);
+                continue;
+            }
             // (b)_c = Γ(b+c)/Γ(b), or (-1)^c Γ(1-b)/Γ(1-b-c) where b is a
             // number not above zero.
             let reflected = k
                 .rational_value(base)
                 .is_some_and(|base| base.is_integer() && base.signum() <= 0);
+            if reflected && *above {
+                return Ok(None);
+            }
             let (top, bottom) = if reflected {
                 let top = k.subtract(&k.one(), base)?;
                 let bottom = k.subtract(&top, count)?;
@@ -316,7 +343,7 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
         if let Some(exponent) = &value.exponential {
             factors.push(build::exponential(ctx, self.constant(exponent)?)?);
         }
-        build::multiply(ctx, &factors)
+        Ok(Some(build::multiply(ctx, &factors)?))
     }
 
     /// A hypothesis about constants as one about expressions.
@@ -457,6 +484,12 @@ impl<'c, 'w> Reader<'_, '_, 'c, 'w> {
         )?;
         let middle = from.saturating_mul(2).saturating_add(b);
         if !k.is_zero(&total) || middle.saturating_abs() > STEPS {
+            return Ok(None);
+        }
+        // For some values of a symbol both roots can be integers before
+        // `from`. The sum exists there, and the cotangent does not. Up to
+        // M = 2 that is only a double root, which is excluded already.
+        if middle > 2 && !modulus.coefficients().iter().all(|c| k.is_constant(c)) {
             return Ok(None);
         }
         let angle = build::multiply(ctx, &[self.pi()?, root])?;

@@ -179,3 +179,44 @@ fn nested_sums() {
         Ok(())
     });
 }
+
+/// A rational factor below the line counts next to a power, too.
+#[test]
+fn divisors_beside_powers_are_kept() {
+    with_ctx(|ctx| {
+        assert_eq!(
+            method(ctx, "1/(n*2^n)", 0)?,
+            Infinite::Undefined { index: 0 }
+        );
+        Ok(())
+    });
+}
+
+/// `Σ_{i=1}^n n i` is not `Σ_{i=1}^n i²`.
+#[test]
+fn a_nested_sum_that_depends_on_the_index_is_not_read() {
+    with_ctx(|ctx| {
+        let options = SymbolOptions {
+            domain: Some(parse(ctx, "Integers")),
+            ..SymbolOptions::default()
+        };
+        let n = ctx.symbol("n", options)?;
+        let summand = parse(ctx, "sum(1/(i + n), i, (1, n))");
+        assert_eq!(indefinite_sum(ctx, summand, n, 1)?, Indefinite::Unsupported);
+        Ok(())
+    });
+}
+
+/// `Σ_{n≥3} 1/(n² + a)` exists for `a = -4`, where a cotangent at the roots
+/// ±2 does not.
+#[test]
+fn a_value_exists_where_the_sum_does() {
+    with_ctx(|ctx| {
+        let Infinite::Value(answer) = method(ctx, "1/(n^2 + a)", 3)? else {
+            panic!("no value");
+        };
+        let at = [(parse(ctx, "a"), parse(ctx, "-4"))];
+        assert!(verin_rewriting::substitute(ctx, answer.value, &at).is_ok());
+        Ok(())
+    });
+}
