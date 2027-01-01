@@ -186,6 +186,7 @@ fn a_rule_does_not_let_a_bound_symbol_leave_its_scope() {
             int(ctx, 1),
             relation(ctx, BuiltinFunction::Equal, a, a),
         );
+        let e = for_all(x, x);
         let result = replace_matching(ctx, e, &rule_set(ctx, &[entry]), ReplaceOptions::default());
         assert_eq!(result?, int(ctx, 1));
         Ok(())

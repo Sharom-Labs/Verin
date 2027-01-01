@@ -235,6 +235,13 @@ exact budget applies to each reduced numerator and denominator; `sqrt(t)` is `t*
   order="outermost"|"innermost", maximum_steps=10000)`; claim kind `equivalence_given_rules`;
   Rust `RuleSet`, `RuleEntry`, `Rewrite`, `Order`, `ReplaceOptions`. Question: should rules
   keep placeholder names for printing (needs a kernel text node)?
+- **Rules at undefined or unstated values (proposed):** (1) where `becomes` is undefined
+  for what matched, as in `x^n` → `x^(n+1)/(n+1)` at `n = -1`, `replace_matching` raises
+  `Undefined`. An undefined `where` only keeps the rule from firing. Should an undefined
+  replacement do the same? (2) `as_equation` states a placeholder with `matches=Matrix`
+  and no domain for every complex number, so the equation says nothing about the matrices
+  the rule rewrites. No set holds the matrices of every shape; should such a rule need a
+  domain before it is stated?
 - **Names from elementary functions (proposed):** glyphs `ℯ` (for `E`) and `ⅈ` (for `I`),
   since plain `e`/`i` are ordinary symbols; `I` is `(-1)**(1/2)` and `exp(1)` is `E`; the
   function property `"enclosure"`. `E**x` and `exp(x)` are one form (decided
@@ -1125,9 +1132,83 @@ Built on the `simplify` branch; see [simplify](simplify.md). Decisions in priori
    `available`, `map_in_order`, `first_in_order`), `first_in_order`,
    `Run::child`, `DEFAULT_THREADS`.
 
+## Values outside a symbol's domain (2026-12-31, question)
+
+Substitution and function application put any value in the place of a symbol or
+a parameter, and construct the result. What was simplified before, using what
+the symbol is, is not reconsidered:
+
+- A matrix for a scalar symbol: `A*x` is stored as `x*A`, so `x = B` gives
+  `B*A`.
+- An infinite value: `(z ↦ z - z)(∞)` is 0, as the body already is, while
+  `∞ - ∞` raises `Undefined`.
+- A value a declared domain excludes: for positive `x`, `abs(x)` is `x`, so
+  `x = -1` gives -1.
+
+*Options:* (a) refuse a value known to be outside the symbol's domain, and add
+the membership as a condition where it is not known; (b) refuse only matrices,
+whose product does not commute; (c) leave it, and say that substitution is
+structural. *Recommendation:* (a) for substitution, with a symbol without a
+declared domain standing for a finite scalar. It needs an exception for
+parameters that are meant to take infinite values, such as the bound of
+`a ↦ integral over [0, a]`: those would declare the extended reals.
+
+## Work limits instead of time limits (2026-12-31, proposed)
+
+Some attempts are bounded by time even in a run without limits, so a slow or
+busy machine gives up where another does not:
+
+| Where | Limit | When it runs out |
+|---|---|---|
+| Symbolic inverse, solve, and reduction (`linear-algebra/operations/inverse.rs`) | 2 s | the operation stops, for lack of time |
+| gcd with algebraic coefficients (`algebra/operations/gcd.rs`) | 2 s | the operation stops, for lack of time |
+| Splitting a denominator into linear factors (`integration/rational/linear_poles.rs`) | 100 ms | another method, and so perhaps another form of the answer |
+| Compact radicals (`simplification/engine/search.rs`) | 750 ms | another form of the answer |
+
+The last two break the rule that a result depends only on the input. A time
+limit also runs while a stepped computation waits for its user: an inverse looked
+at step by step stops two seconds after it began. Nothing counts work today. *Proposal:* `Run::within_checks(n)`, a run that is also
+stopped at its `n`-th call of `check` (one shared atomic counter, read only
+where such a limit is set, so that other runs pay one branch). Long loops call
+`check` at regular points already, so the count follows the work, and it is
+the same on every machine for work on one thread. Where the work is split among
+threads, each task gets its own share of the limit, by its position. The
+counts replacing the times above have to be measured, at the sizes where the
+attempts now succeed.
+
 ## Matrix entry domain (provisional 2026-12-18)
 
 Revisit whether `entry_domain=` should remain on the matrix value. The
 current design uses `Matrix(rows, entry_domain=R)` and
 `Matrix(M, entry_domain=R)`, not a per-operation option. See
 [matrices](expressions-and-types.md#matrices).
+
+## Identities with an unevaluated integral or sum (2026-12-31)
+
+The checker of algebraic identities treats the parts that it does not read
+as finite numbers, so it must know that they are. An unevaluated
+`integral(...)`, `sum(...)`, or `limit(...)` may be infinite, and
+`(x + 1)·a − a = x·a` is then false. *For now:* such an identity is refused
+(`Unsupported`), also where the integral or sum is harmless. The identity
+itself may be true, and only its proof is missing.
+
+*How to admit harmless ones again (not built):* such a part counts as finite
+if one of these holds.
+
+- The step that built it carries a fact that it converges (a sum) or that
+  its integrand is integrable (a definite integral).
+- It is an indefinite integral, and its integrand is continuous on the
+  stated domain. Then an antiderivative exists there, and its values are
+  finite.
+
+To settle before building it:
+
+- The fact must be checked, not only recorded: otherwise the producer
+  decides what the checker trusts. A certificate has to carry it, so that
+  it survives saving and Lean replay.
+- The fact holds under conditions, such as `abs(x) < 1`. The identity is then
+  proved only with these as premises or as guards of the result.
+- An indefinite integral is fixed only up to a constant. Two occurrences of
+  the same expression must stand for the same antiderivative, as they do in
+  the identity above.
+- A limit has no such fact yet, and stays refused.

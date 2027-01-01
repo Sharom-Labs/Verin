@@ -35,7 +35,7 @@ use verin_kernel::{
     FunctionProperties, NodeView, RegistrationError, RegistryBuilder, RuleOutcome, Truth,
 };
 
-pub use decide::decide;
+pub use decide::{condition_is_total, decide};
 
 pub fn register(builder: &mut RegistryBuilder) -> Result<(), RegistrationError> {
     builder.builtin_function(

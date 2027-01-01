@@ -94,7 +94,10 @@ fn a_counterexample_does_not_discard_a_parameter_region() {
         assert_eq!(ctx.always(nz, Default::default())?, Truth::False);
         assert_eq!(ctx.sometimes(nz, Default::default())?, Truth::True);
         // Integration must split on a symbolic slope, not treat it as zero.
-        assert_eq!(verin_rewriting::decide_condition(ctx, nz)?, Truth::Unknown);
+        assert_eq!(
+            verin_rewriting::decide_condition(ctx, nz)?,
+            verin_rewriting::Decision::Unknown
+        );
         Ok(())
     });
 }
@@ -369,6 +372,64 @@ fn continuing_simplify_uses_the_already_justified_form() {
         let stopped = parse(r#"incomplete("time limit", simplify((x² - 1)/(x - 1)))"#)?;
         let full = ctx.simplify(parse("(x² - 1)/(x - 1)")?, Default::default())?;
         assert_eq!(retry_incomplete(ctx, stopped)?, full);
+        Ok(())
+    });
+}
+
+/// A sum over an infinite range states only the conditions that it needs,
+/// not that `∞` or `ℕ` exists.
+#[test]
+fn an_infinite_sum_states_no_condition_on_its_range() {
+    with_ctx(|ctx| {
+        let sum = |term: &str, over: &str| -> Result<String, Error> {
+            let arguments = [term, "k", over].map(|e| ctx.parse(e, Default::default()));
+            let arguments = arguments
+                .into_iter()
+                .map(|e| e.map(Value::Expr))
+                .collect::<Result<Vec<_>, _>>()?;
+            match ctx.call_named("sum", &arguments)? {
+                Value::Expr(sum) => ctx.to_text(ctx.force(sum)?, Default::default()),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(sum("1/(k*(k + 1))", "(1, infinity)")?, "1");
+        assert_eq!(sum("x^k/factorial(k)", "(0, infinity)")?, "exp(x)");
+        assert_eq!(sum("(1/2)^k", "Naturals")?, "2");
+        assert_eq!(
+            sum("x^k", "(1, infinity)")?,
+            "x/(-x + 1)  (|x| < 1, -x + 1 ≠ 0)"
+        );
+        Ok(())
+    });
+}
+
+/// The term shows `n!` and a coefficient past the order shows `Γ(1/3)`, which
+/// the results don't. Both always exist, so there is nothing to state.
+#[test]
+fn values_that_always_exist_leave_no_condition() {
+    with_ctx(|ctx| {
+        let naturals = ctx.parse("Naturals", Default::default())?;
+        let natural = SymbolOptions {
+            domain: Some(naturals),
+            ..Default::default()
+        };
+        ctx.symbol("n", natural)?;
+        let answer = |operation: &str, arguments: &[&str], rest: &[Value]| {
+            let mut values = Vec::new();
+            for argument in arguments {
+                values.push(Value::Expr(ctx.parse(argument, Default::default())?));
+            }
+            values.extend_from_slice(rest);
+            match ctx.call_named(operation, &values)? {
+                Value::Expr(e) => ctx.to_text(ctx.force(e)?, Default::default()),
+                other => panic!("{other:?}"),
+            }
+        };
+        let binomial = "factorial(n)/(factorial(k)*factorial(n - k))";
+        assert_eq!(answer("sum", &[binomial, "k", "(0, n)"], &[])?, "2^n");
+        let input = ["1 + gamma_function(1/3)*x^9", "x", "0", "5"];
+        let both = [Value::Text("both".into())];
+        assert_eq!(answer("series_expansion", &input, &both)?, "1 + O(x⁶)");
         Ok(())
     });
 }

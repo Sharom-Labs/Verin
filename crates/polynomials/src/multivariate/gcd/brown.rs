@@ -26,6 +26,11 @@ type Triple = (
     MultivariateIntegerPolynomial,
 );
 
+/// Consecutive primes without an image before giving up. A 63-bit prime has
+/// enough points unless the degrees need more than are tried per prime, and
+/// then no other prime helps.
+pub(crate) const MAXIMUM_UNUSABLE_PRIMES: usize = 4;
+
 struct Combination {
     lead: Vec<u32>,
     modulus: Integer,
@@ -50,6 +55,7 @@ pub(crate) fn brown_gcd(
     let batch_primes = height >= 126 * IMAGE_BATCH as u64
         && prime_work(a, b).saturating_mul(IMAGE_BATCH) >= PRIME_BATCH_WORK;
     let mut examined = 0u64;
+    let mut unusable = 0;
     let mut tried_cofactor = false;
     let next_prime = |candidate: &mut u64| -> Result<u64, PolynomialError> {
         loop {
@@ -91,8 +97,13 @@ pub(crate) fn brown_gcd(
         };
         examined = examined.saturating_add(1);
         let Some((gcd, left_cofactor, right_cofactor)) = residues? else {
+            unusable += 1;
+            if unusable == MAXIMUM_UNUSABLE_PRIMES {
+                return Err(PolynomialError::Undecided);
+            }
             continue;
         };
+        unusable = 0;
         let lead = gcd.terms[0].0.clone();
         if lead.iter().all(|&exponent| exponent == 0) {
             let one = MultivariateIntegerPolynomial::constant(

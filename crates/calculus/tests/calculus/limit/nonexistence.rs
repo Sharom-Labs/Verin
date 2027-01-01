@@ -2,7 +2,8 @@
 
 use crate::engine::*;
 
-use super::{limit, limit_declared, real_limit};
+use super::{limit, limit_declared, limit_in, real_limit};
+use crate::support::{declare, text, with_ctx};
 
 #[test]
 fn different_one_sided_limits() {
@@ -52,4 +53,24 @@ fn a_sequence_is_never_reported_without_a_limit() {
 fn across_a_cut_along_a_complex_variable_stays_undecided() {
     // Both real sides give iπ, but from below the axis log tends to -iπ.
     assert_eq!(limit("log(x)", "-1"), "limit(log(x), x, -1)");
+}
+
+/// The limits `∓∞` don't show that the problem needs `y ≠ 0`.
+#[test]
+fn one_sided_evidence_keeps_the_domain_of_the_problem() {
+    with_ctx(|ctx| {
+        declare(ctx, &[("x", "Reals")]);
+        let parts = |input: &str| -> Result<[String; 2], Error> {
+            let answer = limit_in(ctx, input, "0", LimitSide::Both)?;
+            Ok(["no_limit.left", "no_limit.right"].map(|name| {
+                match ctx.call_named(name, &[Value::Expr(answer)]).unwrap() {
+                    Value::Expr(part) => text(ctx, part),
+                    other => panic!("{other:?}"),
+                }
+            }))
+        };
+        assert_eq!(parts("1/x + 1/y")?, ["-∞  (y ≠ 0)", "∞  (y ≠ 0)"]);
+        assert_eq!(parts("1/x")?, ["-∞", "∞"]);
+        Ok(())
+    });
 }

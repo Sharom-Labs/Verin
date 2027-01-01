@@ -2,25 +2,28 @@
 //! for cacheable operations, and the keys the workspace produced or used
 //! (which a save file carries).
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use verin_format::RecordedStep;
 use verin_kernel::{
-    Checkpoints, Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId, Recorder,
-    ResultCache, Step, Value,
+    Checkpoints, Compute, ConstructionRecord, Ctx, Error, ErrorKind, OperationId,
+    OperationRecording, Recorder, ResultCache, Step, Value,
 };
 
 use crate::cache::{DiskCache, Opened, lock};
-use crate::entry::{Outcome, StoredResult, WriteOutcome, read_body, verify, write_entry};
+use crate::entry::{
+    Outcome, StoredResult, WriteOutcome, read_body, verify, write_call, write_entry,
+};
 use crate::hash::Hasher;
 use crate::identity::BuildIdentity;
 
 pub(crate) struct WorkspaceCache {
     disk: Arc<DiskCache>,
     /// Keys of the entries this workspace wrote or answered from, in order.
-    keys: OnceLock<Arc<Mutex<Vec<u128>>>>,
+    keys: OnceLock<Arc<Mutex<KeyLog>>>,
 }
 
 impl WorkspaceCache {
@@ -38,20 +41,27 @@ impl WorkspaceCache {
     pub(crate) fn keys(&self) -> Vec<u128> {
         self.keys
             .get()
-            .map_or_else(Vec::new, |keys| lock(keys).clone())
+            .map_or_else(Vec::new, |keys| lock(keys).order.clone())
     }
 
     // A workspace that never uses the disk cache has no key log to share
     // with a checkpoint. Allocate it only when an active cache needs it.
-    fn key_log(&self) -> &Arc<Mutex<Vec<u128>>> {
-        self.keys.get_or_init(|| Arc::new(Mutex::new(Vec::new())))
+    fn key_log(&self) -> &Arc<Mutex<KeyLog>> {
+        self.keys.get_or_init(Arc::default)
     }
 }
 
-fn remember(keys: &Mutex<Vec<u128>>, key: u128) {
+/// Keys in the order of their first use, each once.
+#[derive(Default)]
+struct KeyLog {
+    order: Vec<u128>,
+    seen: HashSet<u128>,
+}
+
+fn remember(keys: &Mutex<KeyLog>, key: u128) {
     let mut keys = lock(keys);
-    if !keys.contains(&key) {
-        keys.push(key);
+    if keys.seen.insert(key) {
+        keys.order.push(key);
     }
 }
 
@@ -79,16 +89,14 @@ fn decode(
     if entry.key != key || entry.identity != identity {
         return Ok(Found::Damaged);
     }
+    // Before the body is read: reading defines its symbols here.
+    match write_call(ctx, operation, arguments) {
+        Ok(call) if call == entry.call => {}
+        Err(error) if matches!(error.kind, ErrorKind::Interrupted { .. }) => return Err(error),
+        _ => return Ok(Found::Unusable),
+    }
     match read_body(ctx, entry.body) {
-        Ok(stored) => {
-            let same = stored.operation == ctx.registry().operation_name(operation)
-                && stored.arguments == arguments;
-            Ok(if same {
-                Found::Answer(stored)
-            } else {
-                Found::Unusable
-            })
-        }
+        Ok(stored) => Ok(Found::Answer(stored)),
         // A cancellation while reading stops the call, as it would stop
         // the computation.
         Err(error) if matches!(error.kind, ErrorKind::Interrupted { .. }) => Err(error),
@@ -166,7 +174,7 @@ impl ResultCache for WorkspaceCache {
             Some(recorder) => {
                 let collector = Arc::new(Collector {
                     forward: recorder,
-                    steps: Mutex::new(Vec::new()),
+                    steps: Arc::default(),
                 });
                 let output = ctx.with_recorder(collector.clone(), |ctx| compute(ctx));
                 let steps = std::mem::take(&mut *lock(&collector.steps));
@@ -249,7 +257,7 @@ impl WorkspaceCache {
 /// rather than silently dropping the steps executed before a checkpoint.
 struct DiskCheckpoint {
     opened: Arc<Opened>,
-    keys: Arc<Mutex<Vec<u128>>>,
+    keys: Arc<Mutex<KeyLog>>,
     key: u128,
     identity: BuildIdentity,
     operation: OperationId,
@@ -334,7 +342,7 @@ fn replay(recorder: &dyn Recorder, steps: Vec<RecordedStep>) {
 /// entry stores the steps of the call that produced it.
 struct Collector {
     forward: Arc<dyn Recorder>,
-    steps: Mutex<Vec<RecordedStep>>,
+    steps: Arc<Mutex<Vec<RecordedStep>>>,
 }
 
 impl Recorder for Collector {
@@ -346,6 +354,21 @@ impl Recorder for Collector {
     fn record_construction(&self, step: &ConstructionRecord<'_>) {
         lock(&self.steps).push(RecordedStep::Construction(step.to_step()));
         self.forward.record_construction(step);
+    }
+
+    /// Stages both copies where the recording stages its own, so that the
+    /// steps of a failed inner call reach neither.
+    fn stage_operation(&self) -> Option<OperationRecording> {
+        let forward = self.forward.stage_operation()?;
+        let staged = Arc::new(Collector {
+            forward: forward.recorder.clone(),
+            steps: Arc::default(),
+        });
+        let (kept, steps) = (self.steps.clone(), staged.steps.clone());
+        Some(OperationRecording::new(staged, move || {
+            lock(&kept).append(&mut lock(&steps));
+            forward.commit();
+        }))
     }
 
     fn flush(&self) {

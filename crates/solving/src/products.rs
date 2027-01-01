@@ -6,7 +6,9 @@
 //! case of its own; its zero set cannot be discarded. Part of `"auto"`,
 //! for equations that are not polynomials.
 
-use verin_kernel::{BuiltinFunction as F, Error, Expr, NodeView, Truth, Value};
+use verin_algebra::zero::{Zero, classify};
+use verin_checking::checkers::{ClosedEvaluation, evaluate_closed};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, NodeView, Truth, Value};
 
 use crate::build::{self, builtin_arguments, mentions};
 use crate::operation::Solver;
@@ -109,17 +111,20 @@ pub(crate) fn solve(
                         }
                     }
                 }
-                None if value::is_unsolved(ctx, part)? => others.push(part),
                 None => {
-                    // From a family we cannot check each substitution. If
-                    // the original product has no domain requirements, the
-                    // factor's entire family is valid without such a check.
+                    // Neither the members of a family nor those of an
+                    // unsolved factor can be substituted one by one. If
+                    // the original product has no domain requirements, all
+                    // the factor's solutions are valid without such a check.
                     if total.is_none() {
                         total = Some(
                             verin_core_functions::generator_guards(ctx, &[form], &[])?.is_empty(),
                         );
                     }
-                    if total == Some(true) && value::image_parts(ctx, part)?.is_some() {
+                    if total == Some(true)
+                        && (value::is_unsolved(ctx, part)?
+                            || value::image_parts(ctx, part)?.is_some())
+                    {
                         others.push(part);
                     } else {
                         others.push(solver.unsolved_set(&[form], &unknowns)?);
@@ -161,26 +166,76 @@ fn zero_factor_set(solver: &Solver<'_, '_>, form: Expr, unknown: Expr) -> Result
     value::image_set_where(ctx, unknown, &[unknown], restriction)
 }
 
-/// Whether the product is defined at `member` (substitution raises
-/// `Undefined` where it is not).
+/// Whether the product is defined at `member`. Substitution raises
+/// `Undefined` only where a zero is visible as built: a pole or a
+/// logarithm of an unexpanded zero stays in the value, so the value's own
+/// domain is decided as well.
 fn defined_at(
     solver: &Solver<'_, '_>,
     form: Expr,
     unknown: Expr,
     member: Expr,
 ) -> Result<Truth, Error> {
-    Ok(
-        match build::substitute(solver.ctx, form, &[(unknown, member)])? {
-            Some(value) => match solver.ctx.view(value)? {
-                NodeView::Guarded { conditions, .. } => {
-                    match build::conjunction(solver.ctx, conditions)? {
-                        None => Truth::False,
-                        Some(condition) => build::decide(solver.ctx, condition)?,
-                    }
-                }
-                _ => Truth::True,
+    let ctx = solver.ctx;
+    let Some(value) = build::substitute(ctx, form, &[(unknown, member)])? else {
+        return Ok(Truth::False);
+    };
+    let mut result = Truth::True;
+    for guard in verin_core_functions::generator_guards(ctx, &[value], &[])? {
+        match requirement(ctx, guard)? {
+            Truth::True => {}
+            Truth::False => return Ok(Truth::False),
+            Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
+        }
+    }
+    Ok(result)
+}
+
+/// Whether one condition of a value's domain holds: from facts, else by
+/// the exact zero tests for a base that must not vanish, and by an
+/// enclosure for a value that must exist.
+fn requirement(ctx: &Ctx<'_>, guard: Expr) -> Result<Truth, Error> {
+    let known = build::decide(ctx, guard)?;
+    if matches!(known, Truth::True | Truth::False) {
+        return Ok(known);
+    }
+    let Some(&[left, right]) = builtin_arguments(ctx, guard, F::NotEqual)? else {
+        return Ok(
+            if build::defined_algebraic(ctx, guard)? || encloses(ctx, guard)? {
+                Truth::True
+            } else {
+                Truth::Unknown
             },
-            None => Truth::False,
-        },
-    )
+        );
+    };
+    let difference = build::subtract(ctx, left, right)?;
+    match build::algebraic_zero(ctx, difference)? {
+        Truth::True => return Ok(Truth::False),
+        Truth::False => return Ok(Truth::True),
+        Truth::Unknown | Truth::UnknownWith(_) => {}
+    }
+    match classify(ctx, difference) {
+        Ok(Zero::Yes) => Ok(Truth::False),
+        Ok(Zero::No) => Ok(Truth::True),
+        Ok(Zero::Symbolic) => Ok(Truth::Unknown),
+        Err(error) if matches!(error.kind, ErrorKind::PrecisionNotReached) => Ok(Truth::Unknown),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether `condition` is `value = value` for a closed value with a
+/// guaranteed enclosure, such as `W(1)`: only a defined value has one.
+fn encloses(ctx: &Ctx<'_>, condition: Expr) -> Result<bool, Error> {
+    let Some(&[left, right]) = builtin_arguments(ctx, condition, F::Equal)? else {
+        return Ok(false);
+    };
+    if left != right {
+        return Ok(false);
+    }
+    match evaluate_closed(ctx, left, 48) {
+        Ok(ClosedEvaluation::Real(_) | ClosedEvaluation::Complex(_)) => Ok(true),
+        Ok(ClosedEvaluation::Undecided | ClosedEvaluation::Unsupported) => Ok(false),
+        Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
 }

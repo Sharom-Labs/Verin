@@ -69,11 +69,24 @@ fn implied(ctx: &Ctx<'_>, given: Expr, condition: Expr) -> Result<Option<bool>, 
         }
         Err(error) => return Err(error),
     };
-    let assumed = match ctx.view(assumed)? {
-        NodeView::Guarded { value, .. } => value,
-        _ => assumed,
+    // A guard that `given` doesn't state says where `condition` is defined.
+    // There it may be true, and elsewhere it isn't: that proves nothing.
+    let (assumed, stated) = match ctx.view(assumed)? {
+        NodeView::Guarded { value, conditions } => {
+            let parts = match ctx.view(given)? {
+                NodeView::Call {
+                    function,
+                    arguments,
+                } if function == BuiltinFunction::And.id() => arguments,
+                _ => std::slice::from_ref(&given),
+            };
+            (value, conditions.iter().all(|c| parts.contains(c)))
+        }
+        _ => (assumed, true),
     };
-    Ok(if assumed == one {
+    Ok(if assumed == one && !stated {
+        None
+    } else if assumed == one {
         Some(true)
     } else if assumed == zero {
         Some(false)

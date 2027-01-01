@@ -178,6 +178,29 @@ fn putting_a_lambda_for_a_function_symbol_means_binding_the_symbol_sweep() {
     check_replacement(0..5_000).assert_varied();
 }
 
+#[test]
+fn a_condition_on_an_unknown_stays_with_the_equations() {
+    with_ctx(|ctx| {
+        let [x, ..] = model::symbols(ctx);
+        let head = symbol(ctx, "F");
+        let (two, unknowns) = (int(ctx, 2), tuple(ctx, &[x]));
+        let solve = |equations| call(ctx, "solve", &[equations, unknowns]);
+        // The function ignores an argument that may be undefined at some x.
+        let argument = call(ctx, "integral", &[x, x]);
+        let e = solve(tuple(ctx, &[ctx.apply(head, &[argument])?]));
+        let result = substitute(ctx, e, &[(head, ctx.lambda(1, two)?)])?;
+        let defined = relation(ctx, BuiltinFunction::Equal, argument, argument);
+        let guarded = |condition| ctx.guarded(tuple(ctx, &[two]), &[condition]);
+        assert_eq!(result, solve(guarded(defined)?));
+        // 2 at each of three points, which are weighted 1, 3, and 5.
+        let at = environment(ctx, &ASSIGNMENTS[0]);
+        assert_eq!(number(ctx, result, &at), Some(18));
+        let nonzero = relation(ctx, BuiltinFunction::NotEqual, x, int(ctx, 0));
+        assert_eq!(number(ctx, solve(guarded(nonzero)?), &at), None);
+        Ok(())
+    });
+}
+
 /// Substitutes a number for a symbol that is free in some places and bound
 /// in others.
 fn check_symbol(seeds: std::ops::Range<u64>) -> Outcomes {

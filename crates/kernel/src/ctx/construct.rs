@@ -3,9 +3,10 @@ use crate::handles::Handles;
 use crate::node::Node;
 use crate::store::{QUIET, SETTLED, UNSETTLED};
 use crate::{
-    BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx, Definedness, Error,
-    ErrorKind, Expr, FactBits, Facts, FunctionDescriptor, FunctionId, FunctionProperties,
-    GuardRewriteHead, Identity, NodeKind, NodeView, PropertyValue, RuleOutcome, StandardDomain,
+    ArgumentScope, BuiltinFunction, Commutativity, Construction, ConstructionRecord, Ctx,
+    Definedness, Error, ErrorKind, Expr, FactBits, Facts, FunctionDescriptor, FunctionId,
+    FunctionProperties, GuardRewriteHead, Identity, NodeKind, NodeView, PropertyValue, RuleOutcome,
+    StandardDomain, SymbolScope,
 };
 
 /// A rule that keeps asking to rebuild is a bug: stop after this many.
@@ -367,8 +368,9 @@ impl<'w> Ctx<'w> {
 
     /// The arguments with guards stripped (their conditions go to `guards`)
     /// and, unless the function holds its arguments, nested calls of an
-    /// associative function flattened and identity elements removed. One
-    /// allocation, sized for the result.
+    /// associative function flattened and identity elements removed. A later
+    /// argument of a connective keeps its guards. One allocation, sized for
+    /// the result.
     fn gather(
         &self,
         function: FunctionId,
@@ -387,6 +389,12 @@ impl<'w> Ctx<'w> {
             }
             return Ok(kept);
         }
+        let binds = properties.binds_symbols.is_some()
+            || function == BuiltinFunction::ForAll.id()
+            || function == BuiltinFunction::Exists.id();
+        if binds && let Some(scope) = self.symbol_scope(function, arguments)? {
+            return self.gather_bound(arguments, scope, properties.holds_arguments, guards);
+        }
         if properties.holds_arguments {
             let mut held = Handles::with_capacity(arguments.len());
             for &argument in arguments {
@@ -397,7 +405,7 @@ impl<'w> Ctx<'w> {
         let flatten = properties.associative;
         let mut flat = Handles::with_capacity(arguments.len());
         let mut nested_calls = 0;
-        for &argument in arguments {
+        'arguments: for &argument in arguments {
             let mut record = self.record_of(argument)?;
             let mut value = argument;
             loop {
@@ -406,6 +414,10 @@ impl<'w> Ctx<'w> {
                     conditions,
                 } = &record.node
                 {
+                    if !flat.is_empty() && decides_in_order(function) {
+                        self.gather_later(function, argument, &mut flat)?;
+                        continue 'arguments;
+                    }
                     guards.extend_from_slice(conditions);
                     value = *inner;
                 } else if record.facts.bits.contains(FactBits::PRESENTATION)
@@ -444,6 +456,117 @@ impl<'w> Ctx<'w> {
             *run = None;
         }
         Ok(flat)
+    }
+
+    /// Adds a guarded argument of a connective after the first. It may never
+    /// be read, so its conditions are none of the whole and stay on it.
+    #[cold]
+    #[inline(never)]
+    fn gather_later(
+        &self,
+        function: FunctionId,
+        argument: Expr,
+        flat: &mut Handles,
+    ) -> Result<(), Error> {
+        let mut own = Handles::with_capacity(0);
+        let mut value = argument;
+        loop {
+            let record = self.record_of(value)?;
+            match &record.node {
+                Node::Guarded {
+                    value: inner,
+                    conditions,
+                } => {
+                    own.extend_from_slice(conditions);
+                    value = *inner;
+                }
+                Node::Call { arguments, .. }
+                    if record.facts.bits.contains(FactBits::PRESENTATION)
+                        && !arguments.is_empty() =>
+                {
+                    value = arguments[0];
+                }
+                // `c ∧ (a ∧ b)` reads `a` first, so a condition of the
+                // nested call goes there.
+                Node::Call {
+                    function: inner,
+                    arguments: nested,
+                } if *inner == function
+                    && function != BuiltinFunction::Implies.id()
+                    && !nested.is_empty() =>
+                {
+                    flat.push(self.guarded(nested[0], own.as_slice())?);
+                    flat.extend_from_slice(&nested[1..]);
+                    return Ok(());
+                }
+                _ => {
+                    flat.push(self.guarded(value, own.as_slice())?);
+                    return Ok(());
+                }
+            }
+        }
+    }
+
+    /// The arguments of a call that binds symbols. A condition on a bound
+    /// symbol stays on its argument: outside it would be about another
+    /// symbol of that name. The other conditions go to `guards`.
+    #[cold]
+    #[inline(never)]
+    fn gather_bound(
+        &self,
+        arguments: &[Expr],
+        scope: SymbolScope<'_>,
+        held: bool,
+        guards: &mut Handles,
+    ) -> Result<Handles, Error> {
+        let mut kept = Handles::with_capacity(arguments.len());
+        for (index, &argument) in arguments.iter().enumerate() {
+            let mut value = argument;
+            let mut inside = Vec::new();
+            loop {
+                let record = self.record_of(value)?;
+                match &record.node {
+                    Node::Guarded {
+                        value: inner,
+                        conditions,
+                    } => {
+                        for &condition in conditions.iter() {
+                            if scope.argument(index) != ArgumentScope::Outside
+                                && self.mentions_bound(condition, scope)?
+                            {
+                                inside.push(condition);
+                            } else {
+                                guards.push(condition);
+                            }
+                        }
+                        value = *inner;
+                    }
+                    Node::Call { arguments, .. }
+                        if !held
+                            && record.facts.bits.contains(FactBits::PRESENTATION)
+                            && !arguments.is_empty() =>
+                    {
+                        value = arguments[0];
+                    }
+                    _ => break,
+                }
+            }
+            kept.push(if inside.is_empty() {
+                value
+            } else {
+                self.guarded(value, &inside)?
+            });
+        }
+        Ok(kept)
+    }
+
+    fn mentions_bound(&self, e: Expr, scope: SymbolScope<'_>) -> Result<bool, Error> {
+        for &symbol in scope.bound() {
+            if self.has_free_symbol(e, symbol)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Sorts commuting arguments by [`compare`](Self::compare), in place.
@@ -516,20 +639,21 @@ impl<'w> Ctx<'w> {
     }
 
     /// Canonical order, when `run` marks the arguments of one flattened
-    /// call, which are sorted already (as in `s + t` for a long sum `s`):
-    /// the few others are inserted by binary search instead of sorting all.
-    /// Equal arguments are the same handle, so the result is the sort's.
-    /// When the flattened call is settled (and no assumed facts are in
-    /// scope), returns where the others went.
+    /// call. Those of a settled call are sorted already (as in `s + t` for a
+    /// long sum `s`; those of a [`claim_call`](Self::claim_call) may not
+    /// be): the few others are inserted by binary search instead of sorting
+    /// all. Equal arguments are the same handle, so the result is the
+    /// sort's. Unless assumed facts are in scope, returns where the others
+    /// went.
     fn sort_with_run(&self, arguments: &mut [Expr], run: Option<Run>, added: &mut Option<Added>) {
         let Some(Run { call, start, len }) = run else {
             return self.sort(arguments);
         };
         let extra = arguments.len() - len;
-        if len < MIN_RUN || extra > MAX_EXTRA {
+        if len < MIN_RUN || extra > MAX_EXTRA || !self.store().is_settled(call.index(), SETTLED) {
             return self.sort(arguments);
         }
-        self.insert_into_run(arguments, call, start, len, added)
+        self.insert_into_run(arguments, start, len, added)
     }
 
     /// `sort_with_run` for a long run and a few others. Out of line, so the
@@ -538,7 +662,6 @@ impl<'w> Ctx<'w> {
     fn insert_into_run(
         &self,
         arguments: &mut [Expr],
-        call: Expr,
         start: usize,
         len: usize,
         added: &mut Option<Added>,
@@ -564,7 +687,7 @@ impl<'w> Ctx<'w> {
             arguments[at] = other;
             positions.positions[index] = at;
         }
-        if self.assumed.is_none() && self.store().is_settled(call.index(), SETTLED) {
+        if self.assumed.is_none() {
             *added = Some(positions);
         }
     }
@@ -804,7 +927,11 @@ impl<'w> Ctx<'w> {
                         ),
                     ));
                 }
-                self.instantiate_nested(body, &arguments, outer)?
+                let result = self.instantiate_nested(body, &arguments, outer)?;
+                if self.may_be_undefined(&arguments)? {
+                    self.require_ignored(body, &arguments, result, &mut guards)?;
+                }
+                result
             }
             _ => {
                 if guards.is_empty() {
@@ -821,6 +948,47 @@ impl<'w> Ctx<'w> {
             }
         };
         self.guarded(result, guards.as_slice())
+    }
+
+    /// Requires, for the arguments a lambda with this `body` ignores, the
+    /// conditions under which they are defined: an application is undefined
+    /// where an argument is, so `(z ↦ 0)(1/y)` is 0 where `y ≠ 0`. An
+    /// argument whose conditions cannot be told is required to equal itself.
+    #[cold]
+    #[inline(never)]
+    fn require_ignored(
+        &self,
+        body: Expr,
+        arguments: &[Expr],
+        result: Expr,
+        guards: &mut Handles,
+    ) -> Result<(), Error> {
+        let Some(keep) = self.registry().keep_definedness else {
+            return Ok(());
+        };
+        for (position, &argument) in arguments.iter().enumerate() {
+            if !self.may_be_undefined(&[argument])?
+                || self.has_free_slot(body, 0, &|slot| slot as usize == position)?
+            {
+                continue;
+            }
+            let mut ignored = Handles::with_capacity(1);
+            ignored.push(argument);
+            let mut construction = Construction {
+                ctx: self,
+                function: BuiltinFunction::Tuple.id(),
+                arguments: ignored,
+                guards: Handles::with_capacity(0),
+                cited: None,
+                added: None,
+            };
+            if keep(&mut construction, &[result])? {
+                guards.extend_from_slice(construction.guards.as_slice());
+            } else {
+                guards.push(self.claim_call(BuiltinFunction::Equal, &[argument, argument])?);
+            }
+        }
+        Ok(())
     }
 
     #[inline]
@@ -883,6 +1051,18 @@ struct Input<'a> {
 enum IdentityValue {
     Integer(i64),
     Expr(Expr),
+}
+
+/// Whether the function reads its arguments from the left and stops at one
+/// that decides the value, as `∧`, `∨`, and `⇒` do.
+fn decides_in_order(function: FunctionId) -> bool {
+    [
+        BuiltinFunction::And,
+        BuiltinFunction::Or,
+        BuiltinFunction::Implies,
+    ]
+    .iter()
+    .any(|connective| connective.id() == function)
 }
 
 fn identity_node(identity: Option<IdentityValue>, e: Expr, node: &Node) -> bool {

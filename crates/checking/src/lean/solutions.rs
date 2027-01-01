@@ -6,15 +6,18 @@
 //! A solve result claims the complete solution set, so the theorem covers
 //! the claim only when it also proves completeness: `∀ x, equation x → x
 //! = r₁ ∨ …`, for now for one polynomial equation with rational
-//! coefficients in one unknown whose listed solutions are rational and
-//! split it. Otherwise Lean's acceptance raises no level.
+//! coefficients in one unknown, with no domain or a standard one, whose
+//! listed solutions are rational and split it. Otherwise Lean's acceptance
+//! raises no level.
 use super::Coverage;
 use super::polynomial::{binds, tuple};
 use super::statement::{POWERS, conjunction};
 use super::{Terms, binders, domain_hypotheses, imports, unsupported};
 use crate::checkers::polynomial::reading::Atoms;
 use crate::checkers::roots::reading::number;
-use crate::checkers::solutions::{finite_members, read_cases, set_elements, union_parts};
+use crate::checkers::solutions::{
+    finite_members, in_unknown_domain, read_cases, set_elements, union_parts,
+};
 use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
 use verin_lean::LeanClaim;
 use verin_polynomials::RationalPolynomial as P;
@@ -85,8 +88,16 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
     let mut terms = Terms::new(ctx);
     let mut body = vec![];
     let mut locals = vec![];
+    // The hypotheses say all of a standard set, but only the number set and
+    // the sign of another one: `Interval(0, 1)` becomes a nonnegative real.
+    let mut states_domains = true;
     for (i, &x) in listed.iter().enumerate() {
         let name = terms.local(x, i)?;
+        if let NodeView::Symbol(id) = ctx.view(x)?
+            && let Some(domain) = ctx.symbol_definition(id)?.domain
+        {
+            states_domains &= terms.domain(domain).is_ok();
+        }
         body.extend(domain_hypotheses(ctx, x, &name, false)?);
         locals.push(name);
     }
@@ -101,6 +112,9 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
     }
     let mut goals = vec![];
     let mut conditions = vec![];
+    // The statement has the standard set and the sign of an unknown, and
+    // no other part of its declared domain, such as an interval.
+    let mut inside = true;
     for (condition, set) in read_cases(ctx, cases)? {
         let cond = terms.condition(condition)?;
         for part in union_parts(ctx, set)? {
@@ -117,7 +131,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
                 }
                 let mut goals_here = vec![];
                 let mut args = vec![];
-                for &v in values {
+                for (&x, &v) in listed.iter().zip(values) {
+                    inside &= in_unknown_domain(ctx, x, v)?;
                     let s = terms.side(v)?;
                     goals_here.extend(s.defined);
                     args.push(s.term);
@@ -141,7 +156,7 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
     for &g in guards {
         stmt = format!("{} → {stmt}", terms.condition(g)?);
     }
-    let complete = if guards.is_empty() && terms.variables.is_empty() {
+    let complete = if states_domains && guards.is_empty() && terms.variables.is_empty() {
         completeness(ctx, input, listed, cases, &lambda, body.len())?
     } else {
         None
@@ -151,8 +166,19 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<(LeanClaim, Covera
         Some((proposition, tactic)) => {
             stmt = format!("{proposition} ∧\n    {stmt}");
             proof.push_str(&format!("  refine ⟨?_, ?_⟩\n  · {tactic}"));
-            Coverage::Whole
+            // The theorem itself shows that each listed value is a solution,
+            // so the unknown's conditions in it hold somewhere.
+            if inside {
+                Coverage::Whole
+            } else {
+                Coverage::Partial(
+                    "a listed solution is not known to lie in the declared domain".into(),
+                )
+            }
         }
+        None if !states_domains => Coverage::Partial(
+            "the Lean statement does not say that the solutions lie in the unknowns' domain".into(),
+        ),
         None => Coverage::Partial(
             "the Lean statement does not prove that the solution set is complete".into(),
         ),

@@ -1,6 +1,6 @@
 //! Polynomial claims live in the free algebra, not at a particular point.
 //! Each distinct symbol is an indeterminate, indexed in a fixed order.
-use super::terms::unsupported;
+use super::terms::{require_parameter, unsupported};
 use crate::checkers::polynomial::reading::Atoms;
 use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, Expr, NodeView, Rational};
 use verin_lean::LeanClaim;
@@ -56,9 +56,7 @@ pub(super) fn gcd(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     binds(ctx, c, &p[..3])?;
     let atoms = Atoms::of(ctx, p)?;
     for &e in &atoms.list {
-        if !matches!(ctx.view(e)?, NodeView::Symbol(_)) {
-            return Err(unsupported("non-symbol gcd indeterminate"));
-        }
+        require_parameter(ctx, e)?;
     }
     let n = atoms.list.len();
     let mut terms = vec![];

@@ -40,14 +40,18 @@ pub(super) fn bare_symbol(ctx: &Ctx<'_>, name: &str, decorations: &Decorations) 
                 | "Integer"
                 | "Matrix"
                 | "Operator"
+                | "Piecewise"
                 | "Rational"
                 | "Rule"
                 | "SequencePatternVariable"
                 | "Slot"
                 | "Symbol"
                 | "Tuple"
+                | "__import__"
                 | "arctan"
+                | "bytes"
                 | "pattern_variables"
+                | "special"
                 | "units"
         )
         && ctx.registry().function(name).is_none()

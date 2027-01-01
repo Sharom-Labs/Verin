@@ -250,7 +250,7 @@ pub(crate) fn read<'w>(ctx: &Ctx<'w>, value: Expr) -> Result<Option<Chart<'w>>, 
         return Ok(None);
     };
     let mut axes = Vec::new();
-    let marker = format!("chart{:032x}", ctx.content_hash(chart));
+    let marker = format!("chart{:032x}", ctx.content_digest(chart)?);
     for (i, &name) in items(ctx, names)?.iter().enumerate() {
         let domain = head(
             ctx,

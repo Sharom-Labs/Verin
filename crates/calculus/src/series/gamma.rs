@@ -429,16 +429,10 @@ impl Expander<'_, '_> {
         bound: Bound,
     ) -> Result<Series, Error> {
         let ctx = self.ctx;
+        let bound = bound.at_least_zero();
         let at = ctx.rational(point)?;
         let int = |n| ctx.integer(Integer::from_i64(n));
-        let inner = self.expand(
-            x,
-            if bound.units(1) < 1 {
-                Bound::new(0, 1)
-            } else {
-                bound
-            },
-        )?;
+        let inner = self.expand(x, bound)?;
         if inner.logs != 0 || inner.coefficient_logs != 0 {
             return Err(self.no_rule(x));
         }

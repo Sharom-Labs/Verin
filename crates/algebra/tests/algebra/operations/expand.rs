@@ -49,6 +49,17 @@ fn function_arguments_expand_inside() {
 }
 
 #[test]
+fn the_work_does_not_follow_the_size_of_an_exponent() {
+    with_ctx(|ctx| {
+        assert_eq!(
+            expand(ctx, parse(ctx, "(x + y)*x**4000000000"))?,
+            parse(ctx, "x**4000000001 + y*x**4000000000"),
+        );
+        Ok(())
+    });
+}
+
+#[test]
 fn negative_powers_keep_an_expanded_denominator() {
     assert_eq!(after("(x+1)**-2", expand), "1/(x² + 2·x + 1)");
     assert_eq!(

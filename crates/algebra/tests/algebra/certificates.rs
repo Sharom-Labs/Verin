@@ -406,6 +406,45 @@ fn results_keeping_their_inputs_guards_are_checked() {
     });
 }
 
+/// The condition of a part that cancels is neither refuted nor ignored.
+#[test]
+fn a_result_without_the_domain_of_a_cancelled_part_is_not_proved() {
+    with_checked_ctx(|ctx| {
+        let cancelling = "((log(y) + 1)**2 - log(y)**2 - 2*log(y))*x";
+        for (operation, other) in [
+            ("subresultants", "0"),
+            ("subresultants", "x + 1"),
+            ("pseudo_remainder", "x + 1"),
+        ] {
+            let inputs = [cancelling, other, "x"].map(|e| Value::Expr(parse(ctx, e)));
+            let output = ctx.call_named(operation, &inputs)?;
+            // Without the conditions.
+            let value = |v: &Value| match v {
+                Value::Expr(e) => Value::Expr(match ctx.view(*e).unwrap() {
+                    NodeView::Guarded { value, .. } => value,
+                    _ => *e,
+                }),
+                _ => panic!("{v:?}"),
+            };
+            let bare = match &output {
+                Value::List(items) => Value::List(items.iter().map(value).collect()),
+                one => value(one),
+            };
+            assert_ne!(output, bare, "{operation}: no condition");
+            assert_ne!(
+                level(ctx, operation, &inputs, &output)?,
+                EvidenceLevel::Failed
+            );
+            let claimed = level(ctx, operation, &inputs, &bare);
+            assert!(
+                !matches!(claimed, Ok(EvidenceLevel::VerinProved)),
+                "{operation} with {other}: {claimed:?}"
+            );
+        }
+        Ok(())
+    });
+}
+
 #[test]
 #[ignore = "slow: four checked operations on a dozen pairs, defective and Gaussian ones included"]
 fn varied_eliminants_are_checked() {

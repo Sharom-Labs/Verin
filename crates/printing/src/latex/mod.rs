@@ -674,7 +674,7 @@ impl<'w> Printer<'_, 'w> {
             ..
         } = view
             && let NodeView::Rational(value) = resolve(self.ctx, *exponent, true)?.1
-            && small(value.numerator()) == Some(1)
+            && matches!(small(value.numerator()), Some(1 | -1))
         {
             return Ok(small(value.denominator()));
         }
@@ -723,7 +723,12 @@ impl<'w> Printer<'_, 'w> {
             for index in product.denominator.clone() {
                 let factor = self.scratch.factors[index];
                 if !first {
-                    self.out.push(' ');
+                    let separator = if self.starts_with_digit(factor)? {
+                        " \\cdot "
+                    } else {
+                        " "
+                    };
+                    self.out.push_str(separator);
                 }
                 first = false;
                 self.reciprocal(factor, grouped)?;

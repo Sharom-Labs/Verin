@@ -74,6 +74,9 @@ pub(crate) fn solve(
         },
     )?;
     fork.next_integer_parameter.set(next);
+    // Also when this method gives up: the index now belongs to an integer
+    // symbol, and another method may want a real one.
+    solver.next_integer_parameter.set(next);
     let pi = build::call(ctx, "pi", &[])?;
     let shift = build::multiply(ctx, &[build::integer(ctx, 2)?, pi, n])?;
     let straight = build::subtract(ctx, build::subtract(ctx, a, b)?, shift)?;
@@ -90,6 +93,9 @@ pub(crate) fn solve(
     let mut parts = Vec::new();
     for equation in [straight, reflected] {
         let cases = fork.solve(&[equation], &[x], depth + 1)?;
+        solver
+            .next_integer_parameter
+            .set(fork.next_integer_parameter.get());
         let [case] = cases.as_slice() else {
             return Ok(None);
         };
@@ -111,9 +117,6 @@ pub(crate) fn solve(
             });
         }
     }
-    solver
-        .next_integer_parameter
-        .set(fork.next_integer_parameter.get());
     value::always(ctx, value::union(ctx, &parts)?).map(Some)
 }
 

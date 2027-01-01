@@ -5,6 +5,7 @@ mod cases;
 mod certificates;
 mod complex_exponents;
 mod cut_sides;
+mod declared_sets;
 mod growth;
 mod gruntz;
 mod logarithms;

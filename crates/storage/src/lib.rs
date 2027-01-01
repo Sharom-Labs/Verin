@@ -35,6 +35,8 @@ pub use config::{
 };
 pub use disk::SweepReport;
 pub use entry::{ENTRY_TAG, ENTRY_VERSION};
+#[doc(hidden)]
+pub use hash::checksum;
 pub use identity::{BuildIdentity, ENGINE_VERSION, SOURCE_STAMP};
 pub use process::{attach_process_cache, process_cache};
 pub use save::{

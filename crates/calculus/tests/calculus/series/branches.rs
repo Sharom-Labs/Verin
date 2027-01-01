@@ -154,3 +154,71 @@ fn a_condition_that_holds_near_the_point_is_not_stated() {
         Ok(())
     });
 }
+
+/// `x - i·x⁴` is real through the terms asked for, but for negative `x` it
+/// lies below the cut while `x` lies on it: `log(x)` is off by `2πi` there.
+#[test]
+fn a_truncated_argument_at_a_branch_point_is_not_taken_for_real() {
+    use SeriesExpansionSide::{Both, Right};
+    with_ctx(|ctx| {
+        for input in ["log(x - I*x^4)", "sqrt(x - I*x^4)"] {
+            assert!(side_error(series(ctx, input, "0", "1", Both)), "{input}");
+            series(ctx, input, "0", "1", Right)?;
+        }
+        // Real on the reals, though its expansion never ends.
+        let s = series(ctx, "log(sin(x))", "0", "1", Both)?;
+        assert_eq!(text(ctx, s), "log(x) + O(x²)");
+        Ok(())
+    });
+}
+
+/// A term dropped at the cutoff leaves its logarithm in the remainder.
+#[test]
+fn a_remainder_keeps_the_logarithm_of_the_first_dropped_term() {
+    use SeriesExpansionSide::Right;
+    with_ctx(|ctx| {
+        for (input, up_to, remainder) in [
+            ("log(x)", "-1", "truncated_series(x, 0, 1, 0, 0, 1)"),
+            (
+                "sqrt(x*log(x))",
+                "0",
+                "truncated_series(x, 0, 1, 1/2, 1/2, 1)",
+            ),
+            (
+                "(x*log(x))^(3/2)",
+                "1",
+                "truncated_series(x, 0, 1, 3/2, 3/2, 2)",
+            ),
+        ] {
+            let s = series(ctx, input, "0", up_to, Right)?;
+            let value = match ctx.view(s)? {
+                NodeView::Guarded { value, .. } => value,
+                _ => s,
+            };
+            assert_eq!(value, parse(ctx, remainder), "{input}");
+        }
+        Ok(())
+    });
+}
+
+/// Also where the known terms of a sum or a product meet the remainder.
+#[test]
+fn sums_and_products_keep_the_logarithms_they_drop() {
+    use SeriesExpansionSide::Right;
+    with_ctx(|ctx| {
+        let logarithm = series(ctx, "log(x + x^2)", "0", "0", Right)?;
+        assert_eq!(text(ctx, logarithm), "log(x) + O(x, x → 0⁺)");
+        let smooth = series(ctx, "1/(1 - x)", "0", "-1", Right)?;
+        let sum = ctx.series_add(logarithm, smooth, Default::default())?;
+        // log(x)·log(x) meets the remainder O(x)/x.
+        let pole = series(ctx, "1/x + log(x + x^2)", "0", "0", Right)?;
+        let product = ctx.series_multiply(logarithm, pole, Default::default())?;
+        for (value, expected) in [
+            (sum, "O(log(x), x → 0⁺)"),
+            (product, "log(x)/x + O(log(x)², x → 0⁺)"),
+        ] {
+            assert_eq!(text(ctx, value), expected);
+        }
+        Ok(())
+    });
+}

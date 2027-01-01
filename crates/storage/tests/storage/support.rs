@@ -53,6 +53,19 @@ fn fresh(ctx: &Ctx<'_>, _arguments: &[Value]) -> Result<Value, Error> {
     Ok(Value::Expr(ctx.fresh_symbol(0, SymbolOptions::default())?))
 }
 
+/// Tries an operation that records a step and then fails, and returns its
+/// argument.
+fn survives_a_failure(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    COMPUTED.with(|count| count.set(count.get() + 1));
+    assert!(ctx.call_named("test.recorded_failure", arguments).is_err());
+    Ok(arguments[0].clone())
+}
+
+fn recorded_failure(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    ctx.call_named("test.plain", arguments)?;
+    Err(Error::new(ErrorKind::IntegralNotFound, "no integral found"))
+}
+
 /// Always fails.
 fn failing(_ctx: &Ctx<'_>, _arguments: &[Value]) -> Result<Value, Error> {
     COMPUTED.with(|count| count.set(count.get() + 1));
@@ -120,6 +133,7 @@ pub const CACHEABLE: &[&str] = &[
     "test.failing",
     "test.sum",
     "test.best",
+    "test.survivor",
 ];
 
 fn build(extra: Option<&'static str>) -> Registry {
@@ -134,8 +148,14 @@ fn build(extra: Option<&'static str>) -> Registry {
     builder.operation("test.best", best_before_stop).unwrap();
     register_incomplete_best(&mut builder, "test.best", "Retry with a larger limit.").unwrap();
     builder.operation("test.plain", quick_identity).unwrap();
+    builder
+        .operation("test.survivor", survives_a_failure)
+        .unwrap();
+    builder
+        .operation("test.recorded_failure", recorded_failure)
+        .unwrap();
     let mut declared: Vec<&str> = CACHEABLE.to_vec();
-    declared.push("test.plain");
+    declared.extend(["test.plain", "test.recorded_failure"]);
     if let Some(name) = extra {
         builder.operation(name, quick_identity).unwrap();
         declared.push(name);

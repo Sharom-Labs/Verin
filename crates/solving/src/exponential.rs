@@ -11,6 +11,10 @@ use crate::domain::{self, Domain};
 use crate::operation::Solver;
 use crate::value::{self, Case};
 
+/// Far from the indices the introduced parameters count up from: an index
+/// names one symbol with one domain.
+const STAND_IN: u32 = u32::MAX - 66;
+
 #[derive(Clone, Copy)]
 struct Term {
     coefficient: Expr,
@@ -403,7 +407,7 @@ fn polynomial(
     let one = build::integer(ctx, 1)?;
     let zero = build::integer(ctx, 0)?;
     let stand_in = ctx.fresh_symbol(
-        24,
+        STAND_IN,
         SymbolOptions {
             domain: Some(build::call(ctx, "Reals", &[])?),
             ..Default::default()

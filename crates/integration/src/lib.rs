@@ -40,6 +40,13 @@ pub use function::INTEGRAL;
 #[doc(hidden)]
 pub use risch::{ExceptionalValues, TowerIntegral, integrate_over_tower};
 
+/// Why a method may take a condition on coefficients of the integrand as
+/// settled where it is defined: where a coefficient isn't defined, neither
+/// is the integrand, and `integrate` attaches that condition to its answer
+/// (`Integrator::parameter_domain`).
+pub(crate) const DOMAIN_IS_ATTACHED: &str =
+    "integrate attaches the domain of the integrand's parameters to the answer";
+
 /// Private calculus/integration interoperability for an arc-length pullback.
 #[doc(hidden)]
 pub const CURVE_HEAD: &str = "parametric_curve";

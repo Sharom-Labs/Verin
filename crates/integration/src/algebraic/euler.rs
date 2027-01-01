@@ -25,6 +25,7 @@ pub(super) fn chart(
     let true_for = |head, expression| -> Result<bool, Error> {
         Ok(
             decide_condition(ctx, ctx.construct_builtin(head, &[expression, zero])?)?
+                .where_defined(crate::DOMAIN_IS_ATTACHED)
                 == Truth::True,
         )
     };

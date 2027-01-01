@@ -2,7 +2,7 @@
 //! remaining differential is u^(q-1)(a+b*u)^p du/n, q=(m+1)/n.
 //! An integer p, q, or p+q makes one of three power coordinates rational.
 
-use verin_kernel::{BuiltinFunction as B, Error, ErrorKind, Expr, NodeView, Rational, Truth};
+use verin_kernel::{BuiltinFunction as B, Error, ErrorKind, Expr, NodeView, Rational};
 use verin_rewriting::{decide_condition, is_complete, substitute_exact};
 
 use crate::{
@@ -146,7 +146,7 @@ pub(super) fn integrate(i: &Integrator<'_, '_>, e: Expr) -> Result<Option<Expr>,
     let positive = ctx.construct_builtin(B::Greater, &[i.variable, zero])?;
     let int_powers = f.m.is_integer() && f.n.is_integer();
     let needs_positive = !int_powers || !q.is_integer();
-    let answer = if !needs_positive || decide_condition(ctx, positive)? == Truth::True {
+    let answer = if !needs_positive || decide_condition(ctx, positive)?.proved() {
         f.solve(i, i.variable, f.b, f.scale, &q, &sum)?
     } else if int_powers {
         let reflected = ctx.multiply(b.integer(-1)?, i.variable)?;

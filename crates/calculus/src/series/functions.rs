@@ -20,6 +20,7 @@ use verin_kernel::{
     BuiltinFunction, Error, ErrorKind, Expr, FunctionId, Integer, NodeView, Rational,
 };
 
+use super::argument::{settled, unknown_constant};
 use super::branches::OnCut;
 use super::coefficient::Coefficient;
 use super::expand::Expander;
@@ -37,14 +38,14 @@ impl Expander<'_, '_> {
     ) -> Result<Series, Error> {
         let is = |builtin: BuiltinFunction| function == builtin.id();
         if is(BuiltinFunction::Exp) {
-            let u = self.expand(arguments[0], bound)?;
+            let u = self.through_constant(arguments[0], bound)?;
             return self.exponential(u, bound);
         }
         if is(BuiltinFunction::Log) {
             return self.logarithm_of(arguments[0], bound);
         }
         if is(BuiltinFunction::Sin) || is(BuiltinFunction::Cos) || is(BuiltinFunction::Tan) {
-            let u = self.expand(arguments[0], bound)?;
+            let u = self.through_constant(arguments[0], bound)?;
             let (sine, cosine) = self.sine_cosine(u, bound, false)?;
             if is(BuiltinFunction::Sin) {
                 return Ok(sine);
@@ -59,7 +60,7 @@ impl Expander<'_, '_> {
         };
         match named {
             Named::Sinh | Named::Cosh | Named::Tanh => {
-                let u = self.expand(arguments[0], bound)?;
+                let u = self.through_constant(arguments[0], bound)?;
                 let (sine, cosine) = self.sine_cosine(u, bound, true)?;
                 match named {
                     Named::Sinh => Ok(sine),
@@ -135,6 +136,9 @@ impl Expander<'_, '_> {
                     "series_expansion: {function} of an argument that tends to infinity has no Puiseux expansion here (an essential singularity, or an asymptotic expansion that needs exp-log terms, not supported yet)"
                 ),
             ));
+        }
+        if !settled(u) {
+            return Err(unknown_constant());
         }
         let u0 = u.at(0);
         if u0.is_symbolic() && self.mentions(self.arithmetic.to_expr(&u0)?)? {
@@ -268,11 +272,10 @@ impl Expander<'_, '_> {
         let mut result = recurrences::log_one_plus(&self.arithmetic, &r, bound)?;
         let constant = self.branch_logarithm(&u, cut)?;
         if !constant.is_zero() {
-            result = Series::add(&self.arithmetic, &result, &Series::constant(constant))?;
-        }
-        if v != 0 {
-            // A log t coefficient: the log degree bounds coefficients too.
-            result.coefficient_logs = result.coefficient_logs.max(1);
+            let mut constant = Series::constant(constant);
+            // `v log t`, which the sum may drop.
+            constant.coefficient_logs = u32::from(v != 0);
+            result = Series::add(&self.arithmetic, &result, &constant)?;
         }
         Ok(result.truncated_to(bound))
     }
@@ -321,7 +324,7 @@ impl Expander<'_, '_> {
         bound: Bound,
     ) -> Result<Series, Error> {
         let ctx = self.ctx;
-        let u = self.expand(x, bound.plus_integer(1))?;
+        let u = self.through_constant(x, bound.plus_integer(1))?;
         let u0 = self.constant_part(&u, head.name())?;
         let at = self.arithmetic.to_expr(&u0)?;
         let constant = self.arithmetic.read(head.call(ctx, &[at])?)?;
@@ -373,7 +376,7 @@ impl Expander<'_, '_> {
         let name = named.name();
         // The integrand loses no precision beyond u′'s one order; probe for
         // u's leading behavior first.
-        let u = self.expand(argument, bound.plus_integer(1))?;
+        let u = self.through_constant(argument, bound.plus_integer(1))?;
         let u0 = self.constant_part(&u, name)?;
         let a = &self.arithmetic;
         let one = Series::constant(Coefficient::one());
@@ -386,7 +389,7 @@ impl Expander<'_, '_> {
             self.ctx.run(),
         )?);
         let integrand_bound = bound.plus_integer(-1);
-        let cut = if self.real_along_path(argument)? {
+        let cut = if self.real_on_reals(argument)? {
             OnCut::Real
         } else {
             OnCut::Refuse

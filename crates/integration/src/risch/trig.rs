@@ -324,7 +324,9 @@ pub(super) fn integrate(b: &Builder<'_, '_>, e: Expr) -> Result<Option<Expr>, Er
         let mut dep = Dependence::new(x);
         let nonzero = ctx.construct_builtin(B::NotEqual, &[du, b.integer(0)?])?;
         if dep.mentions(ctx, du)?
-            || verin_rewriting::decide_condition(ctx, nonzero)? != verin_kernel::Truth::True
+            || verin_rewriting::decide_condition(ctx, nonzero)?
+                .where_defined(crate::DOMAIN_IS_ATTACHED)
+                != verin_kernel::Truth::True
         {
             return Ok(None);
         }
