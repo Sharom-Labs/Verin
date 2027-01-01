@@ -186,8 +186,11 @@ What an answer says about numbers in place of the letters depends on the answer.
 
 **An antiderivative** is an identity of rational functions in the letters, the
 variable, and the generators. It survives every value at which no denominator becomes
-the zero polynomial, also where the generators become dependent. So only those
-denominators are conditions. In `integrate` each becomes a case: where it vanishes,
+the zero polynomial. The arguments of `Ei`, `Ci`, and logarithms, and the discriminant of a
+pair of residues, must not vanish either: `Ei(a x)` is no answer for `exp(a x)/x` at `a = 0`.
+Where generators become dependent the identity still holds, but a polynomial in them can
+vanish, as `exp(a x) − 1` does at `a = 0`. If an answer has such a denominator and the
+integrand has not, there is no answer. All other denominators are conditions. In `integrate` each becomes a case: where it vanishes,
 the integrand is integrated again. A denominator whose coefficients have only common
 zeros of higher codimension, as `a x + b`, is no condition if it is one of the
 integrand; otherwise one of its coefficients is taken, which gives one case more than
