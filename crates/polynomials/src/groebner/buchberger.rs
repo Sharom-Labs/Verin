@@ -292,7 +292,7 @@ impl<'r, R: Coefficients> Computation<'r, R> {
                 elements: &self.elements,
                 list: std::slice::from_ref(&newest),
             };
-            // Short of a pause, the meter learns of the work afterwards.
+            // This reduction does not pause; count it as one cancellation.
             meter.charge(of_cancellation(
                 element.polynomial.len() + self.elements[h].polynomial.len(),
                 self.ring
