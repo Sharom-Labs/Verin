@@ -78,3 +78,31 @@ fn one_symbol_needs_no_unknowns() {
         Ok(())
     });
 }
+
+#[test]
+fn a_zero_of_one_factor_is_no_solution_where_another_is_undefined() {
+    // At 1 ± √2 the logarithm is that of zero, though the value as built
+    // shows it only after expansion. Its own zeros have x² - 2x - 1 = 1.
+    use crate::engine::*;
+    with_ctx(|ctx| {
+        let answer = solve_with(ctx, "(x^2 - 2*x - 1)*log(x^2 - 2*x - 1)", "x", "auto")?;
+        let values = ctx.solution_values(answer, Default::default())?;
+        assert_eq!(values.len(), 2, "{}", cases_text(ctx, answer));
+        for root in ["1 - sqrt(3)", "1 + sqrt(3)"] {
+            assert!(
+                values.contains(&vec![parse(ctx, root)]),
+                "missing {root}: {}",
+                cases_text(ctx, answer)
+            );
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn an_unsolved_factor_keeps_the_domain_of_the_whole_product() {
+    // sin(x) = x holds at 0, where log(x) is undefined: the unsolved part
+    // is the whole equation, not the factor's.
+    let got = solved_declared(&[("x", "Reals")], "(sin(x) - x)*log(x)", "x");
+    assert!(got.contains("log(x)"), "{got}");
+}
