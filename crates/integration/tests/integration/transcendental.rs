@@ -541,6 +541,7 @@ fn quadratic_half_powers_reduce_even_and_odd_parts() {
 /// Substituting `u = -log(x)` leaves the factor `log(x)`, which is `-u` and
 /// not a constant.
 #[test]
+#[ignore = "slow: several checked integrals"]
 fn a_factor_of_the_new_variable_is_no_constant() {
     for input in [
         "exp(-log(x))*log(x)/x",

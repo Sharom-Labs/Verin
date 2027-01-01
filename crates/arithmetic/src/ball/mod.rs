@@ -133,32 +133,33 @@ impl Ball {
     /// or `Greater` when all pairs agree, `Equal` only when both are the
     /// same single point, and `None` when the balls cannot decide.
     pub fn compare(&self, other: &Ball) -> Option<Ordering> {
-        if self.is_exact() && other.is_exact() {
-            return Some(self.midpoint.cmp(&other.midpoint));
+        // The midpoints leave one answer, or none.
+        match self.midpoint.cmp(&other.midpoint) {
+            Ordering::Equal => (self.is_exact() && other.is_exact()).then_some(Ordering::Equal),
+            Ordering::Greater => {
+                (self.lower_end()? > other.upper_end()?).then_some(Ordering::Greater)
+            }
+            Ordering::Less => (self.upper_end()? < other.lower_end()?).then_some(Ordering::Less),
         }
-        if self.lower_end()? > other.upper_end()? {
-            return Some(Ordering::Greater);
-        }
-        if self.upper_end()? < other.lower_end()? {
-            return Some(Ordering::Less);
-        }
-        None
     }
 
     /// The lower end, or a number just below it if its exact digits would
     /// fill the memory.
     fn lower_end(&self) -> Option<Dyadic> {
-        Some(self.negate().upper_end()?.negate())
+        self.end(&self.radius.negate(), Rounding::TowardNegativeInfinity)
     }
 
     fn upper_end(&self) -> Option<Dyadic> {
+        self.end(&self.radius, Rounding::TowardPositiveInfinity)
+    }
+
+    fn end(&self, radius: &Dyadic, outward: Rounding) -> Option<Dyadic> {
         const PRECISION: u64 = 1 << 16;
-        let exact = self.midpoint.add(&self.radius);
+        let exact = self.midpoint.add(radius);
         exact
             .or_else(|_| {
-                self.midpoint
-                    .add_rounded(&self.radius, PRECISION, Rounding::TowardPositiveInfinity)
-                    .map(|(end, _)| end)
+                let end = self.midpoint.add_rounded(radius, PRECISION, outward);
+                end.map(|(end, _)| end)
             })
             .ok()
     }

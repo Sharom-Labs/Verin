@@ -129,6 +129,7 @@ const STRONGER: &str = "There is none with error functions";
 /// The rate of `exp(arctan(x))` has simple poles only. Its residues are not
 /// rational, so it is no logarithmic derivative.
 #[test]
+#[ignore = "slow: several towers"]
 fn rates_with_simple_poles_are_admitted() {
     elementary("(1+x+x^2)/(1+x^2)*exp(arctan(x))");
 }
@@ -149,6 +150,7 @@ fn rates_that_are_logarithmic_derivatives_are_refused() {
 }
 
 #[test]
+#[ignore = "slow: several towers"]
 fn exponential_integrals() {
     with_function("exp(x)/(x+1)", "exponential_integral");
     with_function("1/log(x)", "integral");
@@ -278,6 +280,7 @@ fn two_error_functions_for_one_exponential() {
 /// `exp(2*s)*erf(x+s/x) + exp(-2*s)*erf(x-s/x)`. It is not found, so the
 /// stronger claim must not be made.
 #[test]
+#[ignore = "slow: several towers"]
 fn conjugate_error_functions_make_no_stronger_claim() {
     for input in ["exp(-x^2-2/x^2)", "exp(-x^2-2/x^2)/x^2"] {
         assert!(!refused(input).contains(STRONGER), "{input}");

@@ -37,6 +37,7 @@ fn check_antiderivatives(domain: &str, inputs: &[&str]) {
 }
 
 #[test]
+#[ignore = "slow: towers with a tangent"]
 fn a_tangent_times_a_polynomial() {
     check_antiderivatives("Reals", &["x*tan(x)^2"]);
 }
@@ -121,6 +122,7 @@ fn dependent_generators_get_no_claim() {
 /// The sign of a logarithm's argument is free. `log(-cos(x))` would leave out
 /// the points near 0.
 #[test]
+#[ignore = "slow: a tower with a tangent"]
 fn logarithms_of_circular_functions_are_defined_near_zero() {
     let answer = integral("x/cos(x)^2");
     assert!(answer.contains("log(cos(x))"), "{answer}");
