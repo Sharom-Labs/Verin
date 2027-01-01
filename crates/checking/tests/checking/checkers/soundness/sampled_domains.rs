@@ -5,7 +5,7 @@
 use verin_checking::check_claim;
 use verin_kernel::*;
 
-use super::{call, function};
+use super::{add, call, function, power, times};
 use crate::checkers::is_refuted;
 use crate::support::*;
 
@@ -79,6 +79,31 @@ fn a_function_into_an_interval_keeps_its_bounds() {
         };
         assert!(!is_refuted(at_most_one(bounded)));
         assert!(is_refuted(at_most_one(function(ctx, "g", "Reals"))));
+        Ok(())
+    });
+}
+
+/// `(x² - c²)/(x - c)` is `x + c`, but not at `c`, which a random point
+/// hardly meets.
+#[test]
+fn a_lost_pole_is_refuted() {
+    with_ctx(|ctx| {
+        let (x, p) = (symbol(ctx, "x"), member(ctx, "p", "PositiveReals"));
+        for c in 20..30 {
+            let quotient = |x: Expr, c: i64| {
+                let above = add(ctx, &[power(ctx, x, 2), int(ctx, -c * c)]);
+                let below = add(ctx, &[x, int(ctx, -c)]);
+                let result = add(ctx, &[x, int(ctx, c)]);
+                (times(ctx, above, power(ctx, below, -1)), result)
+            };
+            let (e, result) = quotient(x, c);
+            let lost = ctx.claim_call(BuiltinFunction::Equal, &[result, e])?;
+            assert!(is_refuted(check_claim(ctx, lost)), "{c}");
+            // The pole at -c is outside the domain of p.
+            let (e, result) = quotient(p, -c);
+            let kept = ctx.claim_call(BuiltinFunction::Equal, &[result, e])?;
+            assert!(!is_refuted(check_claim(ctx, kept)), "{c}");
+        }
         Ok(())
     });
 }

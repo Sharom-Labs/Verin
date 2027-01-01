@@ -32,6 +32,7 @@ pub mod limits;
 pub mod matrices;
 mod piecewise;
 mod points;
+mod poles;
 pub(crate) mod polynomial;
 mod power_content;
 mod quadratic_circle;

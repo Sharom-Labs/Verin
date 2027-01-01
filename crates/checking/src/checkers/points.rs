@@ -198,19 +198,46 @@ impl Sampler {
             };
         }
         // Again with every value known, for ends that hold symbols.
-        for &(id, symbol) in symbols {
-            if let Some(ends) = declared_interval(ctx, symbol)?
-                && let Some(value) = point.get(&id)
-            {
-                let member = Evaluation::Value(value.clone());
-                let mut evaluator = Evaluator::new(ctx, &point, Some(INTERVAL_PRECISION), 0);
-                if evaluator.within(&member, ends)? != Truth::True {
-                    return Ok(None);
-                }
+        Ok(in_intervals(ctx, symbols, &point)?.then_some(point))
+    }
+}
+
+/// Whether each symbol's value was shown to lie in its interval.
+fn in_intervals(
+    ctx: &Ctx<'_>,
+    symbols: &[(SymbolId, Expr)],
+    point: &IdMap<SymbolId, Gaussian>,
+) -> Result<bool, Error> {
+    for &(id, symbol) in symbols {
+        if let Some(ends) = declared_interval(ctx, symbol)?
+            && let Some(value) = point.get(&id)
+        {
+            let member = Evaluation::Value(value.clone());
+            let mut evaluator = Evaluator::new(ctx, point, Some(INTERVAL_PRECISION), 0);
+            if evaluator.within(&member, ends)? != Truth::True {
+                return Ok(false);
             }
         }
-        Ok(Some(point))
     }
+    Ok(true)
+}
+
+/// Whether `point` is one that a [`Sampler`] may give.
+pub(super) fn admits(
+    ctx: &Ctx<'_>,
+    symbols: &[(SymbolId, Expr)],
+    point: &IdMap<SymbolId, Gaussian>,
+) -> Result<bool, Error> {
+    for &(id, symbol) in symbols {
+        let Some(value) = point.get(&id) else {
+            continue;
+        };
+        let facts = ctx.facts(symbol)?;
+        if satisfies(value, facts.domain.standard, facts.bits) == Some(false) {
+            return Ok(false);
+        }
+    }
+    in_intervals(ctx, symbols, point)
 }
 
 /// Whether `roots` apply a declared function. Its samples are random
