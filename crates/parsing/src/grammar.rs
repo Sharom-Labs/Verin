@@ -925,10 +925,7 @@ impl<'w> Parser<'_, 'w, '_> {
 
     fn postfix(&mut self) -> Result<Expr, Error> {
         let mut value = self.applied()?;
-        loop {
-            let Kind::Superscript(text) = &self.peek().kind else {
-                break;
-            };
+        while let Kind::Superscript(text) = &self.peek().kind {
             if self.side_marks && (text == "+" || text == "-") {
                 break;
             }
