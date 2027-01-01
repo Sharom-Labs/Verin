@@ -57,7 +57,14 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
         power_of(ctx, &dense, magnitude)?
     } else {
-        power_of(ctx, &dense, magnitude)?
+        let raised = power_of(ctx, &dense, magnitude)?;
+        if magnitude > 1 {
+            // Products can cancel an entry that isn't defined everywhere.
+            let (bare, _) = split_guards(ctx, raised)?;
+            let result = read_dense(ctx, "matrix_power", bare)?;
+            super::keep_entry_domains(ctx, &dense, &result.entries, &mut guards)?;
+        }
+        raised
     };
     let output = Value::Expr(with_guards(ctx, result, &guards)?);
     let matrix = expression("matrix_power", arguments, 0)?;
