@@ -16,11 +16,13 @@ pub(super) enum Obstruction {
     LimitedLogarithm { power: usize },
     LimitedNormalResidues,
     RationalBaseResidues,
+    General(super::general::Obstruction),
 }
 
 impl std::fmt::Display for Obstruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::General(reason) => write!(f, "{reason}"),
             Self::NormalResidues => f.write_str("A normal-pole residue after differential Hermite reduction varies under the tower derivation; Liouville residues must be constant."),
             Self::ExponentialRde { power, degree } => write!(f, "The Risch differential equation for exponential power {power} has no rational solution: reduction against its polynomial image leaves a nonzero remainder of degree {degree}."),
             Self::LimitedNormalResidues => f.write_str("The limited logarithmic equation requires proportional normal simple-pole parts over the constants; the reduced coefficient and Dlog(argument) are not so proportional."),

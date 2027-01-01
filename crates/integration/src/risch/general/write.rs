@@ -1,0 +1,255 @@
+//! Answers as expressions. An answer in `tan(u/2)` has poles at odd
+//! multiples of π where the integrand may be regular, so for an integrand
+//! with sines or cosines each element is written in `S = sin u` and
+//! `C = cos u`: `1/(1 + t²) = (1 + C)/2`, `t/(1 + t²) = S/2`, and
+//! `t²/(1 + t²) = (1 − C)/2`.
+use super::read::Symbol;
+use super::reduce::{Answer, trace};
+use super::*;
+use crate::build::{Expressible, logarithms};
+use crate::field::ExtensionField;
+use crate::rational::LogarithmTerm;
+
+pub(super) struct Writer<'a, 'b, 'c, 'w> {
+    k: &'a K<'b, 'w>,
+    /// The expressions of the field's variables, with the cosine in the
+    /// place of the tangent for a circle.
+    builder: Builder<'c, 'w>,
+    symbols: Vec<Symbol>,
+}
+
+impl<'a, 'b, 'c, 'w> Writer<'a, 'b, 'c, 'w> {
+    pub(super) fn new(
+        b: &Builder<'c, 'w>,
+        k: &'a K<'b, 'w>,
+        symbols: Vec<Symbol>,
+    ) -> Result<Self, Error> {
+        let mut parameters = vec![b.variable; k.count];
+        for (axis, symbol) in symbols.iter().enumerate() {
+            match *symbol {
+                Symbol::Plain(e) => parameters[axis] = e,
+                Symbol::Tangent { angle } => parameters[axis] = b.function("tan", angle)?,
+                Symbol::Circle { angle, sine } => {
+                    let whole = b.multiply(&[b.integer(2)?, angle])?;
+                    parameters[axis] = b.function("cos", whole)?;
+                    parameters[sine] = b.function("sin", whole)?;
+                }
+            }
+        }
+        Ok(Writer {
+            k,
+            builder: Builder {
+                ctx: b.ctx,
+                variable: b.variable,
+                parameters,
+                real: b.real,
+            },
+            symbols,
+        })
+    }
+
+    pub(super) fn answer(&self, answer: &Answer) -> Outcome<Expr> {
+        let k = self.k;
+        let b = &self.builder;
+        let mut terms = vec![k.expression(b, &self.on_circles(&answer.exact)?)?];
+        // The coefficient of log(1 + t²) for each tangent.
+        let mut weights = vec![k.zero(); self.symbols.len()];
+        for (axis, c) in &answer.tangents {
+            weights[*axis] = k.add(&weights[*axis], &k.rational(c))?;
+        }
+        for (axis, term) in &answer.logarithms {
+            if b.real && term.q.degree_or_zero() > 1 && self.has_tangent(*axis, term)? {
+                // An arctangent of a tangent could jump where the
+                // integrand is regular.
+                return Err(Stop::Unsupported);
+            }
+            let (term, variable) = match self.symbols[*axis] {
+                Symbol::Circle { sine, .. } => {
+                    let degree = k.integer(term.s.degree_or_zero() as i64)?;
+                    let alpha = Polynomial::monomial(k, k.one(), 1);
+                    let weight = k.divide(
+                        &k.multiply(&trace(k, &term.q, &alpha)?, &degree)?,
+                        &k.integer(2)?,
+                    )?;
+                    weights[*axis] = k.add(&weights[*axis], &weight)?;
+                    (self.circle_term(*axis, sine, term)?, b.variable)
+                }
+                _ => {
+                    let s = self.map_term(&term.s, |c| self.on_circles(c))?;
+                    let q = term.q.clone();
+                    (LogarithmTerm { q, s }, b.parameters[*axis])
+                }
+            };
+            let local = Builder {
+                ctx: b.ctx,
+                variable,
+                parameters: b.parameters.clone(),
+                real: b.real,
+            };
+            match logarithms::term_in_tower(k, &local, &term)? {
+                Some(value) => terms.push(value),
+                None => return Err(Stop::Unsupported),
+            }
+        }
+        for (symbol, (axis, weight)) in self.symbols.iter().zip(weights.iter().enumerate()) {
+            if k.is_zero(weight) {
+                continue;
+            }
+            let (argument, factor) = match *symbol {
+                Symbol::Plain(_) => {
+                    return Err(crate::internal("only a tangent has a special pole").into());
+                }
+                // 1 + tan² v = 1/cos² v.
+                Symbol::Tangent { angle } => (b.function("cos", angle)?, -2),
+                // 1 + t² = 2/(1 + C).
+                Symbol::Circle { .. } => (b.add(&[b.integer(1)?, b.parameters[axis]])?, -1),
+            };
+            let weight = k.multiply(weight, &k.integer(factor)?)?;
+            terms.push(b.multiply(&[k.expression(b, &weight)?, b.logarithm(argument, b.real)?])?);
+        }
+        Ok(b.add(&terms)?)
+    }
+
+    fn map_term(
+        &self,
+        s: &Polynomial<P>,
+        mut each: impl FnMut(&F) -> Result<F, Error>,
+    ) -> Result<Polynomial<P>, Error> {
+        let k = self.k;
+        let coefficients = s
+            .coefficients()
+            .iter()
+            .map(|c| p::map(k, k, c, &mut each))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.in_residues(coefficients)
+    }
+
+    /// Coefficients that are polynomials in the residue, as a polynomial in
+    /// the generator. This only drops zeros, so any extension will do.
+    fn in_residues(&self, coefficients: Vec<P>) -> Result<Polynomial<P>, Error> {
+        let k = self.k;
+        let any = ExtensionField::new(k, &Polynomial::monomial(k, k.one(), 1))?;
+        Ok(Polynomial::new(&any, coefficients))
+    }
+
+    fn has_tangent(&self, axis: usize, term: &LogarithmTerm<F>) -> Result<bool, Error> {
+        let k = self.k;
+        for (i, symbol) in self.symbols.iter().enumerate() {
+            if matches!(symbol, Symbol::Plain(_)) {
+                continue;
+            }
+            if i == axis {
+                return Ok(true);
+            }
+            for c in term.s.coefficients() {
+                for f in c.coefficients() {
+                    if !k.is_zero(&base::partial(k, f, i)?) {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// An element with every circle's tangent replaced.
+    fn on_circles(&self, f: &F) -> Result<F, Error> {
+        let k = self.k;
+        let mut f = f.clone();
+        for (axis, symbol) in self.symbols.iter().enumerate() {
+            if let Symbol::Circle { sine, .. } = *symbol {
+                let (a, d) = k.fraction(&f, axis)?;
+                let m = a.degree_or_zero().max(d.degree_or_zero()).div_ceil(2);
+                if m > 0 {
+                    f = k.divide(
+                        &self.on_circle(axis, sine, &a, m)?,
+                        &self.on_circle(axis, sine, &d, m)?,
+                    )?;
+                }
+            }
+        }
+        Ok(f)
+    }
+
+    /// `a(t)/(1 + t²)ᵐ` for `a` of degree at most `2m`.
+    fn on_circle(&self, axis: usize, sine: usize, a: &P, m: usize) -> Result<F, Error> {
+        let k = self.k;
+        let half = k.inverse(&k.integer(2)?)?;
+        let cosine = k.parameter(axis)?;
+        let low = k.multiply(&k.subtract(&k.one(), &cosine)?, &half)?;
+        let high = k.multiply(&k.add(&k.one(), &cosine)?, &half)?;
+        let sine = k.multiply(&k.parameter(sine)?, &half)?;
+        let mut sum = k.zero();
+        for (i, c) in a.coefficients().iter().enumerate() {
+            if k.is_zero(c) {
+                continue;
+            }
+            let odd = i % 2;
+            let mut term = c.clone();
+            if odd == 1 {
+                term = k.multiply(&term, &sine)?;
+            }
+            for _ in 0..i / 2 {
+                term = k.multiply(&term, &low)?;
+            }
+            for _ in 0..m - i / 2 - odd {
+                term = k.multiply(&term, &high)?;
+            }
+            sum = k.add(&sum, &term)?;
+        }
+        Ok(sum)
+    }
+
+    /// `Σ α log(s(α))` without its multiple of `log(1 + t²)`: the argument
+    /// becomes `s/(1 + t²)^(m/2)`, and its square if the degree `m` is odd.
+    fn circle_term(
+        &self,
+        axis: usize,
+        sine: usize,
+        term: &LogarithmTerm<F>,
+    ) -> Result<LogarithmTerm<F>, Error> {
+        let k = self.k;
+        let mut s = self.map_term(&term.s, |c| self.on_circles(c))?;
+        let mut q = term.q.clone();
+        let mut m = s.degree_or_zero();
+        if m % 2 == 1 {
+            // α log s = β log s² with β = α/2, a root of q(2β).
+            let double = |a: &P| -> Result<P, Error> {
+                let mut factor = k.one();
+                let mut scaled = Vec::with_capacity(a.coefficients().len());
+                for c in a.coefficients() {
+                    scaled.push(k.multiply(c, &factor)?);
+                    factor = k.multiply(&factor, &k.integer(2)?)?;
+                }
+                Ok(P::new(k, scaled))
+            };
+            q = p::monic(k, &double(&q)?)?;
+            let e = ExtensionField::new(k, &q)?;
+            let doubled = s
+                .coefficients()
+                .iter()
+                .map(double)
+                .collect::<Result<Vec<_>, _>>()?;
+            let doubled = Polynomial::new(&e, doubled);
+            s = p::multiply(&e, &doubled, &doubled)?;
+            m *= 2;
+        }
+        let residue_degree = s
+            .coefficients()
+            .iter()
+            .map(|c| c.coefficients().len())
+            .max()
+            .unwrap_or(0);
+        let mut argument = Vec::with_capacity(residue_degree);
+        for power in 0..residue_degree {
+            let column = s
+                .coefficients()
+                .iter()
+                .map(|c| c.coefficient(k, power))
+                .collect();
+            argument.push(self.on_circle(axis, sine, &P::new(k, column), m / 2)?);
+        }
+        let s = self.in_residues(vec![P::new(k, argument)])?;
+        Ok(LogarithmTerm { q, s })
+    }
+}
