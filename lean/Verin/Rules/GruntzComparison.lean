@@ -33,12 +33,10 @@ theorem gruntzLowerClass (scale : Tendsto G l atBot) (nonzero : ∀ᶠ x in l, c
     linarith
   constructor <;> intro ε hε <;> refine IsBigO.of_bound 1 ?_
   · filter_upwards [near hε] with x hx
-    change ‖c x‖ ≤ 1 * ‖Real.exp (G x) ^ (-ε)‖
     rw [one_mul, ← Real.exp_mul, Real.norm_of_nonneg (Real.exp_pos _).le,
       ← Real.exp_log (norm_pos_iff.mpr hx.1)]
     exact Real.exp_le_exp.mpr ((le_abs_self _).trans hx.2)
   · filter_upwards [near hε] with x hx
-    change ‖(c x)⁻¹‖ ≤ 1 * ‖Real.exp (G x) ^ (-ε)‖
     rw [one_mul, ← Real.exp_mul, Real.norm_of_nonneg (Real.exp_pos _).le, norm_inv,
       ← Real.exp_log (inv_pos.mpr (norm_pos_iff.mpr hx.1)), Real.log_inv]
     exact Real.exp_le_exp.mpr ((neg_le_abs _).trans hx.2)

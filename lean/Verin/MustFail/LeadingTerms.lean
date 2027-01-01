@@ -66,8 +66,8 @@ theorem limitCompositionTouches : ∃ f g : ℝ → ℝ, Tendsto g (𝓝[≠] 0)
   classical
   refine ⟨fun t => if t = 0 then 1 else 0, fun _ => 0, tendsto_const_nhds, ?_, fun h => ?_⟩
   · refine tendsto_const_nhds.congr' ?_
-    filter_upwards [self_mem_nhdsWithin] with t ht using (if_neg ht).symm
+    filter_upwards [self_mem_nhdsWithin] with t ht using (ite_eq_right ht).symm
   · have one : Tendsto (fun _ : ℝ => (1:ℝ)) (𝓝[≠] (0:ℝ)) (𝓝 0) :=
-      h.congr fun _ => if_pos rfl
+      h.congr fun _ => ite_eq_left rfl
     exact one_ne_zero (tendsto_nhds_unique tendsto_const_nhds one)
 end Verin.MustFail
