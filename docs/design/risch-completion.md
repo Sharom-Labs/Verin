@@ -227,7 +227,9 @@ integrated again. The elementary algorithm is used unchanged.
 If `τ` is not rational, the sums `Σ τᵏ Dw/(w − τ)` over its conjugates are used as right
 sides, so the decision is still made over ℚ. Two real conjugates are written with a square
 root. For complex ones, or more than two, the integral stays as it is, and the stronger
-claim below is not made.
+claim below is not made. Error functions are only tried for rational `τ`. Two conjugate `τ` can
+both give squares, as in `∫ exp(−x² − 2/x²)` with `τ = ±2√2`; such a pair is recognized, and the
+stronger claim is not made there either.
 
 Examples, checked numerically:
 

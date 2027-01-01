@@ -27,8 +27,9 @@ pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F, u: &F) -
             continue;
         }
         let exponent = k.multiply(u, &k.integer(power)?)?;
-        let terms = one_power(tower, axis, power, &a, &exponent, &rate)?;
-        found.terms.extend(terms);
+        let part = one_power(tower, axis, power, &a, &exponent, &rate)?;
+        found.terms.extend(part.terms);
+        found.complete &= part.complete;
     }
     Ok(found)
 }
@@ -84,6 +85,10 @@ struct Candidate {
 ///
 /// where `w − τ = r v²` in the last term. The parametric Risch equation
 /// finds all constants at once.
+///
+/// `w − τ` and `w − τ′` can both be squares, as for `w = −x² − 1/x²` and
+/// `τ = ±2`. If such a pair is conjugate, its error functions are not among
+/// the candidates, and the search is not complete.
 fn one_power(
     tower: &RealTower<'_, '_, '_>,
     axis: usize,
@@ -91,8 +96,9 @@ fn one_power(
     a: &F,
     w: &F,
     rate: &F,
-) -> Outcome<Vec<Term>> {
+) -> Outcome<Found> {
     let k = tower.field;
+    let mut complete = true;
     let mut candidates = Vec::new();
     let poles = k.polynomial_fraction(a.denominator.clone(), k.one().denominator)?;
     for minimal in values_at_zeros(tower, axis, w, &poles)? {
@@ -108,6 +114,11 @@ fn one_power(
     let critical = k.polynomial_fraction(rate.numerator.clone(), k.one().denominator)?;
     for minimal in values_at_zeros(tower, axis, w, &critical)? {
         if minimal.degree_or_zero() > 1 {
+            // If each w − τ is a constant times a square, so is their product.
+            let product = evaluate(k, &minimal, w)?;
+            if constant_times_square(tower, &product)?.is_some() {
+                complete = false;
+            }
             continue;
         }
         let shifted = k.add(w, &minimal.coefficient(k, 0))?;
@@ -123,7 +134,10 @@ fn one_power(
     rights.extend(candidates.iter().map(|c| c.right.clone()));
     let solved = tower.solutions(axis, rate, &rights)?;
     let Some((_, constants)) = reduce::particular(k, solved)? else {
-        return Ok(Vec::new());
+        return Ok(Found {
+            terms: Vec::new(),
+            complete,
+        });
     };
     let t = k.parameter(axis)?;
     let base = if power < 0 { k.inverse(&t)? } else { t };
@@ -178,7 +192,7 @@ fn one_power(
             },
         });
     }
-    Ok(terms)
+    Ok(Found { terms, complete })
 }
 
 /// Minimal polynomials of the constants `τ` that `w` can take at a zero of

@@ -376,10 +376,12 @@ pub(super) fn search(tower: &RealTower<'_, '_, '_>, axis: usize, f: &F) -> Outco
 /// or `log y = r u + c`. Under `t ↦ λ t`, the part of `f` of degree `j` in
 /// `t` uses only the terms with `r = j`, and none has a normal pole in `t`.
 /// If `y` is not in `ℚ̄(x)`, then the trace of `Dy` to that field is 0, and
-/// so is the contribution of the term. Two constants `c` with `−j u − c` a
-/// square would give `y² − z²` constant with rational functions `y` and
-/// `z`, which are then constant; so there is at most one, and by
-/// conjugation it is rational. The constants of the logarithmic integrals
+/// so is the contribution of the term. Several constants `c` can make
+/// `−j u − c` a square: `x² + 1/x² ∓ 2 = (x ∓ 1/x)²`. There are at most two,
+/// because `y² − z²` and `y² − w²` both constant and not 0 describe a curve
+/// of genus 1, which has no rational parametrization. So the constants are
+/// rational, and then candidates of the search, or a conjugate pair, which
+/// the search reports as not complete. The constants of the logarithmic integrals
 /// are values of `−j u` at poles of `f`, for otherwise the term has a
 /// simple pole that nothing cancels, or `j u + c` has no zeros.
 ///

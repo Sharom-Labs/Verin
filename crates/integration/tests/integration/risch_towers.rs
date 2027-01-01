@@ -260,6 +260,24 @@ fn unwritten_constants_make_no_stronger_claim() {
     }
 }
 
+/// `-x^2-1/x^2` is `-(x-1/x)^2-2` and `-(x+1/x)^2+2`, and the integral needs
+/// both error functions.
+#[test]
+#[ignore = "slow: candidates and a parametric equation for each"]
+fn two_error_functions_for_one_exponential() {
+    with_function("exp(-x^2-1/x^2)", "error_function");
+}
+
+/// With `s = sqrt(2)`, the integral is `sqrt(pi)/4` times
+/// `exp(2*s)*erf(x+s/x) + exp(-2*s)*erf(x-s/x)`. It is not found, so the
+/// stronger claim must not be made.
+#[test]
+fn conjugate_error_functions_make_no_stronger_claim() {
+    for input in ["exp(-x^2-2/x^2)", "exp(-x^2-2/x^2)/x^2"] {
+        assert!(!refused(input).contains(STRONGER), "{input}");
+    }
+}
+
 /// `log(x^2)` is a multiple of `log(x)`, and `Ei(log(x^2)/2)` could occur.
 #[test]
 #[ignore = "slow: the logarithm of a power"]
