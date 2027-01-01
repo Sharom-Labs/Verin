@@ -56,7 +56,7 @@ pub struct Rewrite {
 
 impl RuleSet {
     /// The symbols the rules mention outside their own binders.
-    pub(crate) fn free_symbols(&self, ctx: &Ctx<'_>) -> Result<IdSet<Expr>, Error> {
+    pub fn free_symbols(&self, ctx: &Ctx<'_>) -> Result<IdSet<Expr>, Error> {
         let mut found = IdSet::default();
         for rule in &self.rules {
             ctx.collect_free_symbols(rule.entry.rule, &mut found)?;
