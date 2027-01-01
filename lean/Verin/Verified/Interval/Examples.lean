@@ -10,7 +10,8 @@ theorem tiny_origin (p : U64) (run : Exec) :
     near_zero.odd_near_zero ⟨zero,zero⟩ p run = ok (.Ok (some ⟨zero,zero⟩)) := by
   have m : intervals.magnitude ⟨zero,zero⟩ = ok (.Ok zero) := by
     simp [intervals.magnitude,ball.Ball.impl.midpoint,ball.Ball.impl.radius,dyadic.Dyadic.abs,
-      Integer.abs,negative_eq _ zero_bound.mant,integer_clone,dyadic.Dyadic.add,dyadic.scaled.Scaled.add,
+      Integer.abs,negative_eq _ zero_bound.mant,integer_clone,dyadic.Dyadic.add,
+      dyadic.Dyadic.is_far_from,dyadic.Dyadic.is_zero,dyadic.scaled.Scaled.add,
       dyadic.scaled.Scaled.into_dyadic,dyadic.Dyadic.normalize,widen,zero_eq _ zero_bound.mant,value]
   simp [near_zero.odd_near_zero,m,core.result.Result.Insts.CoreOpsTry.branch,Enclosure.is_zero zero_bound,
     balls.zero,balls.exact,ball.Ball.from_dyadic]
