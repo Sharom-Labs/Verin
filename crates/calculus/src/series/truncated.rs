@@ -18,6 +18,25 @@ use super::coefficient::{Arithmetic, Coefficient};
 /// The order of a series with no remainder.
 pub(crate) const EXACT: i64 = i64::MAX / 8;
 
+/// The finest grid of exponents, `1/q`, and the longest run of coefficients
+/// one sum stores. The storage is dense, so a sparse `1 + x^(10^12)` or
+/// `x^(1/10^12) + x` would ask for the memory of every exponent between.
+pub(crate) const MAX_GRID: i64 = 1_000_000;
+
+pub(super) fn grid_too_large() -> Error {
+    Error::new(
+        ErrorKind::PrecisionNotReached,
+        "the exponents of this expansion are too large or too far apart",
+    )
+}
+
+/// The exponent `v·n`, where it stays well below [`EXACT`].
+pub(super) fn leading_exponent(v: i64, n: i64) -> Result<i64, Error> {
+    v.checked_mul(n)
+        .filter(|e| e.unsigned_abs() < EXACT as u64 / 4)
+        .ok_or_else(grid_too_large)
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Series {
     /// `q`: exponents are multiples of `1/q`.
@@ -49,10 +68,6 @@ pub(crate) fn gcd(a: i64, b: i64) -> i64 {
         b = r;
     }
     a
-}
-
-fn lcm(a: i64, b: i64) -> i64 {
-    a / gcd(a, b) * b
 }
 
 impl Bound {
@@ -188,12 +203,18 @@ impl Series {
 
     /// Both series over a common denominator, borrowing those already
     /// expressed in the needed units.
-    fn common<'a>(a: &'a Series, b: &'a Series) -> (Cow<'a, Series>, Cow<'a, Series>) {
+    fn common<'a>(
+        a: &'a Series,
+        b: &'a Series,
+    ) -> Result<(Cow<'a, Series>, Cow<'a, Series>), Error> {
         if a.denominator == b.denominator {
-            return (Cow::Borrowed(a), Cow::Borrowed(b));
+            return Ok((Cow::Borrowed(a), Cow::Borrowed(b)));
         }
-        let q = lcm(a.denominator, b.denominator);
-        (a.in_units(q), b.in_units(q))
+        let q = (a.denominator / gcd(a.denominator, b.denominator))
+            .checked_mul(b.denominator)
+            .filter(|&q| q <= MAX_GRID)
+            .ok_or_else(grid_too_large)?;
+        Ok((a.in_units(q), b.in_units(q)))
     }
 
     fn in_units(&self, denominator: i64) -> Cow<'_, Series> {
@@ -248,7 +269,10 @@ impl Series {
         a: &Series,
         b: &Series,
     ) -> Result<Series, Error> {
-        let (a, b) = Series::common(a, b);
+        if a.is_zero_exactly() {
+            return Ok(b.clone().normalized());
+        }
+        let (a, b) = Series::common(a, b)?;
         let order = a.order.min(b.order);
         let start = a.start.min(b.start);
         let end = if order >= EXACT {
@@ -256,6 +280,9 @@ impl Series {
         } else {
             order
         };
+        if end.saturating_sub(start) > MAX_GRID {
+            return Err(grid_too_large());
+        }
         let mut coefficients = Vec::with_capacity((end - start).max(0) as usize);
         let zero = Coefficient::zero();
         for index in start..end {
@@ -301,6 +328,9 @@ impl Series {
         }
         if length == 0 {
             return Ok(());
+        }
+        if other.start - self.start > MAX_GRID {
+            return Err(grid_too_large());
         }
         let offset = (other.start - self.start) as usize;
         if self.coefficients.len() < offset + length {
@@ -352,7 +382,7 @@ impl Series {
         a: &Series,
         b: &Series,
     ) -> Result<Series, Error> {
-        let (a, b) = Series::common(a, b);
+        let (a, b) = Series::common(a, b)?;
         let q = a.denominator;
         let add_logs = |left: u32, right: u32| {
             left.checked_add(right).ok_or_else(|| {

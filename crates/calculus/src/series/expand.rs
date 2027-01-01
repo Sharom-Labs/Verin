@@ -16,7 +16,7 @@ use super::branches::OnCut;
 use super::coefficient::{Arithmetic, Coefficient};
 use super::point::{Place, Point, Side};
 use super::recurrences;
-use super::truncated::{Bound, Series};
+use super::truncated::{Bound, MAX_GRID, Series, grid_too_large, leading_exponent};
 use crate::derivative::dependence::Dependence;
 
 /// How far past a bound a product or power probes for a leading term
@@ -421,7 +421,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         for _ in 0..3 {
             let v = b.start;
             let q = b.denominator;
-            let start = v * n;
+            let start = leading_exponent(v, n)?;
             let needed_relative = bound.units(q) - start;
             if b.is_exact() || b.order - v >= needed_relative {
                 break;
@@ -438,7 +438,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         }
         let c0 = b.coefficients[0].clone();
         let leading = self.arithmetic.power(&c0, &Coefficient::integer(n))?;
-        let start = b.start * n;
+        let start = leading_exponent(b.start, n)?;
         recurrences::power(
             &self.arithmetic,
             &b,
@@ -514,11 +514,14 @@ impl<'c, 'w> Expander<'c, 'w> {
         }
         let v = b.start;
         let q = b.denominator;
-        let numerator = v * r;
-        let denominator = q * s;
+        let numerator = leading_exponent(v, r)?;
+        let denominator = q.checked_mul(s).ok_or_else(grid_too_large)?;
         let g = super::truncated::gcd(numerator, denominator).max(1);
         let (numerator, denominator) = (numerator / g, denominator / g);
-        let fine = lcm(q, denominator);
+        let fine = (q / super::truncated::gcd(q, denominator))
+            .checked_mul(denominator)
+            .filter(|&fine| fine <= MAX_GRID)
+            .ok_or_else(grid_too_large)?;
         let b = b.ramified(fine);
         let start = numerator * (fine / denominator);
         let leading = self.branch_power(&b, p, cut)?;
@@ -582,8 +585,4 @@ impl<'c, 'w> Expander<'c, 'w> {
             ),
         )
     }
-}
-
-fn lcm(a: i64, b: i64) -> i64 {
-    a / super::truncated::gcd(a, b) * b
 }
