@@ -190,7 +190,15 @@ impl<'w> Fold<'_, 'w> {
         if let Some(prior) = self.path.iter().find(|prior| prior.0 == test) {
             return Ok(if prior.1 { Truth::True } else { Truth::False });
         }
-        super::decide(self.ctx, test)
+        // An answer only where the test is defined: both are then taken, so
+        // that reading the test stays on the path.
+        let truth = super::decide(self.ctx, test)?;
+        if matches!(truth, Truth::True | Truth::False)
+            && !super::decide::condition_is_total(self.ctx, test)?
+        {
+            return Ok(Truth::Unknown);
+        }
+        Ok(truth)
     }
 
     /// Compile a path to one condition, keeping the original read order

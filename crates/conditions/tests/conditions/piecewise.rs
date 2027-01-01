@@ -2,7 +2,7 @@
 use verin_api::{ConditionsOperations, DistributePiecewiseOptions};
 use verin_kernel::{BuiltinFunction as F, Integer, NodeView};
 
-use crate::support::{int, relation, symbol, with_ctx};
+use crate::support::{int, member, relation, symbol, with_ctx};
 
 #[test]
 fn distribution_zips_only_equal_condition_lists() {
@@ -66,6 +66,25 @@ fn distribution_does_not_ask_a_later_operand_of_a_connective() {
         // The first operand is always asked.
         let both = ctx.construct_builtin(F::And, &[second, nonzero])?;
         assert_ne!(ctx.distribute_piecewise(both, Default::default())?, both);
+        Ok(())
+    });
+}
+
+#[test]
+fn distribution_keeps_a_test_that_is_decided_only_where_defined() {
+    with_ctx(|ctx| {
+        let truth = ctx.construct_builtin(F::True, &[])?;
+        let (zero, one, two) = (int(ctx, 0), int(ctx, 1), int(ctx, 2));
+        let reciprocal = ctx.power(member(ctx, "x", "Reals"), int(ctx, -2))?;
+        // `x**-2` is positive wherever it exists, so the facts refute one
+        // test and prove the other. At `x = 0` there is no value.
+        for (relation_with_zero, fact_alone) in [(F::Less, 3), (F::GreaterOrEqual, 2)] {
+            let test = relation(ctx, relation_with_zero, reciprocal, zero);
+            let value = ctx.construct_builtin(F::Piecewise, &[one, test, two, truth])?;
+            let sum = ctx.add(value, one)?;
+            let folded = ctx.distribute_piecewise(sum, Default::default())?;
+            assert_ne!(ctx.force(folded)?, int(ctx, fact_alone));
+        }
         Ok(())
     });
 }

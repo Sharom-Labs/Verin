@@ -45,6 +45,8 @@ result that you already have is affected.
 - Assuming `p ∈ S` for a piecewise `p` whose branches all lie in `S` changed nothing, though
   it also says that some branch is chosen.
 - Assuming `0 ∈ {0, 1/a}` lost the condition `a ≠ 0`.
+- `distribute_piecewise` skipped a test that is false only where it has a value: with `x`
+  real, `1 +` (`1` if `x^-2 < 0`, otherwise `2`) became 3, also at 0.
 - A condition of a later operand of `And`, `Or`, or `Implies` became one of the whole, so
   a piecewise value was undefined also where an earlier operand decides its test. A rule
   could also fire at a point where only an unread operand is undefined.
