@@ -2,6 +2,7 @@
 //! its binders: a lambda binds slots; `for_all`, `limit`, and the other
 //! functions registered with a [`SymbolBinding`] bind symbols.
 
+use super::instantiate::UNREMEMBERED;
 use crate::{BuiltinFunction, Ctx, Error, Expr, FunctionId, IdSet, NodeView, SymbolBinding, Value};
 
 /// The registered name of the call that keeps the names a binder was
@@ -284,7 +285,9 @@ impl<'w> Ctx<'w> {
             }
         }
         let mut seen = IdSet::default();
-        let mut stack = vec![(root, depth)];
+        let mut visited = 0u32;
+        let mut stack = Vec::with_capacity(16);
+        stack.push((root, depth));
         while let Some((e, depth)) = stack.pop() {
             let inner = match self.view(e)? {
                 NodeView::Slot(slot) => {
@@ -299,11 +302,13 @@ impl<'w> Ctx<'w> {
                 | NodeView::Function(_) => continue,
                 view => view,
             };
-            if !seen.insert((e, depth)) {
-                continue;
-            }
-            if seen.len().is_multiple_of(1024) {
+            visited = visited.wrapping_add(1);
+            if visited.is_multiple_of(1024) {
                 self.check()?;
+            }
+            // A small expression is done sooner than a table of its parts.
+            if visited > UNREMEMBERED && !seen.insert((e, depth)) {
+                continue;
             }
             match inner {
                 NodeView::Lambda { arity, body } => stack.push((body, depth.saturating_add(arity))),
