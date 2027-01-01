@@ -22,7 +22,7 @@ pub(crate) enum Tail {
     LogGamma,
     /// `ψ(u) - log u`, `w = 1/u` (DLMF 5.11.2).
     Digamma,
-    /// `ψ⁽ᵐ⁾(u)`, `m ≥ 1`, `w = 1/u` (DLMF 5.15.8).
+    /// `ψ⁽ᵐ⁾(u)`, `m ≥ 1`, `w = 1/u` (DLMF 5.15.9).
     Polygamma(u32),
     /// `√π·u·exp(u²)·erfc(u)`, `w = 1/u²` (DLMF 7.12.1).
     ComplementaryError,

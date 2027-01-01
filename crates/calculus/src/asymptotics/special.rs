@@ -30,7 +30,7 @@ pub struct Use {
 }
 
 /// Shifts of a gamma argument that are written out.
-const LARGEST_SHIFT: i64 = 24;
+const LARGEST_SHIFT: u64 = 24;
 
 impl Engine<'_, '_> {
     fn uses(
@@ -127,7 +127,7 @@ impl Engine<'_, '_> {
                     let log = self.logarithm_germ(u)?;
                     return Ok(ctx.add(log, tail)?);
                 }
-                self.uses(named, Some((1, 1)), false, "DLMF 5.15.8")?;
+                self.uses(named, Some((1, 1)), false, "DLMF 5.15.9")?;
                 self.tail(Tail::Polygamma(m as u32), inverse)
             }
             (Named::ComplementaryErrorFunction | Named::ErrorFunction, None) => {
@@ -284,7 +284,7 @@ impl Engine<'_, '_> {
             let Some(shift) = constants::rational_value(ctx, difference)?
                 .filter(Rational::is_integer)
                 .and_then(|shift| shift.numerator().to_i64())
-                .filter(|shift| shift.abs() <= LARGEST_SHIFT)
+                .filter(|shift| shift.unsigned_abs() <= LARGEST_SHIFT)
             else {
                 continue;
             };
