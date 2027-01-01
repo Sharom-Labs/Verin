@@ -73,7 +73,7 @@ impl Rebuild {
                 let replacements = self
                     .replacements
                     .iter()
-                    .filter(|(key, _)| !dropped.contains(key))
+                    .filter(|(key, _)| !dropped.contains(*key))
                     .map(|(&key, &literal)| (key, literal))
                     .collect();
                 let mut inner = Rebuild::new(keys, self.refine, replacements);
