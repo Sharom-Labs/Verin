@@ -21,10 +21,12 @@ impl Evaluator<'_, '_> {
     /// The branch chosen at this point.
     pub(crate) fn choose(&mut self, arguments: &[Expr]) -> Result<Choice, Error> {
         for (index, pair) in arguments.as_chunks::<2>().0.iter().enumerate() {
-            if self.has_undefined_side(pair[1])? {
-                return Ok(Choice::Undefined);
-            }
-            match self.truth(pair[1])? {
+            let chosen = match self.has_undefined_side(pair[1])? {
+                Truth::True => return Ok(Choice::Undefined),
+                Truth::False => self.truth(pair[1])?,
+                unknown => unknown,
+            };
+            match chosen {
                 Truth::True => return Ok(Choice::Branch(2 * index)),
                 Truth::False => {}
                 Truth::Unknown | Truth::UnknownWith(_) => {
@@ -50,14 +52,15 @@ impl Evaluator<'_, '_> {
     /// Whether `condition` is undefined here: a relation with an undefined
     /// side, read through the connectives left to right (`c ∧ d` where `c`
     /// is false does not ask `d`; `c ∨ d` where `c` is true neither; nor
-    /// `c ⇒ d` where `c` is false).
-    fn has_undefined_side(&mut self, condition: Expr) -> Result<bool, Error> {
+    /// `c ⇒ d` where `c` is false). Where `c` is undecided and `d` is
+    /// undefined, so is the answer: `c` may end the reading.
+    fn has_undefined_side(&mut self, condition: Expr) -> Result<Truth, Error> {
         let NodeView::Call {
             function,
             arguments,
         } = self.ctx.view(condition)?
         else {
-            return Ok(false);
+            return Ok(Truth::False);
         };
         // The truth value of a part that ends the reading.
         let stops_at =
@@ -71,20 +74,25 @@ impl Evaluator<'_, '_> {
                 return self.relation_has_undefined_side(function, arguments);
             };
         let last = arguments.len().saturating_sub(1);
+        // Whether an earlier part may have ended the reading.
+        let mut may_have_stopped = false;
         for (index, &part) in arguments.iter().enumerate() {
-            if self.has_undefined_side(part)? {
-                return Ok(true);
+            match self.has_undefined_side(part)? {
+                Truth::True if may_have_stopped => return Ok(Truth::Unknown),
+                Truth::False => {}
+                found => return Ok(found),
             }
             let Some(stop) = stops_at else { continue };
             // `c ⇒ d` stops where `c` is false; only `c` is read for that.
-            if index < last
-                && (function != BuiltinFunction::Implies.id() || index == 0)
-                && self.truth(part)? == stop
-            {
-                return Ok(false);
+            if index < last && (function != BuiltinFunction::Implies.id() || index == 0) {
+                match self.truth(part)? {
+                    Truth::Unknown | Truth::UnknownWith(_) => may_have_stopped = true,
+                    found if found == stop => return Ok(Truth::False),
+                    _ => {}
+                }
             }
         }
-        Ok(false)
+        Ok(Truth::False)
     }
 
     /// Whether a side of a relation (or other condition call) is undefined.
@@ -92,17 +100,17 @@ impl Evaluator<'_, '_> {
         &mut self,
         function: verin_kernel::FunctionId,
         arguments: &[Expr],
-    ) -> Result<bool, Error> {
+    ) -> Result<Truth, Error> {
         for &argument in arguments {
             if self.value(argument)? == Evaluation::Undefined {
-                return Ok(true);
+                return Ok(Truth::True);
             }
             if function == BuiltinFunction::Element.id() {
                 // The set is not a value.
                 break;
             }
         }
-        Ok(false)
+        Ok(Truth::False)
     }
 }
 
