@@ -13,8 +13,8 @@ pub struct IntegerRelations {
     pub multiplicities: Vec<Vec<Integer>>,
 }
 
-/// For vectors of one length. The basis is the echelon form of the vectors
-/// scaled to integers.
+/// For vectors of one length. The basis comes from the echelon form of the
+/// vectors scaled to integers, changed so that the multiplicities are small.
 pub fn integer_relations(vectors: &[Vec<Rational>], run: &Run) -> Result<IntegerRelations> {
     let length = vectors.first().map_or(0, Vec::len);
     if vectors.iter().any(|v| v.len() != length) {
@@ -59,10 +59,68 @@ pub fn integer_relations(vectors: &[Vec<Rational>], run: &Run) -> Result<Integer
         }
         basis.push(vector);
     }
+    shorten(&mut basis, &mut multiplicities, run)?;
     Ok(IntegerRelations {
         basis,
         multiplicities,
     })
+}
+
+/// Makes the columns of `multiplicities` shorter by subtracting multiples of
+/// one from another (Gauss' reduction, for each pair), with the opposite change
+/// of the basis, which keeps every sum and the group.
+///
+/// The multiplicities become the exponents of divisors, and the echelon form
+/// of coordinates in a number field's powers of `s` can make them thousands
+/// where 0 and 1 are enough.
+///
+/// Each step makes one column strictly shorter, so this ends.
+fn shorten(
+    basis: &mut [Vec<Rational>],
+    multiplicities: &mut [Vec<Integer>],
+    run: &Run,
+) -> Result<()> {
+    let two = Integer::from_i64(2);
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..basis.len() {
+            for j in 0..basis.len() {
+                run.check()?;
+                if i == j {
+                    continue;
+                }
+                let twice = column_product(multiplicities, i, j, run)?.multiply(&two, run)?;
+                let length = column_product(multiplicities, j, j, run)?;
+                if twice.abs() <= length {
+                    continue;
+                }
+                // The integer nearest to twice / (2 length).
+                let (factor, _) = twice
+                    .add(&length)
+                    .divide_floor(&length.multiply(&two, run)?, run)?;
+                for row in multiplicities.iter_mut() {
+                    row[i] = row[i].subtract(&factor.multiply(&row[j], run)?);
+                }
+                let factor = Rational::from_integer(factor);
+                let added = basis[i].clone();
+                for (entry, value) in basis[j].iter_mut().zip(&added) {
+                    *entry = entry.add(&factor.multiply(value, run)?, run)?;
+                }
+                changed = true;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The inner product of two columns.
+fn column_product(rows: &[Vec<Integer>], i: usize, j: usize, run: &Run) -> Result<Integer> {
+    let mut sum = Integer::ZERO;
+    for row in rows {
+        sum = sum.add(&row[i].multiply(&row[j], run)?);
+    }
+    Ok(sum)
 }
 
 /// Rows with their pivot columns, in increasing order.

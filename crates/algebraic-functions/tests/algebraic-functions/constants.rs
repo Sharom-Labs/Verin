@@ -152,3 +152,19 @@ fn a_half_and_a_third_generate_the_sixths() {
         vec![Integer::from_i64(3), Integer::from_i64(2)]
     );
 }
+
+#[test]
+fn multiplicities_are_small() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    // Determinant 1, so the two vectors are a basis themselves.
+    let vectors: Vec<Vec<_>> = [[1_333, 407], [8_486, 2_591], [-1_333, -407]]
+        .iter()
+        .map(|vector| vector.iter().map(|&entry| rational(entry, 1, &k)).collect())
+        .collect();
+    let found = integer_relations(&vectors, &run).unwrap();
+    assert_eq!(found.basis.len(), 2);
+    for multiplicity in found.multiplicities.iter().flatten() {
+        assert!(multiplicity.abs() <= Integer::ONE);
+    }
+}

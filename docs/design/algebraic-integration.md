@@ -101,7 +101,7 @@ $$\delta_\rho = \sum_{\rho(P) = \rho} e_P\,P, \qquad \text{the ideal } \left(D,\
 
 The values are put into one number field $L = \mathbb{Q}(s)$ (Trager 1976 for factoring), and
 integer row reduction gives a basis $\beta_1, \dots, \beta_k$ of the group they generate,
-$\rho = \sum_j n_{\rho j} \beta_j$. With $D_j = \sum_\rho n_{\rho j}\,\delta_\rho$, the residue
+$\rho = \sum_j n_{\rho j} \beta_j$, chosen with small $n_{\rho j}$. With $D_j = \sum_\rho n_{\rho j}\,\delta_\rho$, the residue
 divisor of $\omega$ is $\sum_j \beta_j D_j$, and each $D_j$ has degree 0.
 
 ### 4. Torsion
