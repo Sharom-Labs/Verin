@@ -55,7 +55,9 @@ own.
    visited only until the truth is settled (Collins and Hong 1991). When all conditions are open
    and all quantifiers are "exists", only cells of full dimension are visited. The condition on
    the free variables is read off the signs of the projection factors; if they don't tell a cell
-   that holds from one that fails, derivatives are added, which is enough by Thom's lemma.
+   that holds from one that fails, derivatives are added. By Thom's lemma that is enough, except on a
+   line on which a factor vanishes, which takes three free variables; there the answer can stay
+   undecided (`Limit::VanishingPolynomial`).
 
 **Points.** A coordinate is rational, or the one root in an interval of a polynomial whose
 coefficients are polynomials in the coordinates before it. Signs come from rational enclosures.
@@ -79,6 +81,12 @@ beyond". Linear problems use the simplex method and give multipliers.
 | no solution, decomposition | McCallum, Parusiński, and Păunescu 2019, Theorem 5.1 | **nothing**: `Verification::NotCheckable` | the same theorem |
 | an equivalent condition | steps 3 and 5 | nothing | |
 | a value is approached but not taken | step 5 (linear problems: density of a convex set in its closure) | that it is a bound is checked | |
+
+McCallum's theorem asks for a constant *order* of the discriminant on the cell below, and the
+covering only records polynomials with constant *signs*. For irreducible factors the one gives the
+other, by induction over the variables and in any number of them. The argument is written out in
+`covering/characterization.rs`. It uses the discriminant and the coefficients of every polynomial
+of a cell, so none may be left out to save work.
 
 The check of a covering is a replay: it trusts neither the order of the search nor the intervals
 found, but it uses the same root isolation, resultants, and factorization. It is weaker than the
