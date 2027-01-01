@@ -49,11 +49,14 @@ pub struct AtInfinity<E> {
 }
 
 /// The classes of singularities, or `None` when one is too long. `a₀` and
-/// `aᵣ` are not zero.
+/// `aᵣ` are not zero. Order zero has no solution and no types.
 pub fn local_types<K: ConstantField>(
     k: &K,
     recurrence: &Recurrence<K::Element>,
 ) -> Result<Option<Vec<LocalType<K::Element>>>, Error> {
+    if recurrence.order() == 0 {
+        return Ok(Some(Vec::new()));
+    }
     let one = Polynomial::constant(k, k.one());
     let ends = [&recurrence.coefficients()[0], recurrence.leading()].map(|a| Fraction {
         numerator: a.clone(),

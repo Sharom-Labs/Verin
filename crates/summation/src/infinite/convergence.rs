@@ -37,7 +37,9 @@ pub enum Test {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Convergence<E> {
     Absolute(Test),
-    /// In the order of the index only.
+    /// In the order of the index. For a quotient of consecutive terms, not
+    /// absolutely; for a nested sum, whose terms are bounded only from
+    /// above, that is not claimed.
     Conditional(Test),
     Divergent(Test),
     /// Exactly where the real part of this is negative; where not, the sum
