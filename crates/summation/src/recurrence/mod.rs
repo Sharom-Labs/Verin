@@ -140,6 +140,7 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Recurrence<E> {
 }
 
 /// The fractions times their monic common denominator, and that.
+#[allow(clippy::type_complexity)]
 pub fn clear_denominators<K: Field>(
     f: &FunctionField<'_, K>,
     fractions: &[Fraction<K::Element>],

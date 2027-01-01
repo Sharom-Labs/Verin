@@ -77,6 +77,7 @@ pub fn decide<K: ConstantField>(
 }
 
 /// `e = plain + (-1)ⁿ signed`.
+#[allow(clippy::type_complexity)]
 fn by_sign<K: ConstantField>(
     tower: &Tower<'_, K>,
     e: &Element<K::Element>,

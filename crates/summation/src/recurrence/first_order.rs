@@ -36,6 +36,7 @@ pub fn first_regular_index<K: ConstantField>(
 
 /// A term as an element of a tower that starts at the same index, when its
 /// scale is in the field of constants.
+#[allow(clippy::type_complexity)]
 pub fn term_in_tower<K: ConstantField>(
     tower: &mut Tower<'_, K>,
     term: &Term<K::Element>,

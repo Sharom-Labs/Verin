@@ -7,6 +7,7 @@ use crate::support::with_functions;
 
 /// Decides products of powers: exponents of `H(n-1)`, of `Σ_{j<n} 1/j²`, of
 /// `2ⁿ`, and of `(-1)ⁿ`, and a rational factor.
+#[allow(clippy::type_complexity)]
 fn assert_cases(cases: &[([usize; 2], i32, bool, &str, Convergence<Constant>)]) {
     with_functions(&[], |f, read| {
         let mut tower = Tower::new(f, 1);

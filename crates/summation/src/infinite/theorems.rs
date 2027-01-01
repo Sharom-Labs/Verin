@@ -94,6 +94,7 @@ fn orders(count: usize) -> Vec<Vec<usize>> {
 
 /// The theorems whose series may be this one, with their parameters. The
 /// equations between the parameters are tested against the statement.
+#[allow(clippy::type_complexity)]
 pub(super) fn candidates<K: ConstantField>(
     k: &K,
     series: &Series<K::Element>,

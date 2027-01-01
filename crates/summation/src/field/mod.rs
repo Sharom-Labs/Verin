@@ -80,6 +80,7 @@ pub trait Field {
 pub trait ConstantField: Field {
     /// The monic irreducible factors of positive degree of a nonzero `p`,
     /// with their multiplicities.
+    #[allow(clippy::type_complexity)]
     fn factor(
         &self,
         p: &Polynomial<Self::Element>,
@@ -133,6 +134,7 @@ pub trait ConstantField: Field {
 
 /// Splits `p` into its monic square-free parts, one for each multiplicity,
 /// and factors each part with `each`.
+#[allow(clippy::type_complexity)]
 pub(crate) fn factor_square_free_parts<K: Field>(
     k: &K,
     p: &Polynomial<K::Element>,

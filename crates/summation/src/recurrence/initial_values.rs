@@ -267,6 +267,7 @@ fn add_term<K: ConstantField>(
 }
 
 /// The first `length` values, or why there are none.
+#[allow(clippy::type_complexity)]
 fn first_values<K: ConstantField>(
     k: &K,
     problem: &Problem<K::Element>,

@@ -109,6 +109,7 @@ fn divisors<K: ConstantField>(
 
 /// Whether `A(n)` and `B(n+h)` have a common factor for an `h ≥ 0`. Such a
 /// pair can be left out: the quotient has a form without one.
+#[allow(clippy::type_complexity)]
 fn overlaps<K: ConstantField>(
     k: &K,
     a: &Polynomial<K::Element>,
