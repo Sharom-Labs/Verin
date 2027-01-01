@@ -1,7 +1,7 @@
 //! Orders of divisor classes, and the reductions that find them.
 
 use verin_algebraic_functions::torsion::{
-    Construction, DivisorPair, GoodReductions, Torsion, order_modulo, torsion,
+    Construction, DivisorSum, GoodReductions, Torsion, order_modulo, torsion,
 };
 use verin_algebraic_functions::{
     FunctionField, IncompleteReason, Limits, NumberField, OrderModulo, Place, Polynomial,
@@ -35,7 +35,7 @@ fn extended<'r>(field: &Curve<'r>) -> Extended<'r> {
 
 /// The divisor `(a, b) − (a, −b)` on `z² = f(x)`, `f` monic. `b²` must be
 /// `f(a)`, and not zero.
-fn opposite_points(field: &Curve<'_>, a: i64, b: i64) -> DivisorPair<Polynomial<Rational>> {
+fn opposite_points(field: &Curve<'_>, a: i64, b: i64) -> DivisorSum<Polynomial<Rational>> {
     let k = field.constants();
     let extended = extended(field);
     let constants = extended.constants();
@@ -47,9 +47,8 @@ fn opposite_points(field: &Curve<'_>, a: i64, b: i64) -> DivisorPair<Polynomial<
         let modulus = constants.embed_polynomial(&p(k, &[-a, 1]));
         extended.ideal_modulo(&modulus, &[line]).unwrap()
     };
-    DivisorPair {
-        zeros: point(b),
-        poles: point(-b),
+    DivisorSum {
+        parts: vec![(point(b), 1), (point(-b), -1)],
     }
 }
 

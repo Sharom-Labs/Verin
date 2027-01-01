@@ -25,31 +25,28 @@
 //! at once), and nothing here computes them.
 
 mod class;
+mod divisor;
 mod lifting;
+mod logarithms;
 mod reduction;
 
 use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
 use crate::function_field::{Element, FunctionField};
-use crate::ideal::Ideal;
 use crate::outcome::{IncompleteReason, Limits, OrderModulo, Place, TorsionEvidence};
 use crate::polynomial::Polynomial;
 
 use lifting::{Lifted, lifted_function};
 
 pub use class::Class;
+pub use divisor::{DivisorPair, DivisorSum, ReducibleDivisor};
+pub(crate) use divisor::{ResidueData, ResidueDivisor};
+pub(crate) use logarithms::{Comparison, ResidueClass, compare_logarithms};
 pub use reduction::{GoodReductions, ReducedCurve};
 
 /// Places with the same order before the multiple is tested over `L`, which
 /// costs more than all of them.
 const AGREEING_PLACES: usize = 4;
-
-/// The divisor `zeros − poles`, both parts ideals of `O`, of degree 0.
-#[derive(Clone, Debug)]
-pub struct DivisorPair<E> {
-    pub zeros: Ideal<E>,
-    pub poles: Ideal<E>,
-}
 
 /// How the function of a principal multiple is found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,38 +69,59 @@ pub enum Torsion<E> {
     Incomplete(IncompleteReason),
 }
 
+/// What the orders at places of good reduction say.
+pub(crate) enum Order {
+    /// The order is this one if the class is torsion.
+    Candidate(OrderModulo),
+    NotTorsion(TorsionEvidence),
+    Incomplete(IncompleteReason),
+}
+
 /// Decides whether the class of `divisor` is torsion. `curve` is over the
 /// base and `extended` is the same field over an extension of it.
 pub fn torsion<K: BaseField>(
     curve: &FunctionField<K>,
     extended: &FunctionField<AlgebraicExtension<K>>,
-    divisor: &DivisorPair<Polynomial<K::Element>>,
+    divisor: &impl ReducibleDivisor<K>,
     construction: Construction,
     limits: &Limits,
 ) -> Result<Torsion<K::Element>> {
-    let degree = usize::try_from(divisor.zeros.degree())
-        .map_err(|_| Error::InvalidInput("the zeros are not an integral ideal"))?;
-    if divisor.poles.degree() != divisor.zeros.degree() {
-        return Err(Error::InvalidInput("a divisor does not have degree 0"));
+    match order_at_places(curve, extended.constants(), divisor, limits)? {
+        Order::Candidate(first) => {
+            principal_multiple(curve, extended, divisor, first, construction)
+        }
+        Order::NotTorsion(evidence) => Ok(Torsion::NotTorsion(evidence)),
+        Order::Incomplete(reason) => Ok(Torsion::Incomplete(reason)),
     }
-    if !divisor.zeros.denominator.is_constant() || !divisor.poles.denominator.is_constant() {
-        return Err(Error::InvalidInput("the parts are not integral ideals"));
-    }
-    if degree > limits.divisor_degree {
-        return Ok(Torsion::Incomplete(IncompleteReason::DivisorDegree {
-            needed: degree,
-            limit: limits.divisor_degree,
-        }));
-    }
+}
+
+/// The order of the class at several places of good reduction.
+pub(crate) fn order_at_places<K: BaseField>(
+    curve: &FunctionField<K>,
+    constants: &AlgebraicExtension<K>,
+    divisor: &impl ReducibleDivisor<K>,
+    limits: &Limits,
+) -> Result<Order> {
     let largest = limits.torsion_order;
     let mut first: Option<OrderModulo> = None;
     let mut agreeing = 0;
     let mut too_large: Option<Place> = None;
-    for reduced in GoodReductions::new(curve, extended.constants(), limits.prime)? {
+    let mut degree = 0;
+    for reduced in GoodReductions::new(curve, constants, limits.prime)? {
         let reduced = reduced?;
-        let Some(pair) = reduced.divisor(divisor)? else {
+        let Some(sum) = divisor.reduced(&reduced)? else {
             continue;
         };
+        // The degree is the same at every place. Before any power is
+        // computed.
+        degree = sum.degree_of_zeros()?;
+        if degree > limits.divisor_degree {
+            return Ok(Order::Incomplete(IncompleteReason::DivisorDegree {
+                needed: degree,
+                limit: limits.divisor_degree,
+            }));
+        }
+        let pair = sum.multiplied_out(&reduced.curve)?;
         let bound = first.as_ref().map_or(largest, |found| found.order);
         let order = order_modulo(&reduced.curve, &pair, bound)?;
         match (&first, order) {
@@ -122,7 +140,7 @@ pub fn torsion<K: BaseField>(
                 };
                 // The order at the earlier place is above `largest`.
                 if let Some(second) = too_large {
-                    return Ok(Torsion::NotTorsion(TorsionEvidence::DifferentOrders {
+                    return Ok(Order::NotTorsion(TorsionEvidence::DifferentOrders {
                         first: found,
                         second,
                         second_order: None,
@@ -133,7 +151,7 @@ pub fn torsion<K: BaseField>(
             }
             (Some(found), order) => {
                 if order != Some(found.order) {
-                    return Ok(Torsion::NotTorsion(TorsionEvidence::DifferentOrders {
+                    return Ok(Order::NotTorsion(TorsionEvidence::DifferentOrders {
                         first: found.clone(),
                         second: reduced.place,
                         second_order: order,
@@ -147,7 +165,7 @@ pub fn torsion<K: BaseField>(
         }
     }
     let Some(first) = first else {
-        return Ok(Torsion::Incomplete(match too_large {
+        return Ok(Order::Incomplete(match too_large {
             Some(place) => IncompleteReason::TorsionOrder {
                 place,
                 limit: largest,
@@ -157,16 +175,28 @@ pub fn torsion<K: BaseField>(
             },
         }));
     };
-    let order = first.order;
     // Everything above costs the same for every order. The function does
     // not: it has this many zeros.
-    let needed = degree.saturating_mul(order);
+    let needed = degree.saturating_mul(first.order);
     if needed > limits.divisor_degree {
-        return Ok(Torsion::Incomplete(IncompleteReason::DivisorDegree {
+        return Ok(Order::Incomplete(IncompleteReason::DivisorDegree {
             needed,
             limit: limits.divisor_degree,
         }));
     }
+    Ok(Order::Candidate(first))
+}
+
+/// The function whose divisor is the multiple with the order `first`, the
+/// only possible one.
+pub(crate) fn principal_multiple<K: BaseField>(
+    curve: &FunctionField<K>,
+    extended: &FunctionField<AlgebraicExtension<K>>,
+    divisor: &impl ReducibleDivisor<K>,
+    first: OrderModulo,
+    construction: Construction,
+) -> Result<Torsion<K::Element>> {
+    let order = first.order;
     if construction == Construction::Modular {
         match lifted_function(curve, extended, divisor, order)? {
             Lifted::Candidate(function) => return Ok(Torsion::Principal { order, function }),
@@ -182,7 +212,8 @@ pub fn torsion<K: BaseField>(
         }
     }
     let multiple = i64::try_from(order).map_err(|_| Error::Internal("an order overflowed"))?;
-    let class = extended.class_of(divisor)?;
+    let divisor = divisor.exact(extended)?.multiplied_out(extended)?;
+    let class = extended.class_of(&divisor)?;
     if !extended.is_zero_class(&extended.multiple_of_class(&class, multiple)?)? {
         return Ok(Torsion::NotTorsion(TorsionEvidence::MultipleNotPrincipal {
             first,
@@ -195,6 +226,19 @@ pub fn torsion<K: BaseField>(
         .function_regular_at_infinity(&multiple)?
         .ok_or(Error::Internal("a class is zero and has no function"))?;
     Ok(Torsion::Principal { order, function })
+}
+
+/// The function of `order` times the divisor on the reduced curve; `None`
+/// when that is not principal.
+fn function_modulo(
+    curve: &FunctionField<PrimeField<'_>>,
+    divisor: &DivisorSum<u64>,
+    order: usize,
+) -> Result<Option<Element<u64>>> {
+    let pair = divisor.multiplied_out(curve)?;
+    let difference = curve.multiply_ideals(&pair.zeros, &curve.invert_ideal(&pair.poles)?)?;
+    let multiple = curve.power_of_ideal(&difference, order)?;
+    curve.function_regular_at_infinity(&multiple)
 }
 
 /// The least `m` from 1 to `largest` for which `m` times the divisor is

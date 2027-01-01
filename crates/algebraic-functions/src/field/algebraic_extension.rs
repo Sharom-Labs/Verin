@@ -147,6 +147,16 @@ impl<K: Field> Field for AlgebraicExtension<K> {
         a: &Polynomial<Self::Element>,
         b: &Polynomial<Self::Element>,
     ) -> Result<Option<Polynomial<Self::Element>>> {
-        self.base.gcd_over_extension(&self.modulus, a, b)
+        if self.degree() > 1 {
+            return self.base.gcd_over_extension(&self.modulus, a, b);
+        }
+        // The base itself, whose own algorithm swells no coefficients.
+        let constant = |p: &Polynomial<Self::Element>| {
+            let coefficients = p.coefficients().iter();
+            let values = coefficients.map(|c| c.coefficient(&self.base, 0)).collect();
+            Polynomial::new(&self.base, values)
+        };
+        let common = polynomial::gcd(&self.base, &constant(a), &constant(b))?;
+        Ok(Some(self.embed_polynomial(&common)))
     }
 }

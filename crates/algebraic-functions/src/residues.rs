@@ -127,6 +127,8 @@ pub fn residue_divisor<K: Field>(
 pub(crate) struct PolesByFactor<E> {
     pub(crate) support: Polynomial<E>,
     pub(crate) residues: Vec<Polynomial<E>>,
+    /// Whether the residue is zero at one of the places.
+    pub(crate) has_zero: bool,
 }
 
 /// The irreducible polynomials of the nonzero roots of `p`, which is not

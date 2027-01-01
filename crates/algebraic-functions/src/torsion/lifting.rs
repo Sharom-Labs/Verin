@@ -13,7 +13,7 @@
 
 use std::cmp::Ordering;
 
-use super::{DivisorPair, GoodReductions};
+use super::{GoodReductions, ReducibleDivisor, function_modulo};
 use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
 use crate::function_field::{Element, FunctionField};
@@ -37,7 +37,7 @@ pub(super) enum Lifted<E> {
 pub(super) fn lifted_function<K: BaseField>(
     curve: &FunctionField<K>,
     extended: &FunctionField<AlgebraicExtension<K>>,
-    divisor: &DivisorPair<Polynomial<K::Element>>,
+    divisor: &impl ReducibleDivisor<K>,
     order: usize,
 ) -> Result<Lifted<K::Element>> {
     let base = curve.constants();
@@ -69,14 +69,11 @@ pub(super) fn lifted_function<K: BaseField>(
         }
         let mut images = Vec::with_capacity(above.len());
         for reduced in &above {
-            let Some(pair) = reduced.divisor(divisor)? else {
+            let Some(sum) = divisor.reduced(reduced)? else {
                 break;
             };
             let field = &reduced.curve;
-            let difference =
-                field.multiply_ideals(&pair.zeros, &field.invert_ideal(&pair.poles)?)?;
-            let multiple = field.power_of_ideal(&difference, order)?;
-            let Some(function) = field.function_regular_at_infinity(&multiple)? else {
+            let Some(function) = function_modulo(field, &sum, order)? else {
                 return Ok(Lifted::NotPrincipal(place));
             };
             images.push((reduced.generator(), normalized(field, &function)?));

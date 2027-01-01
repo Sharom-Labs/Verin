@@ -66,6 +66,10 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Algebra<E> {
         &self.products
     }
 
+    pub(crate) fn derivatives(&self) -> &[MonomialCoordinates<E>] {
+        &self.derivatives
+    }
+
     pub fn zero<K: Field<Element = E>>(&self, k: &K) -> MonomialCoordinates<E> {
         vec![Fraction::zero(k); self.dimension()]
     }

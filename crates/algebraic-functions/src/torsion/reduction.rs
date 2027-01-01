@@ -38,10 +38,9 @@
 //! `R`. So the `R[x]`-span of `H` is the intersection of the ideal with `M`,
 //! and its reduction is the ideal of the reduced divisor, of the same degree.
 
-use super::DivisorPair;
 use crate::constants::modular_roots;
 use crate::error::{Error, Result};
-use crate::field::{AlgebraicExtension, BaseField, Field, PrimeField};
+use crate::field::{AlgebraicExtension, BaseField, PrimeField};
 use crate::function_field::{FunctionField, map_polynomial};
 use crate::images::is_prime;
 use crate::outcome::Place;
@@ -64,23 +63,19 @@ impl<K: BaseField> ReducedCurve<'_, K> {
         self.generator
     }
 
-    /// The reduced divisor; `None` when a coefficient is not integral.
-    pub fn divisor(
-        &self,
-        divisor: &DivisorPair<Polynomial<K::Element>>,
-    ) -> Result<Option<DivisorPair<u64>>> {
+    /// The image of an element of the base; `None` when it is not integral
+    /// at the place.
+    pub(crate) fn of_base(&self, value: &K::Element) -> Result<Option<u64>> {
+        self.base
+            .image(value, self.curve.constants(), &self.place.letters)
+    }
+
+    /// The image of a constant of `L`.
+    pub(crate) fn of_constants(&self, value: &Polynomial<K::Element>) -> Result<Option<u64>> {
         let constants = self.curve.constants();
-        let of_base = |c: &K::Element| self.base.image(c, constants, &self.place.letters);
-        let image = |value: &Polynomial<K::Element>| -> Result<Option<u64>> {
-            map_polynomial(constants, value, &of_base)?
-                .map(|p| polynomial::evaluate(constants, &p, &self.generator))
-                .transpose()
-        };
-        let zeros = divisor.zeros.with_constants(constants, &image)?;
-        let poles = divisor.poles.with_constants(constants, &image)?;
-        Ok(zeros
-            .zip(poles)
-            .map(|(zeros, poles)| DivisorPair { zeros, poles }))
+        map_polynomial(constants, value, &|c: &K::Element| self.of_base(c))?
+            .map(|p| polynomial::evaluate(constants, &p, &self.generator))
+            .transpose()
     }
 }
 
