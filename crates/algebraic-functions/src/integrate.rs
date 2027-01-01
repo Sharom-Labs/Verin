@@ -38,7 +38,7 @@ pub fn integrate<'r>(
         }));
     }
     let (rational, rest) = integrand.without_trace(&k)?;
-    let model = match Model::new(k, &rest)? {
+    let model = match Model::prepare(k, &rest)? {
         Preparation::Zero => None,
         Preparation::Ready(model) => Some(model),
         Preparation::Incomplete(reason) => return Ok(Integral::Incomplete(reason)),

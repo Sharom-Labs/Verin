@@ -129,7 +129,7 @@ pub(crate) enum Preparation<'r> {
 
 impl<'r> Model<'r> {
     /// The model of an integrand of trace zero.
-    pub(crate) fn new(
+    pub(crate) fn prepare(
         k: RationalField<'r>,
         integrand: &AlgebraicIntegrand,
     ) -> Result<Preparation<'r>> {
