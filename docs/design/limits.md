@@ -166,9 +166,15 @@ Cheapest first (`limit/mod.rs`):
    the [multiseries expansion](asymptotics.md), which keeps the later terms
    of special functions when the leading ones cancel
    (`Γ(x + 1/2)/Γ(x) - √x → 0`), then limits superior and inferior
-   (`x·sin(x)` has none, with the bounds `-∞` and `∞`). They cite
-   `limitMultiseries` and `limitTwoSequences`, which have no Lean proof
-   yet. An undecided limit now costs these two searches as well.
+   (`x·sin(x)` has none, with the bounds `-∞` and `∞`). No Lean theorem
+   states either, so an answer that uses them cites nothing. Where the sign
+   of a parameter is asked for, the cases are stated only if they decide
+   something for a nonzero value. An undecided limit costs these searches as
+   well, up to a fixed limit of work.
+
+The series engine's search for a leading term also has a limit of work, in
+products of terms of its coefficients: a difference that is zero in disguise
+cancels at every length.
 
 ### Gruntz, as built
 

@@ -1,9 +1,9 @@
 # Asymptotic expansions
 
-**Proposed; nothing here is approved.** The Rust code is written and has
-**not been compiled or run**: neither the library nor its tests. The
-mathematics was checked separately where [Checks](#checks) says so. Nothing
-is public; the Python surface below is a proposal.
+**Proposed; nothing here is approved.** The Rust code is built and tested, as
+[Checks](#checks) says. No operation is registered, so users see it only
+through [`limit`](limits.md#methods), which asks it where its own methods find
+no answer; the Python surface below is a proposal.
 
 ## What it does
 
@@ -14,7 +14,8 @@ is public; the Python surface below is a proposal.
 | The limit in several variables | `multivariable_limit::multivariable_limit` | a limit with a bound, no limit with two paths, or a reason |
 | `∫ exp(-λ·p(t))·q(t) dt` for large `λ` | `asymptotics::integrals::integral_expansion` | terms, a remainder, a certificate; or a reason |
 
-The first two are also the last fallback of [`limit`](limits.md#methods).
+The first two are also the last fallback of [`limit`](limits.md#methods), with
+a smaller work limit.
 
 ## Proposed Python surface
 
@@ -49,7 +50,9 @@ ordered by their exponents from the fastest down. The point is moved to
 1. **Reading** (`read.rs`). Each part must be defined near the point: a
    denominator has a nonzero leading coefficient, the argument of a logarithm
    or a fractional power a positive one. `exp(u)` with `u → ±∞` becomes a
-   power of a scale element times `exp` of something bounded.
+   power of a scale element times `exp` of something bounded. Logarithms are
+   taken out of `u` first. If what is left still grows, the reading stops:
+   in `exp(log(x)/2 + …)` a part read as bounded would give a wrong limit.
 2. **Expansion** (`engine.rs`, `level.rs`, `flat.rs`). In the fastest element
    first, with coefficients that are exact functions of the slower ones. That
    exactness shows terms past all powers: in
@@ -91,7 +94,8 @@ Dividing by a leading coefficient that is zero in disguise makes every later
 term wrong. There is no known decision procedure for exp-log constants
 without Schanuel's conjecture, so a test has four outcomes: zero (a canonical,
 expanded, or canceled form is 0), nonzero (facts, or an enclosure that
-excludes 0), nonzero under a condition on a parameter, and unknown. Unknown
+excludes 0), nonzero under a condition on a parameter, and unknown. The
+enclosure comes first, since the exact forms of a large constant are costly. Unknown
 stops the computation. A coefficient that is only listed, not divided by, may
 be zero: the statement stays true.
 
@@ -116,6 +120,11 @@ amplitudes, and the phases `φⱼ → ∞` don't oscillate.
   the phases gives different growth of their derivatives (M. Rosenlicht,
   *Hardy fields*, 1983), so all angles can be reached at once.
 - Unbounded amplitudes: the same after division by the largest monomial.
+
+The function must be real near the point: by its facts, or because every
+constant in the part that doesn't oscillate and in the amplitudes is real.
+Waves of an argument that may be complex are refused. With parameters,
+`a·sin(x) + b·cos(x)` has one condition, `a² + b² ≠ 0`.
 
 Waves of the same growth (`sin(x) + sin(2x)`, `sin(x) + sin(√2·x)`) are
 undecided. So are oscillating denominators.
@@ -159,21 +168,32 @@ checked by substituting the series back.
 None of this is proved. The code names the Mathlib theorems each step would
 use. Missing are the induction over a scale, Poincaré series of the special
 functions, Watson's lemma, and the change of variables in Laplace's method.
-`limitMultiseries` and `limitTwoSequences` are cited by `limit` and don't exist
-yet, so the certificate checker fails those answers, as it does for
-`limitGruntz`.
+Since no theorem states them, the two searches in `limit` cite nothing, and
+their certificate lists no rule at all. The certificate checker reads such an
+answer as unsupported, never as proved.
+
+`verify` of an integral covers the hypotheses and the coefficients `cₖ`, and
+says nothing about the written terms or the remainder. `check.rs` and the
+`verify` functions are Rust code that recomputes an answer, not proofs.
 
 ## Checks
 
-By numeric scripts at high precision, outside Verin:
+In the tests: known expansions and limits, each refusal, the conditions on
+parameters, and changed certificates, which must fail. Beyond them, random
+inputs were compared with values at high precision outside Verin:
 
-- the coefficients of all tails but `sin`, `cos`, and `arctan`: the error
-  after 8 or 9 terms is of the size of the next one;
-- the Lambert series, and the remainders of several expansions in the tests;
-- the Laplace coefficients of `t² + t³`, and three integrals.
+- limits that only the new searches decide, with exp-log and special functions
+  and with waves, at several arguments up to `10²⁵`, or against the stated
+  bounds;
+- remainders of expansions at `∞` and at `0⁺`, by the size of the error over
+  the remainder at three arguments;
+- integrals, against quadrature at two values of `λ`, and limits in two
+  variables along 12 families of paths;
+- answers of `limit` with and without the new searches: none that was decided
+  before changed.
 
-Not checked: that the code compiles, that it computes these values, and the
-printed forms that tests compare.
+The coefficients of all tails but `sin`, `cos`, and `arctan`, and of the
+Lambert series, were also checked on their own.
 
 ## Limits
 
@@ -187,13 +207,15 @@ printed forms that tests compare.
 - A logarithm at a finite point from the right is written `log(1/x)`, because
   the scale element must tend to `+∞`.
 - At most 100 terms, 16 scale elements, five iterated logarithms, and a fixed
-  work budget per expansion.
+  work limit per expansion.
+- In several variables, a point that a variable can't approach in its declared
+  domain is refused.
 
 ## Open choices
 
 | Choice | Recommendation |
 |---|---|
-| Keep the new fallback inside `limit` before its rules are proved | Yes: undecided limits become answers, and the evidence names the missing rule |
+| Keep the new fallback inside `limit` before its rules are proved | Yes: undecided limits become answers, and nothing claims that they are proved |
 | Name of the expansion operation | `asymptotic_expansion`; `series_expansion` stays for power series |
 | `limit_superior` and `limit_inferior`, or one operation that returns both | Two operations; both come from one computation |
 | Several variables in `limit` with a mapping, or a separate name | A mapping: the concept is the same |
