@@ -5,7 +5,6 @@ use verin_kernel::{Ctx, Error, ErrorKind, Expr, Rational, Value};
 use super::{Reading, power};
 use crate::certificates::record;
 use crate::error::{from_polynomial, invalid_arguments};
-use crate::operations::with_guards;
 
 /// `res(a, b)`: for `a = c_a A` of degree `m` and `b = c_b B` of degree
 /// `n`, `res(a, b) = c_a**n c_b**m res(A, B)`; zero when either is zero.
@@ -88,6 +87,6 @@ fn finish(
     scale: &Rational,
     polynomial: &verin_polynomials::MultivariateIntegerPolynomial,
 ) -> Result<Expr, Error> {
-    let result: Expr = reading.expression(ctx, scale, polynomial)?;
-    with_guards(ctx, result, &reading.guards)
+    let result = reading.expression(ctx, scale, polynomial)?;
+    reading.guarded(ctx, result)
 }
