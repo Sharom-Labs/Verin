@@ -25,12 +25,27 @@ fn invalid(message: &'static str) -> Error {
     )
 }
 
-fn disk(ctx: &Ctx<'_>, z: Expr) -> Result<Expr, Error> {
-    let norm = ctx.construct_builtin(B::Magnitude, &[z])?;
-    ctx.construct_builtin(B::Less, &[norm, ctx.integer(Integer::ONE)?])
+/// `z` off the cut `[1, ∞)` of the principal continuation. The derivative
+/// rule holds on the disk of the series, hence on the whole slit plane.
+fn off_cut(ctx: &Ctx<'_>, z: Expr) -> Result<Expr, Error> {
+    let minus = ctx.integer(Integer::from_i64(-1))?;
+    let w = ctx.add(ctx.integer(Integer::ONE)?, ctx.multiply(minus, z)?)?;
+    ctx.construct_builtin(B::Not, &[member(ctx, w, "NonpositiveReals")?])
 }
 
-fn pole_guard(ctx: &Ctx<'_>, b: Expr, out: &mut Vec<Expr>) -> Result<(), Error> {
+/// The lower parameter `b` is no pole. A series that ends at `degree` has
+/// no term with the zero factor of an integer `b ≤ -degree`.
+fn pole_guard(
+    ctx: &Ctx<'_>,
+    b: Expr,
+    degree: Option<&Integer>,
+    out: &mut Vec<Expr>,
+) -> Result<(), Error> {
+    if let (Some(degree), Some(poles)) = (degree, termination(ctx, b)?)
+        && *degree <= poles
+    {
+        return Ok(());
+    }
     if !ctx.facts(b)?.bits.contains(FactBits::POSITIVE) {
         let integer = member(ctx, b, "Integers")?;
         let nonpositive = member(ctx, b, "NonpositiveReals")?;
@@ -40,10 +55,24 @@ fn pole_guard(ctx: &Ctx<'_>, b: Expr, out: &mut Vec<Expr>) -> Result<(), Error> 
     Ok(())
 }
 
-fn terminates(ctx: &Ctx<'_>, x: Expr) -> Result<bool, Error> {
-    Ok(matches!(ctx.view(x)?, NodeView::Integer(n) if n.signum() <= 0))
+/// `n` for the exact parameter `-n ≤ 0`: its rising factorials vanish from
+/// index `n + 1` on.
+fn termination(ctx: &Ctx<'_>, x: Expr) -> Result<Option<Integer>, Error> {
+    Ok(match ctx.view(x)? {
+        NodeView::Integer(n) if n.signum() <= 0 => Some(n.negate()),
+        _ => None,
+    })
 }
 
+fn least(a: Option<Integer>, b: Option<Integer>) -> Option<Integer> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
+}
+
+/// Where the function is analytic in its arguments: the domain of its
+/// values and of its derivatives.
 pub(super) fn conditions(
     ctx: &Ctx<'_>,
     f: Named,
@@ -54,21 +83,21 @@ pub(super) fn conditions(
         (Named::Hypergeometric, &[z, upper, lower]) => {
             let a = tuple(ctx, upper)?;
             let b = tuple(ctx, lower)?;
-            for &p in b {
-                pole_guard(ctx, p, out)?;
-            }
-            let mut polynomial = false;
+            let mut degree = None;
             for &p in a {
-                polynomial |= terminates(ctx, p)?;
+                degree = least(degree, termination(ctx, p)?);
             }
-            if !polynomial {
+            for &p in b {
+                pole_guard(ctx, p, degree.as_ref(), out)?;
+            }
+            if degree.is_none() {
                 if a.len() > b.len() + 1 {
                     return Err(invalid(
                         "the defining pFq series is not analytic when p > q+1 unless it terminates",
                     ));
                 }
                 if a.len() == b.len() + 1 {
-                    out.push(disk(ctx, z)?);
+                    out.push(off_cut(ctx, z)?);
                 }
             }
         }
@@ -76,13 +105,19 @@ pub(super) fn conditions(
             let [b1, b2] = *tuple(ctx, upper)? else {
                 return Err(invalid("expected two upper parameters"));
             };
-            pole_guard(ctx, c, out)?;
-            if !terminates(ctx, a)? {
-                if !terminates(ctx, b1)? {
-                    out.push(disk(ctx, x)?);
+            let (in_a, in_x, in_y) = (
+                termination(ctx, a)?,
+                termination(ctx, b1)?,
+                termination(ctx, b2)?,
+            );
+            let in_both = in_x.as_ref().zip(in_y.as_ref()).map(|(m, n)| m.add(n));
+            pole_guard(ctx, c, least(in_a.clone(), in_both).as_ref(), out)?;
+            if in_a.is_none() {
+                if in_x.is_none() {
+                    out.push(off_cut(ctx, x)?);
                 }
-                if !terminates(ctx, b2)? {
-                    out.push(disk(ctx, y)?);
+                if in_y.is_none() {
+                    out.push(off_cut(ctx, y)?);
                 }
             }
         }
@@ -136,7 +171,6 @@ impl Differentiator<'_, '_> {
                 };
                 let da = inc(a)?;
                 let dc = inc(c)?;
-                let over_c = ctx.power(c, minus)?;
                 let mut sum = self.zero;
                 for (i, (z, b)) in [(x, b1), (y, b2)].into_iter().enumerate() {
                     let dz = self.argument(z)?;
@@ -150,6 +184,7 @@ impl Differentiator<'_, '_> {
                     };
                     let upper = ctx.construct_builtin(B::Tuple, &pair)?;
                     let shifted = f.call(ctx, &[x, y, da, upper, dc])?;
+                    let over_c = ctx.power(c, minus)?;
                     let term = self.multiply(&[a, b, over_c, shifted, dz])?;
                     sum = ctx.add(sum, term)?;
                     self.cite(if i == 0 {

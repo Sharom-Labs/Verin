@@ -15,4 +15,5 @@ mod named;
 mod piecewise;
 mod properties;
 mod series;
+mod special_values;
 mod vector_calculus;
