@@ -357,6 +357,7 @@ fn adding_to_a_settled_sum_matches_the_full_rule() {
 /// sorted run to insert into.
 #[test]
 fn the_parts_of_a_stated_conjunction_are_sorted_when_it_is_extended() {
+    let _test = verin_test_support::start();
     with_context(|ctx| {
         let zero = integer(ctx, 0);
         let parts: Vec<Expr> = (0..10)

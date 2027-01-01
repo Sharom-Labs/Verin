@@ -1158,8 +1158,9 @@ busy machine gives up where another does not:
 | Splitting a denominator into linear factors (`integration/rational/linear_poles.rs`) | 100 ms | another method, and so perhaps another form of the answer |
 | Compact radicals (`simplification/engine/search.rs`) | 750 ms | another form of the answer |
 
-The last two break the rule that a result depends only on the input. Nothing
-counts work today. *Proposal:* `Run::within_checks(n)`, a run that is also
+The last two break the rule that a result depends only on the input. A time
+limit also runs while a stepped computation waits for its user: an inverse looked
+at step by step stops two seconds after it began. Nothing counts work today. *Proposal:* `Run::within_checks(n)`, a run that is also
 stopped at its `n`-th call of `check` (one shared atomic counter, read only
 where such a limit is set, so that other runs pay one branch). Long loops call
 `check` at regular points already, so the count follows the work, and it is
