@@ -139,6 +139,18 @@ impl Polynomial {
     }
 
     pub(crate) fn power(&self, exponent: u32, ctx: &Ctx<'_>) -> Result<Polynomial, Refusal> {
+        if let Some((exponents, value)) = self.terms.first_key_value()
+            && self.terms.len() == 1
+        {
+            let exponents = exponents
+                .iter()
+                .map(|e| e.saturating_mul(exponent))
+                .collect();
+            let value = value
+                .power(i64::from(exponent), ctx.run())
+                .map_err(verin_kernel::Error::from)?;
+            return Ok(Polynomial::term(exponents, value));
+        }
         let mut result = Polynomial::constant(self.count, Rational::ONE);
         for _ in 0..exponent {
             result = result.multiply(self, ctx)?;
@@ -157,6 +169,9 @@ impl Polynomial {
         for (exponents, coefficient) in &self.terms {
             let mut product = Polynomial::constant(count, coefficient.clone());
             for (value, exponent) in values.iter().zip(exponents) {
+                if *exponent == 0 {
+                    continue;
+                }
                 product = product.multiply(&value.power(*exponent, ctx)?, ctx)?;
             }
             total = total.add(&product, ctx)?;
