@@ -11,6 +11,8 @@ use verin_polynomials::PolynomialError;
 pub enum Error {
     /// The run stopped the computation; see [`Interrupt`].
     Interrupted(Interrupt),
+    /// The [`Allowance`](crate::Allowance) of the field is used up.
+    WorkLimit,
     /// An element without an inverse: zero, or a zero divisor of an
     /// extension whose modulus is reducible.
     NotInvertible,
@@ -55,6 +57,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Interrupted(interrupt) => write!(f, "{interrupt}"),
+            Error::WorkLimit => write!(f, "the allowed work is used up"),
             Error::NotInvertible => write!(f, "an element has no inverse"),
             Error::Undecided => write!(
                 f,

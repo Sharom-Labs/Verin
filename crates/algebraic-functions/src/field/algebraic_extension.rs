@@ -2,9 +2,7 @@
 //! irreducible over `K`. Elements are polynomials in `s` of degree below
 //! `deg q`. `K` itself is the case `q = s`.
 
-use verin_execution::Run;
-
-use super::{Field, RationalField};
+use super::{Budget, Field, RationalField};
 use crate::error::{Error, Result};
 use crate::fraction::Fraction;
 use crate::polynomial::{self, Polynomial};
@@ -102,8 +100,8 @@ impl<K: Field> AlgebraicExtension<K> {
 impl<K: Field> Field for AlgebraicExtension<K> {
     type Element = Polynomial<K::Element>;
 
-    fn run(&self) -> &Run {
-        self.base.run()
+    fn budget(&self) -> Budget<'_> {
+        self.base.budget()
     }
 
     fn zero(&self) -> Self::Element {

@@ -534,6 +534,11 @@ impl Integrator<'_, '_> {
                             known_before.push(found);
                             return builder.add(&known_before).map(Some);
                         }
+                        let mut left = unknown.clone();
+                        self.by_algebraic_functions(depth, e, &mut left, &mut known_before)?;
+                        if left.is_empty() {
+                            return builder.add(&known_before).map(Some);
+                        }
                     }
                     return Ok(finished);
                 }
@@ -629,6 +634,10 @@ impl Integrator<'_, '_> {
                     }
                 }
             }
+            // With a retry, the caller runs Rubi before this.
+            if search.rubi_coordinates {
+                self.by_algebraic_functions(depth, input, &mut remaining, &mut known)?;
+            }
             if !known.is_empty() && !remaining.is_empty() {
                 known.push(self.unevaluated(builder.add(&remaining)?)?);
             }
@@ -640,6 +649,18 @@ impl Integrator<'_, '_> {
         } else {
             builder.add(&known).map(Some)
         }
+    }
+
+    /// Trager's algorithm for what every other method left.
+    fn by_algebraic_functions(
+        &self,
+        depth: u32,
+        input: Expr,
+        remaining: &mut Vec<Expr>,
+        known: &mut Vec<Expr>,
+    ) -> Result<(), Error> {
+        crate::algebraic_function::integrate_terms(self, remaining, known)
+            .map_err(|error| self.partial(depth, input, error, known, [&*remaining, &[], &[]]))
     }
 
     fn partial(
@@ -1003,7 +1024,11 @@ impl Integrator<'_, '_> {
     /// doesn't show. Methods that read coefficients as numbers of a field
     /// rely on this (see [`crate::DOMAIN_IS_ATTACHED`]), also for the solved
     /// terms of an integral that is otherwise left.
-    fn parameter_domain(&self, integrand: Expr, result: Expr) -> Result<Vec<Expr>, Error> {
+    pub(crate) fn parameter_domain(
+        &self,
+        integrand: Expr,
+        result: Expr,
+    ) -> Result<Vec<Expr>, Error> {
         let ctx = self.ctx;
         if !ctx
             .stored_facts(integrand)?

@@ -4,6 +4,7 @@
 //! code computes on a curve and on its reductions.
 
 mod algebraic_extension;
+mod budget;
 mod modular_gcd;
 mod parameters;
 mod prime;
@@ -16,6 +17,7 @@ use crate::error::Result;
 use crate::polynomial::Polynomial;
 
 pub use algebraic_extension::{AlgebraicExtension, NumberField};
+pub use budget::{Allowance, Budget};
 pub(crate) use parameters::evaluate;
 pub use parameters::{ParameterField, ParameterFraction};
 pub use prime::PrimeField;
@@ -27,7 +29,12 @@ pub use rational::RationalField;
 pub trait Field: Clone {
     type Element: Clone + PartialEq + std::fmt::Debug;
 
-    fn run(&self) -> &Run;
+    fn budget(&self) -> Budget<'_>;
+
+    fn run(&self) -> &Run {
+        self.budget().run
+    }
+
     fn zero(&self) -> Self::Element;
     fn one(&self) -> Self::Element;
     /// The image of an integer.

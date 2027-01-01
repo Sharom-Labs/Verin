@@ -81,7 +81,7 @@ pub(super) fn lifted_function<K: BaseField>(
         if images.len() != above.len() {
             continue;
         }
-        let field = PrimeField::new(base.run(), prime)?;
+        let field = PrimeField::within(base.budget(), prime)?;
         let Some((shape, residues)) = interpolated(&field, &images)? else {
             continue;
         };

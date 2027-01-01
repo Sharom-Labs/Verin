@@ -124,7 +124,7 @@ impl<'a, K: BaseField> GoodReductions<'a, K> {
     /// `[L : K]` of them exactly when the place splits completely.
     pub(super) fn above(&self, place: &Place) -> Result<Vec<ReducedCurve<'a, K>>> {
         let base = self.curve.constants();
-        let field = PrimeField::new(base.run(), place.prime)?;
+        let field = PrimeField::within(base.budget(), place.prime)?;
         let image = |value: &K::Element| base.image(value, &field, &place.letters);
         let Some(discriminant) = map_polynomial(&field, &self.discriminant, &image)? else {
             return Ok(Vec::new());

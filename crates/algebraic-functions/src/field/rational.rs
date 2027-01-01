@@ -4,8 +4,9 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::RationalPolynomial;
 
+use super::budget::length;
 use super::modular_gcd::modular_gcd;
-use super::{BaseField, Field, IntegerRelations, PrimeField};
+use super::{BaseField, Budget, Field, IntegerRelations, PrimeField};
 use crate::constants;
 use crate::error::{Error, Result};
 use crate::images::rational_reconstruction;
@@ -13,20 +14,28 @@ use crate::polynomial::Polynomial;
 
 #[derive(Clone, Copy)]
 pub struct RationalField<'r> {
-    run: &'r Run,
+    budget: Budget<'r>,
 }
 
 impl<'r> RationalField<'r> {
     pub fn new(run: &'r Run) -> Self {
-        RationalField { run }
+        Self::within(Budget::unlimited(run))
     }
+
+    pub fn within(budget: Budget<'r>) -> Self {
+        RationalField { budget }
+    }
+}
+
+fn total_length(p: &Polynomial<Rational>) -> u64 {
+    p.coefficients().iter().map(length).sum()
 }
 
 impl Field for RationalField<'_> {
     type Element = Rational;
 
-    fn run(&self) -> &Run {
-        self.run
+    fn budget(&self) -> Budget<'_> {
+        self.budget
     }
 
     fn zero(&self) -> Rational {
@@ -46,15 +55,18 @@ impl Field for RationalField<'_> {
     }
 
     fn add(&self, a: &Rational, b: &Rational) -> Result<Rational> {
-        Ok(a.add(b, self.run)?)
+        self.budget.spend(|| length(a).saturating_mul(length(b)))?;
+        Ok(a.add(b, self.budget.run)?)
     }
 
     fn subtract(&self, a: &Rational, b: &Rational) -> Result<Rational> {
-        Ok(a.subtract(b, self.run)?)
+        self.budget.spend(|| length(a).saturating_mul(length(b)))?;
+        Ok(a.subtract(b, self.budget.run)?)
     }
 
     fn multiply(&self, a: &Rational, b: &Rational) -> Result<Rational> {
-        Ok(a.multiply(b, self.run)?)
+        self.budget.spend(|| length(a).saturating_mul(length(b)))?;
+        Ok(a.multiply(b, self.budget.run)?)
     }
 
     fn negate(&self, a: &Rational) -> Result<Rational> {
@@ -75,10 +87,12 @@ impl Field for RationalField<'_> {
         if a.degree_or_zero().min(b.degree_or_zero()) < 4 {
             return Ok(None);
         }
+        self.budget
+            .spend(|| total_length(a).saturating_mul(total_length(b)))?;
         let a = RationalPolynomial::new(a.coefficients().to_vec());
         let b = RationalPolynomial::new(b.coefficients().to_vec());
-        let (common, _, _) = a.gcd(&b, self.run)?;
-        let common = common.make_monic(self.run)?;
+        let (common, _, _) = a.gcd(&b, self.budget.run)?;
+        let common = common.make_monic(self.budget.run)?;
         Ok(Some(Polynomial::new(self, common.coefficients().to_vec())))
     }
 
@@ -97,7 +111,13 @@ impl BaseField for RationalField<'_> {
         if p.is_zero() {
             return Err(Error::InvalidInput("zero has no factorization"));
         }
-        let found = RationalPolynomial::new(p.coefficients().to_vec()).factor(self.run)?;
+        self.budget.spend(|| {
+            let length = total_length(p);
+            length
+                .saturating_mul(length)
+                .saturating_mul(p.degree_or_zero() as u64)
+        })?;
+        let found = RationalPolynomial::new(p.coefficients().to_vec()).factor(self.budget.run)?;
         Ok(found
             .factors
             .iter()
@@ -107,7 +127,7 @@ impl BaseField for RationalField<'_> {
     }
 
     fn integer_relations(&self, vectors: &[Vec<Rational>]) -> Result<IntegerRelations<Rational>> {
-        constants::integer_relations(vectors, self.run)
+        constants::integer_relations(vectors, self.budget.run)
     }
 
     fn as_rational(&self, a: &Rational) -> Option<Rational> {
@@ -123,8 +143,8 @@ impl BaseField for RationalField<'_> {
     }
 
     fn reconstruct(&self, residue: &Integer, modulus: &Integer) -> Result<Option<Rational>> {
-        rational_reconstruction(residue, modulus, self.run)?
-            .map(|(above, below)| Ok(Rational::new(above, below, self.run)?))
+        rational_reconstruction(residue, modulus, self.budget.run)?
+            .map(|(above, below)| Ok(Rational::new(above, below, self.budget.run)?))
             .transpose()
     }
 }

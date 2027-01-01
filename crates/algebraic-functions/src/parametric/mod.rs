@@ -64,7 +64,7 @@ pub fn integrate_with_letters<'r>(
     limits: &Limits,
 ) -> Result<ParametricIntegral<'r>> {
     // A record of its own.
-    let k = ParameterField::new(k.shared_run(), k.letter_count());
+    let k = ParameterField::within(k.shared_budget(), k.letter_count());
     // `1/(a x + 1)` is stored as `(1/a)/(x + 1/a)`. It is defined for
     // `a = 0`, but a computation with the stored coefficients is not.
     let of_extensions = integrand.extensions.iter().flat_map(|e| &e.power);
@@ -195,7 +195,7 @@ pub fn exceptions<'r>(
     let (Validity::Where(conditions), 1) = (validity, k.letter_count()) else {
         return Ok(None);
     };
-    let rationals = RationalField::new(k.shared_run());
+    let rationals = RationalField::within(k.shared_budget());
     let mut result = Exceptions {
         values: Vec::new(),
         undecided: Vec::new(),

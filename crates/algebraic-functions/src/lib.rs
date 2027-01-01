@@ -44,8 +44,8 @@ pub use constants::{Splitting, factor_over, integer_relations, splitting_field};
 pub use derivation::{BasisDerivatives, Derivation, OrdinaryDerivation};
 pub use error::{Error, Result};
 pub use field::{
-    AlgebraicExtension, BaseField, Field, IntegerRelations, NumberField, ParameterField,
-    ParameterFraction, PrimeField, RationalField,
+    AlgebraicExtension, Allowance, BaseField, Budget, Field, IntegerRelations, NumberField,
+    ParameterField, ParameterFraction, PrimeField, RationalField,
 };
 pub use fraction::Fraction;
 pub use function_field::{Element, FunctionField};

@@ -23,7 +23,8 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::{Monomial, MonomialOrder, MultivariateIntegerPolynomial as Integral};
 
-use super::{BaseField, Field, IntegerRelations, PrimeField};
+use super::budget::{of_gcd, of_product};
+use super::{BaseField, Budget, Field, IntegerRelations, PrimeField};
 use crate::constants;
 use crate::error::{Error, Result};
 use crate::polynomial::Polynomial;
@@ -70,7 +71,7 @@ struct Record {
 
 #[derive(Clone)]
 pub struct ParameterField<'r> {
-    run: &'r Run,
+    budget: Budget<'r>,
     letters: usize,
     record: Rc<RefCell<Record>>,
 }
@@ -105,20 +106,35 @@ pub(crate) fn evaluate(p: &Integral, point: &[Rational], run: &Run) -> Result<Ra
 
 impl<'r> ParameterField<'r> {
     pub fn new(run: &'r Run, letters: usize) -> Self {
+        Self::within(Budget::unlimited(run), letters)
+    }
+
+    pub fn within(budget: Budget<'r>, letters: usize) -> Self {
         ParameterField {
-            run,
+            budget,
             letters,
             record: Rc::default(),
         }
     }
 
-    /// The run, for as long as the caller holds it.
-    pub(crate) fn shared_run(&self) -> &'r Run {
-        self.run
+    /// The budget, for as long as the caller holds it.
+    pub(crate) fn shared_budget(&self) -> Budget<'r> {
+        self.budget
     }
 
     pub fn letter_count(&self) -> usize {
         self.letters
+    }
+
+    fn product(&self, a: &Integral, b: &Integral) -> Result<Integral> {
+        self.budget.spend(|| of_product(a, b))?;
+        Ok(a.multiply(b, self.budget.run)?)
+    }
+
+    /// The gcd and both cofactors.
+    fn common_divisor(&self, a: &Integral, b: &Integral) -> Result<(Integral, Integral, Integral)> {
+        self.budget.spend(|| of_gcd(a, b))?;
+        Ok(a.gcd(b, self.budget.run)?)
     }
 
     fn whole(&self, value: Integer) -> Integral {
@@ -160,7 +176,7 @@ impl<'r> ParameterField<'r> {
                 denominator: denominator.clone(),
             });
         }
-        let (_, mut above, mut below) = numerator.gcd(denominator, self.run)?;
+        let (_, mut above, mut below) = self.common_divisor(numerator, denominator)?;
         if below.leading_term().is_some_and(|(_, c)| c.is_negative()) {
             above = above.negate();
             below = below.negate();
@@ -193,7 +209,7 @@ impl<'r> ParameterField<'r> {
             let mut rest = p.clone();
             for known in &factors {
                 loop {
-                    let (common, cofactor, _) = rest.gcd(known, self.run)?;
+                    let (common, cofactor, _) = self.common_divisor(&rest, known)?;
                     if constant(&common).is_some() {
                         break;
                     }
@@ -203,7 +219,7 @@ impl<'r> ParameterField<'r> {
             if constant(&rest).is_some() {
                 continue;
             }
-            for (factor, _) in rest.factor(self.run)?.factors {
+            for (factor, _) in rest.factor(self.budget.run)?.factors {
                 if constant(&factor).is_none() && !factors.contains(&factor) {
                     factors.push(factor);
                 }
@@ -238,8 +254,8 @@ impl<'r> ParameterField<'r> {
 impl Field for ParameterField<'_> {
     type Element = ParameterFraction;
 
-    fn run(&self) -> &Run {
-        self.run
+    fn budget(&self) -> Budget<'_> {
+        self.budget
     }
 
     fn zero(&self) -> ParameterFraction {
@@ -263,11 +279,10 @@ impl Field for ParameterField<'_> {
         if a.denominator == b.denominator {
             return self.fraction(&a.numerator.add(&b.numerator)?, &a.denominator);
         }
-        let above = a
-            .numerator
-            .multiply(&b.denominator, self.run)?
-            .add(&b.numerator.multiply(&a.denominator, self.run)?)?;
-        self.fraction(&above, &a.denominator.multiply(&b.denominator, self.run)?)
+        let above = self
+            .product(&a.numerator, &b.denominator)?
+            .add(&self.product(&b.numerator, &a.denominator)?)?;
+        self.fraction(&above, &self.product(&a.denominator, &b.denominator)?)
     }
 
     fn subtract(&self, a: &ParameterFraction, b: &ParameterFraction) -> Result<ParameterFraction> {
@@ -276,8 +291,8 @@ impl Field for ParameterField<'_> {
 
     fn multiply(&self, a: &ParameterFraction, b: &ParameterFraction) -> Result<ParameterFraction> {
         self.fraction(
-            &a.numerator.multiply(&b.numerator, self.run)?,
-            &a.denominator.multiply(&b.denominator, self.run)?,
+            &self.product(&a.numerator, &b.numerator)?,
+            &self.product(&a.denominator, &b.denominator)?,
         )
     }
 
@@ -306,14 +321,14 @@ impl BaseField for ParameterField<'_> {
         }
         let mut common = self.whole(Integer::ONE);
         for c in p.coefficients() {
-            let (_, missing, _) = c.denominator.gcd(&common, self.run)?;
-            common = common.multiply(&missing, self.run)?;
+            let (_, missing, _) = self.common_divisor(&c.denominator, &common)?;
+            common = self.product(&common, &missing)?;
         }
         let mut terms = Vec::new();
         for (power, c) in p.coefficients().iter().enumerate() {
             let power = u32::try_from(power).map_err(|_| Error::Internal("a degree overflowed"))?;
-            let (_, scale, _) = common.gcd(&c.denominator, self.run)?;
-            for (monomial, value) in c.numerator.multiply(&scale, self.run)?.terms() {
+            let (_, scale, _) = self.common_divisor(&common, &c.denominator)?;
+            for (monomial, value) in self.product(&c.numerator, &scale)?.terms() {
                 let mut exponents = Vec::with_capacity(self.letters + 1);
                 exponents.push(power);
                 exponents.extend_from_slice(monomial.exponents());
@@ -321,8 +336,11 @@ impl BaseField for ParameterField<'_> {
             }
         }
         let whole = Integral::new(self.letters + 1, ORDER, terms)?;
+        self.budget.spend(|| {
+            of_gcd(&whole, &whole).saturating_mul(u64::from(whole.total_degree().unwrap_or(0)))
+        })?;
         let mut factors = Vec::new();
-        for (factor, _) in whole.factor(self.run)?.factors {
+        for (factor, _) in whole.factor(self.budget.run)?.factors {
             let mut by_power: Vec<Vec<(Monomial, Integer)>> = Vec::new();
             for (monomial, value) in factor.terms() {
                 let (power, letters) = monomial
@@ -363,16 +381,16 @@ impl BaseField for ParameterField<'_> {
         let length = vectors.first().map_or(0, Vec::len);
         let mut common = self.whole(Integer::ONE);
         for entry in vectors.iter().flatten() {
-            let (_, missing, _) = entry.denominator.gcd(&common, self.run)?;
-            common = common.multiply(&missing, self.run)?;
+            let (_, missing, _) = self.common_divisor(&entry.denominator, &common)?;
+            common = self.product(&common, &missing)?;
         }
         let mut places: Vec<(usize, Monomial)> = Vec::new();
         let mut flat = Vec::with_capacity(vectors.len());
         for vector in vectors {
             let mut row: Vec<Rational> = vec![Rational::ZERO; places.len()];
             for (position, entry) in vector.iter().enumerate() {
-                let (_, scale, _) = common.gcd(&entry.denominator, self.run)?;
-                for (monomial, value) in entry.numerator.multiply(&scale, self.run)?.terms() {
+                let (_, scale, _) = self.common_divisor(&common, &entry.denominator)?;
+                for (monomial, value) in self.product(&entry.numerator, &scale)?.terms() {
                     let index = places
                         .iter()
                         .position(|(at, known)| *at == position && known == monomial)
@@ -391,7 +409,7 @@ impl BaseField for ParameterField<'_> {
         for row in &mut flat {
             row.resize(places.len(), Rational::ZERO);
         }
-        let found = constants::integer_relations(&flat, self.run)?;
+        let found = constants::integer_relations(&flat, self.budget.run)?;
         let scale = self.fraction(&self.whole(Integer::ONE), &common)?;
         let mut basis = Vec::with_capacity(found.basis.len());
         for row in &found.basis {
@@ -424,7 +442,7 @@ impl BaseField for ParameterField<'_> {
     fn as_rational(&self, a: &ParameterFraction) -> Option<Rational> {
         let above = constant(&a.numerator)?;
         // Integers, and the denominator is not zero.
-        Rational::new(above, constant(&a.denominator)?, self.run).ok()
+        Rational::new(above, constant(&a.denominator)?, self.budget.run).ok()
     }
 
     fn letters(&self) -> usize {

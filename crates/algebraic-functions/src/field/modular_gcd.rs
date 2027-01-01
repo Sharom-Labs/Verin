@@ -52,7 +52,7 @@ pub(super) fn modular_gcd(
             continue;
         }
         tried += 1;
-        let residues = PrimeField::new(k.run(), prime)?;
+        let residues = PrimeField::within(k.budget(), prime)?;
         let image = match image_of_gcd(k, &residues, modulus, a, b) {
             Ok(Some(image)) => image,
             Ok(None) | Err(Error::NotInvertible) => continue,

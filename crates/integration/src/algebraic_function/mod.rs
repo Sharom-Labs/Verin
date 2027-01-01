@@ -2,7 +2,8 @@
 //! (`verin_algebraic_functions`, docs/design/algebraic-integration.md):
 //! reading the integrand, and writing the answer with its conditions.
 //!
-//! No method of `integrate` calls this yet.
+//! `integrate` uses it last, for what every other method left, and only for
+//! elementary integrals. It doesn't say when there is none.
 
 mod constants;
 mod elliptic;
@@ -11,8 +12,10 @@ mod writing;
 
 use verin_algebraic_functions as functions;
 use verin_algebraic_functions::parametric::{Validity, integrate_with_letters};
+use verin_algebraic_functions::{Allowance, Budget};
 use verin_kernel::{Ctx, Error, ErrorKind, Expr};
 
+use self::reading::Survey;
 use crate::operation::{Integrator, Method};
 
 pub use elliptic::{LegendreAnswer, integrate_in_legendre_form};
@@ -80,15 +83,109 @@ pub fn integrate_algebraic_function(
         citations: Default::default(),
         partial_guards: None,
     };
+    let budget = Budget::unlimited(ctx.run());
+    let answer = decide(&integrator, budget, integrand, &survey, limits)?;
+    let AlgebraicAnswer::Elementary(value) = answer else {
+        return Ok(answer);
+    };
+    // The reading forgets where a part of the integrand without the variable
+    // has no value, if that part cancels.
+    let domain = integrator.parameter_domain(integrand, value)?;
+    ctx.guarded(value, &domain).map(AlgebraicAnswer::Elementary)
+}
+
+/// Work for one integrand in `integrate`.
+const MOST_WORK: u64 = 2_000_000;
+
+/// Integrates terms that every other method left, their sum first, since it
+/// can be elementary when its terms are not. Moves each success from `terms`
+/// to `known`.
+pub(crate) fn integrate_terms(
+    integrator: &Integrator<'_, '_>,
+    terms: &mut Vec<Expr>,
+    known: &mut Vec<Expr>,
+) -> Result<(), Error> {
+    if terms.len() > 1 {
+        let sum = integrator.builder(Vec::new())?.add(terms)?;
+        if let Some(answer) = integrate_soon(integrator, sum)? {
+            known.push(answer);
+            terms.clear();
+            return Ok(());
+        }
+    }
+    let mut index = 0;
+    while index < terms.len() {
+        match integrate_soon(integrator, terms[index])? {
+            Some(answer) => {
+                known.push(answer);
+                terms.remove(index);
+            }
+            None => index += 1,
+        }
+    }
+    Ok(())
+}
+
+/// An elementary integral, if it is found with little work.
+fn integrate_soon(integrator: &Integrator<'_, '_>, integrand: Expr) -> Result<Option<Expr>, Error> {
+    let limits = Limits {
+        field_degree: 8,
+        residue_field_degree: 8,
+        confirmation_prime: 0,
+        ..Limits::default()
+    };
+    let ctx = integrator.ctx;
+    let Some(survey) = reading::survey(ctx, integrator.variable, integrand)? else {
+        return Ok(None);
+    };
+    if survey.roots.is_empty() || survey.degree() > limits.field_degree {
+        return Ok(None);
+    }
+    let allowance = Allowance::new(MOST_WORK);
+    let budget = Budget {
+        run: ctx.run(),
+        allowance: Some(&allowance),
+    };
+    let answer = decide(integrator, budget, integrand, &survey, &limits)?;
+    Ok(match answer {
+        AlgebraicAnswer::Elementary(value) => Some(value),
+        _ => None,
+    })
+}
+
+/// The answer without the domain of the parameters.
+fn decide(
+    integrator: &Integrator<'_, '_>,
+    budget: Budget<'_>,
+    integrand: Expr,
+    survey: &Survey,
+    limits: &Limits,
+) -> Result<AlgebraicAnswer, Error> {
+    match decide_within(integrator, budget, integrand, survey, limits) {
+        Err(error) if matches!(error.kind, ErrorKind::SolutionNotFound) => {
+            Ok(AlgebraicAnswer::Incomplete(IncompleteReason::Work))
+        }
+        other => other,
+    }
+}
+
+fn decide_within(
+    integrator: &Integrator<'_, '_>,
+    budget: Budget<'_>,
+    integrand: Expr,
+    survey: &Survey,
+    limits: &Limits,
+) -> Result<AlgebraicAnswer, Error> {
+    let (ctx, variable) = (integrator.ctx, integrator.variable);
     let answer = if survey.letters.is_empty() {
-        let k = functions::RationalField::new(ctx.run());
-        let Some(read) = reading::read(ctx, &k, variable, &survey, integrand)? else {
+        let k = functions::RationalField::within(budget);
+        let Some(read) = reading::read(ctx, &k, variable, survey, integrand)? else {
             return Ok(AlgebraicAnswer::NotRead);
         };
         match checked(functions::integrate(&k, &read, limits))? {
             functions::Integral::Elementary(found) => {
                 let real = checked(functions::real_logarithms(&k, &read, &found))?;
-                writing::expression(&integrator, &k, &survey, &found, real.as_ref())?
+                writing::expression(integrator, &k, survey, &found, real.as_ref())?
             }
             functions::Integral::NotElementary(obstruction) => {
                 return Ok(AlgebraicAnswer::NotElementary {
@@ -101,8 +198,8 @@ pub fn integrate_algebraic_function(
             }
         }
     } else {
-        let k = functions::ParameterField::new(ctx.run(), survey.letters.len());
-        let Some(read) = reading::read(ctx, &k, variable, &survey, integrand)? else {
+        let k = functions::ParameterField::within(budget, survey.letters.len());
+        let Some(read) = reading::read(ctx, &k, variable, survey, integrand)? else {
             return Ok(AlgebraicAnswer::NotRead);
         };
         let found = checked(integrate_with_letters(&k, &read, limits))?;
@@ -111,7 +208,7 @@ pub fn integrate_algebraic_function(
             // identity holds there.
             functions::Integral::Elementary(integral) => {
                 let real = checked(functions::real_logarithms(&k, &read, &integral))?;
-                writing::expression(&integrator, &k, &survey, &integral, real.as_ref())?
+                writing::expression(integrator, &k, survey, &integral, real.as_ref())?
             }
             functions::Integral::NotElementary(obstruction) => {
                 if !survey.has_independent_letters(ctx)? {
@@ -150,7 +247,9 @@ pub fn integrate_algebraic_function(
 fn checked<T>(result: functions::Result<T>) -> Result<T, Error> {
     result.map_err(|error| match error {
         functions::Error::Interrupted(interrupt) => interrupt.into(),
-        functions::Error::Undecided => Error::new(ErrorKind::SolutionNotFound, error.to_string()),
+        functions::Error::Undecided | functions::Error::WorkLimit => {
+            Error::new(ErrorKind::SolutionNotFound, error.to_string())
+        }
         _ => Error::new(ErrorKind::Internal, error.to_string()),
     })
 }

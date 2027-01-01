@@ -3,19 +3,23 @@
 use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 
-use super::Field;
+use super::{Budget, Field};
 use crate::error::{Error, Result};
 
 /// Residues are stored in `0 .. prime`.
 #[derive(Clone, Copy)]
 pub struct PrimeField<'r> {
-    run: &'r Run,
+    budget: Budget<'r>,
     prime: u64,
 }
 
 impl<'r> PrimeField<'r> {
     /// `prime` must be a prime below 2³¹, so products of residues fit.
     pub fn new(run: &'r Run, prime: u64) -> Result<Self> {
+        Self::within(Budget::unlimited(run), prime)
+    }
+
+    pub fn within(budget: Budget<'r>, prime: u64) -> Result<Self> {
         let mut divisor = 2;
         while divisor * divisor <= prime && prime < 1 << 31 {
             if prime.is_multiple_of(divisor) {
@@ -26,7 +30,7 @@ impl<'r> PrimeField<'r> {
         if !(2..1 << 31).contains(&prime) {
             return Err(Error::InvalidInput("the modulus is not a small prime"));
         }
-        Ok(PrimeField { run, prime })
+        Ok(PrimeField { budget, prime })
     }
 
     pub fn prime(&self) -> u64 {
@@ -49,7 +53,7 @@ impl<'r> PrimeField<'r> {
     }
 
     pub(crate) fn reduce_integer(&self, value: &Integer) -> Result<u64> {
-        let (_, remainder) = value.divide_floor(&Integer::from_u64(self.prime), self.run)?;
+        let (_, remainder) = value.divide_floor(&Integer::from_u64(self.prime), self.budget.run)?;
         remainder
             .to_i64()
             .and_then(|r| u64::try_from(r).ok())
@@ -73,8 +77,8 @@ impl<'r> PrimeField<'r> {
 impl Field for PrimeField<'_> {
     type Element = u64;
 
-    fn run(&self) -> &Run {
-        self.run
+    fn budget(&self) -> Budget<'_> {
+        self.budget
     }
 
     fn zero(&self) -> u64 {
@@ -109,6 +113,7 @@ impl Field for PrimeField<'_> {
     }
 
     fn multiply(&self, a: &u64, b: &u64) -> Result<u64> {
+        self.budget.spend(|| 1)?;
         Ok(a * b % self.prime)
     }
 

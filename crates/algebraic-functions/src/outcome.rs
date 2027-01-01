@@ -92,6 +92,8 @@ pub struct OrderModulo {
 /// about the integral.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IncompleteReason {
+    /// The [`Allowance`](crate::Allowance) was used up.
+    Work,
     /// The algebraic functions are of too high degree over K(x).
     FieldDegree { needed: usize, limit: usize },
     /// The equations define several curves over the complex numbers, as
