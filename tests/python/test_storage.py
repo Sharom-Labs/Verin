@@ -216,3 +216,15 @@ def test_a_cyclic_container_does_not_replace_saved_work(tmp_path):
     with pytest.raises(TypeError, match="nest too deeply"):
         save(path, cycle=loop)
     assert load(path, merge=True)["original"] == Integer(7)
+
+
+def test_integers_past_the_decimal_length_limit_load(tmp_path):
+    huge = 10**5000 + 7
+
+    def work():
+        pair = (Integer(1), huge, -huge)
+        save(tmp_path / "huge.verin")
+
+    with Workspace():
+        work()
+    assert load(tmp_path / "huge.verin")["pair"][1:] == (huge, -huge)

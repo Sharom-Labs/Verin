@@ -758,13 +758,7 @@ fn plain(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
         Value::Truth(Truth::True) => true.into_py_any(py),
         Value::Truth(Truth::False) => false.into_py_any(py),
         Value::Truth(Truth::Unknown) => Ok(py.None()),
-        Value::Integer(value) => match value.to_i64() {
-            Some(small) => small.into_py_any(py),
-            None => py
-                .get_type::<PyInt>()
-                .call1((value.to_decimal(),))
-                .map(Bound::unbind),
-        },
+        Value::Integer(value) => host_integer(py, &value).map(Bound::unbind),
         Value::Text(text) => text.into_py_any(py),
         Value::Nothing => Ok(py.None()),
         Value::Certificate(_) => Err(PyNotImplementedError::new_err(

@@ -74,9 +74,10 @@ fn marks(
 
 fn unknown_mark(py: Python<'_>, field: &str, name: &str, table: &[(&str, Mark)]) -> PyErr {
     let known: Vec<&str> = table.iter().map(|(known, _)| *known).collect();
+    let start: String = name.chars().take(2).collect();
     let suggestions: Vec<String> = known
         .iter()
-        .filter(|known| known.starts_with(&name[..name.len().min(2)]))
+        .filter(|known| known.starts_with(&start))
         .map(|known| known.to_string())
         .collect();
     let hint = match suggestions.as_slice() {
