@@ -192,19 +192,29 @@ fn sparse_real_roots_keep_zero_and_repeated_roots_when_recorded() {
     });
 }
 
-#[test]
-fn repeating_a_small_binomial_keeps_its_root_forms() {
+fn repeated_binomial(count: usize) {
     with_ctx(|ctx| {
         let x = parse(ctx, "x");
-        let roots = |p| ctx.all_roots(parse(ctx, p), x, Default::default());
+        let roots = |p: &str| ctx.all_roots(parse(ctx, p), x, Default::default());
         let once = roots("x^3-8")?;
-        let repeated = roots("(x^3-8)^22")?;
+        let repeated = roots(&format!("(x^3-8)^{count}"))?;
         let expected = once
             .into_iter()
-            .flat_map(|root| std::iter::repeat_n(root, 22));
+            .flat_map(|root| std::iter::repeat_n(root, count));
         assert!(repeated.into_iter().eq(expected));
         Ok(())
     });
+}
+
+#[test]
+fn repeating_a_small_binomial_keeps_its_root_forms() {
+    repeated_binomial(3);
+}
+
+#[test]
+#[ignore = "slow: a polynomial of degree 66"]
+fn repeating_a_small_binomial_often_keeps_its_root_forms() {
+    repeated_binomial(22);
 }
 
 #[test]

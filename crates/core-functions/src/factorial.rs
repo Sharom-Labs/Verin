@@ -5,7 +5,7 @@ use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
     Construction, Ctx, Decorations, DomainFact, Error, ErrorKind, Expr, FactBits, Facts,
     FunctionDescriptor, FunctionId, FunctionProperties, NodeView, PropertyValue, RegistrationError,
-    RegistryBuilder, RuleOutcome, StandardDomain,
+    RegistryBuilder, RuleOutcome, StandardDomain, Value,
 };
 
 const NAME: &str = "factorial";
@@ -22,7 +22,28 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         construct: Some(construct),
         facts: Some(facts),
     })?;
-    builder.function_property(id, key, PropertyValue::Flag(true))
+    builder.function_property(id, key, PropertyValue::Flag(true))?;
+    let defined_where = builder.property_key(crate::DEFINED_WHERE_NONZERO);
+    builder.function_property(
+        id,
+        defined_where,
+        PropertyValue::Native(nonzero_where_defined),
+    )
+}
+
+/// The [`DEFINED_WHERE_NONZERO`](crate::DEFINED_WHERE_NONZERO) hook: a
+/// natural number has a factorial. Nothing is said about other arguments.
+fn nonzero_where_defined(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    let &[Value::Expr(n)] = arguments else {
+        return Ok(Value::Nothing);
+    };
+    let known = ctx.facts(n)?;
+    let natural = crate::facts::integral(&known) && known.bits.contains(FactBits::NONNEGATIVE);
+    Ok(if natural {
+        Value::Expr(ctx.integer(Integer::ONE)?)
+    } else {
+        Value::Nothing
+    })
 }
 
 pub(crate) fn is_factorial(ctx: &Ctx<'_>, head: FunctionId) -> bool {

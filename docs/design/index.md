@@ -9,6 +9,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Architecture](architecture.md) | Crates and layering, the Rust and C surface, the kernel, operation declarations, verification-friendly code |
 | [Expressions and types](expressions-and-types.md) | The class tree: symbols, functions, operators, constants, conditions, sets, matrices, rings |
 | [Construction and conditions](construction-and-conditions.md) | Build-time facts, guards, `.assume`, `.always()`, `hold` |
+| [Keeping conditions](keeping-conditions.md) | Every place that reads an expression into another representation, and how the input's domain survives (written, not built) |
 | [Numbers](numbers.md) | Exact numbers, `Float`, `Approximation`, precision and rounding, infinities |
 | [Evaluation and laziness](evaluation-and-laziness.md) | Eager by default, `.lazy()`, deferred operations, `.evaluate()` |
 | [Settings, workspaces, and the cache](settings-workspaces-cache.md) | `settings`, `Workspace`, the disk cache, `save` and `load`, limits |
@@ -26,6 +27,7 @@ Every page records decisions with the date they were approved. Anything marked
 | [Series expansions](series.md) | `series_expansion`: Taylor, Laurent, and Puiseux series with big-O remainders, branch cuts, the `taylor_coefficients` checker (as built on the `series` branch, names partly approved) |
 | [Sums](sum.md) and [products](product.md) | Designed discrete operations; proved nonexistence returns `NoLimit`. |
 | [Limits](limits.md) | `limit`: continuity, leading terms of expansions, Gruntz's algorithm, parameter case splits, `NoLimit` values (approved 2026-12-18) |
+| [Asymptotic expansions](asymptotics.md) | Expansions in scales of exp-log functions, special functions at infinity, limits superior and inferior, limits in several variables, and integrals with a large parameter (proposed; used by `limit` only) |
 | [Gröbner bases](groebner-bases.md) | `groebner_basis`, `reduce`, `is_in_ideal`, `is_zero_dimensional`: orders, algorithm, certificates, workloads (as built, names proposed) |
 | [Cedar against Mathematica](mathematica-comparison.md) | How speed is compared with Mathematica (instructions in the kernel, checked answers), the sweeps and workload translations, results and status |
 | [OpenSymbolicRules and Rubi](osr.md) | Loading OSR v1 rule files, the term mapping, the reference engine and conformance, Rubi integration by Lean-certified rules (`method="rubi"`), domains, certification, the Lean version problem (proposed, built on the `osr` branch) |

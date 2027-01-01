@@ -401,3 +401,43 @@ fn matrix_checkers_reject_incorrect_metadata_even_when_the_entries_are_right() {
         Ok(())
     });
 }
+
+/// The value checks skip points where the input is undefined, so only the
+/// domain check can find these.
+#[test]
+fn a_result_defined_where_the_input_is_not_is_refuted() {
+    with_ctx(|ctx| {
+        let pole = matrix(ctx, &[&["1/x"]]);
+        let nilpotent = matrix(ctx, &[&["0", "1/(x - 2)"], &["0", "0"]]);
+        let cases = [
+            ("echelon_form", vec![expr(pole)], matrix(ctx, &[&["1"]])),
+            (
+                "matrix_power",
+                vec![expr(nilpotent), Value::Integer(Integer::from_i64(2))],
+                integers(ctx, &[&[0, 0], &[0, 0]]),
+            ),
+            ("determinant", vec![expr(nilpotent)], parse(ctx, "0")),
+        ];
+        for (operation, inputs, lost) in cases {
+            let error = check(ctx, operation, &inputs, &expr(lost)).unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::ClaimRefuted { .. }),
+                "{operation}: {error:?}"
+            );
+        }
+        // What the operations return passes.
+        let level = check(
+            ctx,
+            "echelon_form",
+            &[expr(pole)],
+            &expr(echelon_form(ctx, pole)?),
+        )?;
+        assert_ne!(level, EvidenceLevel::Failed);
+        let zero = expr(determinant(ctx, nilpotent)?);
+        assert_ne!(
+            check(ctx, "determinant", &[expr(nilpotent)], &zero)?,
+            EvidenceLevel::Failed
+        );
+        Ok(())
+    });
+}

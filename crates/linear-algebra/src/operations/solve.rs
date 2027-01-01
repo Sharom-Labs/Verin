@@ -51,7 +51,8 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         super::keep_entry_domains(ctx, &matrix, &solved.entries, &mut guards)?;
         super::keep_entry_domains(ctx, &right, &solved.entries, &mut guards)?;
     }
-    let output = Value::Expr(with_guards(ctx, solution, &guards)?);
+    let solution = with_guards(ctx, solution, &guards)?;
+    let output = Value::Expr(solution);
     let (a, b) = (
         super::expression("linear_solve", arguments, 0)?,
         super::expression("linear_solve", arguments, 1)?,
@@ -165,7 +166,11 @@ fn augmented(ctx: &Ctx<'_>, matrix: &Dense, right: &Dense) -> Result<(Expr, Vec<
     if reduced.pivots().iter().any(|&pivot| pivot >= n) {
         return Err(Error::new(
             ErrorKind::Undefined { condition: None },
-            "the system has no solution: its equations are inconsistent",
+            if reduced.guards().is_empty() {
+                "the system has no solution: its equations are inconsistent"
+            } else {
+                "the system has no solution for generic values of its parameters; substitute values for them to solve a special case"
+            },
         ));
     }
     let reduced_matrix = reduced_entries(ctx, &reduced)?;

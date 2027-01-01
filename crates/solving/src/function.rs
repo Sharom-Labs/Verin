@@ -39,6 +39,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         decorations: Decorations::default(),
         arity: Some(2),
         properties: FunctionProperties {
+            keeps_argument_guards: true,
             binds_symbols: Some(SymbolBinding::SecondTuple),
             ..FunctionProperties::default()
         },

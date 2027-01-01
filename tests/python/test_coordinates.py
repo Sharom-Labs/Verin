@@ -62,6 +62,17 @@ def test_conversion_changes_the_basis_not_just_the_scalar_coordinates():
     assert radial.substitute({x: Integer(0), y: Integer(2)}).components() == [Integer(0), Integer(1)]
 
 
+def test_the_hole_of_a_field_moves_to_the_requested_chart():
+    x, y = Coordinates.cartesian("chart_hole_x", "chart_hole_y")
+    polar = Coordinates.polar(radius="chart_hole_r", azimuth="chart_hole_a")
+    r, a = polar
+    answer = (x / x * y).laplacian(polar)
+    assert set(answer.free_symbols()) <= {r, a}
+    assert answer.substitute({r: Integer(2), a: Integer(0)}).simplify() == Integer(0)
+    with pytest.raises(Undefined):
+        answer.substitute({r: Integer(2), a: pi / 2})
+
+
 def test_inferred_jacobian_and_hessian_exclude_parameters():
     from verin import Matrix, Symbol
 

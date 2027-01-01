@@ -9,6 +9,7 @@
 //! - `one_sided_limits(left, right)` and `oscillation_bounds(low, high)`:
 //!   the evidence.
 
+use verin_core_functions::border::keeping;
 use verin_kernel::{
     Ctx, Decorations, Error, ErrorKind, Expr, FunctionDescriptor, FunctionId, FunctionProperties,
     Integer, NodeView, PropertyValue, RegistrationError, RegistryBuilder, SymbolBinding, Value,
@@ -96,10 +97,7 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
     builder.operation("no_limit.left", |ctx, args| side_evidence(ctx, args, 0))?;
     builder.operation("no_limit.right", |ctx, args| side_evidence(ctx, args, 1))?;
     builder.operation("no_limit.bounds", |ctx, args| {
-        Ok(match evidence_parts(ctx, args, OSCILLATION_BOUNDS)? {
-            Some(parts) => Value::List(parts.into_iter().map(Value::Expr).collect()),
-            None => Value::Nothing,
-        })
+        evidence_parts(ctx, args, OSCILLATION_BOUNDS)
     })?;
     Ok(())
 }
@@ -121,6 +119,29 @@ fn problem(ctx: &Ctx<'_>, e: Expr, x: Expr, to: Expr, side: Side) -> Result<Vec<
         arguments.push(ctx.integer(Integer::from_i64(side.code()))?);
     }
     Ok(arguments)
+}
+
+/// Whether `value` contains the whole problem: an unevaluated limit or a
+/// proved nonexistence. Its expression is then undefined where the
+/// problem's is.
+pub(crate) fn states_problem(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    Ok(has_head(ctx, value, LIMIT)? || has_head(ctx, value, NO_LIMIT)?)
+}
+
+/// Whether `value` is an unevaluated limit.
+pub(super) fn is_unevaluated(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    has_head(ctx, value, LIMIT)
+}
+
+fn has_head(ctx: &Ctx<'_>, value: Expr, name: &str) -> Result<bool, Error> {
+    let value = match ctx.view(value)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => value,
+    };
+    Ok(match ctx.view(value)? {
+        NodeView::Call { function: head, .. } => head == function(ctx, name)?,
+        _ => false,
+    })
 }
 
 /// `limit(e, x, to[, side])`.
@@ -157,11 +178,16 @@ pub(crate) fn no_limit(
 }
 
 fn side_evidence(ctx: &Ctx<'_>, args: &[Value], index: usize) -> Result<Value, Error> {
-    Ok(evidence_parts(ctx, args, ONE_SIDED_LIMITS)?
-        .map_or(Value::Nothing, |parts| Value::Expr(parts[index])))
+    let parts = evidence_parts(ctx, args, ONE_SIDED_LIMITS)?;
+    Ok(match parts {
+        Value::List(mut parts) => parts.swap_remove(index),
+        other => other,
+    })
 }
 
-fn evidence_parts(ctx: &Ctx<'_>, args: &[Value], kind: &str) -> Result<Option<[Expr; 2]>, Error> {
+/// The two parts of evidence of this `kind`, or nothing. They were found
+/// where the problem is defined, which `−∞` doesn't say itself.
+fn evidence_parts(ctx: &Ctx<'_>, args: &[Value], kind: &str) -> Result<Value, Error> {
     let invalid = || crate::invalid("answer", "expected a NoLimit result with evidence");
     let &[Value::Expr(mut answer)] = args else {
         return Err(invalid());
@@ -169,21 +195,40 @@ fn evidence_parts(ctx: &Ctx<'_>, args: &[Value], kind: &str) -> Result<Option<[E
     if let Some((value, _)) = verin_rewriting::binder::names(ctx, answer)? {
         answer = value;
     }
-    let evidence = loop {
+    let mut guards = Vec::new();
+    let (problem, evidence) = loop {
         match ctx.view(answer)? {
-            NodeView::Guarded { value, .. } => answer = value,
+            NodeView::Guarded { value, conditions } => {
+                guards.extend_from_slice(conditions);
+                answer = value;
+            }
             NodeView::Call {
                 function: head,
-                arguments: [_, evidence] | [_, _, _, evidence] | [_, _, _, _, evidence],
-            } if head == function(ctx, NO_LIMIT)? => break *evidence,
+                arguments: [problem @ .., evidence],
+            } if head == function(ctx, NO_LIMIT)? && matches!(problem.len(), 1 | 3 | 4) => {
+                break (problem, *evidence);
+            }
             _ => return Err(invalid()),
         }
     };
-    Ok(match ctx.view(evidence)? {
-        NodeView::Call {
-            function: head,
-            arguments: [lo, hi],
-        } if head == function(ctx, kind)? => Some([*lo, *hi]),
-        _ => None,
+    let NodeView::Call {
+        function: head,
+        arguments: parts @ [_, _],
+    } = ctx.view(evidence)?
+    else {
+        return Ok(Value::Nothing);
+    };
+    if head != function(ctx, kind)? {
+        return Ok(Value::Nothing);
+    }
+    // A sum that oscillates names itself as the problem and binds its index.
+    let (stated, variable) = match *problem {
+        [e, x, to, ..] => (vec![Value::Expr(e), Value::Expr(to)], Some(x)),
+        _ => (Vec::new(), None),
+    };
+    keeping(ctx, &stated, |ctx, mut input| {
+        input.bind(variable.as_slice());
+        input.require(guards);
+        input.attach_all(ctx, parts)
     })
 }

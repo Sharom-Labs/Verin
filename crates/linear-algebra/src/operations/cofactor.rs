@@ -50,7 +50,8 @@ pub(crate) fn cofactor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
         determinant
     };
     super::keep_entry_domains(ctx, &dense, &[value], &mut guards)?;
-    let output = Value::Expr(with_guards(ctx, value, &guards)?);
+    let value = with_guards(ctx, value, &guards)?;
+    let output = Value::Expr(value);
     let matrix = expression("cofactor", arguments, 0)?;
     crate::certificates::record(ctx, "cofactor", arguments, &output, "cofactor", || {
         Ok(vec![
@@ -94,8 +95,8 @@ fn adjugate_or_cofactors(
         adjugate
     };
     super::keep_entry_domains(ctx, &dense, &entries, &mut guards)?;
-    let result = build(ctx, n, n, &entries)?;
-    let output = Value::Expr(with_guards(ctx, result, &guards)?);
+    let result = with_guards(ctx, build(ctx, n, n, &entries)?, &guards)?;
+    let output = Value::Expr(result);
     let matrix = expression(operation, arguments, 0)?;
     crate::certificates::record(ctx, operation, arguments, &output, operation, || {
         Ok(vec![matrix, result])

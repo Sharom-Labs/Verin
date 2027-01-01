@@ -169,7 +169,10 @@ impl Rebuild<'_, '_, '_> {
                             continue;
                         }
                         match verin_core_functions::decide(ctx, condition)? {
-                            Truth::True => {}
+                            // True only where it is defined: `1/a ≠ 0`
+                            // still needs `a ≠ 0`.
+                            Truth::True
+                                if verin_core_functions::condition_is_total(ctx, condition)? => {}
                             Truth::False => {
                                 return Err(Error::new(
                                     ErrorKind::Undefined {
@@ -178,7 +181,7 @@ impl Rebuild<'_, '_, '_> {
                                     "the substituted value's condition is false",
                                 ));
                             }
-                            Truth::Unknown | Truth::UnknownWith(_) => kept.push(condition),
+                            _ => kept.push(condition),
                         }
                     }
                 }

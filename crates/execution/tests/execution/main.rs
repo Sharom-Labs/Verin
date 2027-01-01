@@ -5,6 +5,7 @@
 mod support;
 
 mod clock;
+mod digest;
 mod interrupt;
 mod memory;
 mod parallel;

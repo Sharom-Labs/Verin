@@ -18,6 +18,25 @@ use super::coefficient::{Arithmetic, Coefficient};
 /// The order of a series with no remainder.
 pub(crate) const EXACT: i64 = i64::MAX / 8;
 
+/// The finest grid of exponents, `1/q`, and the longest run of coefficients
+/// one sum stores. The storage is dense, so a sparse `1 + x^(10^12)` or
+/// `x^(1/10^12) + x` would ask for the memory of every exponent between.
+pub(crate) const MAX_GRID: i64 = 1_000_000;
+
+pub(super) fn grid_too_large() -> Error {
+    Error::new(
+        ErrorKind::PrecisionNotReached,
+        "the exponents of this expansion are too large or too far apart",
+    )
+}
+
+/// The exponent `v·n`, where it stays well below [`EXACT`].
+pub(super) fn leading_exponent(v: i64, n: i64) -> Result<i64, Error> {
+    v.checked_mul(n)
+        .filter(|e| e.unsigned_abs() < EXACT as u64 / 4)
+        .ok_or_else(grid_too_large)
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Series {
     /// `q`: exponents are multiples of `1/q`.
@@ -51,10 +70,6 @@ pub(crate) fn gcd(a: i64, b: i64) -> i64 {
     a
 }
 
-fn lcm(a: i64, b: i64) -> i64 {
-    a / gcd(a, b) * b
-}
-
 impl Bound {
     pub(crate) fn new(numerator: i64, denominator: i64) -> Bound {
         let g = gcd(numerator, denominator).max(1);
@@ -77,6 +92,15 @@ impl Bound {
             self.numerator * q - units * self.denominator,
             self.denominator * q,
         )
+    }
+
+    /// The bound, raised to reach past the constant term.
+    pub(crate) fn at_least_zero(self) -> Bound {
+        if self.numerator < 0 {
+            Bound::new(0, 1)
+        } else {
+            self
+        }
     }
 
     pub(crate) fn plus_integer(self, n: i64) -> Bound {
@@ -179,12 +203,18 @@ impl Series {
 
     /// Both series over a common denominator, borrowing those already
     /// expressed in the needed units.
-    fn common<'a>(a: &'a Series, b: &'a Series) -> (Cow<'a, Series>, Cow<'a, Series>) {
+    fn common<'a>(
+        a: &'a Series,
+        b: &'a Series,
+    ) -> Result<(Cow<'a, Series>, Cow<'a, Series>), Error> {
         if a.denominator == b.denominator {
-            return (Cow::Borrowed(a), Cow::Borrowed(b));
+            return Ok((Cow::Borrowed(a), Cow::Borrowed(b)));
         }
-        let q = lcm(a.denominator, b.denominator);
-        (a.in_units(q), b.in_units(q))
+        let q = (a.denominator / gcd(a.denominator, b.denominator))
+            .checked_mul(b.denominator)
+            .filter(|&q| q <= MAX_GRID)
+            .ok_or_else(grid_too_large)?;
+        Ok((a.in_units(q), b.in_units(q)))
     }
 
     fn in_units(&self, denominator: i64) -> Cow<'_, Series> {
@@ -195,12 +225,23 @@ impl Series {
         }
     }
 
+    /// The logarithms a remainder at `order` needs for the coefficient
+    /// dropped there.
+    fn dropped_logs(&self, order: i64) -> u32 {
+        match self.at_ref(order) {
+            Some(Coefficient::Symbolic(_)) => self.coefficient_logs,
+            _ => 0,
+        }
+    }
+
     /// The series with the remainder moved down to `order` (units of
-    /// `1/q`), dropping the coefficients at or beyond it.
+    /// `1/q`), dropping the coefficients at or beyond it. The first one
+    /// dropped decides the remainder's logarithms: `log t` is no `O(1)`.
     pub(crate) fn truncated(mut self, order: i64) -> Series {
         if order >= self.order {
             return self;
         }
+        self.logs = self.logs.max(self.dropped_logs(order));
         let keep = (order - self.start).max(0) as usize;
         self.coefficients.truncate(keep);
         self.order = order;
@@ -235,7 +276,10 @@ impl Series {
         a: &Series,
         b: &Series,
     ) -> Result<Series, Error> {
-        let (a, b) = Series::common(a, b);
+        if a.is_zero_exactly() {
+            return Ok(b.clone().normalized());
+        }
+        let (a, b) = Series::common(a, b)?;
         let order = a.order.min(b.order);
         let start = a.start.min(b.start);
         let end = if order >= EXACT {
@@ -243,6 +287,9 @@ impl Series {
         } else {
             order
         };
+        if end.saturating_sub(start) > MAX_GRID {
+            return Err(grid_too_large());
+        }
         let mut coefficients = Vec::with_capacity((end - start).max(0) as usize);
         let zero = Coefficient::zero();
         for index in start..end {
@@ -256,7 +303,9 @@ impl Series {
             start: start.min(end),
             coefficients,
             order,
-            logs: a.logs.max(b.logs),
+            logs: [a.logs, b.logs, a.dropped_logs(order), b.dropped_logs(order)]
+                .into_iter()
+                .fold(0, u32::max),
             coefficient_logs: a.coefficient_logs.max(b.coefficient_logs),
         }
         .normalized())
@@ -277,7 +326,13 @@ impl Series {
             std::mem::swap(self, &mut other);
         }
         self.order = self.order.min(other.order);
-        self.logs = self.logs.max(other.logs);
+        for logs in [
+            other.logs,
+            self.dropped_logs(self.order),
+            other.dropped_logs(self.order),
+        ] {
+            self.logs = self.logs.max(logs);
+        }
         self.coefficient_logs = self.coefficient_logs.max(other.coefficient_logs);
         let mut length = other.coefficients.len();
         if !self.is_exact() {
@@ -288,6 +343,9 @@ impl Series {
         }
         if length == 0 {
             return Ok(());
+        }
+        if other.start - self.start > MAX_GRID {
+            return Err(grid_too_large());
         }
         let offset = (other.start - self.start) as usize;
         if self.coefficients.len() < offset + length {
@@ -339,7 +397,7 @@ impl Series {
         a: &Series,
         b: &Series,
     ) -> Result<Series, Error> {
-        let (a, b) = Series::common(a, b);
+        let (a, b) = Series::common(a, b)?;
         let q = a.denominator;
         let add_logs = |left: u32, right: u32| {
             left.checked_add(right).ok_or_else(|| {
@@ -372,6 +430,18 @@ impl Series {
             });
         };
         let order = sum_orders(a.order, vb).min(sum_orders(b.order, va));
+        // Two known coefficients may also meet at the remainder's exponent.
+        let meets_at_order = || {
+            a.coefficients.iter().enumerate().any(|(i, x)| {
+                b.at_ref(order - a.start - i as i64)
+                    .is_some_and(|y| x.is_symbolic() || y.is_symbolic())
+            })
+        };
+        let logs = if logs < coefficient_logs && order < EXACT && meets_at_order() {
+            coefficient_logs
+        } else {
+            logs
+        };
         let start = va + vb;
         let length = if order >= EXACT {
             a.coefficients.len() + b.coefficients.len() - 1

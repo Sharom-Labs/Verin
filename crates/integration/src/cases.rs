@@ -7,11 +7,9 @@
 //! otherwise branch is the unevaluated integral: the value is total and
 //! nothing in it is false.
 
-use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Truth,
-};
+use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational};
 use verin_polynomials::MultivariateIntegerPolynomial as Polynomial;
-use verin_rewriting::decide_condition;
+use verin_rewriting::{Decision, decide_condition};
 
 use crate::build::Builder;
 use crate::operation::{DEEPEST_CASE, Integrator};
@@ -286,9 +284,16 @@ pub(crate) fn choose(
     no: impl FnOnce() -> Result<Expr, Error>,
 ) -> Result<Expr, Error> {
     match decide_condition(ctx, condition)? {
-        Truth::True => yes(),
-        Truth::False => no(),
-        Truth::Unknown | Truth::UnknownWith(_) => ctx.construct_builtin(
+        Decision::Everywhere(true) => yes(),
+        Decision::Everywhere(false) => no(),
+        // Piecewise tests its condition, so it is undefined where the
+        // condition is. The single branch has to say so itself.
+        Decision::WhereDefined(true) => ctx.guarded(yes()?, &[condition]),
+        Decision::WhereDefined(false) => ctx.guarded(
+            no()?,
+            &[ctx.construct_builtin(BuiltinFunction::Not, &[condition])?],
+        ),
+        Decision::Unknown => ctx.construct_builtin(
             BuiltinFunction::Piecewise,
             &[
                 yes()?,

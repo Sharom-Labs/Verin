@@ -52,3 +52,36 @@ fn trace_sums_the_diagonal() {
         Ok(())
     });
 }
+
+#[test]
+fn printed_operands_keep_their_parentheses_and_parameters() {
+    with_ctx(|ctx| {
+        let call = |name: &str, arguments: &[Expr]| {
+            ctx.construct(ctx.registry().function(name).unwrap(), arguments)
+        };
+        let code = |e| {
+            ctx.to_text(
+                e,
+                ToTextOptions {
+                    form: Some(ToTextForm::Code),
+                    ..Default::default()
+                },
+            )
+        };
+        let (a, sum) = (parse(ctx, "A"), parse(ctx, "x + 1"));
+        let scaled = call("matrix_multiply", &[sum, a])?;
+        assert_eq!(text(ctx, scaled), "((x + 1)·A)");
+        assert_eq!(code(scaled)?, "((x + 1) * A)");
+        let power = call("matrix_power", &[a, sum])?;
+        assert_eq!(text(ctx, power), "(A^(x + 1))");
+        assert_eq!(code(power)?, "(A**(x + 1))");
+        let entry = call("entry", &[a, parse(ctx, "2*n"), parse(ctx, "0")])?;
+        assert_eq!(code(entry)?, "A[2*n, 0]");
+
+        // The parameter keeps its name inside the matrix notation.
+        let body = call("matrix_multiply", &[ctx.slot(0)?, a])?;
+        let map = text(ctx, ctx.lambda(1, body)?);
+        assert!(!map.contains('#'), "{map}");
+        Ok(())
+    });
+}

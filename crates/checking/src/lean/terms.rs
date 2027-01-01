@@ -12,7 +12,8 @@ use verin_lean::translation::{
 use std::collections::BTreeMap;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Mark, NodeView, StandardDomain, SymbolId,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, Mark, NodeView, StandardDomain,
+    SymbolId,
 };
 
 pub(crate) fn unsupported(what: impl Into<String>) -> Error {
@@ -22,6 +23,35 @@ pub(crate) fn unsupported(what: impl Into<String>) -> Error {
         },
         format!("this certificate has no Lean form yet: {}", what.into()),
     )
+}
+
+/// Requires that `e` may stand for a complex number in a theorem: a symbol
+/// proved to be a finite scalar. Every symbol that becomes a parameter, or
+/// an indeterminate of a polynomial ring, must pass here. A theorem about
+/// all complex numbers says nothing of an infinity (at `c = ∞`,
+/// `(x + 1)*c - c` is not `c*x`), a vector, or a function.
+pub(super) fn require_parameter(ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
+    if !matches!(ctx.view(e)?, NodeView::Symbol(_)) {
+        return Err(unsupported("expected a symbol"));
+    }
+    if !crate::scalars::finite_symbol(ctx, e)? {
+        return Err(unsupported("symbols not proved to be finite scalars"));
+    }
+    Ok(())
+}
+
+/// Requires that `e` may be the variable of a limit or a series, or the
+/// unknown of a polynomial: a scalar symbol. It may be declared in an
+/// extended set, as the theorem takes only finite values of it.
+pub(super) fn require_scalar_variable(ctx: &Ctx<'_>, e: Expr) -> Result<(), Error> {
+    if !matches!(ctx.view(e)?, NodeView::Symbol(_)) {
+        return Err(unsupported("expected a symbol"));
+    }
+    let facts = ctx.stored_facts(e)?;
+    if facts.domain.shape.is_some() || !facts.bits.contains(FactBits::SCALAR) {
+        return Err(unsupported("variables not proved to be scalars"));
+    }
+    Ok(())
 }
 
 /// Translates expressions, collecting the variables they use.
@@ -48,7 +78,7 @@ impl<'c, 'w> Terms<'c, 'w> {
     }
 
     fn variable(&mut self, symbol: Expr, id: SymbolId) -> Result<String, Error> {
-        self.require_finite_symbol(symbol)?;
+        require_parameter(self.ctx, symbol)?;
         if let Some(name) = self.names.get(&symbol) {
             return Ok(name.clone());
         }
@@ -83,20 +113,13 @@ impl<'c, 'w> Terms<'c, 'w> {
         if !matches!(self.ctx.view(e)?, NodeView::Symbol(_)) || self.names.contains_key(&e) {
             return Err(unsupported("expected distinct solution variables"));
         }
-        self.require_finite_symbol(e)?;
+        require_parameter(self.ctx, e)?;
         let name = format!("verin_unknown_{i}");
         self.names.insert(e, name.clone());
         Ok(name)
     }
     pub(super) fn release(&mut self, e: Expr) {
         self.names.remove(&e);
-    }
-
-    fn require_finite_symbol(&self, symbol: Expr) -> Result<(), Error> {
-        if !crate::scalars::finite_symbol(self.ctx, symbol)? {
-            return Err(unsupported("symbols not proved to be finite scalars"));
-        }
-        Ok(())
     }
 
     pub(crate) fn real_symbol(&self, symbol: Expr) -> Result<bool, Error> {
@@ -133,7 +156,7 @@ impl<'c, 'w> Terms<'c, 'w> {
                 Kind::Literal(self.atoms.intern(expr), q.numerator().is_negative())
             }
             NodeView::Symbol(_) => {
-                self.require_finite_symbol(expr)?;
+                require_parameter(self.ctx, expr)?;
                 Kind::Variable(
                     self.atoms.intern(expr),
                     if self.real_symbol(expr)? {
@@ -280,7 +303,8 @@ impl<'c, 'w> Terms<'c, 'w> {
         Ok(Condition::Compare(rel, self.tree(left)?, self.tree(right)?))
     }
 
-    fn domain(&self, expr: Expr) -> Result<Domain, Error> {
+    /// The standard set `expr` names; any other set has no Lean form.
+    pub(super) fn domain(&self, expr: Expr) -> Result<Domain, Error> {
         let NodeView::Call { function, .. } = self.ctx.view(expr)? else {
             return Err(unsupported(
                 "membership in a set that is not a standard set",

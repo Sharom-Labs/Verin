@@ -51,19 +51,21 @@ fn settings_keys_exclude_limits_and_threads() {
 }
 
 #[test]
+#[cfg(not(feature = "short-hashes"))]
 fn content_hashes_are_fixed_values() {
     // A change here changes every cache key: bump the cache format with it.
     with_ctx(|ctx| {
         let e = ctx.add(sym(ctx, "x"), int(ctx, 2))?;
         assert_eq!(
             ctx.content_hash(e),
-            0x2725_4998_74d2_2972_6fc9_64b0_8523_8f6c
+            0xd1c2_fd0a_1055_a614_a1c0_2d51_87e2_8212
         );
         Ok(())
     });
 }
 
 #[test]
+#[cfg(not(feature = "short-hashes"))]
 fn different_structure_hashes_differently() {
     with_ctx(|ctx| {
         let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
@@ -90,6 +92,24 @@ fn different_structure_hashes_differently() {
                 assert_ne!(ctx.content_hash(*a), ctx.content_hash(*b));
             }
         }
+        Ok(())
+    });
+}
+
+#[test]
+#[cfg(not(feature = "short-hashes"))]
+fn neighboring_words_do_not_cancel_in_the_hash() {
+    with_ctx(|ctx| {
+        let number = |limbs: [u64; 2]| {
+            ctx.integer(verin_arithmetic::Integer::from_sign_and_limbs(
+                false,
+                limbs.to_vec(),
+            ))
+        };
+        // One hash under FNV-1a's multiplier.
+        let a = number([5, 7])?;
+        let b = number([0x100_0000_0005, 0x1_fd00_0000_0007])?;
+        assert_ne!(ctx.content_hash(a), ctx.content_hash(b));
         Ok(())
     });
 }

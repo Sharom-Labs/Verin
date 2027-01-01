@@ -21,3 +21,22 @@ fn numerators_are_not_expanded() {
 fn expressions_without_denominators_are_unchanged() {
     assert_eq!(after("x+y", together), "x + y");
 }
+
+#[test]
+fn an_exponent_past_the_machine_range_is_refused() {
+    with_ctx(|ctx| {
+        // The denominator is x^(27·10^18), and 27·10^18 > 2^64.
+        let e = parse(ctx, "((x**-3000000000 + 1)**3000000000 + 1)**3");
+        assert!(together(ctx, e).is_err());
+        // Without the last power everything still fits.
+        let e = parse(ctx, "(x**-3000000000 + 1)**3000000000");
+        assert_eq!(
+            together(ctx, e)?,
+            parse(
+                ctx,
+                "(x**3000000000 + 1)**3000000000/x**9000000000000000000"
+            ),
+        );
+        Ok(())
+    });
+}

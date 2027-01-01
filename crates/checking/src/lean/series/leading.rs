@@ -15,6 +15,7 @@ pub(in crate::lean) fn limit(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim
     let &[f, x, at, side, y] = c.payload.as_slice() else {
         return Err(unsupported("limit payload"));
     };
+    require_scalar_variable(ctx, x)?;
     let side = number(ctx, side)?.ok_or_else(|| unsupported("limit side"))?;
     let side = whole(&side)?;
     let lead = exact_leading(ctx, f, x, at, side, None)?

@@ -1,16 +1,21 @@
 //! `reduce(expression, polynomials, variables, order=, modulus=)`.
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, Value};
 use verin_polynomials::PolynomialError;
 
 use super::{Ideal, expressions, modular_polynomial, modulus, order, order_code};
 use crate::convert::Builder;
 use crate::error::{from_polynomial, invalid_arguments};
-use crate::operations::with_guards;
 
 const OPERATION: &str = "reduce";
 
 pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
+    keeping(ctx, arguments, reduce)
+}
+
+fn reduce(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Answer, Error> {
+    let arguments = input.arguments();
     let [
         Value::Expr(expression),
         polynomials,
@@ -66,8 +71,10 @@ pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             (built, ideal.rational_expression(&mut builder, &remainder)?)
         }
     };
-    let output = with_guards(ctx, remainder, &ideal.guards)?;
-    if ctx.recording() {
+    let answer = input.attach(ctx, remainder)?;
+    if ctx.recording()
+        && let Value::Expr(output) = *answer.value()
+    {
         let tuple = |items: &[Expr]| ctx.claim_call(BuiltinFunction::Tuple, items);
         let code = ctx.integer(Integer::from_i64(order_code(order)))?;
         let modulus = ctx.integer(Integer::from_u64(modulus.map_or(0, |m| m.value())))?;
@@ -96,7 +103,7 @@ pub(crate) fn reduce_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
             payload,
         )?;
     }
-    Ok(Value::Expr(output))
+    Ok(answer)
 }
 
 fn division_by_zero() -> Error {

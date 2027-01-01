@@ -18,7 +18,6 @@ use verin_kernel::{
 
 use crate::checkers::evaluate::{Evaluation, Evaluator};
 use crate::checkers::gaussian::Gaussian;
-use crate::checkers::undefined::sample;
 use named::{Named, NamedFunctions};
 
 mod cuts;
@@ -278,7 +277,7 @@ impl Taylor {
         if jets.iter().all(|jet| jet[1..].iter().all(is_zero)) {
             return Ok(self.constant(evaluator.value(e)?));
         }
-        let Some(sampled) = sample(evaluator.ctx, evaluator.seed, head, arguments.len())? else {
+        let Some(sampled) = evaluator.sampled(head, arguments.len())? else {
             return Ok(self.filled(Evaluation::Unknown));
         };
         let real_values = |jet: &Jet| {
@@ -300,6 +299,11 @@ impl Taylor {
         }
         if let Evaluation::Value(value) = &total[0]
             && sampled.admits(value) == Some(false)
+        {
+            return Ok(self.filled(Evaluation::Unknown));
+        }
+        if let Some(interval) = sampled.interval
+            && evaluator.within(&total[0], interval)? != Truth::True
         {
             return Ok(self.filled(Evaluation::Unknown));
         }

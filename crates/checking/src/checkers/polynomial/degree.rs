@@ -77,6 +77,9 @@ fn check(
 ) -> Result<EvidenceLevel, Error> {
     let (value, _) = split(ctx, expression)?;
     let atoms = Atoms::of(ctx, &[value])?;
+    if !crate::scalars::finite_symbols(ctx, &atoms.list)? {
+        return Ok(EvidenceLevel::Unsupported);
+    }
     let Some(polynomial) = atoms.polynomial(ctx, value)? else {
         return Ok(EvidenceLevel::Unsupported);
     };

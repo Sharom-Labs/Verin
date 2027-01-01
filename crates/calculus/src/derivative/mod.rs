@@ -14,7 +14,7 @@
 
 mod airy;
 mod applied;
-mod bessel;
+pub(crate) mod bessel;
 mod beta;
 pub(crate) mod complete_gamma;
 mod complex_parts;
@@ -32,6 +32,7 @@ mod parameterized_integrals;
 mod piecewise;
 mod rules;
 mod trigonometric_integrals;
+mod values;
 mod zeta_polylog;
 
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, Expr, IdMap, Integer, NodeView, Value};

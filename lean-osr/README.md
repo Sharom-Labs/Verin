@@ -22,8 +22,12 @@ for project in lean lean-osr; do
   mkdir -p "$project/.lake"
   test -e "$project/.lake/packages" || ln -s "$shared" "$project/.lake/packages"
 done
-(cd lean-osr && nice -n 10 lake update --keep-toolchain && nice -n 10 lake build)
+(cd lean-osr && nice -n 10 lake update --keep-toolchain && nice -n 10 lake build @verin_osr_replay @verin)
 ```
+
+Name both targets: claims may import any module of Verin's library, and the
+replay target alone builds only a few of them. A project in which either one
+is out of date is refused.
 
 Do not let Lake clone Mathlib. A missing shared dependency or an incompatible
 pin is a setup error, not a reason to download another copy. `lake update`

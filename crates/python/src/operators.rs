@@ -2,12 +2,49 @@
 
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use verin::{OperatorFromFormulaOptions, SetsOperations};
+use verin::{Ctx, Error, Expr, OperatorFromFormulaOptions, SetsOperations};
 
 use crate::classes::{self, Kind, Operator};
 use crate::conversion::Handle;
 use crate::expression::Expression;
+use crate::thread::STATE;
 use crate::{engine, workspaces};
+
+/// A Python formula being called, until dropped. `outer` formulas are
+/// being called around it; their inputs are the slots below its own, so
+/// that the formula can mention them.
+struct FormulaCall {
+    outer: u32,
+}
+
+impl FormulaCall {
+    fn enter() -> FormulaCall {
+        STATE.with(|state| {
+            let outer = state.formulas.get();
+            state.formulas.set(outer + 1);
+            FormulaCall { outer }
+        })
+    }
+}
+
+impl Drop for FormulaCall {
+    fn drop(&mut self) {
+        STATE.with(|state| state.formulas.set(self.outer));
+    }
+}
+
+/// The lambda whose parameter is the slot `outer` of `body`. The slots
+/// below it belong to the formulas around this one and move past it.
+fn close_formula(ctx: &Ctx<'_>, body: Expr, outer: u32) -> Result<Expr, Error> {
+    if outer == 0 {
+        return ctx.lambda(1, body);
+    }
+    let slots = (1..=outer)
+        .chain([0])
+        .map(|slot| ctx.slot(slot))
+        .collect::<Result<Vec<_>, _>>()?;
+    ctx.lambda(1, ctx.instantiate_body(body, &slots)?)
+}
 
 #[pymethods]
 impl Operator {
@@ -40,15 +77,18 @@ impl Operator {
                 )
             });
         }
-        let input = engine::run(py, &workspace, |ctx| ctx.slot(0))?;
+        let call = FormulaCall::enter();
+        let outer = call.outer;
+        let input = engine::run(py, &workspace, |ctx| ctx.slot(outer))?;
         let input = classes::wrap(py, workspace.clone(), input, Kind::Function)?;
         let body = formula.call1((input,))?;
+        drop(call);
         let body = body.cast::<Expression>().map_err(|_| {
             PyTypeError::new_err("an operator formula must return a function expression")
         })?;
         let body = Handle::of(body.get(), &workspace);
         engine::run_expression(py, &workspace, |ctx| {
-            let formula = ctx.lambda(1, body.resolve(ctx)?)?;
+            let formula = close_formula(ctx, body.resolve(ctx)?, outer)?;
             ctx.operator_from_formula(
                 formula,
                 OperatorFromFormulaOptions {

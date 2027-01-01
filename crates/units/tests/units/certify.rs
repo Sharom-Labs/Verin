@@ -37,6 +37,22 @@ fn conversions_are_proved_exactly() {
 }
 
 #[test]
+fn zero_is_proved_in_every_unit() {
+    with_ctx(|ctx| {
+        let (km, m, zero) = (unit(ctx, "km"), unit(ctx, "m"), int(ctx, 0));
+        for target in [km, m] {
+            let result = verin_units::convert_units(ctx, zero, target)?;
+            assert_eq!(
+                verdict(ctx, zero, target, result),
+                EvidenceLevel::VerinProved
+            );
+            assert_ne!(verdict(ctx, m, target, zero), EvidenceLevel::VerinProved);
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn a_wrong_coefficient_is_refuted() {
     with_ctx(|ctx| {
         let (kg, g) = (unit(ctx, "kg"), unit(ctx, "g"));

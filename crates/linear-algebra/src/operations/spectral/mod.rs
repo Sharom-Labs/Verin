@@ -10,6 +10,7 @@ pub(super) mod singular;
 
 use std::sync::{Arc, LazyLock, Mutex};
 
+use verin_core_functions::border::keeping;
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, Facts, Integer, NodeView, PendingSpec, Rational,
     Settings, Truth, Value,
@@ -191,7 +192,21 @@ fn eigenvalue_prefix(
 ) -> Result<Vec<Expr>, Error> {
     with_catalog(ctx, matrix, SPECTRUM, |ctx, catalog| match catalog {
         Catalog::Rational(spectrum) => order.prefix(ctx, spectrum, take),
-        Catalog::Symbolic(roots) => order.symbolic_prefix(ctx, roots, take),
+        Catalog::Symbolic(roots) => {
+            let dense = matrix::read_dense(ctx, SPECTRUM, matrix)?;
+            let entries = [Value::List(
+                dense.entries.iter().map(|&e| Value::Expr(e)).collect(),
+            )];
+            order
+                .symbolic_prefix(ctx, roots, take)?
+                .into_iter()
+                .map(|root| {
+                    // An eigenvalue needs every entry, also one it doesn't show.
+                    let value = keeping(ctx, &entries, |ctx, input| input.attach(ctx, root))?;
+                    super::expression(SPECTRUM, &[value], 0)
+                })
+                .collect()
+        }
     })
 }
 
@@ -713,7 +728,7 @@ pub(super) fn tuple<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<&'a [Expr], Error> {
 
 fn factor_value(ctx: &Ctx<'_>, args: &[Value], head: &str, index: usize) -> Result<Value, Error> {
     let (parts, guards) = fields(ctx, receiver(args)?, head)?;
-    Ok(Value::Expr(with_guards(ctx, parts[index], &guards)?))
+    super::part_of(ctx, parts, parts[index], guards)
 }
 
 fn sequence_fields<'a>(ctx: &Ctx<'a>, e: Expr) -> Result<(&'a [Expr], Vec<Expr>), Error> {
@@ -905,6 +920,8 @@ fn contains_vector(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
                 "scalar-vector product did not return an expression",
             ));
         };
+        let (right, product_guards) = split_guards(ctx, right)?;
+        vector_guards.extend(product_guards);
         matrix::read_dense(ctx, "contains", right)?.entries
     } else {
         vec![ctx.integer(Integer::ZERO)?; left.rows]
