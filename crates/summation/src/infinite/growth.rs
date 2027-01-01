@@ -115,7 +115,12 @@ impl Bound {
         Ok(bound)
     }
 
-    fn multiply<K: Field>(&self, k: &K, other: &Bound, times: i64) -> Result<Bound, Error> {
+    pub(super) fn multiply<K: Field>(
+        &self,
+        k: &K,
+        other: &Bound,
+        times: i64,
+    ) -> Result<Bound, Error> {
         let run = k.ctx().run();
         let count = Rational::from_integer(verin_kernel::Integer::from_i64(times));
         Ok(Bound {
@@ -149,6 +154,29 @@ pub fn bound<K: ConstantField>(
         sums.push(bound.summed(k)?);
     }
     bound_with(tower, e, &products, &sums)
+}
+
+/// The exact growth of one product, or `None` when a constant is not a
+/// rational number.
+pub(super) fn product_growth<K: ConstantField>(
+    tower: &Tower<'_, K>,
+    index: usize,
+) -> Result<Option<Bound>, Error> {
+    Ok(product_bounds(tower)?.and_then(|bounds| bounds.get(index).cloned()))
+}
+
+/// Whether the partial sums of an adjoined sum are bounded because it
+/// converges; `None` when that is not known.
+pub(super) fn sum_is_bounded<K: ConstantField>(
+    tower: &Tower<'_, K>,
+    index: usize,
+) -> Result<Option<bool>, Error> {
+    let Some(difference) = tower.sums().get(index) else {
+        return Ok(None);
+    };
+    Ok(bound(tower, difference)?
+        .filter(Bound::is_summable)
+        .map(|_| true))
 }
 
 /// Exact growth of the products, so that it holds for their inverses too.

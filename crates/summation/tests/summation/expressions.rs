@@ -162,6 +162,8 @@ fn nested_sums() {
         let harmonic = parse(ctx, "sum(1/i, i, (1, n))");
         let found = indefinite_sum(ctx, harmonic, n, 1)?;
         assert!(matches!(found, Indefinite::Value(_)), "{found:?}");
+        let summand = parse(ctx, "sum(1/i, i, (1, n))/n");
+        assert_eq!(infinite_sum(ctx, summand, n, 1)?, Infinite::Divergent);
         let summand = parse(ctx, "sum(1/i, i, (1, n))/(n*(n + 1))");
         let found = infinite_sum(ctx, summand, n, 1)?;
         assert!(matches!(found, Infinite::Value(_)), "{found:?}");

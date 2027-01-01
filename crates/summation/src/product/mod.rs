@@ -214,20 +214,9 @@ fn eventual_sign<K: ConstantField>(
 ) -> Result<Option<i32>, Error> {
     let k = f.constants;
     let run = k.ctx().run();
-    // Cauchy's bound: the roots of a monic polynomial have magnitudes
-    // below one more than that of its largest coefficient.
-    let mut bound = Rational::ONE;
-    for part in [&a.numerator, &a.denominator] {
-        for c in polynomial::monic(k, part)?.coefficients() {
-            let Some(c) = k.rational_value(c) else {
-                return Ok(None);
-            };
-            let c = c.abs().add(&Rational::ONE, run)?;
-            if c > bound {
-                bound = c;
-            }
-        }
-    }
+    let Some(bound) = root_bound(f, a)? else {
+        return Ok(None);
+    };
     let steps = bound.subtract(&Rational::from_integer(Integer::from_i64(from)), run)?;
     if steps > Rational::from_integer(Integer::from_i64(SIGNS)) {
         return Ok(None);
@@ -244,4 +233,32 @@ fn eventual_sign<K: ConstantField>(
         at += 1;
     }
     Ok(Some(sign))
+}
+
+/// A number above the magnitude of every zero and pole, for rational
+/// coefficients; zero has none.
+pub fn root_bound<K: ConstantField>(
+    f: &FunctionField<'_, K>,
+    a: &Fraction<K::Element>,
+) -> Result<Option<Rational>, Error> {
+    let k = f.constants;
+    let run = k.ctx().run();
+    if a.numerator.is_zero() {
+        return Ok(None);
+    }
+    // Cauchy's bound: the roots of a monic polynomial have magnitudes
+    // below one more than that of its largest coefficient.
+    let mut bound = Rational::ONE;
+    for part in [&a.numerator, &a.denominator] {
+        for c in polynomial::monic(k, part)?.coefficients() {
+            let Some(c) = k.rational_value(c) else {
+                return Ok(None);
+            };
+            let c = c.abs().add(&Rational::ONE, run)?;
+            if c > bound {
+                bound = c;
+            }
+        }
+    }
+    Ok(Some(bound))
 }

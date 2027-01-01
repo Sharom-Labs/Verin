@@ -10,8 +10,9 @@ use verin_kernel::{Ctx, Error, Expr};
 
 use crate::difference_field::{Element, Telescoper, Tower};
 use crate::field::{ConstantField, Field, FunctionField, ParameterField, integer_roots};
-use crate::infinite::convergence::{Convergence, of_element, of_ratio};
+use crate::infinite::convergence::{Convergence, of_ratio};
 use crate::infinite::hypergeometric::{Condition, Theorem, closed_form, series_of};
+use crate::infinite::leading_term::decide;
 use crate::infinite::rational::{RationalSum, alternating_rational_sum, rational_sum};
 use crate::infinite::telescoped::telescoped_sum;
 use crate::reading::{Constant, Constants, Reader, Summand, parameters};
@@ -229,7 +230,15 @@ fn infinite_element<'c, 'w>(
         }
     };
     let Some((key, value)) = single else {
-        let converges = of_element(tower, e)?.converges();
+        let converges = decide(tower, e)?.converges();
+        if converges == Some(false) {
+            // As above, for parameters this is the generic answer only.
+            return Ok(if k.is_generic() {
+                Found::Undecided(None)
+            } else {
+                Found::Divergent
+            });
+        }
         return Ok(match telescoped(reader, tower, level, e)? {
             Some(value) => Found::Value(value, Method::Telescoping, Vec::new()),
             None => Found::Undecided(converges),
