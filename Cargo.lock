@@ -733,6 +733,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "verin-real-inequalities"
+version = "0.0.1"
+dependencies = [
+ "verin-arithmetic",
+ "verin-execution",
+ "verin-polynomials",
+ "verin-test-support",
+]
+
+[[package]]
 name = "verin-rewriting"
 version = "0.0.1"
 dependencies = [
