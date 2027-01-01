@@ -148,6 +148,42 @@ fn roots(ctx: &Ctx<'_>) -> Result<Vec<Problem>, Error> {
             wrong: vec![Value::Expr(neighbor), Value::Expr(radical(ctx, 3, 2)?)],
         });
     }
+    // (t - 1)(t^2 + 1)
+    let mixed = Value::Expr(polynomial(ctx, t, &[-1, 1, -1, 1])?);
+    let one = int(ctx, 1);
+    let unit = radical(ctx, -1, 2)?;
+    let conjugate = ctx.multiply(int(ctx, -1), unit)?;
+    problems.push(Problem {
+        operation: "all_roots",
+        inputs: vec![mixed.clone(), Value::Expr(t)],
+        answer: list(&[one, conjugate, unit]),
+        wrong: vec![
+            list(&[one, unit, conjugate]),
+            list(&[conjugate, unit, one]),
+            list(&[one, unit, unit]),
+        ],
+    });
+    problems.push(Problem {
+        operation: "real_roots",
+        inputs: vec![mixed.clone(), Value::Expr(t)],
+        answer: list(&[one]),
+        wrong: vec![list(&[unit]), list(&[one, conjugate, unit])],
+    });
+    for (input, index, answer, wrong) in [
+        (mixed.clone(), 0, one, conjugate),
+        (mixed.clone(), 1, conjugate, unit),
+        (mixed, 2, unit, conjugate),
+        // The index counts the repeated root twice.
+        (Value::Expr(repeated), 1, one, int(ctx, 2)),
+        (Value::Expr(repeated), 2, int(ctx, 2), one),
+    ] {
+        problems.push(Problem {
+            operation: "root_of",
+            inputs: vec![input, Value::Expr(t), integer(index)],
+            answer: Value::Expr(answer),
+            wrong: vec![Value::Expr(wrong)],
+        });
+    }
     Ok(problems)
 }
 
@@ -205,8 +241,10 @@ fn algebraic_values(ctx: &Ctx<'_>) -> Result<Vec<Problem>, Error> {
     ])
 }
 
-/// The true answers are read, and the false ones are not proved.
-fn check_problems(problems: fn(&Ctx<'_>) -> Result<Vec<Problem>, Error>) {
+/// The true answers are read, and the false ones are not proved. With
+/// `decides`, the checker confirms every true answer here, at least
+/// numerically, and refutes every false one.
+fn check_problems(problems: fn(&Ctx<'_>) -> Result<Vec<Problem>, Error>, decides: bool) {
     with_ctx(|ctx| {
         for problem in problems(ctx)? {
             let operation = problem.operation;
@@ -217,9 +255,26 @@ fn check_problems(problems: fn(&Ctx<'_>) -> Result<Vec<Problem>, Error>) {
                 "{operation} does not read {:?}: {level:?}",
                 problem.inputs
             );
+            if decides {
+                assert!(
+                    matches!(
+                        level,
+                        EvidenceLevel::VerinProved | EvidenceLevel::NumericallyChecked
+                    ),
+                    "{operation} leaves {:?} open: {level:?}",
+                    problem.inputs
+                );
+            }
             for wrong in problem.wrong {
                 assert_ne!(wrong, problem.answer, "{operation} has a true trap");
                 let level = checked(ctx, operation, &problem.inputs, wrong.clone());
+                if decides {
+                    assert!(
+                        matches!(&level, Err(error)
+                            if matches!(error.kind, ErrorKind::ClaimRefuted { .. })),
+                        "{operation} does not refute {wrong:?}: {level:?}"
+                    );
+                }
                 assert!(not_proved(level), "{operation} proves the false {wrong:?}");
             }
         }
@@ -229,22 +284,21 @@ fn check_problems(problems: fn(&Ctx<'_>) -> Result<Vec<Problem>, Error>) {
 
 #[test]
 fn no_false_closed_limit_is_proved() {
-    check_problems(limits);
+    check_problems(limits, false);
 }
 
 #[test]
-fn no_false_list_of_roots_is_proved() {
-    check_problems(roots);
+fn every_false_root_is_refuted() {
+    check_problems(roots, true);
 }
 
 #[test]
 fn no_false_algebraic_value_is_proved() {
-    check_problems(algebraic_values);
+    check_problems(algebraic_values, false);
 }
 
-/// The checker of the root operations only locates the values. The
-/// certificate is what proves a list complete, so it must see the faults
-/// that the checker leaves open.
+/// The checker of the root operations confirms a list only numerically.
+/// The certificate is what proves one, so it must see the same faults.
 #[test]
 fn no_certificate_proves_a_false_list_of_roots() {
     with_ctx(|ctx| {

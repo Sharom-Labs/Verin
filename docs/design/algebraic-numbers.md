@@ -195,10 +195,18 @@ to 6144 bits. Unsupported inputs or exhausted budgets raise, not guess.
 
 - **Operation checker `root_counts`** (in `verin-checking`, independent of
   any certificate): reads the polynomial again from the input, evaluates
-  every result to a guaranteed box, and requires Sturm's count (real) or
-  the winding count (complex) of the square-free part to find a root in
-  each box, in root order. A box without a root raises `ClaimRefuted`.
-  Level: `numerically_checked`.
+  every result to a guaranteed box, and checks the whole claim by exact
+  counts (Sturm's for real roots, the winding count for the others). Each
+  box must hold one root of the square-free part, and the square-free
+  factor with a root there gives its multiplicity. A list must be in root
+  order, repeat each root as often as its multiplicity, and have as many
+  values as there are roots (the degree, or the number of real roots). For
+  an index, the roots before the value are counted. Anything that differs
+  raises `ClaimRefuted`. What the boxes leave open makes the claim
+  `inconclusive`: a list with equal real parts in different pairs when the
+  square-free part has a degree above 5, and the index of a root that is not
+  real when another pair has the same real part. Level:
+  `numerically_checked`.
 - **Certificate `root_isolation`** (format version 1), payload
   `[p, selection, tuple(values...), order, factor...]`: the polynomial as
   `#1 ↦ p(#1)`; which roots (`-1` all, `-2` real, `n ≥ 0` the root at
