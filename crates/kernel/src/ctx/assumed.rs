@@ -88,7 +88,7 @@ impl<'w> Ctx<'w> {
         let given: IdMap<Expr, Facts> = scope
             .given
             .iter()
-            .filter(|(e, _)| !dropped.contains(e))
+            .filter(|(e, _)| !dropped.contains(*e))
             .map(|(e, facts)| (*e, facts.clone()))
             .collect();
         let mut inner = self.nested(
