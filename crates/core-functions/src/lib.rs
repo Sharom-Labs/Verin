@@ -8,6 +8,8 @@ mod full_exact;
 mod guards;
 #[doc(hidden)]
 pub use guards::{defined_with, generator_guards};
+#[doc(hidden)]
+pub mod border;
 pub mod infinite;
 mod kronecker;
 mod multiply;

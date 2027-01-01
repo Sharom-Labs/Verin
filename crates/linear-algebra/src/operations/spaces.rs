@@ -125,6 +125,7 @@ impl Space {
     fn cases(self, ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
         let source = expression(self.name(), args, 0)?;
         let (dense, mut guards) = elimination_argument(ctx, self.name(), args, 0)?;
+        // Each case's vectors can lack an entry that a pivot cancelled.
         super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
         let cases = reduce_cases(ctx, &dense, &guards, take)?;
         let values = cases
@@ -221,12 +222,16 @@ pub(super) fn contains(
         let condition = crate::matrix::strict::span_condition(ctx, domain, augmented)?;
         return with_guards(ctx, condition, guards);
     }
-    let cases = reduce_cases(ctx, &augmented, guards, usize::MAX)?;
+    // The condition compares entries; where one is undefined, so is it.
+    let mut guards = guards.to_vec();
+    super::keep_entry_domains(ctx, &augmented, &[], &mut guards)?;
+    super::keep_entry_domains(ctx, source, &[], &mut guards)?;
+    let cases = reduce_cases(ctx, &augmented, &guards, usize::MAX)?;
     let compatible = cases
         .iter()
         .filter(|case| !case.pivots.contains(&basis.len()))
         .map(|case| conjunction(ctx, &case.guards))
         .collect::<Result<Vec<_>, _>>()?;
     let condition = ctx.construct_builtin(F::Or, &compatible)?;
-    with_guards(ctx, condition, guards)
+    with_guards(ctx, condition, &guards)
 }

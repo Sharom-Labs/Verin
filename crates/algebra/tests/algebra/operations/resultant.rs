@@ -340,3 +340,26 @@ fn parts_that_depend_on_the_variable_are_not_coefficients() {
         Ok(())
     });
 }
+
+/// A coefficient that cancels still says where the input was defined.
+#[test]
+fn a_cancelled_coefficient_leaves_its_domain() {
+    with_ctx(|ctx| {
+        let guarded = |e: Expr| {
+            assert!(
+                matches!(ctx.view(e).unwrap(), verin_kernel::NodeView::Guarded { .. }),
+                "{}",
+                text(ctx, e)
+            );
+        };
+        guarded(discriminant(ctx, "x + log(y)", "x")?);
+        guarded(pseudo_remainder(ctx, "x*log(y) + log(y)", "x + 1", "x")?);
+        // Where the result shows the coefficient, nothing is added.
+        let kept = resultant(ctx, "x + log(y)", "x", "x")?;
+        assert!(!matches!(
+            ctx.view(kept)?,
+            verin_kernel::NodeView::Guarded { .. }
+        ));
+        Ok(())
+    });
+}

@@ -20,6 +20,8 @@ pub(crate) mod spectral;
 
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value};
 
+use verin_core_functions::border::{Answer, Input};
+
 use crate::exact::rational::RationalMatrix;
 use crate::matrix::{Dense, read_dense, split_guards};
 
@@ -57,6 +59,18 @@ pub(crate) fn expression(
     }
 }
 
+/// The single expression of an answer, for a certificate's payload: with
+/// its conditions, so that the checker sees what the caller gets.
+pub(crate) fn expression_of(answer: &Answer) -> Result<Expr, Error> {
+    match answer.value() {
+        Value::Expr(e) => Ok(*e),
+        _ => Err(Error::new(
+            ErrorKind::Internal,
+            "a matrix operation returned no expression",
+        )),
+    }
+}
+
 /// A nonnegative exact integer argument at `index`, as a size or index.
 pub(crate) fn size(arguments: &[Value], index: usize, parameter: &str) -> Result<usize, Error> {
     match arguments.get(index) {
@@ -87,6 +101,38 @@ pub(crate) fn matrix_argument(
     let e = expression(operation, arguments, index)?;
     let (value, guards) = split_guards(ctx, ctx.force(e)?)?;
     Ok((read_dense(ctx, operation, value)?, guards))
+}
+
+/// The entries of the matrix argument at `index`; its conditions stay in
+/// `input`.
+pub(crate) fn open_matrix(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    input: &mut Input<'_>,
+    index: usize,
+) -> Result<Dense, Error> {
+    let Some(value) = input.open(ctx, index)? else {
+        return Err(invalid(
+            "matrix",
+            format!("{operation} takes an expression as argument {}", index + 1),
+        ));
+    };
+    read_dense(ctx, operation, value)
+}
+
+/// [`open_matrix`] with proved zeros written as zero, as
+/// [`elimination_argument`] reads an operand.
+pub(crate) fn open_elimination(
+    ctx: &Ctx<'_>,
+    operation: &str,
+    input: &mut Input<'_>,
+    index: usize,
+) -> Result<Dense, Error> {
+    let mut dense = open_matrix(ctx, operation, input, index)?;
+    let mut guards = Vec::new();
+    normalize_entries(ctx, &mut dense, &mut guards)?;
+    input.require(guards);
+    Ok(dense)
 }
 
 /// Read an elimination operand before choosing a coefficient ring. A

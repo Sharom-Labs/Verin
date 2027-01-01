@@ -121,3 +121,24 @@ fn an_echelon_form_keeps_the_conditions_of_entries_it_erases() {
         Ok(())
     });
 }
+
+#[test]
+fn an_entry_that_elimination_removes_keeps_its_domain() {
+    with_ctx(|ctx| {
+        let guarded = |e: Expr| {
+            assert!(
+                matches!(ctx.view(e).unwrap(), NodeView::Guarded { .. }),
+                "{}",
+                text(ctx, e)
+            );
+        };
+        guarded(echelon_form(ctx, matrix(ctx, &[&["1/x"]]))?);
+        let nilpotent = matrix(ctx, &[&["0", "log(x)"], &["0", "0"]]);
+        guarded(power(ctx, nilpotent, 2)?);
+        // The square still shows the logarithm.
+        let diagonal = matrix(ctx, &[&["log(x)", "0"], &["0", "1"]]);
+        let square = power(ctx, diagonal, 2)?;
+        assert!(!matches!(ctx.view(square)?, NodeView::Guarded { .. }));
+        Ok(())
+    });
+}

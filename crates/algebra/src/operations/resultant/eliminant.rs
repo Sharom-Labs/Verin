@@ -1,6 +1,7 @@
 //! `resultant(a, b, variable)` and `discriminant(a, variable)`.
 
-use verin_kernel::{Ctx, Error, ErrorKind, Expr, Rational, Value};
+use verin_core_functions::border::{Answer, Input, keeping};
+use verin_kernel::{Ctx, Error, ErrorKind, Rational, Value};
 
 use super::{Reading, power};
 use crate::certificates::record;
@@ -9,7 +10,11 @@ use crate::error::{from_polynomial, invalid_arguments};
 /// `res(a, b)`: for `a = c_a A` of degree `m` and `b = c_b B` of degree
 /// `n`, `res(a, b) = c_a**n c_b**m res(A, B)`; zero when either is zero.
 pub(crate) fn resultant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [Value::Expr(a), Value::Expr(b), Value::Expr(variable)] = arguments else {
+    keeping(ctx, arguments, resultant)
+}
+
+fn resultant(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Answer, Error> {
+    let [Value::Expr(a), Value::Expr(b), Value::Expr(variable)] = input.arguments() else {
         return Err(invalid_arguments(
             "resultant",
             "two polynomials and a variable",
@@ -27,8 +32,10 @@ pub(crate) fn resultant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         }
         _ => Rational::ONE,
     };
-    let output = finish(ctx, &reading, &scale, &resultant)?;
-    if ctx.recording() {
+    let answer = input.attach(ctx, reading.expression(ctx, &scale, &resultant)?)?;
+    if ctx.recording()
+        && let Value::Expr(output) = *answer.value()
+    {
         let payload = vec![*a, *b, *variable, output];
         record(
             ctx,
@@ -39,13 +46,17 @@ pub(crate) fn resultant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
             payload,
         )?;
     }
-    Ok(Value::Expr(output))
+    Ok(answer)
 }
 
 /// `disc(a)`: for `a = c A` of degree `m >= 1`,
 /// `disc(a) = c**(2 m - 2) disc(A)`. Below degree one it is not defined.
 pub(crate) fn discriminant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let [Value::Expr(a), Value::Expr(variable)] = arguments else {
+    keeping(ctx, arguments, discriminant)
+}
+
+fn discriminant(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Answer, Error> {
+    let [Value::Expr(a), Value::Expr(variable)] = input.arguments() else {
         return Err(invalid_arguments(
             "discriminant",
             "a polynomial and a variable",
@@ -66,8 +77,10 @@ pub(crate) fn discriminant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         })?;
     let m = reading.degree(polynomial).unwrap_or(1);
     let scale = power(ctx, content, 2 * m - 2)?;
-    let output = finish(ctx, &reading, &scale, &discriminant)?;
-    if ctx.recording() {
+    let answer = input.attach(ctx, reading.expression(ctx, &scale, &discriminant)?)?;
+    if ctx.recording()
+        && let Value::Expr(output) = *answer.value()
+    {
         let payload = vec![*a, *variable, output];
         record(
             ctx,
@@ -78,15 +91,5 @@ pub(crate) fn discriminant_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
             payload,
         )?;
     }
-    Ok(Value::Expr(output))
-}
-
-fn finish(
-    ctx: &Ctx<'_>,
-    reading: &Reading,
-    scale: &Rational,
-    polynomial: &verin_polynomials::MultivariateIntegerPolynomial,
-) -> Result<Expr, Error> {
-    let result = reading.expression(ctx, scale, polynomial)?;
-    reading.guarded(ctx, result)
+    Ok(answer)
 }

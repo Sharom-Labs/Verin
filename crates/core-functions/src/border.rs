@@ -1,0 +1,281 @@
+//! The border where an operation reads expressions into another
+//! representation (a polynomial, matrix entries, a number) and writes the
+//! answer back.
+//!
+//! Construction keeps every condition it would lose. An operation that
+//! computes elsewhere doesn't have that protection: a polynomial in the
+//! generator `log(y)` no longer knows that `y = 0` is excluded, so a result
+//! from which the generator cancelled would be defined too widely.
+//!
+//! [`keeping`] runs an operation so that this can't be forgotten. The
+//! operation gets its arguments as an [`Input`], which holds the domain of
+//! *all* of them from the start, read or not. It must return an [`Answer`],
+//! and the only way to make one is to hand the `Input` back with the
+//! result ([`Input::attach`]), which puts on the result every condition of
+//! the arguments that the result doesn't show itself. Both types are
+//! sealed: their fields are private and nothing else builds them.
+//!
+//! What the types can't exclude: [`Input::redescribe`] replaces the
+//! recorded domain by an equal one that the caller vouches for (the
+//! generators of a fraction plus the polynomials that must not vanish). Each
+//! use gives its reason; searching for the name lists everything that has
+//! to be believed here. An operation registered without [`keeping`] is not
+//! covered, and neither is an answer that can't carry a condition (an
+//! integer, a truth value): see `docs/design/keeping-conditions.md`.
+
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, IdSet, NodeView, Value};
+
+use crate::guards::{generator_guards, has_domain_property};
+
+/// The per-function property (`PropertyValue::Flag(true)`) of a head whose
+/// call is defined exactly where all its arguments are, as an explicit
+/// matrix. Only this module reads it, to compare entries instead of the
+/// whole matrix; unlike
+/// [`DEFINED_WITH_ARGUMENTS`](crate::DEFINED_WITH_ARGUMENTS) it doesn't
+/// change the facts of a call.
+pub const DEFINED_BY_ENTRIES: &str = "defined_by_entries";
+
+/// The arguments of one call, and where they are defined.
+#[must_use = "hand the input back with the result, or its conditions are lost"]
+pub struct Input<'a> {
+    arguments: &'a [Value],
+    /// Which of the arguments are recorded already.
+    opened: Vec<bool>,
+    /// Values without their outer conditions; all of them must be defined.
+    parts: Vec<Expr>,
+    /// What must hold besides.
+    conditions: Vec<Expr>,
+}
+
+/// A result that carries the conditions of the arguments it came from.
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Answer(Value);
+
+impl Answer {
+    /// The result as the operation returns it, for its certificate.
+    pub fn value(&self) -> &Value {
+        &self.0
+    }
+
+    /// The expressions of the result: one, or the items of a list.
+    pub fn expressions(&self) -> Vec<Expr> {
+        let mut found = Vec::new();
+        expressions(&self.0, &mut found);
+        found
+    }
+}
+
+/// Runs `operation` on `arguments`; its result keeps their conditions.
+pub fn keeping(
+    ctx: &Ctx<'_>,
+    arguments: &[Value],
+    operation: impl FnOnce(&Ctx<'_>, Input<'_>) -> Result<Answer, Error>,
+) -> Result<Value, Error> {
+    let input = Input {
+        arguments,
+        opened: vec![false; arguments.len()],
+        parts: Vec::new(),
+        conditions: Vec::new(),
+    };
+    Ok(operation(ctx, input)?.0)
+}
+
+impl<'a> Input<'a> {
+    /// The arguments as given, for certificates and for options that are no
+    /// expressions.
+    pub fn arguments(&self) -> &'a [Value] {
+        self.arguments
+    }
+
+    /// The expression argument at `index`, computed if it was pending and
+    /// without its outer conditions, which stay here. `None` when the
+    /// argument is missing or no expression.
+    pub fn open(&mut self, ctx: &Ctx<'_>, index: usize) -> Result<Option<Expr>, Error> {
+        let Some(Value::Expr(e)) = self.arguments.get(index) else {
+            return Ok(None);
+        };
+        let (value, conditions) = split(ctx, ctx.force(*e)?)?;
+        if !std::mem::replace(&mut self.opened[index], true) {
+            self.parts.push(value);
+            self.conditions.extend_from_slice(&conditions);
+        }
+        Ok(Some(value))
+    }
+
+    /// The expressions in the list argument at `index`, each as by
+    /// [`open`](Self::open). `None` when it is no list of expressions.
+    pub fn open_list(&mut self, ctx: &Ctx<'_>, index: usize) -> Result<Option<Vec<Expr>>, Error> {
+        let Some(Value::List(items)) = self.arguments.get(index) else {
+            return Ok(None);
+        };
+        let mut values = Vec::with_capacity(items.len());
+        let mut conditions = Vec::new();
+        for item in items {
+            let Value::Expr(e) = item else {
+                return Ok(None);
+            };
+            let (value, more) = split(ctx, ctx.force(*e)?)?;
+            values.push(value);
+            conditions.extend_from_slice(&more);
+        }
+        if !std::mem::replace(&mut self.opened[index], true) {
+            self.parts.extend_from_slice(&values);
+            self.conditions.extend(conditions);
+        }
+        Ok(Some(values))
+    }
+
+    /// The conditions known so far: the outer ones of the arguments opened,
+    /// and those required. Not the domains of the values themselves.
+    pub fn outer_conditions(&self) -> &[Expr] {
+        &self.conditions
+    }
+
+    /// Adds conditions the method itself needs, such as a nonzero pivot.
+    pub fn require(&mut self, conditions: impl IntoIterator<Item = Expr>) {
+        self.conditions.extend(conditions);
+    }
+
+    /// Replaces the values opened so far by `parts` and `conditions`: the
+    /// caller vouches that the opened values are all defined exactly where
+    /// every one of `parts` is and every one of `conditions` holds. The
+    /// outer conditions and required ones stay. `reason` says why it is so.
+    pub fn redescribe(
+        &mut self,
+        parts: &[Expr],
+        conditions: impl IntoIterator<Item = Expr>,
+        reason: &'static str,
+    ) {
+        debug_assert!(!reason.is_empty(), "say why the domain is the same");
+        self.parts.clear();
+        self.parts.extend_from_slice(parts);
+        self.conditions.extend(conditions);
+    }
+
+    /// Every condition of the arguments that `shown` doesn't say itself;
+    /// with nothing shown, all of them. For a method that must split cases
+    /// or publish a partial answer before the result is known.
+    pub fn conditions_beyond(&mut self, ctx: &Ctx<'_>, shown: &[Expr]) -> Result<Vec<Expr>, Error> {
+        self.open_rest(ctx)?;
+        let source = entries(ctx, &self.parts)?;
+        let mut conditions = self.conditions.clone();
+        if source.parts.is_empty() && source.conditions.is_empty() && conditions.is_empty() {
+            return Ok(conditions);
+        }
+        conditions.extend(source.conditions);
+        let shown = entries(ctx, shown)?;
+        if !source.parts.is_empty() {
+            conditions.extend(generator_guards(ctx, &source.parts, &shown.parts)?);
+        }
+        conditions.retain(|condition| !shown.conditions.contains(condition));
+        Ok(conditions)
+    }
+
+    /// The result `value`, defined only where all arguments are and the
+    /// required conditions hold.
+    pub fn attach(mut self, ctx: &Ctx<'_>, value: Expr) -> Result<Answer, Error> {
+        let value = self.with_conditions(ctx, value)?;
+        Ok(Answer(Value::Expr(value)))
+    }
+
+    /// A list of results. Each item gets the conditions, because it can be
+    /// taken out of the list alone.
+    pub fn attach_all(mut self, ctx: &Ctx<'_>, values: &[Expr]) -> Result<Answer, Error> {
+        let mut items = Vec::with_capacity(values.len());
+        for &value in values {
+            items.push(Value::Expr(self.with_conditions(ctx, value)?));
+        }
+        Ok(Answer(Value::List(items)))
+    }
+
+    fn with_conditions(&mut self, ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
+        let conditions = self.conditions_beyond(ctx, &[value])?;
+        if conditions.is_empty() {
+            return Ok(value);
+        }
+        ctx.guarded(value, &conditions)
+    }
+
+    /// Records the arguments the operation never opened: a result that
+    /// ignores an argument is still undefined where the argument is.
+    fn open_rest(&mut self, ctx: &Ctx<'_>) -> Result<(), Error> {
+        for index in 0..self.arguments.len() {
+            if std::mem::replace(&mut self.opened[index], true) {
+                continue;
+            }
+            let mut found = Vec::new();
+            expressions(&self.arguments[index], &mut found);
+            for e in found {
+                let (value, conditions) = split(ctx, ctx.force(e)?)?;
+                self.parts.push(value);
+                self.conditions.extend_from_slice(&conditions);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn split(ctx: &Ctx<'_>, e: Expr) -> Result<(Expr, Vec<Expr>), Error> {
+    Ok(match ctx.view(e)? {
+        NodeView::Guarded { value, conditions } => (value, conditions.to_vec()),
+        _ => (e, Vec::new()),
+    })
+}
+
+/// The expressions of `value`, also those inside nested lists.
+fn expressions(value: &Value, found: &mut Vec<Expr>) {
+    match value {
+        Value::Expr(e) => found.push(*e),
+        Value::List(items) => {
+            for item in items {
+                expressions(item, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What a list of values asks for, with explicit matrices taken apart.
+#[derive(Default)]
+struct Entries {
+    /// Values that must be defined, without those defined everywhere.
+    parts: Vec<Expr>,
+    /// Conditions of guarded values; these must hold, not only be defined.
+    conditions: Vec<Expr>,
+}
+
+/// `values` with every explicit matrix and tuple replaced by its entries.
+fn entries(ctx: &Ctx<'_>, values: &[Expr]) -> Result<Entries, Error> {
+    let mut pending: Vec<Expr> = values.iter().rev().copied().collect();
+    let mut seen = IdSet::default();
+    let mut found = Entries::default();
+    let mut key = None;
+    while let Some(e) = pending.pop() {
+        if !ctx
+            .stored_facts(e)?
+            .bits
+            .contains(FactBits::HAS_PARTIAL | FactBits::HAS_PENDING)
+            || !seen.insert(e)
+        {
+            continue;
+        }
+        ctx.check()?;
+        match ctx.view(e)? {
+            NodeView::Call {
+                function,
+                arguments,
+            } if function == BuiltinFunction::Tuple.id()
+                || has_domain_property(ctx, function, DEFINED_BY_ENTRIES, &mut key) =>
+            {
+                pending.extend(arguments.iter().rev());
+            }
+            NodeView::Guarded { value, conditions } => {
+                found.conditions.extend_from_slice(conditions);
+                pending.push(value);
+            }
+            _ => found.parts.push(e),
+        }
+    }
+    Ok(found)
+}

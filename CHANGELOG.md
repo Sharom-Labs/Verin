@@ -32,6 +32,8 @@ result that you already have is affected.
   that binds it.
 - A sum or product over `{1/y}` whose body does not use its index lost the condition
   `y ≠ 0`: the sum of 1 was 1.
+- `gcd(log(y), x)` was 1 without the condition `y ≠ 0`, and the elements of a Gröbner
+  basis lost the conditions of coefficients that they don't show.
 - The remainder of a series could lack a logarithm: `log(x)` through `x^-1` had `O(1)`.
 - An equivalent was put into a power that varies: `(Gamma(x)/Stirling(x))^x` tends to
   `exp(1/12)`, not to 1.

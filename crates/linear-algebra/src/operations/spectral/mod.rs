@@ -198,8 +198,8 @@ fn eigenvalue_prefix(
                 .into_iter()
                 .map(|root| {
                     // An eigenvalue needs every entry, also one it doesn't show.
-                    let conditions =
-                        verin_core_functions::generator_guards(ctx, &dense.entries, &[root])?;
+                    let mut conditions = Vec::new();
+                    super::keep_entry_domains(ctx, &dense, &[root], &mut conditions)?;
                     with_guards(ctx, root, &conditions)
                 })
                 .collect()

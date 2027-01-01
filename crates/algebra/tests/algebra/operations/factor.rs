@@ -124,3 +124,19 @@ fn a_logarithm_that_drops_out_keeps_its_domain() {
         Ok(())
     });
 }
+
+#[test]
+fn a_factorization_without_a_generator_keeps_its_domain() {
+    use verin_kernel::NodeView;
+    with_ctx(|ctx| {
+        let one = factor(ctx, parse(ctx, "(log(x)+1)^2-log(x)^2-2*log(x)"))?;
+        let NodeView::Guarded { value, .. } = ctx.view(one)? else {
+            panic!("lost the logarithm's domain: {}", text(ctx, one));
+        };
+        assert_eq!(value, parse(ctx, "1"));
+        // A factor still shows the logarithm, so nothing is added.
+        let shown = factor(ctx, parse(ctx, "log(x)^2-1"))?;
+        assert!(!matches!(ctx.view(shown)?, NodeView::Guarded { .. }));
+        Ok(())
+    });
+}

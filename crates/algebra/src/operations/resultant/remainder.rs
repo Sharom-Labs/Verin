@@ -1,5 +1,6 @@
 //! `pseudo_remainder(a, b, variable)` and `subresultants(a, b, variable)`.
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{Ctx, Error, ErrorKind, Expr, Value};
 
 use super::{Reading, power};
@@ -24,7 +25,11 @@ pub(crate) fn pseudo_remainder_operation(
     ctx: &Ctx<'_>,
     arguments: &[Value],
 ) -> Result<Value, Error> {
-    let (a, b, variable) = three_expressions("pseudo_remainder", arguments)?;
+    keeping(ctx, arguments, pseudo_remainder)
+}
+
+fn pseudo_remainder(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Answer, Error> {
+    let (a, b, variable) = three_expressions("pseudo_remainder", input.arguments())?;
     let reading = Reading::new(ctx, "pseudo_remainder", &[a, b], variable)?;
     let (left_content, left) = &reading.parts[0];
     let (right_content, right) = &reading.parts[1];
@@ -57,8 +62,10 @@ pub(crate) fn pseudo_remainder_operation(
         _ => (left_content.clone(), left.clone()),
     };
     let result = reading.expression(ctx, &scale, &remainder)?;
-    let output = reading.guarded(ctx, result)?;
-    if ctx.recording() {
+    let answer = input.attach(ctx, result)?;
+    if ctx.recording()
+        && let Value::Expr(output) = *answer.value()
+    {
         let quotient = match quotient {
             Some(quotient) => quotient,
             None => ctx.integer(verin_kernel::Integer::ZERO)?,
@@ -73,14 +80,18 @@ pub(crate) fn pseudo_remainder_operation(
             payload,
         )?;
     }
-    Ok(Value::Expr(output))
+    Ok(answer)
 }
 
 /// The subresultant sequence `[f, g, S_k, ...]`: for `f = c_f F` and
 /// `g = c_g G` of degrees `m >= n`, an element `S_j(F, G)` scales to
 /// `S_j(f, g) = c_f**(n - j) c_g**(m - j) S_j(F, G)`.
 pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    let (a, b, variable) = three_expressions("subresultants", arguments)?;
+    keeping(ctx, arguments, subresultants)
+}
+
+fn subresultants(ctx: &Ctx<'_>, input: Input<'_>) -> Result<Answer, Error> {
+    let (a, b, variable) = three_expressions("subresultants", input.arguments())?;
     let reading = Reading::new(ctx, "subresultants", &[a, b], variable)?;
     let (left_content, left) = &reading.parts[0];
     let (right_content, right) = &reading.parts[1];
@@ -126,16 +137,12 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
         } else {
             reading.expression_with(&mut builder, &scale, element)?
         };
-        items.push(Value::Expr(reading.guarded(ctx, expression)?));
+        items.push(expression);
     }
+    let answer = input.attach_all(ctx, &items)?;
     if ctx.recording() {
         let mut payload = vec![a, b, variable];
-        let mut elements = Vec::with_capacity(items.len());
-        for item in &items {
-            if let Value::Expr(e) = item {
-                elements.push(*e);
-            }
-        }
+        let elements = answer.expressions();
         payload.extend_from_slice(&elements);
         let claim = ctx.claim_call(
             verin_kernel::BuiltinFunction::Tuple,
@@ -151,13 +158,13 @@ pub(crate) fn subresultants_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Res
             ctx,
             "subresultants",
             inputs,
-            Value::List(items.clone()),
+            answer.value().clone(),
             claim,
             "subresultant_sequence",
             payload,
         )?;
     }
-    Ok(Value::List(items))
+    Ok(answer)
 }
 
 /// With a numeric root (`I`, `√2`), a leading coefficient divisible by its

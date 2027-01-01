@@ -13,12 +13,12 @@ use super::guarded_operation;
 use crate::convert::{Exponent, exponent, product, sum};
 
 pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "together", "expansion", arguments, |value, _| {
+    guarded_operation(ctx, "together", "expansion", arguments, |value, input| {
         // `a/b + c/d = (a·d + b·c)/(b·d)` fails where a part may be
         // infinite (`1/x + 1/x` is 0 at `x = ∞`, `2·x/x²` is undefined
         // there): such a value is left as built, as `expand` leaves it.
         if ctx.may_be_infinite(value)? {
-            return Ok((value, Vec::new()));
+            return Ok(value);
         }
         let form = Together {
             ctx,
@@ -37,7 +37,14 @@ pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
             let bottom = product(ctx, &denominator)?;
             parts.push(ctx.power(bottom, ctx.integer(Integer::from_i64(-1))?)?);
         }
-        Ok((product(ctx, &parts)?, form.conditions))
+        let result = product(ctx, &parts)?;
+        input.redescribe(
+            &[],
+            form.conditions,
+            "construction builds the result from the input's own parts, and a \
+             denominator that moves up leaves its factors as conditions",
+        );
+        Ok(result)
     })
 }
 

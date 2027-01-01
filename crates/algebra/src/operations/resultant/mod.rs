@@ -19,7 +19,7 @@ pub(crate) use remainder::{pseudo_remainder_operation, subresultants_operation};
 use verin_kernel::{Ctx, Error, Expr, Rational};
 use verin_polynomials::{MonomialOrder, MultivariateRationalPolynomial as RationalPolynomial};
 
-use super::{split_guards, with_guards};
+use super::split_guards;
 use crate::convert::{Builder, Generators, Mode, read_primitive, to_polynomials};
 use crate::error::from_polynomial;
 use crate::ring::{
@@ -34,8 +34,6 @@ pub(crate) struct Reading {
     /// The generators that are numeric roots (`I`, `√2`), reduced by
     /// their relations so that degrees are the values' degrees.
     roots: Vec<NumericRoot>,
-    /// The arguments' guards, to keep on the result.
-    guards: Vec<Expr>,
     /// Each argument as `(c, P)`.
     pub parts: Vec<(Rational, IntegerPolynomial)>,
 }
@@ -48,11 +46,9 @@ impl Reading {
         variable: Expr,
     ) -> Result<Reading, Error> {
         let mut values = Vec::with_capacity(expressions.len() + 1);
-        let mut guards = Vec::new();
         for &e in expressions {
-            let (value, conditions) = split_guards(ctx, e)?;
-            values.push(value);
-            guards.extend(conditions);
+            // The call's `Input` keeps the conditions.
+            values.push(split_guards(ctx, e)?.0);
         }
         let mut all = values.clone();
         all.push(variable);
@@ -79,7 +75,6 @@ impl Reading {
             generators,
             variable: index,
             roots,
-            guards,
             parts,
         })
     }
@@ -143,19 +138,6 @@ impl Reading {
                 .map_err(from_polynomial)?;
         }
         reduce_roots(ctx, rational, &self.roots)
-    }
-
-    /// `value`, a result, under the arguments' guards and the conditions of
-    /// the generators it no longer contains: `discriminant(x + log(y), x)`
-    /// is 1 only where `log(y)` is defined.
-    pub fn guarded(&self, ctx: &Ctx<'_>, value: Expr) -> Result<Expr, Error> {
-        let mut guards = self.guards.clone();
-        guards.extend(verin_core_functions::generator_guards(
-            ctx,
-            &self.generators.expressions,
-            &[value],
-        )?);
-        with_guards(ctx, value, &guards)
     }
 
     /// Whether a numeric root (`I`, `√2`) is a generator.

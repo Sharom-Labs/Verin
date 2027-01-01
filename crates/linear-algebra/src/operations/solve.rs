@@ -51,7 +51,8 @@ pub(crate) fn linear_solve_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         super::keep_entry_domains(ctx, &matrix, &solved.entries, &mut guards)?;
         super::keep_entry_domains(ctx, &right, &solved.entries, &mut guards)?;
     }
-    let output = Value::Expr(with_guards(ctx, solution, &guards)?);
+    let solution = with_guards(ctx, solution, &guards)?;
+    let output = Value::Expr(solution);
     let (a, b) = (
         super::expression("linear_solve", arguments, 0)?,
         super::expression("linear_solve", arguments, 1)?,

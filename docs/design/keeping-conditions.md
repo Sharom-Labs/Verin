@@ -18,8 +18,8 @@ The audits of 2026-12-31 found this fault in `discriminant`, `factor`,
 
 "Kept" means that the code attaches the lost conditions; the last column says
 how. "Lost" means that a case is known. "Open" means that reading didn't
-settle it. The state is that of the code before this branch's second commit;
-[the next section](#the-mechanism) lists what was converted since.
+settle it. The state is that of the code before the
+mechanism below; [Converted](#converted) lists what it covers since.
 
 ### Polynomials (`algebra`)
 
@@ -84,3 +84,51 @@ settle it. The state is that of the code before this branch's second commit;
 | `to_root`, `minimal_polynomial` of a number | closed number | nothing to keep | closed inputs are defined or refused when built |
 | `numeric`, `enclosure` | box | nothing to keep | an undefined value raises |
 | `to_text`, `to_python`, storage | text, bytes | kept | guards are printed and stored |
+
+## The mechanism
+
+`verin_core_functions::border` extends `generator_guards`, which compares
+what two lists of values need in order to be defined.
+
+```rust
+keeping(ctx, arguments, |ctx, mut input| {
+    let matrix = input.open(ctx, 0)?;        // the value; its guards stay in `input`
+    let result = compute(ctx, matrix)?;
+    input.attach(ctx, result)                // the only way to make an `Answer`
+})
+```
+
+- `Input` holds the domain of all arguments from the start, also of those the
+  operation never opens. Its fields are private and only `keeping` makes one.
+- `Answer` is the only result `keeping` accepts, and only
+  `Input::attach` and `Input::attach_all` make one. Both consume the `Input`.
+  Forgetting the conditions doesn't compile.
+- `require` adds conditions of the method, such as a nonzero pivot.
+- `redescribe` replaces the recorded values by parts with the same domain
+  (a fraction's generators, and its divisors as conditions), so that `cancel`
+  and `factor` say `x ≠ 1` instead of repeating it in another form. It is the
+  one step that is believed. It takes the reason as an argument, and searching
+  for it lists everything to review.
+- Certificates get `answer.value()`, the guarded result, so that a checker
+  sees what the caller gets.
+- Explicit matrices are compared entry by entry. Their heads have the property
+  `defined_by_entries`, which only this module reads.
+
+What the types can't exclude: a handle copied out of `arguments()` can be
+computed with freely (the domain is still attached at the end), `redescribe`
+can be wrong, and an operation registered without `keeping` is as before. The
+step that would close the last gap is a registration that takes only
+`fn(&Ctx, Input) -> Answer`, with a named exception for answers that can't
+carry a condition. That changes every area, so it is an open choice below.
+
+### Converted
+
+`factor`, `together`, `gcd`, `resultant`, `discriminant`, `pseudo_remainder`,
+`subresultants`, `groebner_basis`, `reduce`, `echelon_form`, and
+`matrix_power` run inside `keeping`. `expand`, `cancel`, and `apart` already
+attached the right conditions and weren't changed.
+
+`row_space`, `column_space`, `eigenvectors`, symbolic `eigenvalues`, and
+`contains` split cases or are sequences, where the conditions are needed
+before there is a result. They now call `keep_entry_domains`, which is right
+but can be forgotten.

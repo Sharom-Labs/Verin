@@ -655,7 +655,7 @@ fn domain_theorem(ctx: &Ctx<'_>, function: FunctionId) -> Option<&'static str> {
 }
 
 /// Each property key is looked up by name once per walk, on demand.
-fn has_domain_property(
+pub(crate) fn has_domain_property(
     ctx: &Ctx<'_>,
     function: FunctionId,
     property: &str,
