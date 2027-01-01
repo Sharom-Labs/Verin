@@ -38,6 +38,7 @@ pub(crate) fn echelon_form_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
     let (dense, mut guards) = elimination_argument(ctx, "echelon_form", arguments, 0)?;
     let form = form(ctx, &dense)?;
     guards.extend(form.guards);
+    super::keep_entry_domains(ctx, &dense, &form.entries, &mut guards)?;
     let result = build(ctx, dense.rows, dense.columns, &form.entries)?;
     let output = Value::Expr(with_guards(ctx, result, &guards)?);
     let matrix = expression("echelon_form", arguments, 0)?;
