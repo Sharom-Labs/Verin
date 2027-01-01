@@ -2,6 +2,7 @@
 //! for cacheable operations, and the keys the workspace produced or used
 //! (which a save file carries).
 
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -20,7 +21,7 @@ use crate::identity::BuildIdentity;
 pub(crate) struct WorkspaceCache {
     disk: Arc<DiskCache>,
     /// Keys of the entries this workspace wrote or answered from, in order.
-    keys: OnceLock<Arc<Mutex<Vec<u128>>>>,
+    keys: OnceLock<Arc<Mutex<KeyLog>>>,
 }
 
 impl WorkspaceCache {
@@ -38,20 +39,27 @@ impl WorkspaceCache {
     pub(crate) fn keys(&self) -> Vec<u128> {
         self.keys
             .get()
-            .map_or_else(Vec::new, |keys| lock(keys).clone())
+            .map_or_else(Vec::new, |keys| lock(keys).order.clone())
     }
 
     // A workspace that never uses the disk cache has no key log to share
     // with a checkpoint. Allocate it only when an active cache needs it.
-    fn key_log(&self) -> &Arc<Mutex<Vec<u128>>> {
-        self.keys.get_or_init(|| Arc::new(Mutex::new(Vec::new())))
+    fn key_log(&self) -> &Arc<Mutex<KeyLog>> {
+        self.keys.get_or_init(Arc::default)
     }
 }
 
-fn remember(keys: &Mutex<Vec<u128>>, key: u128) {
+/// Keys in the order of their first use, each once.
+#[derive(Default)]
+struct KeyLog {
+    order: Vec<u128>,
+    seen: HashSet<u128>,
+}
+
+fn remember(keys: &Mutex<KeyLog>, key: u128) {
     let mut keys = lock(keys);
-    if !keys.contains(&key) {
-        keys.push(key);
+    if keys.seen.insert(key) {
+        keys.order.push(key);
     }
 }
 
@@ -249,7 +257,7 @@ impl WorkspaceCache {
 /// rather than silently dropping the steps executed before a checkpoint.
 struct DiskCheckpoint {
     opened: Arc<Opened>,
-    keys: Arc<Mutex<Vec<u128>>>,
+    keys: Arc<Mutex<KeyLog>>,
     key: u128,
     identity: BuildIdentity,
     operation: OperationId,
