@@ -390,7 +390,7 @@ impl Expander<'_, '_> {
             self.ctx.run(),
         )?);
         let integrand_bound = bound.plus_integer(-1);
-        let cut = if self.real_along_path(argument)? {
+        let cut = if self.real_on_reals(argument)? {
             OnCut::Real
         } else {
             OnCut::Refuse

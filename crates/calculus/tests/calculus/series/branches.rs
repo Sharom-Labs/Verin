@@ -154,3 +154,20 @@ fn a_condition_that_holds_near_the_point_is_not_stated() {
         Ok(())
     });
 }
+
+/// `x - i·x⁴` is real through the terms asked for, but for negative `x` it
+/// lies below the cut while `x` lies on it: `log(x)` is off by `2πi` there.
+#[test]
+fn a_truncated_argument_at_a_branch_point_is_not_taken_for_real() {
+    use SeriesExpansionSide::{Both, Right};
+    with_ctx(|ctx| {
+        for input in ["log(x - I*x^4)", "sqrt(x - I*x^4)"] {
+            assert!(side_error(series(ctx, input, "0", "1", Both)), "{input}");
+            series(ctx, input, "0", "1", Right)?;
+        }
+        // Real on the reals, though its expansion never ends.
+        let s = series(ctx, "log(sin(x))", "0", "1", Both)?;
+        assert_eq!(text(ctx, s), "log(x) + O(x²)");
+        Ok(())
+    });
+}
