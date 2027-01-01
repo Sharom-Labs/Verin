@@ -222,9 +222,9 @@ def test_integers_past_the_decimal_length_limit_load(tmp_path):
     huge = 10**5000 + 7
 
     def work():
-        pair = [huge, -huge]
+        pair = (Integer(1), huge, -huge)
         save(tmp_path / "huge.verin")
 
     with Workspace():
         work()
-    assert list(load(tmp_path / "huge.verin")["pair"]) == [huge, -huge]
+    assert load(tmp_path / "huge.verin")["pair"][1:] == (huge, -huge)

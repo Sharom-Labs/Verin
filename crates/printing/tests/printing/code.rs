@@ -178,10 +178,7 @@ fn integers_past_the_decimal_length_limit_are_hexadecimal() {
         let negative = ctx.integer(Integer::from_sign_and_limbs(true, limbs))?;
         assert_eq!(code(ctx, negative), format!("Integer(-{digits})"));
         let x = symbol(ctx, "x");
-        assert_eq!(
-            code(ctx, add(ctx, &[x, negative])),
-            format!("x - {digits}")
-        );
+        assert_eq!(code(ctx, add(ctx, &[x, negative])), format!("x - {digits}"));
         Ok(())
     });
 }
@@ -206,10 +203,7 @@ fn a_power_too_large_to_write_out_is_never_computed_by_python() {
 fn symbols_never_take_the_name_of_a_printed_helper() {
     with_ctx(|ctx| {
         for name in ["special", "units", "bytes", "Piecewise", "__import__"] {
-            assert_eq!(
-                code(ctx, symbol(ctx, name)),
-                format!("Symbol(\"{name}\")")
-            );
+            assert_eq!(code(ctx, symbol(ctx, name)), format!("Symbol(\"{name}\")"));
         }
         Ok(())
     });

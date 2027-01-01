@@ -75,8 +75,8 @@ fn printed_operands_keep_their_parentheses_and_parameters() {
         let power = call("matrix_power", &[a, sum])?;
         assert_eq!(text(ctx, power), "(A^(x + 1))");
         assert_eq!(code(power)?, "(A**(x + 1))");
-        let entry = call("entry", &[a, parse(ctx, "2*i"), parse(ctx, "0")])?;
-        assert_eq!(code(entry)?, "A[2*i, 0]");
+        let entry = call("entry", &[a, parse(ctx, "2*n"), parse(ctx, "0")])?;
+        assert_eq!(code(entry)?, "A[2*n, 0]");
 
         // The parameter keeps its name inside the matrix notation.
         let body = call("matrix_multiply", &[ctx.slot(0)?, a])?;

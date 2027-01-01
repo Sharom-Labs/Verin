@@ -90,7 +90,8 @@ pub(crate) fn write(
                 out.text().push_str("Matrix(");
             }
             out.operand(*body, Place::Item)?;
-            out.text().push_str(if code { ", entry_domain=" } else { " over " });
+            out.text()
+                .push_str(if code { ", entry_domain=" } else { " over " });
             out.operand(*domain, Place::Item)?;
             if code {
                 out.text().push(')');
@@ -99,7 +100,8 @@ pub(crate) fn write(
         }
         ("symmetric_matrix", rows) if code => {
             // Rebuild the stored triangle, not a different dense expression.
-            out.text().push_str("Expression.parse(\"symmetric_matrix\")(");
+            out.text()
+                .push_str("Expression.parse(\"symmetric_matrix\")(");
             for (i, &row) in rows.iter().enumerate() {
                 if i > 0 {
                     out.text().push_str(", ");
@@ -160,11 +162,7 @@ pub(crate) fn write(
                     if code { " * " } else { "·" },
                     Place::RightFactor,
                 ),
-                _ => (
-                    Place::Base,
-                    if code { "**" } else { "^" },
-                    Place::Exponent,
-                ),
+                _ => (Place::Base, if code { "**" } else { "^" }, Place::Exponent),
             };
             out.operand(*a, left)?;
             out.text().push_str(sign);
@@ -175,7 +173,8 @@ pub(crate) fn write(
         (op @ ("trace" | "determinant" | "transpose" | "inverse"), [a]) if code => {
             out.operand(*a, Place::Base)?;
             out.text().push('.');
-            out.text().push_str(if op == "determinant" { "det" } else { op });
+            out.text()
+                .push_str(if op == "determinant" { "det" } else { op });
             out.text().push_str("()");
             if matches!(op, "inverse" | "determinant") {
                 out.text().push_str(".evaluate()")
