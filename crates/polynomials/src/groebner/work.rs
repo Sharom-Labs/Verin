@@ -48,10 +48,38 @@ impl Meter {
 }
 
 /// The work of one cancellation in the sparse reducer: a merge of rows with
-/// `terms` terms in all, whose coefficients are multiplied by factors of
-/// `factor_bits` bits in all.
+/// `terms` terms in all. The coefficients of each row are multiplied by the
+/// leading coefficient of the other, and are taken to be about as long as
+/// their own: the two rows were reduced with the same basis.
+///
+/// The price of a product grows with both lengths. An earlier implementation
+/// that counted terms alone gave Buchberger's algorithm a fifth of its share
+/// once its coefficients had thousands of bits.
 #[inline]
-pub(crate) fn of_cancellation(terms: usize, factor_bits: u64) -> u64 {
-    let words = factor_bits / u64::from(u64::BITS);
-    (terms as u64).saturating_mul(16 + 4 * words)
+pub(crate) fn of_cancellation(terms: usize, left_bits: u64, right_bits: u64) -> u64 {
+    let left = left_bits / u64::from(u64::BITS);
+    let right = right_bits / u64::from(u64::BITS);
+    (terms as u64).saturating_mul(16 + 4 * (left + right) + of_product(left, right))
 }
+
+/// The work to remove the common factor of `terms` coefficients of about
+/// `bits` bits: a division each, and the Euclidean algorithm for the first
+/// few. After those the common factor is known or short.
+#[inline]
+pub(crate) fn of_content(terms: usize, bits: u64) -> u64 {
+    let words = bits / u64::from(u64::BITS);
+    (terms as u64)
+        .saturating_mul(8 + 2 * words)
+        .saturating_add(4 * of_product(words, words).saturating_add(words))
+}
+
+/// The word products in a product of numbers of so many words. Beyond
+/// [`SCHOOL`] words in the shorter one the multiplication is a faster one.
+#[inline]
+fn of_product(left: u64, right: u64) -> u64 {
+    left.max(right).saturating_mul(left.min(right).min(SCHOOL))
+}
+
+/// From this length on a product costs about as if its shorter factor did
+/// not grow any more.
+const SCHOOL: u64 = 64;

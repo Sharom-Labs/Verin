@@ -14,7 +14,7 @@ use super::reduction::{
     normalize_content,
 };
 use super::sparse::{MergeCoefficients, Sparse, quotient_into};
-use super::work::{Meter, of_cancellation};
+use super::work::{Meter, of_cancellation, of_content};
 use crate::PolynomialError;
 
 const MAX_WIDTH: usize = 13;
@@ -211,7 +211,8 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
         }
         meter.charge(of_cancellation(
             left.columns.len() + g.len(),
-            lead_bits + divisor_bits,
+            lead_bits,
+            divisor_bits,
         ));
         let (scale, multiplier) = ring.elimination(&left.coefficients[index], leading)?;
         quotient_into(decoded, g.leading(), &mut quotient);
@@ -230,6 +231,7 @@ pub(super) fn reduce<R: Coefficients, const CHECK_GROWTH: bool>(
         // Drop any old terms which were not moved by the merge.
         scratch.coefficients.clear();
         if steps % STEPS_PER_CONTENT == 0 {
+            meter.charge(of_content(left.columns.len(), lead_bits));
             normalize_content(ring, &mut left.coefficients)?;
         }
         if meter.is_exhausted() {

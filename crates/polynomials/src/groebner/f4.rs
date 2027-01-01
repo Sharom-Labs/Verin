@@ -39,8 +39,37 @@ use pace::{Outcome, Pace, Rival, Stop};
 
 /// The work that Buchberger's algorithm may do before F4 starts, so that
 /// small systems never pay for both. See [`Meter`](super::work::Meter) for
-/// the unit.
-const HEAD_START: u64 = 1 << 21;
+/// the unit, about a nanosecond.
+const LEAST_HEAD_START: u64 = 1 << 22;
+
+/// The same when a coefficient of the input has more than
+/// [`SHORT_COEFFICIENT`] bits: some tenths of a second.
+const LONG_HEAD_START: u64 = 400_000_000;
+const SHORT_COEFFICIENT: u64 = 16;
+
+/// Beyond this length the head start grows no more.
+const LONGEST_COEFFICIENT: u64 = 400;
+
+/// The head start of Buchberger's algorithm.
+///
+/// Over the rationals F4 needs primes for each bit of the basis and of the
+/// factors in its proof, and time that grows faster than their number. It
+/// wins where the basis has short coefficients, as many systems with short
+/// ones have. With long coefficients that depend on nothing it nearly always
+/// loses, by a factor of up to a thousand. So the head start grows with the
+/// cube of their length. The constants come from measurements of an earlier
+/// implementation with random systems of 3 to 1,300 bits, converted to this
+/// unit.
+fn head_start(inputs: &[Sparse<Integer>]) -> u64 {
+    let coefficients = inputs.iter().flat_map(|input| &input.coefficients);
+    let longest = coefficients.map(Integer::bit_length).max().unwrap_or(0);
+    let least = if longest > SHORT_COEFFICIENT {
+        LONG_HEAD_START
+    } else {
+        LEAST_HEAD_START
+    };
+    least.max(LEAST_HEAD_START + 75 * longest.min(LONGEST_COEFFICIENT).pow(3))
+}
 
 /// The reduced, monic basis modulo a prime, by decreasing leading monomial.
 /// `width` is the number of variables and one. `None` when an exponent is
@@ -82,10 +111,11 @@ pub(super) fn rational_basis(
     let mut rival = Box::new(Rival::new(Computation::new(
         &ring, order, width, inputs, false,
     )));
-    if let Some(basis) = rival.advance(HEAD_START)? {
+    let head_start = head_start(inputs);
+    if let Some(basis) = rival.advance(head_start)? {
         return Ok(polynomials(basis));
     }
-    let pace = Pace::against(run, rival, HEAD_START);
+    let pace = Pace::against(run, rival, head_start);
     match rational::basis(inputs, width, order, &pace) {
         Ok(Some(basis)) => return Ok(basis),
         Err(Stop::Failed(error)) => return Err(error),

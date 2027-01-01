@@ -6,7 +6,7 @@ use crate::{MonomialOrder, PolynomialError};
 
 use super::coefficients::Coefficients;
 use super::sparse::{Sparse, combine, combine_into, divides, mask, quotient_into, scaled};
-use super::work::{Meter, of_cancellation};
+use super::work::{Meter, of_cancellation, of_content};
 
 /// Integer reductions between two content removals.
 pub(super) const STEPS_PER_CONTENT: usize = 32;
@@ -219,7 +219,8 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
         }
         meter.charge(of_cancellation(
             element.polynomial.len() + divisor.polynomial.len(),
-            lead_bits + divisor_bits,
+            lead_bits,
+            divisor_bits,
         ));
         let (s, t) = ring.elimination(&element.polynomial.coefficients[index], leading)?;
         quotient_into(
@@ -265,6 +266,7 @@ pub(crate) fn reduce_inner<R: Coefficients, const CHECK_GROWTH: bool>(
             quotients[found].push(&quotient, t.clone());
         }
         if !R::FIELD && steps % STEPS_PER_CONTENT == 0 {
+            meter.charge(of_content(element.polynomial.len(), lead_bits));
             remove_content(ring, &mut element.polynomial)?;
         }
         if meter.is_exhausted() {

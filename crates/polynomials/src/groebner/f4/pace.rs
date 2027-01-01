@@ -2,11 +2,11 @@
 //!
 //! Everything in F4 that takes time charges its work to a [`Pace`]. That is
 //! where the limits of the run take effect. It is also where Buchberger's
-//! algorithm, if it takes part, gets its turn: as soon as F4 has used more
-//! work than the rival, the rival goes on until it has used as much. So the
-//! first of the two to finish has cost at most about twice what it would
-//! cost alone, whichever it is, and nobody has to predict which one is
-//! faster. The turns depend on counted work only, never on time.
+//! algorithm, if it takes part, gets its turn: now and then the rival goes on
+//! for a share ([`share`]) of the work that F4 has done. So the first of the
+//! two to finish has cost a small multiple of what it would cost alone,
+//! whichever it is, and nobody has to predict which one is faster. The turns
+//! depend on counted work only, never on time.
 
 use std::cell::{Cell, RefCell};
 
@@ -25,8 +25,19 @@ const CHECK_INTERVAL: u64 = 1 << 16;
 
 /// Work of F4 between two turns of the rival at least, and as a share of the
 /// work so far: a pause has a cost, and a turn grows with what is at stake.
-const LEAST_TURN: u64 = 1 << 19;
-const TURN_SHARE: u64 = 8;
+const LEAST_TURN: u64 = 1 << 22;
+const TURN_SHARE: u64 = 4;
+
+/// Work of about a second, see [`share`].
+const LONG: u64 = 1 << 30;
+
+/// What the rival may use besides its head start once F4 has used `work`: a
+/// half, and a quarter of what goes beyond [`LONG`]. Where Buchberger's
+/// algorithm is the faster one by far it finishes within its head start or
+/// soon after it, and a race that lasts longer is more often won by F4.
+fn share(work: u64) -> u64 {
+    work / 4 + work.min(LONG) / 4
+}
 
 /// Why F4 ended without a result.
 #[derive(Debug)]
@@ -123,6 +134,8 @@ pub(super) struct Pace<'r> {
     check_at: Cell<u64>,
     /// The work at which the rival has its turn.
     turn_at: Cell<u64>,
+    /// What the rival used before F4 began.
+    head_start: u64,
     race: RefCell<Race<'r>>,
 }
 
@@ -133,6 +146,7 @@ impl<'r> Pace<'r> {
             used: Cell::new(0),
             check_at: Cell::new(CHECK_INTERVAL),
             turn_at: Cell::new(u64::MAX),
+            head_start: 0,
             race: RefCell::new(Race::Alone),
         }
     }
@@ -140,7 +154,8 @@ impl<'r> Pace<'r> {
     /// Against a rival that has used `head_start` already.
     pub(super) fn against(run: &'r Run, rival: Box<Rival<'r>>, head_start: u64) -> Pace<'r> {
         Pace {
-            turn_at: Cell::new(head_start.saturating_add(LEAST_TURN)),
+            turn_at: Cell::new(LEAST_TURN),
+            head_start,
             race: RefCell::new(Race::Running(rival)),
             ..Pace::alone(run)
         }
@@ -177,7 +192,7 @@ impl<'r> Pace<'r> {
         self.turn_at.set(used.saturating_add(turn));
         let mut race = self.race.borrow_mut();
         if let Race::Running(rival) = &mut *race {
-            match rival.advance(used) {
+            match rival.advance(self.head_start.saturating_add(share(used))) {
                 Ok(None) => {}
                 Ok(Some(basis)) => {
                     *race = Race::Won(basis);
