@@ -17,12 +17,15 @@
 //!
 //! - [`field`], [`polynomial`], [`linear_algebra`]: exact algebra over the
 //!   constants of an equation;
-//! - [`operator`], [`kovacic`], [`constant_system`]: linear equations as
-//!   data, no expressions;
+//! - [`operator`], [`kovacic`], [`third_order`], [`rational_system`],
+//!   [`constant_system`], [`formal`], [`special`]: linear equations as data,
+//!   no expressions;
 //! - [`build`], [`reading`], [`check`]: between expressions and that data;
-//! - [`first_order`], [`higher_order`], [`linear`], [`system`], [`series`]:
-//!   the methods;
-//! - [`initial_data`]: initial and boundary values, a step of its own.
+//! - [`first_order`], [`higher_order`], [`linear`], [`system`],
+//!   [`variable_system`], [`series`]: the methods;
+//! - [`initial_data`]: initial and boundary values, a step of its own;
+//! - [`real_line`]: statements without a solution: existence, uniqueness,
+//!   long-time behavior, and the eigenvalues of regular problems.
 
 pub mod build;
 pub mod check;
@@ -46,6 +49,7 @@ pub mod services;
 pub mod special;
 pub mod system;
 pub mod third_order;
+pub mod variable_system;
 
 mod solve;
 

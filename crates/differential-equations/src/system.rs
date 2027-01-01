@@ -21,14 +21,17 @@ pub struct LinearSystem {
     pub real: bool,
 }
 
-/// `yᵢ = values[i]`, which holds and gives every solution where the
-/// conditions hold and the `nonzero` expressions do not vanish.
+/// `yᵢ = values[i]`, which holds where the conditions hold and the `nonzero`
+/// expressions do not vanish.
 #[derive(Clone, Debug)]
 pub struct SystemFamily {
     pub values: Vec<Expr>,
     pub constants: Vec<Expr>,
     pub conditions: Vec<Expr>,
     pub nonzero: Vec<Expr>,
+    /// It has as many independent constants as unknowns, and with them
+    /// every solution on an interval where all this holds.
+    pub is_general: bool,
 }
 
 /// The general solution, in one family for each sign of a discriminant
@@ -127,6 +130,7 @@ pub fn solve(
             constants,
             conditions: case.conditions,
             nonzero,
+            is_general: true,
         };
         if !verify(solver, system, &mut family)? {
             return Ok(Err(Outcome::NotProved));
