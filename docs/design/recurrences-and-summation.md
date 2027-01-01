@@ -15,6 +15,7 @@ Everything below under "Proposed surface" is a proposal.
 | order one with any such right side | `recurrence::first_order` | a product times a sum, always |
 | `Σ_{j<n} f(j)` with nested sums, powers, and factorials | `difference_field` | a telescoper, or that there is none |
 | `Σ_{n≥m} f(n)` | `infinite`, `sums` | convergence, and a value with its conditions |
+| `t(k) Σ cⱼ gⱼ(qᵏ) = ΔG`, and sums with `qⁿ` | `q_series` | a q-telescoper, or a recurrence in `n` |
 | `Π R(j)`, finite or infinite | `product` | gamma functions, with the first zero and the first pole |
 
 ## Recurrences
@@ -45,10 +46,26 @@ before "no closed form" is said. A free value is free as far as the values
 before it say; one given later can still determine it.
 
 **When "none" is a theorem.** Hyper tries divisors over the constants. That
-covers the algebraic closure only if `a₀` and `aᵣ` split into linear factors;
-otherwise the answer carries `Limit::Factors`, unless the dimension is already
-the order. With parameters, special values can have more solutions, or make a
-full basis dependent, and the answer carries `Limit::Parameters`.
+covers the algebraic closure only if `a₀` and `aᵣ` split into linear factors.
+Where they do not, or where there are too many divisors, the search goes by
+local types (M. van Hoeij, J. Pure Appl. Algebra 139, 1999, 109-131;
+`recurrence::{local_types, complete}`):
+
+- At each class `α + ℤ` of singularities, the exponent of a solution lies
+  between two bounds. They come from the valuations of the values at
+  `α + ε + n` carried across the class, for every set of first values.
+- At infinity, the leading coefficients give the scale, the power of `n!`, and
+  the power of `n`. These must fit the exponents of the classes, which leaves
+  few choices. For each, one recurrence gives all rational factors.
+- Where a factor does not split and its bounds differ, its roots may have
+  different exponents. The search is made again over the field with one root,
+  if that splits all such factors. So
+  `y(n+2) - (2n+1) y(n+1) + (n²+1) y(n) = 0` has the solutions `Γ(n-i)` and
+  `Γ(n+i)`, returned as `wider`.
+- `Limit::Factors` stays where one root does not split them all.
+
+With parameters, special values can have more solutions, or make a full basis
+dependent, and the answer carries `Limit::Parameters`.
 
 ## Sums in difference fields
 
@@ -71,15 +88,21 @@ J. Symbolic Computation 43, 2008, 611-644, and 72, 2016, 82-127.)
   creative telescoping when they are shifts in a parameter.
 
 "No telescoper" is about the tower: `Σ H(n)/n` has none until `Σ 1/n²` is
-there. `reduce` looks for such a rational remainder.
+there. `reduce` looks for such a rational remainder: `H(n)/n` is the difference
+of `H²/2` plus `1/(2n²)`, up to shifts.
 
 ## Infinite sums
 
 Convergence is decided by theorems only: d'Alembert, Gauss (which contains
 Raabe's test), Dirichlet for alternating terms, terms that do not tend to zero,
 and comparison with `bⁿ n^A (log n)^m` for sums with harmonic numbers. With a
-parameter in Gauss's exponent the answer is the exact half plane. The comparison
-never shows divergence.
+parameter in Gauss's exponent the answer is the exact half plane.
+
+A comparison from above shows no divergence. For that, `infinite::leading_term`
+finds the exact leading term `c n^A (log n)^m` of a nested sum by the theorem of
+Stolz and Cesàro, and compares with `Σ n^A (log n)^m`. So `Σ H(n)/n` diverges,
+and `Σ (-1)ⁿ H(n)/n` converges by Dedekind's test. Where leading terms cancel,
+or a constant of an inner sum matters, the answer is "undecided".
 
 Values, in this order:
 
@@ -105,8 +128,41 @@ Values, in this order:
 | Whipple | `₃F₂(a, 1-a, c; e, 1+2c-e; 1)` | `Re c > 0` |
 | Dougall | `₅F₄(a, 1+a/2, b, c, d; …; 1)` | `Re(1+a-b-c-d) > 0` |
 
-From Gauss on, no lower parameter may be a nonpositive integer. A hypothesis
+The binomial series also has its value on the circle `abs(z) = 1`, `z ≠ 1`, for
+`Re a < 1`. From Gauss on, no lower parameter may be a nonpositive integer. A hypothesis
 that fails for numbers rules the theorem out; one about symbols is returned.
+
+## For which parameters
+
+An answer carries the conditions under which its own terms are defined
+(`validity`), and not every pivot of the search. For a fixed `n`, a finite sum
+and its formula are rational in the parameters, so they agree wherever both are
+defined. Fractions are written without divisions by parameters that they do not
+need: `1/(a n + b)` and not `(1/a)/(n + b/a)`, so that `a = 0` is no exception.
+
+- `Σ aʲ = (aⁿ - 1)/(a - 1)` needs `a ≠ 1` only, and not `a ≠ 0`.
+- `Σ 1/((j+a)(j+a+1))` needs that `n + a` has no root from the start on. The
+  second factor follows by a shift, and `a + 1 ≠ 0` by putting in an index.
+- For a limit, the coefficients of the highest powers must stay finite, too.
+
+A condition is dropped as implied only if it is found at one of the first eight
+indices, so a superfluous one can remain. None is left out knowingly.
+
+## Terms in `qᵏ`
+
+`q_series` works with `x = qᵏ`, where `q` is an indeterminate (T. H.
+Koornwinder, J. Comput. Appl. Math. 48, 1993; P. Paule, A. Riese, Fields Inst.
+Commun. 14, 1997). The solution is a polynomial in `x` and `1/x`, with bounds
+from the outer coefficients.
+
+- q-Gosper: `Σ qᵏ (a; q)ₖ` has the telescoper `-(a; q)ₖ/a`. `Σ 1/(1 - qᵏ)` has
+  none, which is a theorem for `q` an indeterminate; at a root of unity it need
+  not hold.
+- q-Zeilberger: `[n, k] q^(k(k-1)/2) (-z)ᵏ` gives
+  `S(n+1) = (1 - z qⁿ) S(n)`, the q-binomial theorem. That the boundary terms
+  vanish over the range is left to the caller.
+- There is no reading of q-terms from expressions, no infinite q-product, and no
+  table of q-theorems.
 
 ## Products
 
@@ -130,9 +186,23 @@ Each check uses only arithmetic of rational functions, not the search.
 | theorem in a parameter | `t'(n) - λ t(n) = R(n+1) t(n+1) - R(n) t(n)`, `R(0) = 0`, no pole of `R` at `0, 1, 2, …`, and the growth of `R(n) t(n)` (`infinite::shift_certificate`) | `Finset.sum_range_sub`, and a limit |
 
 The last row is a Wilf-Zeilberger certificate: it shows that both sides of a
-theorem satisfy the same recurrence in a parameter. It is no whole proof: that
-the boundary term and the limit in the parameter are right remains. "None" and
-"divergent" have no certificate beyond the cited theorem.
+theorem satisfy the same recurrence in a parameter. `infinite::value_proof` adds
+what is missing for the value: the boundary term tends to zero, the series in
+the limit of the parameter is found by dominated convergence (Tannery's
+theorem), and the value has the same limit, by Stirling's formula.
+
+| Theorem | Chain |
+|---|---|
+| Gauss, Kummer, Bailey | proved whole |
+| Whipple | from Bailey |
+| Dixon | from Kummer |
+| Watson | from Gauss's second, which is *not* proved here |
+| Gauss's second, Dougall, Saalschütz | cited only |
+
+The chain holds first where its own conditions hold; the rest of the stated
+region follows by analytic continuation. For Lean, `tendsto_tsum_of_dominated_convergence`
+is the limit, and a limit of quotients of gamma functions is needed.
+"None" and "divergent" have no certificate beyond the cited theorem.
 
 ## Shared algebra
 
@@ -172,19 +242,20 @@ empty solution set.
 
 ## Limits
 
-- Van Hoeij's improvement of Hyper is not there; with many factors the search
-  stops with `Limit::Candidates`. Order at most 32, degree at most 300.
-- Pivots that depend on parameters become conditions `≠ 0`, and some may not be
-  needed. No case split is made for them.
-- Hypotheses of the theorems are not the weakest ones for series that end, or
-  for a symbolic argument on the unit circle.
+- The search by local types stops with `Limit::Window` for singularities too far
+  apart, and with `Limit::Candidates` for too many choices. Order at most 32,
+  degree at most 300.
+- No case split is made for special values of parameters. "Divergent" and "none"
+  are not said for them.
+- Hypotheses of the theorems are not the weakest ones for series that end with a
+  symbolic parameter, or for the binomial series at `z = 1`.
 - The value of a theorem can have a gamma function in a denominator at a pole
   for special parameters, as Gauss's has for `c - a = 0`. The sum is zero
   there, and the written value is not defined. *Recommended*: a reciprocal
   gamma function, which is entire.
 - A nested sum that starts before the outer one is read only with a rational
   body, and not at all where its body contains the outer index.
-- Divergence of sums with nested sums is not decided.
+- Divergence of nested sums is not decided where leading terms cancel.
 - `(a n + b)!` needs a small integer `a`, and a rational first value. Binomials
   with a symbolic upper index are not read from expressions.
 - Products under a sum sign, sums with two indices, and Karr's full class with
