@@ -14,7 +14,7 @@
 
 mod airy;
 mod applied;
-mod bessel;
+pub(crate) mod bessel;
 mod beta;
 pub(crate) mod complete_gamma;
 mod complex_parts;
