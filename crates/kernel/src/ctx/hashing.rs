@@ -1,4 +1,4 @@
-use crate::hash::{ContentHasher, tag, value_tag};
+use crate::hash::{ContentHasher, Words, tag, value_tag};
 use crate::node::Node;
 use crate::{Ctx, Error, ErrorKind, OperationId, Settings, Value};
 
@@ -126,11 +126,17 @@ impl<'w> Ctx<'w> {
             .ok_or_else(|| internal("unregistered function"))
     }
 
-    fn hash_value(&self, hasher: &mut ContentHasher, value: &Value) -> Result<(), Error> {
+    /// The contents of a value, with `part` writing each expression in it.
+    pub(super) fn write_value<W: Words, F: FnMut(&mut W, crate::Expr) -> Result<(), Error>>(
+        &self,
+        hasher: &mut W,
+        value: &Value,
+        part: &mut F,
+    ) -> Result<(), Error> {
         match value {
             Value::Expr(e) => {
                 hasher.byte(value_tag::EXPR);
-                hasher.u128(self.record_of(*e)?.hash());
+                part(hasher, *e)?;
             }
             Value::Bool(b) => {
                 hasher.byte(value_tag::BOOL);
@@ -142,9 +148,9 @@ impl<'w> Ctx<'w> {
                     crate::Truth::True => hasher.byte(0),
                     crate::Truth::False => hasher.byte(1),
                     crate::Truth::Unknown => hasher.byte(2),
-                    crate::Truth::UnknownWith(part) => {
+                    crate::Truth::UnknownWith(condition) => {
                         hasher.byte(3);
-                        hasher.u128(self.record_of(*part)?.hash());
+                        part(hasher, *condition)?;
                     }
                 }
             }
@@ -160,7 +166,7 @@ impl<'w> Ctx<'w> {
                 hasher.byte(value_tag::LIST);
                 hasher.length(values.len());
                 for value in values {
-                    self.hash_value(hasher, value)?;
+                    self.write_value(hasher, value, part)?;
                 }
             }
             Value::Certificate(certificate) => {
@@ -171,10 +177,10 @@ impl<'w> Ctx<'w> {
                     .ok_or_else(|| internal("unregistered certificate kind"))?;
                 hasher.text(&kind.name);
                 hasher.u32(kind.format_version);
-                hasher.u128(self.record_of(certificate.claim)?.hash());
+                part(hasher, certificate.claim)?;
                 hasher.length(certificate.payload.len());
                 for e in &certificate.payload {
-                    hasher.u128(self.record_of(*e)?.hash());
+                    part(hasher, *e)?;
                 }
                 hasher.length(certificate.cites.len());
                 for theorem in &certificate.cites {
@@ -206,29 +212,12 @@ impl<'w> Ctx<'w> {
     fn hash_arguments(&self, hasher: &mut ContentHasher, arguments: &[Value]) -> Result<(), Error> {
         hasher.length(arguments.len());
         for argument in arguments {
-            self.hash_value(hasher, argument)?;
+            self.write_value(hasher, argument, &mut |hasher, e| {
+                hasher.u128(self.record_of(e)?.hash());
+                Ok(())
+            })?;
         }
         Ok(())
-    }
-
-    /// The content key of an operation call: its name and its arguments'
-    /// structure. Also checks every handle among the arguments.
-    #[inline(always)]
-    pub(crate) fn invocation_key(
-        &self,
-        operation: OperationId,
-        prefix: u128,
-        arguments: &[Value],
-    ) -> Result<u128, Error> {
-        let mut hasher = if prefix == 0 {
-            let mut hasher = ContentHasher::new(tag::INVOCATION);
-            hasher.text(self.registry().operation_name(operation));
-            hasher
-        } else {
-            ContentHasher::resume(prefix)
-        };
-        self.hash_arguments(&mut hasher, arguments)?;
-        Ok(hasher.finish())
     }
 
     /// The cache key of an operation call: its name, its arguments'

@@ -1,10 +1,14 @@
 //! Local coordinate replay. `raw` is the input under the change of
 //! variable, not its jet. `body * t^shift` is a proposed factorization;
 //! Lean checks the identity, every domain guard and every derivative.
-use super::{polynomial::binds, terms::unsupported};
+use super::{
+    polynomial::binds,
+    terms::{require_parameter, require_scalar_variable, unsupported},
+};
 use crate::checkers::{
     derivatives::series::{Path, expansion},
     roots::reading::number,
+    witness::is_approached,
 };
 use verin_kernel::{
     BuiltinFunction as B, Certificate, Ctx, Error, Expr, Integer, NodeView, Rational as Q,
@@ -122,6 +126,7 @@ impl<'a, 'w> Script<'a, 'w> {
             )));
         }
         if matches!(ctx.view(e)?, NodeView::Symbol(_)) {
+            require_parameter(ctx, e)?;
             let i = self.params.iter().position(|&a| a == e).unwrap_or_else(|| {
                 self.params.push(e);
                 self.params.len() - 1
@@ -361,9 +366,32 @@ impl Script<'_, '_> {
 fn indent(s: &str) -> String {
     format!("  {}\n", s.trim_end().replace('\n', "\n  "))
 }
+/// The same as [`limit_is_approached`] for the point of an expansion.
+pub(super) fn is_near_domain(ctx: &Ctx<'_>, c: &Certificate) -> Result<bool, Error> {
+    Ok(match expansion(ctx, &c.payload)? {
+        Some(s) => is_approached(ctx, s.path.x, &s.path.center, s.path.side)?,
+        None => false,
+    })
+}
+/// Whether the variable's declared domain has numbers on the way to the
+/// point of a limit.
+pub(super) fn limit_is_approached(ctx: &Ctx<'_>, c: &Certificate) -> Result<bool, Error> {
+    let &[_, x, at, side, _] = c.payload.as_slice() else {
+        return Ok(false);
+    };
+    let (center, side) = match (number(ctx, at)?, ctx.view(at)?) {
+        (Some(center), _) => (center, number(ctx, side)?.map_or(0, |s| s.signum().into())),
+        (None, NodeView::Call { function, .. }) if function == B::NegativeInfinity.id() => {
+            (Q::ZERO, -2)
+        }
+        _ => (Q::ZERO, 2),
+    };
+    is_approached(ctx, x, &center, side)
+}
 pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> {
     binds(ctx, c, &c.payload)?;
     let s = expansion(ctx, &c.payload)?.ok_or_else(|| unsupported("series header or guards"))?;
+    require_scalar_variable(ctx, s.path.x)?;
     let mut script = Script::new(ctx, &s.path);
     if let NodeView::Call {
         function,

@@ -367,3 +367,17 @@ fn implication_depth_crosses_a_byte_without_wrapping() {
         Ok(())
     });
 }
+
+#[test]
+fn a_root_covers_the_arguments_right_after_its_operand() {
+    with_ctx(|ctx| {
+        for (bare, grouped) in [
+            ("√(t ↦ t + 1)(x)", "√((t ↦ t + 1)(x))"),
+            ("√√(t ↦ t + 1)(x)", "√(√((t ↦ t + 1)(x)))"),
+            ("(t ↦ t + 1)(x)²", "((t ↦ t + 1)(x))²"),
+        ] {
+            assert_eq!(parse(ctx, bare), parse(ctx, grouped), "{bare}");
+        }
+        Ok(())
+    });
+}

@@ -4,9 +4,10 @@ use verin_arithmetic::Integer;
 use verin_kernel::{BuiltinFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, SymbolId};
 
 use super::closed::{self, Request};
-use super::evaluate::{Evaluation, Evaluator};
+use super::evaluate::{Evaluation, Evaluator, Samples};
 use super::gaussian::Gaussian;
-use super::points::{Sampler, symbols, symbols_and_functions};
+use super::points::{Sampler, symbols, symbols_and_functions, with_interval_ends};
+use super::poles::points_at_poles;
 use verin_kernel::Truth;
 
 /// Stop after this many points agree.
@@ -112,12 +113,17 @@ fn sample(
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
+    let symbols = with_interval_ends(ctx, symbols)?;
     let mut sampler = Sampler::new(seed);
     let mut agreed = 0;
     let closed_exact = closed && request.is_none();
     // Points exact evaluation could not decide but boxes may, for the
     // second pass: exact points are cheaper, so they come first.
     let mut deferred = Vec::new();
+    // A claim of equal values that the first point does not refute is also
+    // tried at its poles, which refute it or say nothing.
+    let mut aimed = request.is_some();
+    let mut samples = Samples::default();
     let attempts = if symbols.is_empty() { 1 } else { ATTEMPTS };
     for _ in 0..attempts {
         let Some(point) = sampler.point(ctx, &symbols)? else {
@@ -125,7 +131,20 @@ fn sample(
         };
         let mut evaluator = Evaluator::new(ctx, &point, None, seed);
         evaluator.closed_exact = closed_exact;
-        match property(&mut evaluator)? {
+        evaluator.samples = std::mem::take(&mut samples);
+        let verdict = property(&mut evaluator)?;
+        samples = std::mem::take(&mut evaluator.samples);
+        if !matches!(verdict, Verdict::Fails) && std::mem::take(&mut aimed) {
+            for pole in points_at_poles(ctx, roots, &symbols, &point, seed)? {
+                let mut evaluator = Evaluator::new(ctx, &pole, None, seed);
+                evaluator.samples = std::mem::take(&mut samples);
+                if matches!(property(&mut evaluator)?, Verdict::Fails) {
+                    return Ok(Outcome::Refuted(pole));
+                }
+                samples = evaluator.samples;
+            }
+        }
+        match verdict {
             Verdict::Holds => {
                 agreed += 1;
                 if closed_exact {
@@ -146,7 +165,10 @@ fn sample(
         }
         for precision in PRECISIONS {
             let mut evaluator = Evaluator::new(ctx, &point, Some(precision), seed);
-            match property(&mut evaluator)? {
+            evaluator.samples = std::mem::take(&mut samples);
+            let verdict = property(&mut evaluator)?;
+            samples = evaluator.samples;
+            match verdict {
                 // Even an exact-looking value may depend on a box-decided branch.
                 Verdict::Holds | Verdict::HoldsApproximately => agreed += 1,
                 Verdict::Fails => return Ok(Outcome::Refuted(point)),
@@ -177,7 +199,7 @@ pub(crate) fn at_some_point(
     roots: &[Expr],
     mut property: impl FnMut(&mut Evaluator<'_, '_>) -> Result<bool, Error>,
 ) -> Result<bool, Error> {
-    let symbols = symbols(ctx, roots)?;
+    let symbols = with_interval_ends(ctx, symbols(ctx, roots)?)?;
     let seed = roots
         .iter()
         .fold(0u128, |seed, &e| seed.rotate_left(7) ^ ctx.content_hash(e));
@@ -208,7 +230,7 @@ pub(crate) fn refuted(
     what: &str,
 ) -> Result<Error, Error> {
     let mut equations = Vec::new();
-    for (id, symbol) in symbols(ctx, roots)? {
+    for (id, symbol) in with_interval_ends(ctx, symbols(ctx, roots)?)? {
         if let Some(value) = point.get(&id) {
             let value = expression(ctx, value)?;
             equations.push(ctx.claim_call(BuiltinFunction::Equal, &[symbol, value])?);

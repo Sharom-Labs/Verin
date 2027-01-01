@@ -55,6 +55,10 @@ impl Gruntz<'_, '_> {
         } else if is(F::Add) {
             self.dominant_term(arguments, depth)?
         } else if is(F::Power) || is(F::Sqrt) {
+            // f ~ g does not give f^y ~ g^y.
+            if is(F::Power) && self.mentions(arguments[1])? {
+                return Ok(None);
+            }
             let Some(g) = self.equivalent_at(arguments[0], depth + 1)? else {
                 return Ok(None);
             };

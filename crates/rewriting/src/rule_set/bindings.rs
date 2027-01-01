@@ -148,7 +148,7 @@ impl<'a, 'w> Bindings<'a, 'w> {
     /// `e`, a part of the rule, with the bindings put in. Raises where `e`
     /// itself binds a symbol that a binding mentions from outside.
     pub(super) fn put_in(&mut self, e: Expr) -> Result<Expr, Error> {
-        self.rebuild(e).map(|(e, _)| e)
+        self.rebuild(e)?.0
     }
 
     /// The same for what the rule puts in place of the pattern, or `None`
@@ -157,13 +157,16 @@ impl<'a, 'w> Bindings<'a, 'w> {
         if self.scopes.0.is_empty() {
             return self.put_in(e).map(Some);
         }
-        let (result, escapes) = self.rebuild(e)?;
-        Ok((!escapes).then_some(result))
+        // Parts put in the wrong place may not fit together.
+        match self.rebuild(e)? {
+            (_, true) => Ok(None),
+            (result, false) => result.map(Some),
+        }
     }
 
     /// `e` with the bindings put in, and whether one left the scope of a
     /// symbol it mentions.
-    fn rebuild(&mut self, e: Expr) -> Result<(Expr, bool), Error> {
+    fn rebuild(&mut self, e: Expr) -> Result<(Result<Expr, Error>, bool), Error> {
         let (ctx, functions) = (self.ctx, self.functions);
         let mut escapes = false;
         let result = replace_placeholders(ctx, functions, e, &mut |p, place| {
@@ -197,11 +200,8 @@ impl<'a, 'w> Bindings<'a, 'w> {
             }
             ctx.lift_slots(binding, place.depth).map(Some)
         });
-        // Parts put in the wrong place may not fit together.
-        if escapes {
-            return Ok((e, true));
-        }
-        result.map(|e| (e, false))
+        self.ctx.check()?;
+        Ok((result, escapes))
     }
 
     fn free(&mut self, index: usize) -> Result<&IdSet<Expr>, Error> {

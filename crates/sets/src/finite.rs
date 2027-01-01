@@ -16,7 +16,7 @@
 
 use verin_kernel::{
     BuiltinFunction as F, Construction, Ctx, Decorations, Definedness, Error, ErrorKind, Expr,
-    FunctionDescriptor, FunctionProperties, NodeView, RegistrationError, RegistryBuilder,
+    FunctionDescriptor, FunctionProperties, IdSet, NodeView, RegistrationError, RegistryBuilder,
     RuleOutcome, SymbolBinding,
 };
 
@@ -64,12 +64,12 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
 
 fn finite_set(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
     let arguments = construction.arguments();
-    let mut kept: Vec<Expr> = Vec::with_capacity(arguments.len());
-    for &argument in arguments {
-        if !kept.contains(&argument) {
-            kept.push(argument);
-        }
-    }
+    let mut seen = IdSet::default();
+    let kept: Vec<Expr> = arguments
+        .iter()
+        .copied()
+        .filter(|&argument| seen.insert(argument))
+        .collect();
     Ok(if kept.len() == arguments.len() {
         RuleOutcome::Keep
     } else {
@@ -86,6 +86,7 @@ fn union(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> 
     };
     let mut changed = false;
     let mut parts: Vec<Expr> = Vec::new();
+    let mut seen = IdSet::default();
     let mut members: Vec<Expr> = Vec::new();
     let mut finite_at: Option<usize> = None;
     let mut pending: Vec<Expr> = construction.arguments().to_vec();
@@ -113,10 +114,10 @@ fn union(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> 
                 members.extend_from_slice(arguments);
             }
             _ => {
-                if parts.contains(&part) {
-                    changed = true;
-                } else {
+                if seen.insert(part) {
                     parts.push(part);
+                } else {
+                    changed = true;
                 }
             }
         }

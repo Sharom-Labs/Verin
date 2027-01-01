@@ -81,72 +81,24 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
     conditions.extend(stated(ctx, place, &b)?);
     check_grid(&a, &b)?;
     let arithmetic = Arithmetic::new(ctx);
-    let result = if product {
-        // Stored jets omit the logarithmic degree of their coefficients.
-        // Recover it from their monomials, not from the remainder's degree.
-        let mut expander = Expander::new(ctx, place)?;
-        let mut log_atom = None;
-        for series in [&mut a, &mut b] {
-            let mut limit = 0;
-            for coefficient in &series.coefficients {
-                let Coefficient::Symbolic(symbolic) = coefficient else {
-                    continue;
-                };
-                for (monomial, _) in &symbolic.terms {
-                    ctx.check()?;
-                    let mut degree = 0u32;
-                    for &(atom, power) in monomial {
-                        if expander.mentions(atom)? {
-                            let log = match log_atom {
-                                Some(e) => e,
-                                None => {
-                                    let log = place.log_basis(ctx)?;
-                                    let value = match ctx.view(log)? {
-                                        NodeView::Guarded { value, .. } => value,
-                                        _ => log,
-                                    };
-                                    // The reciprocal charts store -log(±x).
-                                    // Its single varying polynomial atom is log(±x).
-                                    let as_coefficient = arithmetic.read(value)?;
-                                    let Coefficient::Symbolic(s) = as_coefficient else {
-                                        return Err(crate::invalid(
-                                            "series",
-                                            "invalid logarithmic coordinate",
-                                        ));
-                                    };
-                                    let [(monomial, _)] = s.terms.as_slice() else {
-                                        return Err(crate::invalid(
-                                            "series",
-                                            "invalid logarithmic coordinate",
-                                        ));
-                                    };
-                                    let &[(e, 1)] = monomial.as_slice() else {
-                                        return Err(crate::invalid(
-                                            "series",
-                                            "invalid logarithmic coordinate",
-                                        ));
-                                    };
-                                    log_atom = Some(e);
-                                    e
-                                }
-                            };
-                            if atom != log {
-                                return Err(crate::invalid(
-                                    "series",
-                                    "a coefficient contains the expansion variable outside log(t)",
-                                ));
-                            }
-                            // Each monomial has at most one entry for the log atom.
-                            degree = power;
-                        }
-                    }
-                    limit = limit.max(degree);
-                }
-            }
+    // Stored jets omit the logarithmic degree of their coefficients. It is
+    // needed in a product, and for what a sum drops at the other's remainder.
+    let cut = |s: &Series, by: &Series| {
+        i128::from(by.order) * i128::from(s.denominator)
+            < i128::from(s.order) * i128::from(by.denominator)
+    };
+    let needed = [product || cut(&a, &b), product || cut(&b, &a)];
+    let mut expander = Expander::new(ctx, place)?;
+    let mut log_atom = None;
+    for (series, needed) in [&mut a, &mut b].into_iter().zip(needed) {
+        if needed {
+            let degree = log_degree(&arithmetic, place, &mut expander, &mut log_atom, series)?;
             // Including the remainder's degree also covers the product of
             // the two remainders (essential when neither has known terms).
-            series.coefficient_logs = limit.max(series.logs);
+            series.coefficient_logs = degree.max(series.logs);
         }
+    }
+    let result = if product {
         Series::multiply(&arithmetic, &a, &b)?
     } else {
         Series::add(&arithmetic, &a, &b)?
@@ -160,6 +112,75 @@ fn binary(ctx: &Ctx<'_>, args: &[Value], product: bool) -> Result<Value, Error> 
     };
     let guards = with_unstated(ctx, guards, conditions, &result.coefficients)?;
     build(ctx, &place, &result, &guards).map(Value::Expr)
+}
+
+/// The highest power of `log t` in a coefficient, read from its monomials.
+/// `log_atom` keeps the atom that stands for the logarithm.
+fn log_degree(
+    arithmetic: &Arithmetic<'_, '_>,
+    place: Place,
+    expander: &mut Expander<'_, '_>,
+    log_atom: &mut Option<Expr>,
+    series: &Series,
+) -> Result<u32, Error> {
+    let ctx = arithmetic.ctx;
+    let mut limit = 0;
+    for coefficient in &series.coefficients {
+        let Coefficient::Symbolic(symbolic) = coefficient else {
+            continue;
+        };
+        for (monomial, _) in &symbolic.terms {
+            ctx.check()?;
+            let mut degree = 0u32;
+            for &(atom, power) in monomial {
+                if expander.mentions(atom)? {
+                    let log = match *log_atom {
+                        Some(e) => e,
+                        None => {
+                            let log = place.log_basis(ctx)?;
+                            let value = match ctx.view(log)? {
+                                NodeView::Guarded { value, .. } => value,
+                                _ => log,
+                            };
+                            // The reciprocal charts store -log(±x).
+                            // Its single varying polynomial atom is log(±x).
+                            let as_coefficient = arithmetic.read(value)?;
+                            let Coefficient::Symbolic(s) = as_coefficient else {
+                                return Err(crate::invalid(
+                                    "series",
+                                    "invalid logarithmic coordinate",
+                                ));
+                            };
+                            let [(monomial, _)] = s.terms.as_slice() else {
+                                return Err(crate::invalid(
+                                    "series",
+                                    "invalid logarithmic coordinate",
+                                ));
+                            };
+                            let &[(e, 1)] = monomial.as_slice() else {
+                                return Err(crate::invalid(
+                                    "series",
+                                    "invalid logarithmic coordinate",
+                                ));
+                            };
+                            *log_atom = Some(e);
+                            e
+                        }
+                    };
+                    if atom != log {
+                        return Err(crate::invalid(
+                            "series",
+                            "a coefficient contains the expansion variable outside log(t)",
+                        ));
+                    }
+                    // Each monomial has at most one entry for the log atom.
+                    degree = power;
+                }
+            }
+            limit = limit.max(degree);
+        }
+    }
+    Ok(limit)
 }
 
 fn check_grid(a: &Series, b: &Series) -> Result<(), Error> {

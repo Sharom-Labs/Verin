@@ -2,12 +2,13 @@
 //! characteristic polynomial. Equality of eigenvalues and rank of
 //! `A - λI` are tested independently: either can change on specialization.
 
+use verin_core_functions::border::{Cases, keeping_cases};
 use verin_kernel::{
     BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, StandardDomain, Truth, Value,
 };
 
 use super::{eigenspace, sequence, singular, source};
-use crate::matrix::{Dense, read_dense, with_guards};
+use crate::matrix::{Dense, read_dense};
 use crate::operations::{parameter_cases, reduction::Reduced};
 use crate::symbolic::{
     expand, integer, is_zero,
@@ -284,10 +285,10 @@ fn matrices_at(
     matrix: Expr,
     part: Partition,
     take: usize,
-    out: &mut Vec<Expr>,
+    out: &mut Cases,
 ) -> Result<(), Error> {
     let Some(first) = part.groups.first() else {
-        out.push(with_guards(ctx, sequence(ctx, &[])?, &part.guards)?);
+        out.add(ctx, sequence(ctx, &[])?, &part.guards)?;
         return Ok(());
     };
     // Every eigenspace in one answer must use compatible parameter
@@ -319,8 +320,8 @@ fn matrices_at(
         if let Some(next) = part.groups.get(index + 1) {
             pending.push(shifted_cases(ctx, work, next.root, reduced.guards())?);
         } else {
-            out.push(with_guards(ctx, sequence(ctx, &seen)?, reduced.guards())?);
-            if out.len() >= take {
+            out.add(ctx, sequence(ctx, &seen)?, reduced.guards())?;
+            if out.count() >= take {
                 break;
             }
             seen.pop();
@@ -330,26 +331,38 @@ fn matrices_at(
 }
 
 pub(crate) fn cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, Error> {
-    let (matrix, guards) = source(ctx, "eigenvectors", args)?;
+    let values = keeping_cases(ctx, args, |ctx, mut input| {
+        let (matrix, guards) = source(ctx, "eigenvectors", input.arguments())?;
+        input.require(guards);
+        eigenspace_cases(ctx, matrix, input.into_cases(ctx)?, take)
+    })?;
+    parameter_cases::join_as(ctx, "eigenspace_cases", &values)
+}
+
+fn eigenspace_cases(
+    ctx: &Ctx<'_>,
+    matrix: Expr,
+    mut out: Cases,
+    take: usize,
+) -> Result<Cases, Error> {
     let dense = read_dense(ctx, "eigenvectors", matrix)?;
     let roots = match super::remembered_symbolic_roots(ctx, matrix)? {
         Some(roots) => roots,
         None => roots(ctx, &dense)?,
     };
-    let mut out = Vec::new();
     let mut pending = vec![(
         0,
         0,
         Partition {
             groups: Vec::new(),
-            guards,
+            guards: out.conditions().to_vec(),
         },
     )];
     while let Some((at, candidate, mut part)) = pending.pop() {
         ctx.check()?;
         let Some(&root) = roots.get(at) else {
             matrices_at(ctx, &dense, matrix, part, take, &mut out)?;
-            if out.len() >= take {
+            if out.count() >= take {
                 break;
             }
             continue;
@@ -392,5 +405,5 @@ pub(crate) fn cases(ctx: &Ctx<'_>, args: &[Value], take: usize) -> Result<Expr, 
             }
         }
     }
-    parameter_cases::join_as(ctx, "eigenspace_cases", &out)
+    Ok(out)
 }

@@ -112,6 +112,25 @@ pub(crate) fn build(ctx: &Ctx<'_>, place: &Place, series: &Series) -> Result<Exp
     ctx.construct(head(ctx)?, &arguments)
 }
 
+/// The point and the coefficients of the series `e`, as built by [`build`].
+pub(crate) fn values(ctx: &Ctx<'_>, e: Expr) -> Result<Vec<Expr>, Error> {
+    let e = match ctx.view(e)? {
+        NodeView::Guarded { value, .. } => value,
+        _ => e,
+    };
+    Ok(match ctx.view(e)? {
+        NodeView::Call {
+            arguments: [_, point, _, _, _, _, coefficients @ ..],
+            ..
+        } => {
+            let mut values = vec![*point];
+            values.extend_from_slice(coefficients);
+            values
+        }
+        _ => Vec::new(),
+    })
+}
+
 /// A stored series: its place and the engine's form.
 pub(crate) struct Stored {
     pub(crate) place: Place,

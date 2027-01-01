@@ -35,6 +35,12 @@ fn fractions_roots_and_powers() {
             latex(ctx, multiply(ctx, &[two, power(ctx, integer(ctx, 3), x)])),
             "2 \\cdot 3^{x}"
         );
+        // Too large to write out, so it stays a power: 5·2^20000, not 52^20000.
+        let small = power(ctx, two, integer(ctx, -20_000));
+        assert_eq!(
+            latex(ctx, multiply(ctx, &[x, fraction(ctx, 1, 5), small])),
+            "\\frac{x}{5 \\cdot 2^{20000}}"
+        );
         assert_eq!(latex(ctx, sin(ctx, x)), "\\sin\\left(x\\right)");
         Ok(())
     });

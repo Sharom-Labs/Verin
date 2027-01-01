@@ -1,7 +1,7 @@
 //! `degree(expression, variables)`.
 
 use verin_api::*;
-use verin_kernel::{Ctx, Error, ErrorKind, Integer};
+use verin_kernel::{Ctx, Error, ErrorKind, Integer, SymbolOptions};
 
 use crate::support::*;
 
@@ -73,6 +73,13 @@ fn parts_that_depend_on_a_variable_are_not_coefficients() {
     with_ctx(|ctx| {
         let result = degree(ctx, "sin(x)*y + x", &["x"]);
         assert!(super::is_not_polynomial(result));
+        // Nor where the variable occurs nowhere else.
+        for hidden in ["sin(x)", "sin(x)*y + 1", "x**y"] {
+            assert!(
+                super::is_not_polynomial(degree(ctx, hidden, &["x"])),
+                "{hidden}"
+            );
+        }
         assert_eq!(degree(ctx, "sin(x)*y**2 + x", &["y"])?.to_i64(), Some(2));
         // A variable the expression does not use.
         assert_eq!(degree(ctx, "y", &["x", "sin(z)"])?.to_i64(), Some(0));
@@ -85,6 +92,28 @@ fn a_repeated_variable_is_an_error_not_counted_twice() {
     with_ctx(|ctx| {
         let result = degree(ctx, "x**2 + 1", &["x", "x", "y"]);
         assert!(result.is_err_and(|e| matches!(e.kind, ErrorKind::InvalidArgument { .. })));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_value_at_an_operator_over_the_variable_is_not_a_coefficient() {
+    with_ctx(|ctx| {
+        let registered = |name| ctx.registry().function(name).unwrap();
+        let complexes = ctx.construct(registered("Complexes"), &[])?;
+        let one = ctx.integer(Integer::ONE)?;
+        let space = ctx.construct(registered("Functions"), &[complexes, one])?;
+        let options = SymbolOptions {
+            domain: Some(space),
+            ..SymbolOptions::default()
+        };
+        let f = ctx.symbol("f", options)?;
+        // f of the operator that gives x for every function.
+        let x = parse(ctx, "x");
+        let operator = ctx.build_operator(None, ctx.lambda(1, x)?)?;
+        let value = ctx.apply(f, &[operator])?;
+        let result = ctx.degree(value, &[x], DegreeOptions::default());
+        assert!(super::is_not_polynomial(result));
         Ok(())
     });
 }

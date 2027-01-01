@@ -167,6 +167,8 @@ fn a_singular_value_can_be_an_exact_root_of_an_algebraic_number() {
         let a = integers(ctx, &[&[1, 1], &[0, 1]]);
         let svd = ctx.decomposition(a, DecompositionKind::Svd, Default::default())?;
         let s = ctx.decomposition_factor(svd, "S", Default::default())?;
+        // Nothing is said about constants that are proved nonzero.
+        assert!(!crate::support::text(ctx, s).contains('≠'));
         let zero = ctx.integer(Integer::ZERO)?;
         let one = ctx.integer(Integer::ONE)?;
         let minus_three = ctx.integer(Integer::from_i64(-3))?;
@@ -377,6 +379,48 @@ fn two_symbolic_eigenvalues_have_only_collision_and_separation_cases() {
             .collect::<Result<Vec<_>, _>>()?;
         counts.sort_unstable();
         assert_eq!(counts, [Integer::ONE, Integer::from_i64(2)]);
+        Ok(())
+    });
+}
+
+#[test]
+fn symbolic_eigenvalues_keep_the_conditions_of_entries_they_do_not_show() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["1", "1/x"], &["0", "2"]]);
+        let levels = ctx.eigenvalues(a, EigenvaluesOptions::default())?;
+        let values = ctx.sequence_prefix(levels, &Integer::from_i64(2), Default::default())?;
+        let x = crate::support::parse(ctx, "x");
+        let at = |value, n| {
+            ctx.force(ctx.substitute_exact(
+                value,
+                &[(x, ctx.integer(Integer::from_i64(n))?)],
+                SubstituteExactOptions::default(),
+            )?)
+        };
+        assert_eq!(values.len(), 2);
+        for (value, expected) in values.into_iter().zip([1, 2]) {
+            assert_eq!(at(value, 3)?, ctx.integer(Integer::from_i64(expected))?);
+            assert!(matches!(
+                at(value, 0).unwrap_err().kind,
+                ErrorKind::Undefined { .. }
+            ));
+        }
+        Ok(())
+    });
+}
+
+/// `L = [1]` doesn't show that `[1/y]` has no decomposition at `y = 0`.
+#[test]
+fn a_factor_keeps_the_domain_of_the_decomposition() {
+    with_ctx(|ctx| {
+        let a = matrix(ctx, &[&["1/y"]]);
+        let lu = ctx.decomposition(a, DecompositionKind::Lu, Default::default())?;
+        let factor = |letter| {
+            let factor = ctx.decomposition_factor(lu, letter, Default::default())?;
+            Ok::<_, Error>(crate::support::text(ctx, factor))
+        };
+        assert_eq!(factor("L")?, "matrix((1,))  (y ≠ 0)");
+        assert_eq!(factor("U")?, "matrix((1/y,))");
         Ok(())
     });
 }

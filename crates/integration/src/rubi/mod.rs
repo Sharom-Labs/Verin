@@ -1132,7 +1132,9 @@ impl<'i, 'c, 'w> Rubi<'i, 'c, 'w> {
             let Some(condition) = builder.build(term, &mut no_residuals)? else {
                 return Ok(None);
             };
-            match verin_rewriting::decide_condition(ctx, condition)? {
+            match verin_rewriting::decide_condition(ctx, condition)?
+                .where_defined(crate::DOMAIN_IS_ATTACHED)
+            {
                 Truth::True => {}
                 Truth::False => return Ok(None),
                 Truth::Unknown | Truth::UnknownWith(_) => {

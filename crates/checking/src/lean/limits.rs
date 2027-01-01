@@ -1,7 +1,7 @@
 //! Finite rational-function limits at either real infinity. Lean checks
 //! the reversal identities, eventual definedness and the actual answer.
 use super::polynomial::binds;
-use super::terms::unsupported;
+use super::terms::{require_scalar_variable, unsupported};
 use crate::checkers::polynomial::reading::Atoms;
 use crate::checkers::roots::reading::number;
 use verin_kernel::{BuiltinFunction, Certificate, Ctx, Error, NodeView, Rational};
@@ -31,9 +31,8 @@ pub(super) fn claim(ctx: &Ctx<'_>, c: &Certificate) -> Result<LeanClaim, Error> 
     let &[f, x, to, side, result] = c.payload.as_slice() else {
         return Err(unsupported("limit payload"));
     };
-    if !matches!(ctx.view(x)?, NodeView::Symbol(_))
-        || !matches!(ctx.view(side)?, NodeView::Integer(n) if n.to_i64() == Some(0))
-    {
+    require_scalar_variable(ctx, x)?;
+    if !matches!(ctx.view(side)?, NodeView::Integer(n) if n.to_i64() == Some(0)) {
         return Err(unsupported(
             "expected a limit along the real axis at infinity",
         ));

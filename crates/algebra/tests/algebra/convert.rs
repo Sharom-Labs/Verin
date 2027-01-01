@@ -27,3 +27,33 @@ fn expanded_polynomials_convert_back_unchanged() {
         Ok(())
     });
 }
+
+#[test]
+fn a_ring_refuses_an_operator_over_its_indeterminate() {
+    use verin_api::AlgebraOperations;
+    use verin_kernel::{ErrorKind, Integer, SymbolOptions};
+    with_ctx(|ctx| {
+        let registered = |name| ctx.registry().function(name).unwrap();
+        let complexes = ctx.construct(registered("Complexes"), &[])?;
+        let one = ctx.integer(Integer::ONE)?;
+        let space = ctx.construct(registered("Functions"), &[complexes, one])?;
+        let options = SymbolOptions {
+            domain: Some(space),
+            ..SymbolOptions::default()
+        };
+        let f = ctx.symbol("f", options)?;
+        let ring = ctx.polynomial_ring("x", complexes, Default::default())?[0];
+        // f of the operator that gives the symbol for every function.
+        let value = |name| {
+            let operator = ctx.build_operator(None, ctx.lambda(1, parse(ctx, name))?)?;
+            ctx.apply(f, &[operator])
+        };
+        let convert = |e| ctx.polynomial_ring_apply(ring, e, Default::default());
+        assert!(convert(value("y")?).is_ok());
+        assert!(
+            convert(value("x")?)
+                .is_err_and(|e| matches!(e.kind, ErrorKind::InvalidArgument { .. }))
+        );
+        Ok(())
+    });
+}

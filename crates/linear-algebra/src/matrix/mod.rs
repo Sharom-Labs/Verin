@@ -40,10 +40,16 @@ fn symmetric_metadata(_: &str) -> NotationMetadata {
     NotationMetadata {
         construct: Some(construct_symmetric),
         facts: Some(facts_symmetric),
-        properties: &[(
-            verin_algebraic_numbers::MINIMAL_POLYNOMIAL_HOOK,
-            PropertyValue::Native(crate::operations::spectral::minimal_polynomial),
-        )],
+        properties: &[
+            (
+                verin_algebraic_numbers::MINIMAL_POLYNOMIAL_HOOK,
+                PropertyValue::Native(crate::operations::spectral::minimal_polynomial),
+            ),
+            (
+                verin_core_functions::border::DEFINED_BY_ENTRIES,
+                PropertyValue::Flag(true),
+            ),
+        ],
     }
 }
 
@@ -62,6 +68,8 @@ pub(crate) fn register(builder: &mut RegistryBuilder) -> Result<(), Registration
         key,
         PropertyValue::Native(crate::operations::spectral::minimal_polynomial),
     )?;
+    let key = builder.property_key(verin_core_functions::border::DEFINED_BY_ENTRIES);
+    builder.function_property(id, key, PropertyValue::Flag(true))?;
     strict::register(builder)?;
     crate::deferred::register(builder, id)
 }

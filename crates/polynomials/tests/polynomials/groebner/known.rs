@@ -2,12 +2,13 @@
 //! (SymPy 1.14, BSD licensed), with the generators renamed `x, y, z, w`.
 
 use verin_polynomials::{
-    MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial, PolynomialError,
+    Monomial, MonomialOrder, MultivariateIntegerPolynomial, MultivariateRationalPolynomial,
+    PolynomialError,
 };
 use verin_test_support::start;
 
 use super::{parse, parse_all, to_rational};
-use crate::support::{expired_run, modulus, run};
+use crate::support::{expired_run, integer, modulus, run};
 
 const LEX: MonomialOrder = MonomialOrder::Lexicographic;
 const GRADED: MonomialOrder = MonomialOrder::GradedLexicographic;
@@ -789,4 +790,38 @@ fn has_zero_fraction_free_remainder(
         }
     }
     true
+}
+
+#[test]
+fn nine_variables_with_pure_powers() {
+    let _guard = start();
+    let inputs: Vec<_> = (0..9)
+        .map(|variable| {
+            let one = Monomial::one(9);
+            let square = one.with_exponent(variable, 2);
+            let terms = vec![(square, integer(1)), (one, integer(-1))];
+            MultivariateIntegerPolynomial::new(9, LEX, terms).unwrap()
+        })
+        .collect();
+    assert_eq!(
+        MultivariateIntegerPolynomial::groebner_basis(&inputs, &run()).unwrap(),
+        inputs
+    );
+}
+
+#[test]
+fn redundant_high_power_in_shape_position() {
+    let _guard = start();
+    // z^65 = 16 follows from the other generators, hence the last one.
+    let inputs = [
+        "w^2 - x",
+        "x^2 - y",
+        "y^2 - z",
+        "x*z^16 - 2",
+        "z^65000 - 2^4000",
+    ];
+    assert_eq!(
+        basis(LEX, 4, &inputs),
+        parse_all(LEX, 4, &["x - w^2", "y - w^4", "z - w^8", "w^130 - 2"])
+    );
 }

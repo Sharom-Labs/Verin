@@ -120,7 +120,9 @@ impl Rubi<'_, '_, '_> {
         let ctx = self.ctx();
         let zero = ctx.integer(verin_kernel::Integer::ZERO)?;
         let nz = ctx.construct_builtin(F::NotEqual, &[slope, zero])?;
-        let split = match verin_rewriting::decide_condition(ctx, nz)? {
+        let split = match verin_rewriting::decide_condition(ctx, nz)?
+            .where_defined(crate::DOMAIN_IS_ATTACHED)
+        {
             Truth::True => false,
             Truth::False => return Ok(None),
             Truth::Unknown | Truth::UnknownWith(_) => !self.nonzero.borrow().contains(&slope),
@@ -239,7 +241,7 @@ impl Rubi<'_, '_, '_> {
             F::Greater
         };
         let guard = ctx.construct_builtin(region, &[u, zero])?;
-        if verin_rewriting::decide_condition(ctx, guard)? == Truth::False {
+        if verin_rewriting::decide_condition(ctx, guard)?.refuted() {
             return Ok(None);
         }
         let generic = ctx.guarded(generic, &[guard])?;

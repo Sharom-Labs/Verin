@@ -119,6 +119,10 @@ pub(super) fn indexed(ctx: &Ctx<'_>, q: &Poly, index: usize) -> Result<Option<In
     if !matches!(q.degree(), Some(1..=48)) {
         return Ok(None);
     }
+    // Isolation separates roots, so with a repeated one it never ends.
+    if distinct_count(ctx, q, &[(q, 1)])? != q.degree() {
+        return Ok(None);
+    }
     let Some(areas) = proposal(q.isolate_real_roots(ctx.run()))? else {
         return Ok(None);
     };

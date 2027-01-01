@@ -158,6 +158,20 @@ struct StrictParts {
     truncated: bool,
 }
 
+/// How many arguments a strict call always reads. A connective asks its
+/// later operands only where the earlier ones leave it open.
+pub(crate) fn asked(function: FunctionId, arguments: &[Expr]) -> usize {
+    use BuiltinFunction as F;
+    if [F::And, F::Or, F::Implies]
+        .iter()
+        .any(|connective| connective.id() == function)
+    {
+        arguments.len().min(1)
+    } else {
+        arguments.len()
+    }
+}
+
 /// The parts of `outcome` it is undefined without, breadth first, at most
 /// `limit` of them.
 fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictParts, Error> {
@@ -202,7 +216,7 @@ fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictP
                         .function_descriptor(function)
                         .is_some_and(|descriptor| descriptor.properties.strict())
                 {
-                    pending.extend_from_slice(arguments);
+                    pending.extend_from_slice(&arguments[..asked(function, arguments)]);
                 }
             }
             NodeView::Apply { arguments, .. } => pending.extend_from_slice(arguments),
@@ -230,6 +244,36 @@ fn strict_parts(ctx: &Ctx<'_>, outcome: &[Expr], limit: usize) -> Result<StrictP
         }
     }
     Ok(parts)
+}
+
+/// Whether `values` are defined wherever all of `others` are, as `1/x` is
+/// wherever `f(1/x)` is. `false` when that cannot be read off the syntax.
+pub fn defined_with(ctx: &Ctx<'_>, values: &[Expr], others: &[Expr]) -> Result<bool, Error> {
+    let Some((&first, rest)) = values.split_first() else {
+        return Ok(true);
+    };
+    if others.is_empty() {
+        return Ok(domain(ctx, first, rest, false, None, &Kept::default())?
+            .is_some_and(|domain| domain.is_everywhere()));
+    }
+    let parts = strict_parts(ctx, others, usize::MAX)?;
+    let Some(missing) = domain(ctx, first, rest, false, None, &Kept(Some(&parts.seen)))? else {
+        return Ok(false);
+    };
+    let zero = ctx.integer(Integer::ZERO)?;
+    for &base in &missing.requirements {
+        if parts.nonzero.contains(&base) {
+            continue;
+        }
+        let condition = ctx.construct_builtin(BuiltinFunction::NotEqual, &[base, zero])?;
+        if !parts.conditions.contains(&condition) {
+            return Ok(false);
+        }
+    }
+    Ok(missing
+        .conditions
+        .iter()
+        .all(|condition| parts.conditions.contains(condition)))
 }
 
 /// What a walk need not enter because a rule's outcome accounts for it.
@@ -471,6 +515,15 @@ fn domain(
                         if !retain_opaque {
                             return Ok(None);
                         }
+                        // `Γ(1/3)` exists: only the argument can say more.
+                        if let &[argument] = arguments
+                            && let Some(base) = nonzero_base(ctx, function, argument)?
+                            && facts::nonzero(ctx.facts(base)?.bits)
+                        {
+                            applications = true;
+                            pending.push(argument);
+                            continue;
+                        }
                         opaque.push(expression);
                         continue;
                     }
@@ -525,15 +578,35 @@ pub fn generator_guards(
     input: &[Expr],
     output: &[Expr],
 ) -> Result<Vec<Expr>, Error> {
+    generator_guards_besides(ctx, input, output, &[])
+}
+
+/// [`generator_guards`] without the conditions that mention a symbol in
+/// `bound`, which aren't even constructed.
+pub(crate) fn generator_guards_besides(
+    ctx: &Ctx<'_>,
+    input: &[Expr],
+    output: &[Expr],
+    bound: &[Expr],
+) -> Result<Vec<Expr>, Error> {
     let read = |expressions: &[Expr]| {
         let Some((&first, rest)) = expressions.split_first() else {
             return Ok(None);
         };
         domain(ctx, first, rest, true, None, &Kept::default())
     };
-    let Some(source) = read(input)? else {
+    let Some(mut source) = read(input)? else {
         return Ok(Vec::new());
     };
+    if !bound.is_empty() {
+        for found in [
+            &mut source.conditions,
+            &mut source.requirements,
+            &mut source.opaque,
+        ] {
+            drop_mentioning(ctx, found, bound)?;
+        }
+    }
     if source.is_everywhere() {
         return Ok(Vec::new());
     }
@@ -578,6 +651,28 @@ pub fn generator_guards(
     Ok(guards)
 }
 
+fn drop_mentioning(ctx: &Ctx<'_>, found: &mut Vec<Expr>, bound: &[Expr]) -> Result<(), Error> {
+    let mut kept = 0;
+    for index in 0..found.len() {
+        if !mentions(ctx, found[index], bound)? {
+            found[kept] = found[index];
+            kept += 1;
+        }
+    }
+    found.truncate(kept);
+    Ok(())
+}
+
+/// Whether `e` mentions one of the `symbols`.
+pub(crate) fn mentions(ctx: &Ctx<'_>, e: Expr, symbols: &[Expr]) -> Result<bool, Error> {
+    for &symbol in symbols {
+        if ctx.has_free_symbol(e, symbol)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// The expression that is nonzero exactly where `function(argument)` is
 /// defined, if the function has a
 /// [`DEFINED_WHERE_NONZERO`](crate::DEFINED_WHERE_NONZERO) hook.
@@ -611,7 +706,7 @@ fn domain_theorem(ctx: &Ctx<'_>, function: FunctionId) -> Option<&'static str> {
 }
 
 /// Each property key is looked up by name once per walk, on demand.
-fn has_domain_property(
+pub(crate) fn has_domain_property(
     ctx: &Ctx<'_>,
     function: FunctionId,
     property: &str,

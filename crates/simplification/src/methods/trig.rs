@@ -261,6 +261,16 @@ impl Kind {
         }
     }
 
+    /// The other function of `cos² + sin² = 1` or `cosh² − sinh² = 1`.
+    fn partner(self) -> Kind {
+        match self {
+            Kind::Sin => Kind::Cos,
+            Kind::Cos => Kind::Sin,
+            Kind::Sinh => Kind::Cosh,
+            Kind::Cosh => Kind::Sinh,
+        }
+    }
+
     fn hyperbolic(self) -> bool {
         matches!(self, Kind::Sinh | Kind::Cosh)
     }
@@ -497,7 +507,12 @@ fn substitute(
             {
                 let circular = matches!(k, Kind::Sin | Kind::Cos);
                 let wanted = match substitution {
-                    Substitution::Square => k == kind && n % 2 == 0,
+                    Substitution::Square => {
+                        k == kind
+                            && n % 2 == 0
+                            && n / 2 <= MAXIMUM_SQUARES
+                            && k.partner().function(tools).is_some()
+                    }
                     Substitution::Half => circular && n == 2,
                     Substitution::HalfProduct => circular && matches!(n, 2 | 3),
                 };
@@ -550,6 +565,10 @@ fn substitute(
     Ok(Some(sum(ctx, &out)?))
 }
 
+/// The largest `k` for which `f(u)^(2k)` is multiplied out. The result has
+/// `k + 1` terms, and up to here the binomial recurrence fits in 64 bits.
+const MAXIMUM_SQUARES: i64 = 60;
+
 /// The terms of `f(u)^(2k)` written through the other function:
 /// `(1 − cos²u)^k` for `sin`, `(1 − sin²u)^k` for `cos`, `(cosh²u − 1)^k`
 /// for `sinh`, `(1 + sinh²u)^k` for `cosh`, multiplied out.
@@ -560,13 +579,12 @@ fn square_expansion(
     k: i64,
 ) -> Result<Vec<Expr>, Error> {
     let ctx = tools.ctx;
-    let (other, sign_of_square, sign_of_one): (Kind, i64, i64) = match kind {
-        Kind::Sin => (Kind::Cos, -1, 1),
-        Kind::Cos => (Kind::Sin, -1, 1),
-        Kind::Sinh => (Kind::Cosh, 1, -1),
-        Kind::Cosh => (Kind::Sinh, 1, 1),
+    let (sign_of_square, sign_of_one): (i64, i64) = match kind {
+        Kind::Sin | Kind::Cos => (-1, 1),
+        Kind::Sinh => (1, -1),
+        Kind::Cosh => (1, 1),
     };
-    let Some(function) = other.function(tools) else {
+    let Some(function) = kind.partner().function(tools) else {
         return Ok(Vec::new());
     };
     let value = call(ctx, function, &[u])?;
@@ -682,7 +700,7 @@ pub(super) fn products(
             ));
         }
         if kind == Kind::Sin && a >= 1 && b <= -1 {
-            let m = a.min(-b);
+            let m = a.min(b.saturating_neg());
             let tan = call(ctx, BuiltinFunction::Tan.id(), &[u])?;
             let tan = ctx.power(tan, integer(ctx, m)?)?;
             candidates.push(Rewrite::new(
@@ -751,7 +769,8 @@ fn contract_conjugates(
         };
         let wave = ctx.power(call(ctx, f, &[u])?, integer(ctx, 2)?)?;
         let mut out = parts.to_vec();
-        out.swap_remove(j);
+        // The factors that stay keep their order: matrices don't commute.
+        out.remove(j);
         out[i] = if kind == Kind::Cosh {
             wave
         } else {

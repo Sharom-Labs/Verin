@@ -13,12 +13,12 @@ use super::guarded_operation;
 use crate::convert::{Exponent, exponent, product, sum};
 
 pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(ctx, "together", "expansion", arguments, |value, _| {
+    guarded_operation(ctx, "together", "expansion", arguments, |value, input| {
         // `a/b + c/d = (a·d + b·c)/(b·d)` fails where a part may be
         // infinite (`1/x + 1/x` is 0 at `x = ∞`, `2·x/x²` is undefined
         // there): such a value is left as built, as `expand` leaves it.
         if ctx.may_be_infinite(value)? {
-            return Ok((value, Vec::new()));
+            return Ok(value);
         }
         let form = Together {
             ctx,
@@ -37,7 +37,14 @@ pub(crate) fn together_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<V
             let bottom = product(ctx, &denominator)?;
             parts.push(ctx.power(bottom, ctx.integer(Integer::from_i64(-1))?)?);
         }
-        Ok((product(ctx, &parts)?, form.conditions))
+        let result = product(ctx, &parts)?;
+        input.redescribe(
+            &[],
+            form.conditions,
+            "construction builds the result from the input's own parts, and a \
+             denominator that moves up leaves its factors as conditions",
+        );
+        Ok(result)
     })
 }
 
@@ -183,7 +190,9 @@ impl Together<'_, '_> {
             scale = scale.multiply(&form.scale, ctx.run())?;
             for &(base, power) in &form.factors {
                 match factors.iter_mut().find(|(b, _)| *b == base) {
-                    Some(entry) => entry.1 += power,
+                    Some(entry) => {
+                        entry.1 = entry.1.checked_add(power).ok_or_else(too_large)?;
+                    }
                     None => factors.push((base, power)),
                 }
             }
@@ -203,7 +212,11 @@ impl Together<'_, '_> {
         Ok(Form {
             numerator: power_expression(ctx, form.numerator, n)?,
             scale: form.scale.power(exponent, ctx.run())?,
-            factors: form.factors.iter().map(|&(b, p)| (b, p * n)).collect(),
+            factors: form
+                .factors
+                .iter()
+                .map(|&(base, power)| Ok((base, times(power, n)?)))
+                .collect::<Result<_, Error>>()?,
             conditions: form.conditions.clone(),
         })
     }
@@ -223,23 +236,23 @@ impl Together<'_, '_> {
                 &mut conditions,
                 &[ctx.construct_builtin(BuiltinFunction::NotEqual, &[base, zero])?],
             );
-            up.push(power_expression(ctx, base, power * n)?);
+            up.push(power_expression(ctx, base, times(power, n)?)?);
         }
         let mut scale = Integer::ONE;
         let mut factors = Vec::new();
         for (factor, power) in self.factors_of(form.numerator)? {
+            let power = times(power, n)?;
             match ctx.view(factor)? {
                 NodeView::Integer(value) => {
-                    let magnitude = value.abs().power(
-                        u32::try_from(power * n).map_err(|_| too_large())?,
-                        ctx.run(),
-                    )?;
+                    let magnitude = value
+                        .abs()
+                        .power(u32::try_from(power).map_err(|_| too_large())?, ctx.run())?;
                     scale = scale.multiply(&magnitude, ctx.run())?;
-                    if value.is_negative() && (power * n) % 2 == 1 {
+                    if value.is_negative() && power % 2 == 1 {
                         up.push(ctx.integer(Integer::from_i64(-1))?);
                     }
                 }
-                _ => factors.push((factor, power * n)),
+                _ => factors.push((factor, power)),
             }
         }
         Ok(Form {
@@ -284,6 +297,11 @@ fn power_expression(ctx: &Ctx<'_>, base: Expr, power: u64) -> Result<Expr, Error
     }
     let exponent = i64::try_from(power).map_err(|_| too_large())?;
     ctx.power(base, ctx.integer(Integer::from_i64(exponent))?)
+}
+
+/// The exponent of `(b**power)**n`.
+fn times(power: u64, n: u64) -> Result<u64, Error> {
+    power.checked_mul(n).ok_or_else(too_large)
 }
 
 fn union(conditions: &mut Vec<Expr>, more: &[Expr]) {

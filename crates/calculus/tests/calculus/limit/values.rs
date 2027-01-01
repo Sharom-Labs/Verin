@@ -121,3 +121,10 @@ fn real_oscillation_times_a_vanishing_amplitude() {
     assert!(limit("tan(x)/x", "infinity").starts_with("limit("));
     assert!(limit("x*sin(1/x)", "0").starts_with("limit("));
 }
+
+/// `(1 + sin(x))^(1/x²)` grows like `exp(1/x)` from the right.
+#[test]
+fn a_growing_power_is_not_lost_beside_a_zero() {
+    let input = "x**2*(1 + sin(x))**(1/x**2)";
+    assert_ne!(one_sided(input, "0", LimitSide::Right), "0");
+}

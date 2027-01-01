@@ -2,7 +2,10 @@
 //! `SeriesExpansion` answers (`without_big_o`, `big_o`, `up_to`,
 //! `coefficient_of`).
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
+use verin_core_functions::border::{Answer, Input, keeping};
+use verin_kernel::{
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, Integer, NodeView, Rational, Value,
+};
 
 use super::coefficient::{Arithmetic, Coefficient};
 use super::infinite;
@@ -30,6 +33,11 @@ pub(crate) fn series_expansion_operation(
     ctx: &Ctx<'_>,
     arguments: &[Value],
 ) -> Result<Value, Error> {
+    keeping(ctx, arguments, expansion)
+}
+
+fn expansion(ctx: &Ctx<'_>, mut input: Input<'_>) -> Result<Answer, Error> {
+    let arguments = input.arguments();
     let [
         Value::Expr(expression),
         Value::Expr(variable),
@@ -69,7 +77,9 @@ pub(crate) fn series_expansion_operation(
     };
     if infinite::is_infinity(ctx, *up_to) {
         expansion_point(ctx, point, side)?;
-        return Ok(Value::Expr(infinite::pending(ctx, arguments)?));
+        let pending = infinite::pending(ctx, arguments)?;
+        let reason = "the pending expansion holds its arguments";
+        return input.attach_showing(ctx, pending, &[*expression, point], reason);
     }
     let (numerator, denominator) = rational_parts(ctx, *up_to).ok_or_else(|| {
         crate::invalid(
@@ -96,6 +106,18 @@ pub(crate) fn series_expansion_operation(
     let (series, guards, cites) =
         super::series_of(ctx, *expression, place, numerator, denominator)?;
     let result = super::build(ctx, &place, &series, &guards)?;
+    // `series_of` answers for what holds only near the point. A parameter
+    // can be lost with the terms past the order, as in `x⁹/y` up to `x⁵`.
+    input.bind(&[*variable]);
+    let shown = node::values(ctx, result)?;
+    let reason = "a series is undefined where a coefficient or its point is";
+    let output = input.attach_showing(ctx, result, &shown, reason)?;
+    let Value::Expr(result) = *output.value() else {
+        return Err(Error::new(
+            ErrorKind::Internal,
+            "internal error: a series is no expression; please report this bug",
+        ));
+    };
     if ctx.recording() {
         let mut theorems = Vec::new();
         for name in cites {
@@ -103,7 +125,7 @@ pub(crate) fn series_expansion_operation(
         }
         crate::certificates::record_series(ctx, arguments, *expression, result, theorems)?;
     }
-    Ok(Value::Expr(result))
+    Ok(output)
 }
 
 /// The point `at` names: a finite value, or `±∞` (approached along the

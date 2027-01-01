@@ -3,7 +3,7 @@
 
 #[cfg(debug_assertions)]
 use crate::NodeView;
-use crate::hash::ContentHasher;
+use crate::hash::{ContentHasher, Words};
 use crate::node::Node;
 use crate::{
     BuiltinFunction, CanonicalPolynomialCalls, Ctx, DomainFact, Error, ErrorKind, Expr, FactBits,

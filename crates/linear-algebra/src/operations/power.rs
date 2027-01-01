@@ -8,11 +8,12 @@
 //!   `determinant ≠ 0` (an exactly singular matrix raises
 //!   `SingularMatrix`).
 
+use verin_core_functions::border::{Answer, Input, keeping};
 use verin_kernel::{Ctx, Error, Expr, Value};
 
 use super::inverse::{check_input_conditions, inverse_of};
-use super::{expression, invalid, matrix_argument, not_square};
-use crate::matrix::{Dense, build, read_dense, split_guards, with_guards};
+use super::{expression, expression_of, invalid, not_square, open_matrix};
+use crate::matrix::{Dense, build, read_dense, split_guards};
 use crate::symbolic::{dot, integer};
 
 pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
@@ -20,7 +21,12 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         return Ok(Value::Expr(v));
     }
 
-    let (mut dense, mut guards) = matrix_argument(ctx, "matrix_power", arguments, 0)?;
+    keeping(ctx, arguments, matrix_power)
+}
+
+fn matrix_power(ctx: &Ctx<'_>, mut input: Input<'_>) -> Result<Answer, Error> {
+    let arguments = input.arguments();
+    let mut dense = open_matrix(ctx, "matrix_power", &mut input, 0)?;
     let Some(Value::Integer(exponent)) = arguments.get(1) else {
         return Err(invalid("exponent", "the exponent must be an integer"));
     };
@@ -32,16 +38,15 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
         .to_i64()
         .and_then(|value| u64::try_from(value).ok())
         .ok_or_else(|| invalid("exponent", "the exponent is too large"))?;
-    if exponent.is_negative() {
+    let result = if exponent.is_negative() {
+        let mut guards = input.outer_conditions().to_vec();
         super::normalize_entries(ctx, &mut dense, &mut guards)?;
         check_input_conditions(ctx, &dense, &guards)?;
-    }
-    let result = if exponent.is_negative() {
         let (inverse, added) = inverse_of(ctx, &dense)?;
         guards.extend(added);
         let (inverse, intrinsic) = split_guards(ctx, inverse)?;
         guards.extend(intrinsic);
-        if magnitude == 1 {
+        let result = if magnitude == 1 {
             inverse
         } else {
             // Only invert once: raising the inverse to a positive power
@@ -52,22 +57,27 @@ pub(crate) fn matrix_power_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Resu
             let result = read_dense(ctx, "matrix_power", bare)?;
             super::keep_entry_domains(ctx, &inverse, &result.entries, &mut guards)?;
             raised
-        }
-    } else if magnitude == 0 {
-        super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
-        power_of(ctx, &dense, magnitude)?
+        };
+        input.require(guards);
+        result
     } else {
         power_of(ctx, &dense, magnitude)?
     };
-    let output = Value::Expr(with_guards(ctx, result, &guards)?);
+    let output = input.attach(ctx, result)?;
     let matrix = expression("matrix_power", arguments, 0)?;
     crate::certificates::record(
         ctx,
         "matrix_power",
         arguments,
-        &output,
+        output.value(),
         "matrix_power",
-        || Ok(vec![matrix, ctx.integer(exponent.clone())?, result]),
+        || {
+            Ok(vec![
+                matrix,
+                ctx.integer(exponent.clone())?,
+                expression_of(&output)?,
+            ])
+        },
     )?;
     Ok(output)
 }

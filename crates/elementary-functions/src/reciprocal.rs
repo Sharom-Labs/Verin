@@ -3,10 +3,13 @@
 //! reciprocal (or quotient) of, so none exists as a node and the rules of
 //! `sin`, `cos`, `sinh`, `cosh` and of powers decide everything about them.
 //! `cot z = cos z · (sin z)^-1`, not `(tan z)^-1`: it is defined (zero) where
-//! `cos z` vanishes.
+//! `cos z` vanishes. At `±∞` the spelling of `coth` would be `∞ · 0`, so there
+//! it is `tanh`, whose limits `±1` are their own reciprocals.
 
 use verin_arithmetic::Integer;
-use verin_kernel::{BuiltinFunction, ConstructRule, Construction, Ctx, Error, Expr, RuleOutcome};
+use verin_kernel::{
+    BuiltinFunction, ConstructRule, Construction, Ctx, Error, Expr, NodeView, RuleOutcome,
+};
 
 use crate::names::Named;
 
@@ -79,6 +82,17 @@ fn hyperbolic_cosecant(construction: &mut Construction<'_, '_>) -> Result<RuleOu
 }
 
 fn hyperbolic_cotangent(construction: &mut Construction<'_, '_>) -> Result<RuleOutcome, Error> {
+    let ctx = construction.ctx();
+    if let [argument] = construction.arguments()
+        && let NodeView::Call {
+            function,
+            arguments: [],
+        } = ctx.view(*argument)?
+        && (function == BuiltinFunction::Infinity.id()
+            || function == BuiltinFunction::NegativeInfinity.id())
+    {
+        return Ok(RuleOutcome::Replace(Named::Tanh.call(ctx, &[*argument])?));
+    }
     rewrite(
         construction,
         Some(Base::Named(Named::Cosh)),

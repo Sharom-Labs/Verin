@@ -57,9 +57,16 @@ impl IntegerPolynomial {
     }
 
     /// Every root of a square-free polynomial, isolated, in root order.
+    /// Empty for a constant, zero included.
     pub fn isolate_roots(&self, run: &Run) -> Result<RootIsolation, PolynomialError> {
-        let real = self.isolate_real_roots(run)?;
         let degree = self.degree().unwrap_or(0);
+        if degree == 0 {
+            return Ok(RootIsolation {
+                real: Vec::new(),
+                complex: Vec::new(),
+            });
+        }
+        let real = self.isolate_real_roots(run)?;
         let count = (degree - real.len()) / 2;
         let upper = match super::inclusion::upper_half_plane(self, real.len(), count, run)? {
             Some(found) => found,

@@ -3,6 +3,7 @@
 //! order.
 
 mod clustered_real;
+mod comparison;
 
 use verin_arithmetic::{Integer, Rational};
 use verin_polynomials::{ComplexBox, IntegerPolynomial, RealInterval, RootIsolation};
@@ -278,4 +279,12 @@ fn irrational_equal_real_parts_are_decided_exactly() {
         );
     }
     assert!(isolation.complex[3].real_upper <= isolation.complex[4].real_lower);
+}
+
+#[test]
+fn constants_have_no_isolated_roots() {
+    let _guard = verin_test_support::start();
+    for p in [polynomial(&[]), polynomial(&[7])] {
+        assert_eq!(isolate(&p).len(), 0);
+    }
 }

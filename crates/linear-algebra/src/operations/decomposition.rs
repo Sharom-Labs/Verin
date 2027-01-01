@@ -470,7 +470,7 @@ fn factor(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let result = factors
         .get(index)
         .ok_or_else(|| internal("missing decomposition factor"))?;
-    Ok(Value::Expr(with_guards(ctx, *result, &guards)?))
+    super::part_of(ctx, factors, *result, guards)
 }
 
 fn solve(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {

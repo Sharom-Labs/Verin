@@ -123,7 +123,13 @@ pub(super) fn cylindrical_half(
     else {
         return Ok(RuleOutcome::Keep);
     };
-    if order.denominator().to_i64() != Some(2) || !ctx.facts(x)?.bits.contains(FactBits::POSITIVE) {
+    let facts = ctx.facts(x)?;
+    if order.denominator().to_i64() != Some(2) || !facts.bits.contains(FactBits::POSITIVE) {
+        return Ok(RuleOutcome::Keep);
+    }
+    // At infinity the closed forms of J, Y, and I are undefined products
+    // (`sin(∞)`, `∞·0`), though the functions have limits there.
+    if !matches!(family, HalfFamily::K) && !facts.is_finite_scalar() {
         return Ok(RuleOutcome::Keep);
     }
     let int = |n| ctx.integer(Integer::from_i64(n));

@@ -18,6 +18,7 @@ use verin_lean::{Checked, LeanProject, Verdict, VerdictCache};
 use crate::support::*;
 
 mod guarded_results;
+mod vacuous;
 
 /// `assume(x^y, y = 0)`: the rebuild cites `exponentZero`.
 fn zero_exponent_script(ctx: &Ctx<'_>) -> Result<String, Error> {
