@@ -22,7 +22,7 @@ extraction's list of exclusions, beside the gcd.
 | Polynomials modulo `m`, product within gcds and factoring | Schoolbook, or small-prime transforms in the half-GCD | Transforms from about 30 coefficients in a transform's own field and 64 to 128 elsewhere |
 | Integer polynomials, exact division within gcds and factoring | Schoolbook | From 24 coefficients in the divisor and in the quotient (more for coefficients above 300 bits), images modulo primes and a proof |
 | Modular remainders and gcds of moderate length | A two-word remainder per entry | One-word row steps (Shoup) from degree 4, for moduli below `2^63` |
-| Polynomials modulo `m`, division | Quadratic, except within gcds | Newton's iteration from degree 320 to 1,000, by modulus |
+| Polynomials modulo `m`, division | Quadratic, except within gcds | Newton's iteration from degree 150 to 1,000, by modulus |
 | Modular Bézout cofactors | Euclid, quadratic | Half-GCD from 128 to 800 coefficients, by modulus |
 | Remainders by monic divisors in Hensel lifting | Quadratic | A reciprocal from Newton's iteration, from degree 64 to 270, by modulus; portable products only to 900 bits |
 | Recombination by lattices | Monic inputs; a partial answer was discarded | Any leading coefficient; joined factors shorten the subset search |

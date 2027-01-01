@@ -216,6 +216,7 @@ fn long_bezout_cofactors() {
                 .add(&t.multiply(&b, &run).unwrap())
                 .unwrap();
             assert_eq!(sum, g);
+            assert_eq!(a.gcd(&b, &run).unwrap().0, g);
             assert_eq!(g.leading_coefficient(), 1);
             assert!(g.divide_exact(&common, &run).is_ok());
             assert!(a.divide_exact(&g, &run).is_ok() && b.divide_exact(&g, &run).is_ok());

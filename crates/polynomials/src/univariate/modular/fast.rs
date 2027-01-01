@@ -6,7 +6,7 @@
 use verin_execution::Run;
 use verin_number_theory::Modulus;
 
-use super::ModularPolynomial as Poly;
+use super::{ModularPolynomial as Poly, word};
 use crate::PolynomialError;
 use crate::univariate::transform;
 
@@ -37,6 +37,9 @@ pub(super) fn cutoffs(modulus: u64) -> Cutoffs {
     } else if modulus <= 61 {
         // Quadratic methods with delayed reductions are fast here.
         (450, 800, 4096)
+    } else if modulus >= word::MAXIMUM_MODULUS {
+        // Without one-word rows the quadratic methods cost seven times as much.
+        (150, 400, 750)
     } else {
         match transform::residue_primes_beyond_own(modulus) {
             0 => (320, 128, 3000),
