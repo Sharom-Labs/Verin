@@ -120,7 +120,7 @@ fn a_maximum_at_the_upper_end() {
         Some("0"),
         Some("1"),
         &["exp(L)/L", "-exp(L)/L^2"],
-        &"exp(L)/L^19",
+        "exp(L)/L^20",
     );
 }
 

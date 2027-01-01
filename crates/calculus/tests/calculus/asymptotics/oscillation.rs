@@ -111,7 +111,7 @@ fn a_growing_factor_does_not_hide_the_zeros() {
 fn an_undecided_answer_gives_a_reason() {
     with_ctx(|ctx| {
         declare(ctx, &[("x", "Reals")]);
-        let (e, x) = (parse(ctx, "floor(x)*sin(x)"), parse(ctx, "x"));
+        let (e, x) = (parse(ctx, "1/sin(x)"), parse(ctx, "x"));
         let answer = oscillation::limit_points(ctx, e, x, Approach::Infinity)?;
         assert!(matches!(
             answer,

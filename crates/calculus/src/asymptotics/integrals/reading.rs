@@ -1,6 +1,6 @@
 //! An integrand as `exp(-λ·p(t))·N(t)/D(t)·Π bᵢ(t)^eᵢ`.
 
-use verin_kernel::{BuiltinFunction as F, Ctx, Expr, NodeView, Rational};
+use verin_kernel::{BuiltinFunction as F, Ctx, Expr, Rational};
 
 use super::ParameterIntegral;
 use crate::asymptotics::arguments_of;
@@ -75,13 +75,21 @@ fn fractional_power(ctx: &Ctx<'_>, e: Expr) -> Result<Option<(Expr, Rational)>, 
     if let Some(&[base]) = arguments_of(ctx, e, F::Sqrt)? {
         return Ok(Some((base, constants::ratio(1, 2)?)));
     }
-    Ok(match ctx.view(e)? {
-        NodeView::Call {
-            function,
-            arguments: &[base, exponent],
-        } if function == F::Power.id() => constants::rational_value(ctx, exponent)?
-            .filter(|exponent| !exponent.is_integer())
-            .map(|exponent| (base, exponent)),
+    let Some(&[base, exponent]) = arguments_of(ctx, e, F::Power)? else {
+        return Ok(None);
+    };
+    let Some(exponent) = constants::rational_value(ctx, exponent)? else {
+        return Ok(None);
+    };
+    if !exponent.is_integer() {
+        return Ok(Some((base, exponent)));
+    }
+    // (√b)ⁿ
+    Ok(match arguments_of(ctx, base, F::Sqrt)? {
+        Some(&[inside]) => {
+            let half = constants::ratio(1, 2)?;
+            Some((inside, exponent.multiply(&half, ctx.run())?))
+        }
         _ => None,
     })
 }

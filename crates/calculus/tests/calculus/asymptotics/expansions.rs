@@ -55,7 +55,11 @@ fn an_expansion_at_a_finite_point() {
     with_ctx(|ctx| {
         let zero = parse(ctx, "0");
         let found = complete(expansion(ctx, "x^x", Approach::FromRight(zero), 3));
-        for (term, expected) in found.terms.iter().zip(["1", "x*log(x)", "x^2*log(x)^2/2"]) {
+        for (term, expected) in found
+            .terms
+            .iter()
+            .zip(["1", "-x*log(1/x)", "x^2*log(1/x)^2/2"])
+        {
             let product = ctx.multiply(term.coefficient, term.monomial)?;
             assert!(equal(ctx, product, parse(ctx, expected)), "{expected}");
         }

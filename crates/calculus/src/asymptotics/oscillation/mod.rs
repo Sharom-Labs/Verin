@@ -96,16 +96,7 @@ pub fn limit_points(
     }
     let y = symbol_in(ctx, "PositiveReals", super::VARIABLE)?;
     let mut engine = Engine::new(ctx, y)?;
-    let found = (|| -> Result<LimitPoints, Stop> {
-        let path = path(ctx, approach, y)?;
-        let Some(f) = attempt(substitute_exact(ctx, e, &[(variable, path)]))? else {
-            return engine.undecided("the function is not defined along the path");
-        };
-        let points = points(&mut engine, f)?;
-        let to_x = inverse_path(ctx, approach, variable)?;
-        in_variable(&engine, points, y, to_x).map_err(Stop::from)
-    })();
-    match found {
+    match points_in_variable(&mut engine, e, variable, approach) {
         Ok(points) => Ok(LimitPointsAnswer::Found(Box::new(points))),
         Err(stop) => match stopped(ctx, stop, engine.reason)? {
             super::Answer::Incomplete { reason } => Ok(LimitPointsAnswer::Undecided { reason }),
@@ -114,6 +105,23 @@ pub fn limit_points(
             }),
         },
     }
+}
+
+fn points_in_variable(
+    engine: &mut Engine<'_, '_>,
+    e: Expr,
+    variable: Expr,
+    approach: Approach,
+) -> Result<LimitPoints, Stop> {
+    let ctx = engine.ctx;
+    let y = engine.scale.y;
+    let path = path(ctx, approach, y)?;
+    let Some(f) = attempt(substitute_exact(ctx, e, &[(variable, path)]))? else {
+        return engine.undecided("the function is not defined along the path");
+    };
+    let found = points(engine, f)?;
+    let to_x = inverse_path(ctx, approach, variable)?;
+    in_variable(engine, found, y, to_x).map_err(Stop::from)
 }
 
 /// The phases of `points` as functions of the original variable.

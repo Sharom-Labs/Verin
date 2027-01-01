@@ -4,7 +4,7 @@ use verin_calculus::asymptotics::Approach;
 
 use super::{at_infinity, complete, expansion, refused};
 use crate::engine::*;
-use crate::limit::{limit_declared, real_limit};
+use crate::limit::{limit_in, real_limit};
 use crate::support::with_ctx;
 
 /// DLMF 5.11.3.
@@ -114,9 +114,12 @@ fn limits_with_cancelling_special_functions() {
 }
 
 #[test]
-fn a_condition_on_a_parameter_reaches_the_limit() {
-    let symbols = [("x", "Reals"), ("a", "Reals")];
-    let input = "(log_gamma(x + 1/2) - log_gamma(x) - log(x)/2)*x*a";
-    let got = limit_declared(&symbols, input, "infinity", LimitSide::Both);
-    assert!(got.contains("-a/8") || got.contains("-1/8·a"), "{got}");
+fn a_limit_with_a_parameter_that_may_vanish_needs_no_condition() {
+    with_ctx(|ctx| {
+        crate::support::declare(ctx, &[("x", "Reals"), ("a", "Reals")]);
+        let input = "(log_gamma(x + 1/2) - log_gamma(x) - log(x)/2)*x*a";
+        let got = limit_in(ctx, input, "infinity", LimitSide::Both)?;
+        assert!(super::equal(ctx, got, crate::support::parse(ctx, "-a/8")));
+        Ok(())
+    });
 }
