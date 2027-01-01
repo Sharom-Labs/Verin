@@ -97,9 +97,9 @@ fn has_facts(
 ) -> Result<bool, Error> {
     for &(id, symbol) in symbols {
         let facts = ctx.facts(symbol)?;
-        if !point
+        if point
             .get(&id)
-            .is_some_and(|value| satisfies(value, facts.domain.standard, facts.bits) != Some(false))
+            .is_none_or(|value| satisfies(value, facts.domain.standard, facts.bits) == Some(false))
         {
             return Ok(false);
         }

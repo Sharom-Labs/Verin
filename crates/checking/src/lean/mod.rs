@@ -226,7 +226,7 @@ fn equation_coverage(
     sides: [(Expr, &statement::Side); 2],
 ) -> Result<Coverage, Error> {
     let both = sides.map(|(e, _)| e);
-    let candidates = if sides.iter().any(|(_, side)| side.defined.is_empty()) {
+    let candidates: &[Expr] = if sides.iter().any(|(_, side)| side.defined.is_empty()) {
         &[]
     } else {
         &both[..]
