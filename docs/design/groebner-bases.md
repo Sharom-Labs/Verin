@@ -331,6 +331,13 @@ Nothing here is decided.
 8. **The Hilbert function by default** for lexicographic bases of ideals with
    infinitely many zeros, where the change of order does not apply.
    Recommended only after a measurement.
+9. **Turns over number fields and with parameters.** There the two algorithms
+   work one after the other: once F4 has started, Buchberger's algorithm waits
+   until F4 has a basis or gives up. With parameters that can be long after
+   many points on the curve, even where Buchberger's algorithm would soon be
+   done. It can be interrupted, but the run limit is all that bounds it.
+   Recommended: the turns that the rationals have, which need a `Rival` for any
+   ring of coefficients.
 
 ## Certification
 
