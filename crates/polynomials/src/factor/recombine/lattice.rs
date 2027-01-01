@@ -14,6 +14,8 @@ const Q_BITS: u64 = 37;
 const Q: i128 = 1 << Q_BITS;
 const MAX_WIDTH: usize = 40;
 const MAX_DEGREE: usize = 4096;
+/// Most bits of the lifted coefficients together (to be measured).
+const MAX_LIFT_BITS: u64 = 1 << 25;
 
 fn applicable(input: &IntegerPolynomial, count: usize) -> bool {
     let degree = input.coefficients().len() - 1;
@@ -67,6 +69,9 @@ pub(super) fn partition(
             })
             .max()
             .unwrap_or(0);
+    if radius_bits.saturating_mul(MAX_WIDTH as u64 * n as u64) > MAX_LIFT_BITS {
+        return Ok(Partition::Unknown);
+    }
     let bound = Integer::from_u64(n as u64).shift_left(radius_bits * MAX_WIDTH as u64 + Q_BITS);
     let (modulus, leaves) = super::lift::lift_above(input, factors, &bound, run)?;
     let all = leaves

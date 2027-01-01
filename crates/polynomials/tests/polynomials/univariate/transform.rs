@@ -250,3 +250,30 @@ fn long_polynomials_evaluate_to_geometric_sums() {
         }
     }
 }
+
+/// Long modular divisions; the quotient and the remainder are unique, so
+/// the identity and the degree decide. The composite modulus has an
+/// invertible leading coefficient.
+#[test]
+fn long_modular_divisions_multiply_back() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut generator = Generator::new(7317);
+    for m in [TRANSFORM_PRIME, LARGE_PRIME, 1_000_003 * 1_000_033] {
+        let divisor = residues(&mut generator, m, 1030).scale(7);
+        let dividend = residues(&mut generator, m, 2100);
+        let (quotient, remainder) = dividend.divide_with_remainder(&divisor, &run).unwrap();
+        assert!(remainder.degree() < divisor.degree());
+        assert_eq!(
+            quotient
+                .multiply(&divisor, &run)
+                .unwrap()
+                .add(&remainder)
+                .unwrap(),
+            dividend
+        );
+        // With the remainder removed the division is exact.
+        let exact = dividend.subtract(&remainder).unwrap();
+        assert_eq!(exact.divide_exact(&divisor, &run).unwrap(), quotient);
+    }
+}

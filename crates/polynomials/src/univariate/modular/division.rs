@@ -2,12 +2,17 @@
 
 use verin_execution::Run;
 
-use super::{ModularPolynomial, normalized_length, word};
+use super::{ModularPolynomial, fast, normalized_length, word};
 use crate::PolynomialError;
 
 /// Rows from this length on repay a two-word division to precompute the
 /// quotient of each step's factor (to be measured).
 const WORD_ROW: usize = 8;
+
+/// From this degree of the divisor and of the quotient, Newton's iteration
+/// replaces the quadratic method (to be measured). It must stay above
+/// [`fast::QUOTIENT_CUTOFF`], below which that method comes back here.
+const NEWTON_LENGTH: usize = 1024;
 
 impl ModularPolynomial {
     /// `(quotient, remainder)` with `self = quotient * divisor + remainder`
@@ -35,6 +40,9 @@ impl ModularPolynomial {
         }
         if (64..=4096).contains(&(degree + 1)) && modulus.value() <= 61 {
             return self.divide_delayed(divisor, divisor_degree, inverse, run);
+        }
+        if divisor_degree >= NEWTON_LENGTH && degree - divisor_degree >= NEWTON_LENGTH {
+            return fast::divide(self, divisor, run);
         }
         if divisor_degree >= WORD_ROW && modulus.value() < word::MAXIMUM_MODULUS {
             return word::divide(self, divisor, inverse, run);
