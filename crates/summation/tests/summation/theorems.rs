@@ -1,8 +1,8 @@
-use verin_summation::field::Field;
+use verin_summation::field::{ConstantField, Field};
 use verin_summation::infinite::hypergeometric::{
     Condition, Series, Theorem, closed_form, ratio_of, series_of, terminating_sum, verify,
 };
-use verin_summation::infinite::shift_certificate::{ShiftRelation, shift_relation};
+use verin_summation::infinite::shift_certificate::{shift_relation, verify_shift};
 use verin_summation::reading::Constant;
 
 use crate::support::{constant, with_functions};
@@ -100,7 +100,7 @@ fn a_balanced_series_that_ends() {
         assert_eq!(closed.theorem, Theorem::Saalschuetz);
         let mut value = k.one();
         for (base, count, above) in &closed.value.pochhammers {
-            let count = k.as_rational(count).unwrap().numerator().to_i64().unwrap();
+            let count = k.integer_value(count).unwrap();
             for step in 0..count {
                 let factor = k.add(base, &k.integer(step)?)?;
                 let factor = if *above { factor } else { k.inverse(&factor)? };
@@ -128,19 +128,43 @@ fn series_are_read_from_their_quotients() {
 }
 
 /// Both sides of each theorem satisfy the same recurrence in a parameter,
-/// for symbolic parameters, by a telescoping identity.
+/// by a telescoping identity. Symbols cover all values at once; the larger
+/// theorems keep one, so that the polynomials stay small.
 #[test]
 fn theorems_have_certificates_in_a_parameter() {
-    for (upper, lower, argument, theorem) in CASES {
-        with_functions(&["a", "b", "c", "d"], |f, read| {
-            let series = series(read, upper, lower, argument);
-            let closed = closed_form(f.constants, &series)?.unwrap();
-            let found = shift_relation(f, closed.theorem, &closed.parameters)?;
-            assert!(
-                matches!(found, Some(ShiftRelation { .. })),
-                "{theorem:?} has no certificate"
-            );
+    let cases: &[(&[&str], Theorem)] = &[
+        (&["a", "b", "c"], Theorem::Gauss),
+        (&["a", "b"], Theorem::Kummer),
+        (&["a", "b"], Theorem::GaussSecond),
+        (&["a", "c"], Theorem::Bailey),
+        (&["a", "2/11", "5/13"], Theorem::Dixon),
+        (&["a", "2/11", "5/13"], Theorem::Watson),
+        (&["a", "2/11", "5/13"], Theorem::Whipple),
+        (&["3/7", "2/11", "5/13", "-3/17"], Theorem::Dougall),
+    ];
+    for (parameters, theorem) in cases {
+        with_functions(&["a", "b", "c"], |f, read| {
+            let parameters: Vec<Constant> =
+                parameters.iter().map(|text| constant(read, text)).collect();
+            let Some(mut found) = shift_relation(f, *theorem, &parameters)? else {
+                panic!("{theorem:?} has no certificate");
+            };
+            assert!(verify_shift(f, *theorem, &parameters, &found)?);
+            found.factor = f.constants.add(&found.factor, &f.constants.one())?;
+            assert!(!verify_shift(f, *theorem, &parameters, &found)?);
             Ok(())
         });
     }
+}
+
+/// For Gauss's theorem the certificate tends to zero exactly under the
+/// hypothesis `Re(c-a-b) > 0`.
+#[test]
+fn a_certificate_vanishes_at_infinity_under_the_hypothesis() {
+    with_functions(&["a", "b", "c"], |f, read| {
+        let parameters = ["a", "b", "c"].map(|text| constant(read, text));
+        let found = shift_relation(f, Theorem::Gauss, &parameters)?.unwrap();
+        assert_eq!(found.power, Some(constant(read, "a + b - c")));
+        Ok(())
+    });
 }

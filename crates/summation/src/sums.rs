@@ -112,7 +112,7 @@ pub fn indefinite_sum(
 /// `Σ_{j≥from} f(j)` for the summand `f(n)`.
 pub fn infinite_sum(ctx: &Ctx<'_>, summand: Expr, n: Expr, from: i64) -> Result<Infinite, Error> {
     let read = with_summand(ctx, summand, n, from, |reader, tower, summand| {
-        let found = infinite_element(reader, tower, &summand.element)?;
+        let found = infinite_element(reader, tower, tower.sums().len(), &summand.element)?;
         Ok(match found {
             Found::Value(value, method, hypotheses) => {
                 let mut all = requirements(reader, summand, from)?;
@@ -205,10 +205,12 @@ enum Found {
     Undecided(Option<bool>),
 }
 
-/// The sum of an element of the tower over all indices of the tower.
+/// The sum over all indices of an element of the tower with the first
+/// `level` sums. A sum is taken below its own level, so this ends.
 fn infinite_element<'c, 'w>(
     reader: &Reader<'_, '_, 'c, 'w>,
     tower: &Tower<'_, Constants<'c, 'w>>,
+    level: usize,
     e: &Element<Constant>,
 ) -> Result<Found, Error> {
     let f = reader.f;
@@ -228,7 +230,7 @@ fn infinite_element<'c, 'w>(
     };
     let Some((key, value)) = single else {
         let converges = of_element(tower, e)?.converges();
-        return Ok(match telescoped(reader, tower, e)? {
+        return Ok(match telescoped(reader, tower, level, e)? {
             Some(value) => Found::Value(value, Method::Telescoping, Vec::new()),
             None => Found::Undecided(converges),
         });
@@ -268,7 +270,7 @@ fn infinite_element<'c, 'w>(
         Convergence::Absolute(_) | Convergence::Conditional(_) => {}
     }
     if convergence.converges() == Some(true)
-        && let Some(value) = telescoped(reader, tower, e)?
+        && let Some(value) = telescoped(reader, tower, level, e)?
     {
         return Ok(Found::Value(value, Method::Telescoping, hypotheses));
     }
@@ -323,20 +325,30 @@ fn infinite_element<'c, 'w>(
 fn telescoped<'c, 'w>(
     reader: &Reader<'_, '_, 'c, 'w>,
     tower: &Tower<'_, Constants<'c, 'w>>,
+    level: usize,
     e: &Element<Constant>,
 ) -> Result<Option<Expr>, Error> {
-    let Some(limit) = telescoped_sum(tower, e)? else {
+    let Some((limit, rest)) = telescoped_sum(tower, level, e)? else {
         return Ok(None);
     };
     let needed = limit.terms.keys().map(Vec::len).max().unwrap_or(0);
     let mut sums = Vec::with_capacity(needed);
-    for difference in &tower.sums()[..needed] {
+    for (index, difference) in tower.sums()[..needed].iter().enumerate() {
         // Sums that do not occur are written too, which costs little: the
         // earlier ones are simpler than the summand.
-        match infinite_element(reader, tower, difference)? {
+        match infinite_element(reader, tower, index, difference)? {
             Found::Value(value, _, hypotheses) if hypotheses.is_empty() => sums.push(value),
             _ => return Ok(None),
         }
     }
-    reader.limit_value(&limit, &sums)
+    let Some(value) = reader.limit_value(&limit, &sums)? else {
+        return Ok(None);
+    };
+    let RationalSum::Value(rest) = rational_sum(reader.f, &rest, tower.from)? else {
+        return Ok(None);
+    };
+    let Some(rest) = reader.polygamma_sum(&rest)? else {
+        return Ok(None);
+    };
+    Ok(Some(crate::build::add(reader.ctx(), &[value, rest])?))
 }

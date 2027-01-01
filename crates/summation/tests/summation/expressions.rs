@@ -149,3 +149,22 @@ fn conditions_on_the_argument() {
         Ok(())
     });
 }
+
+/// Harmonic numbers written as sums.
+#[test]
+fn nested_sums() {
+    with_ctx(|ctx| {
+        let options = SymbolOptions {
+            domain: Some(parse(ctx, "Integers")),
+            ..SymbolOptions::default()
+        };
+        let n = ctx.symbol("n", options)?;
+        let harmonic = parse(ctx, "sum(1/i, i, (1, n))");
+        let found = indefinite_sum(ctx, harmonic, n, 1)?;
+        assert!(matches!(found, Indefinite::Value(_)), "{found:?}");
+        let summand = parse(ctx, "sum(1/i, i, (1, n))/(n*(n + 1))");
+        let found = infinite_sum(ctx, summand, n, 1)?;
+        assert!(matches!(found, Infinite::Value(_)), "{found:?}");
+        Ok(())
+    });
+}

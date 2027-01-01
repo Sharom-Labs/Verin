@@ -16,6 +16,7 @@
 
 mod element;
 mod products;
+mod reduction;
 mod telescoping;
 
 use verin_kernel::Error;
@@ -25,6 +26,7 @@ use crate::shift::orbits;
 
 pub use element::{Element, Key};
 pub use products::ProductError;
+pub use reduction::Reduction;
 pub use telescoping::{Pair, Solutions, Telescoper};
 
 /// Sequences for `n ≥ from`, closed under the shift.

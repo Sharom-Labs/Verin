@@ -12,7 +12,7 @@ use verin_kernel::Error;
 use super::convergence::{Convergence, of_element};
 use super::growth::bound;
 use crate::difference_field::{Element, Telescoper, Tower};
-use crate::field::{ConstantField, Field};
+use crate::field::{ConstantField, Field, Fraction};
 
 /// `constant + Σ c Π H_i^eᵢ` with `H_i` the value of the adjoined sum `i`
 /// from the start of the tower to infinity. Each of these converges.
@@ -74,19 +74,26 @@ pub fn limit<K: ConstantField>(
     Ok(Some(value))
 }
 
-/// `Σ_{n≥from} f(n)` by a telescoper of `f`, or `None` when there is none
-/// in the tower or its limit is not found.
+/// `Σ_{n≥from} f(n)` by a telescoper of `f` in the tower with the first
+/// `level` sums, and a rational function whose sum is to be added; `None`
+/// when there is no such telescoper or its limit is not found. Where the
+/// sum of `f` converges, so does the other.
 pub fn telescoped_sum<K: ConstantField>(
     tower: &Tower<'_, K>,
+    level: usize,
     summand: &Element<K::Element>,
-) -> Result<Option<LimitValue<K::Element>>, Error> {
+) -> Result<Option<(LimitValue<K::Element>, Fraction<K::Element>)>, Error> {
     let k = tower.functions.constants;
-    let Telescoper::Found(g) = tower.telescoper(summand)? else {
-        return Ok(None);
+    let (g, rest) = match tower.telescoper_in(level, summand)? {
+        Telescoper::Found(g) => (g, tower.functions.zero()),
+        Telescoper::Absent { .. } => match tower.reduce(level, summand)? {
+            Some(reduction) => (reduction.telescoper, reduction.rest),
+            None => return Ok(None),
+        },
     };
     let Some(mut value) = limit(tower, &g)? else {
         return Ok(None);
     };
     value.constant = k.subtract(&value.constant, &tower.initial_value(&g)?)?;
-    Ok(Some(value))
+    Ok(Some((value, rest)))
 }

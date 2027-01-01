@@ -51,8 +51,18 @@ pub enum Telescoper<E> {
 impl<K: ConstantField> Tower<'_, K> {
     /// A telescoper of `f` in the tower, or the proof that there is none.
     pub fn telescoper(&self, f: &Element<K::Element>) -> Result<Telescoper<K::Element>, Error> {
+        self.telescoper_in(self.sums().len(), f)
+    }
+
+    /// The same in the smaller tower with the first `level` sums, in which
+    /// `f` has to be.
+    pub fn telescoper_in(
+        &self,
+        level: usize,
+        f: &Element<K::Element>,
+    ) -> Result<Telescoper<K::Element>, Error> {
         let k = self.functions.constants;
-        let found = self.telescopers(std::slice::from_ref(f))?;
+        let found = self.telescopers_in(level, std::slice::from_ref(f))?;
         for (g, c) in &found.basis {
             if k.is_zero(&c[0]) {
                 continue;
@@ -79,10 +89,11 @@ impl<K: ConstantField> Tower<'_, K> {
         &self,
         right: &[Element<K::Element>],
     ) -> Result<Solutions<K::Element>, Error> {
-        self.solve(self.sums().len(), right)
+        self.telescopers_in(self.sums().len(), right)
     }
 
-    fn solve(
+    /// The same in the smaller tower with the first `level` sums.
+    pub fn telescopers_in(
         &self,
         level: usize,
         right: &[Element<K::Element>],
@@ -107,7 +118,7 @@ impl<K: ConstantField> Tower<'_, K> {
                 let difference = self.shift(g)?.subtract(f, g)?;
                 rest.push(part.subtract(f, &difference.coefficient_in(last, exponent))?);
             }
-            let solved = self.solve(level - 1, &rest)?;
+            let solved = self.telescopers_in(level - 1, &rest)?;
             truncated |= solved.truncated;
             states = self.combine(&states, solved.basis, right.len(), |g| {
                 g.times_power(last, exponent)

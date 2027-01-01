@@ -1,6 +1,7 @@
 use verin_summation::difference_field::Tower;
 use verin_summation::field::Field;
 use verin_summation::infinite::convergence::{Convergence, Test, of_element, of_ratio};
+use verin_summation::infinite::rational::partial_fractions;
 use verin_summation::infinite::telescoped::telescoped_sum;
 
 use crate::support::{constant, with_functions};
@@ -65,10 +66,31 @@ fn harmonic_numbers_are_compared_with_logarithms() {
             Convergence::Absolute(Test::Comparison)
         );
         assert_eq!(of_element(&tower, &harmonic)?, Convergence::Undecided);
-        let limit = telescoped_sum(&tower, &summand)?.unwrap();
+        let (limit, rest) = telescoped_sum(&tower, 2, &summand)?.unwrap();
+        assert!(f.is_zero(&rest));
         assert!(f.constants.is_zero(&limit.constant));
         assert_eq!(limit.terms.len(), 1);
         assert_eq!(limit.terms[&vec![0, 1]], constant(read, "1"));
+        Ok(())
+    });
+}
+
+/// Without the sum of `1/n²` in the tower, the reduction finds it.
+#[test]
+fn a_rational_sum_is_split_off() {
+    with_functions(&[], |f, read| {
+        let mut tower = Tower::new(f, 1);
+        let h = tower.adjoin_sum(&tower.rational(read("1/n")))?;
+        let harmonic = h.add(f, &tower.rational(read("1/n")))?;
+        let summand = harmonic.multiply(f, &tower.rational(read("1/(n*(n + 1))")))?;
+        let (limit, rest) = telescoped_sum(&tower, 1, &summand)?.unwrap();
+        assert!(limit.terms.is_empty());
+        // All of ζ(2) is in the rest, up to a telescoping part.
+        let parts = partial_fractions(f, &rest)?;
+        assert!(parts.iter().any(|part| part.coefficients.len() == 2));
+        // Σ H(n)/n² = 2 ζ(3) is no consequence of telescoping.
+        let euler = harmonic.multiply(f, &tower.rational(read("1/n^2")))?;
+        assert!(telescoped_sum(&tower, 1, &euler)?.is_none());
         Ok(())
     });
 }
