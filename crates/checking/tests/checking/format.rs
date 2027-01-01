@@ -113,6 +113,37 @@ fn readers_reject_other_formats_versions_and_damaged_bytes() {
     });
 }
 
+/// A count is checked against the bytes after it, not the whole input.
+#[test]
+fn a_count_larger_than_the_bytes_left_is_refused() {
+    with_ctx(|ctx| {
+        // An empty expression table, twenty bytes, then a list (value tag
+        // 5) of ten items with two bytes left.
+        let mut writer = ValueWriter::new(ctx);
+        writer.bytes(&[0; 20]);
+        for byte in [5, 10, 7, 7] {
+            writer.byte(byte);
+        }
+        let bytes = writer.finish();
+        let mut reader = ValueReader::new(ctx, &bytes)?;
+        assert_eq!(reader.bytes()?, [0; 20]);
+        let message = reader.value(ctx).unwrap_err().message;
+        assert!(message.contains("a length is larger"), "{message}");
+        // As many items as bytes left is fine: two times nothing (tag 7).
+        let mut writer = ValueWriter::new(ctx);
+        for byte in [5, 2, 7, 7] {
+            writer.byte(byte);
+        }
+        let bytes = writer.finish();
+        let mut reader = ValueReader::new(ctx, &bytes)?;
+        assert_eq!(
+            reader.value(ctx)?,
+            Value::List(vec![Value::Nothing, Value::Nothing])
+        );
+        reader.finish()
+    });
+}
+
 #[test]
 fn recorded_steps_round_trip_with_their_assumed_facts() {
     with_ctx(|ctx| {
