@@ -112,6 +112,7 @@ impl Dyadic {
     }
 
     /// Whether an exact sum of the two would fill the memory.
+    #[allow(clippy::manual_range_contains)] // Keep range traits out of extraction.
     pub(crate) fn is_far_from(&self, other: &Dyadic) -> bool {
         if self.is_zero() || other.is_zero() {
             return false;

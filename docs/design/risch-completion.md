@@ -173,7 +173,11 @@ arctangent of such an argument could jump, so that answer is refused for real
 Along the reals a logarithm is written `log(|s|)` only if every generator is known to be
 real. `log(x)` is not for negative `x`, and then the answer keeps `log(s)`.
 
-Every answer must pass the independent derivative check before it is used.
+Every answer must pass the independent derivative check before it is used. That check
+first compares `F′` with `f` exactly, which can take minutes for a large answer: it
+brings a sum of fractions to the product of all denominators. Here it is left out if the
+numbers of terms say that it needs more than a million products, and the comparison at
+points decides.
 
 ### Letters
 
