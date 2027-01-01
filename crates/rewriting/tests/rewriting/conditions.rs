@@ -94,3 +94,26 @@ fn equality_and_membership_are_decided_from_facts() {
         Ok(())
     });
 }
+
+#[test]
+fn an_undefined_condition_never_fires() {
+    with_ctx(|ctx| {
+        let a = placeholder_in(ctx, "a", "Reals");
+        let reciprocal = power(ctx, add(ctx, &[a, int(ctx, -1)]), int(ctx, -1));
+        let condition = relation(ctx, BuiltinFunction::Greater, reciprocal, int(ctx, 0));
+        let rules = rule_set(
+            ctx,
+            &[rule_where(
+                ctx,
+                call(ctx, "f", &[a]),
+                call(ctx, "g", &[a]),
+                condition,
+            )],
+        );
+        // `1/(a - 1) > 0` at 1, then at 3.
+        assert_eq!(rules.rewrite(ctx, call(ctx, "f", &[int(ctx, 1)]))?, None);
+        let fired = rules.rewrite(ctx, call(ctx, "f", &[int(ctx, 3)]))?.unwrap();
+        assert_eq!(fired.output, call(ctx, "g", &[int(ctx, 3)]));
+        Ok(())
+    });
+}

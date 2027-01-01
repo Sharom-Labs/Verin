@@ -210,7 +210,14 @@ impl RuleSet {
                 return Ok(false);
             }
             if let Some(condition) = rule.condition {
-                let condition = bindings.put_in(condition)?;
+                let condition = match bindings.put_in(condition) {
+                    Ok(condition) => condition,
+                    // An undefined condition is not proved.
+                    Err(error) if matches!(error.kind, ErrorKind::Undefined { .. }) => {
+                        return Ok(false);
+                    }
+                    Err(error) => return Err(error),
+                };
                 if decide(ctx, condition)? != Truth::True {
                     return Ok(false);
                 }
