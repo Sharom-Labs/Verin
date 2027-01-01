@@ -6,7 +6,8 @@
 //! to see: one dividing the other, or a proof that the two are coprime
 //! (univariate images modulo a prime); then the heuristic gcd (a few big
 //! integer evaluations, fast on sparse inputs and moderate degrees), then
-//! Brown's modular algorithm, which always finishes (with sparse images
+//! Brown's modular algorithm, which finishes up to its degree limits and
+//! is undecided beyond them (with sparse images
 //! after the first and an early trial division, so a small gcd costs
 //! little). Both return only cofactors that multiply back exactly.
 
@@ -17,7 +18,7 @@ mod heuristic;
 pub(crate) mod modular;
 mod sparse;
 
-pub(crate) use brown::combine;
+pub(crate) use brown::{MAXIMUM_UNUSABLE_PRIMES, combine};
 
 use verin_arithmetic::Integer;
 use verin_execution::Run;
