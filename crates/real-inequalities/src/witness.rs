@@ -148,7 +148,7 @@ impl Refutation {
     ) -> Result<Verification, Stop> {
         let mut formula = formula.clone();
         for equation in &self.equations {
-            match reduction::use_equation(&formula, equation, work.run())? {
+            match reduction::use_equation(&formula, equation, work)? {
                 Some(next) => formula = next,
                 None => return Ok(Verification::Invalid),
             }

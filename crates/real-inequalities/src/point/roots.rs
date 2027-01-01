@@ -6,6 +6,7 @@ use std::cmp::Ordering;
 use verin_arithmetic::{Integer, Rational};
 
 use super::{AlgebraicCoordinate, Coordinate, Point};
+use crate::counted;
 use crate::limits::{Stop, Work};
 use crate::polynomial::{self, Polynomial};
 
@@ -62,25 +63,12 @@ impl Point {
         let Some(dense) = polynomial::to_univariate(p, variable) else {
             return Ok(Vec::new());
         };
-        let square_free = dense.square_free_part(run)?;
-        let intervals = square_free.isolate_real_roots(run)?;
-        if intervals.is_empty() {
-            return Ok(Vec::new());
-        }
-        let factors = square_free.factor(run)?.factors;
-        let mut roots = Vec::with_capacity(intervals.len());
-        for interval in intervals {
+        let found = counted::real_roots(&dense, work)?;
+        let mut roots = Vec::with_capacity(found.len());
+        for (interval, owner) in found {
             if interval.is_exact() {
                 roots.push(Coordinate::Rational(interval.lower));
                 continue;
-            }
-            // Exactly one factor has the one root, hence changes sign.
-            let mut owner = &square_free;
-            for (factor, _) in &factors {
-                if factor.sign_at(&interval.lower, run)? != factor.sign_at(&interval.upper, run)? {
-                    owner = factor;
-                    break;
-                }
             }
             if let [constant, leading] = owner.coefficients() {
                 roots.push(Coordinate::Rational(Rational::new(
@@ -91,7 +79,7 @@ impl Point {
                 continue;
             }
             roots.push(Coordinate::Algebraic(AlgebraicCoordinate {
-                polynomial: polynomial::from_univariate(owner, self.variable_count, variable)?,
+                polynomial: polynomial::from_univariate(&owner, self.variable_count, variable)?,
                 lower: interval.lower,
                 upper: interval.upper,
             }));

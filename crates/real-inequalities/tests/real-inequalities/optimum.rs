@@ -1,8 +1,8 @@
 //! Least and greatest values.
 
 use verin_real_inequalities::{
-    BoundReason, Coordinate, Formula, Goal, Limits, Objective, OptimalValue, Optimum, Polynomial,
-    Verification, beyond, optimize,
+    BoundReason, Coordinate, Formula, Goal, Limits, Objective, Optimum, Polynomial, Verification,
+    beyond, optimize,
 };
 
 use crate::support::*;
@@ -20,13 +20,10 @@ fn optimum(
     };
     let limits = Limits::default();
     let found = done(optimize(&objective, condition, count, goal, &limits, &run()).unwrap());
-    if let Optimum::Value(OptimalValue {
-        value,
-        bound: BoundReason::Refuted(refutation),
-        ..
-    }) = &found
+    if let Optimum::Value(optimal) = &found
+        && let BoundReason::Refuted(refutation) = &optimal.bound
     {
-        let claim = beyond(&objective, condition, value, count, goal, &run()).unwrap();
+        let claim = beyond(&objective, condition, &optimal.value, count, goal, &run()).unwrap();
         let checked = refutation
             .check(&claim, count + 1, &limits, &run())
             .unwrap();

@@ -106,7 +106,7 @@ pub(crate) fn minimize(
     let run = work.run();
     let found = simplex::minimize_closed(system.count, &system.constraints, objective, work)?;
     Ok(match found {
-        ClosedOptimum::Empty(_) => None,
+        ClosedOptimum::Empty => None,
         ClosedOptimum::Unbounded(direction) => {
             Some(LinearInfimum::Unbounded(LinearRay { direction }))
         }

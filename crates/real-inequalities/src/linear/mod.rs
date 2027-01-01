@@ -21,4 +21,4 @@ pub use optimum::{LinearBound, LinearRay};
 pub(crate) use optimum::{LinearInfimum, minimize};
 pub use projection::project_linear;
 pub use system::LinearRefutation;
-pub(crate) use system::{LinearAnswer, LinearSystem, decide, read};
+pub(crate) use system::{LinearAnswer, decide, read};

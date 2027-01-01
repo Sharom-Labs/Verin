@@ -5,6 +5,7 @@ use verin_arithmetic::Integer;
 use verin_execution::Run;
 use verin_polynomials::{Monomial, PolynomialError};
 
+use crate::counted;
 use crate::decide::{self, Existence, Outcome, settle};
 use crate::decomposition::{FreeCell, Place, Quantifier};
 use crate::elimination::{QuantifiedFormula, Visit, cells_of_one};
@@ -39,7 +40,7 @@ pub enum Optimum {
     /// The values go beyond every bound. For a linear problem with a
     /// direction along which they do.
     Unbounded(Option<LinearRay>),
-    Value(OptimalValue),
+    Value(Box<OptimalValue>),
 }
 
 /// An infimum or a supremum.
@@ -142,7 +143,7 @@ fn search(
     let Some((value, attained)) = end_of(cell, goal) else {
         return Ok(Optimum::Unbounded(None));
     };
-    let own = Work::new(run, work.limits());
+    let own = work.fresh();
     let at_value = value_condition(&value, count, run)?;
     let attained_at = if attained {
         let there = Formula::all(vec![graph, at_value]);
@@ -153,14 +154,14 @@ fn search(
     } else {
         None
     };
-    let own = Work::new(run, work.limits());
-    let beyond = beyond_formula(objective, &defined, &value, count, goal, run)?;
+    let own = work.fresh();
+    let beyond = beyond_formula(objective, &defined, &value, count, goal, &own)?;
     match decide::exists(&beyond, count + 1, &own)? {
-        Existence::Impossible(refutation) => Ok(Optimum::Value(OptimalValue {
+        Existence::Impossible(refutation) => Ok(Optimum::Value(Box::new(OptimalValue {
             value,
             attained_at,
             bound: BoundReason::Refuted(refutation),
-        })),
+        }))),
         Existence::Possible(_) => Err(Stop::Limit(Limit::CertificateRejected)),
     }
 }
@@ -235,7 +236,14 @@ pub fn beyond(
             condition.clone(),
             Formula::sign(&objective.denominator, SignSet::NONZERO, run)?,
         ]);
-        beyond_formula(objective, &defined, value, count, goal, run)
+        beyond_formula(
+            objective,
+            &defined,
+            value,
+            count,
+            goal,
+            &Work::new(run, &Limits::default()),
+        )
     };
     match build() {
         Ok(formula) => Ok(formula),
@@ -250,13 +258,15 @@ fn beyond_formula(
     value: &Coordinate,
     count: usize,
     goal: Goal,
-    run: &Run,
+    work: &Work<'_>,
 ) -> Result<Formula, Stop> {
+    let run = work.run();
     let names: Vec<usize> = (0..count).collect();
     // (t q - p) q has the sign of t - p / q.
-    let product = value_difference(objective, count, run)?.multiply(
+    let product = counted::multiply(
+        &value_difference(objective, count, run)?,
         &polynomial::rename(&objective.denominator, &names, count + 1)?,
-        run,
+        work,
     )?;
     let signs = match goal {
         Goal::Least => SignSet::POSITIVE,
@@ -327,11 +337,11 @@ fn linear_optimum(
                 Existence::Possible(witness) => Some(witness),
                 Existence::Impossible(_) => None,
             };
-            Ok(Some(Optimum::Value(OptimalValue {
+            Ok(Some(Optimum::Value(Box::new(OptimalValue {
                 value,
                 attained_at,
                 bound: BoundReason::Linear(bound),
-            })))
+            }))))
         }
     }
 }

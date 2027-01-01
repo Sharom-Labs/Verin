@@ -19,7 +19,7 @@ impl Point {
         let mut result = p.clone();
         for (index, coordinate) in self.coordinates.iter().enumerate() {
             if let Coordinate::Rational(value) = coordinate {
-                result = polynomial::substitute_rational(&result, index, value, work.run())?;
+                result = polynomial::substitute_rational(&result, index, value, work)?;
             }
         }
         Ok(result)
@@ -145,7 +145,7 @@ impl Point {
         value: &Rational,
         work: &Work<'_>,
     ) -> Result<i32, Stop> {
-        let p = polynomial::substitute_rational(p, variable, value, work.run())?;
+        let p = polynomial::substitute_rational(p, variable, value, work)?;
         self.sign_of(&p, work)
     }
 

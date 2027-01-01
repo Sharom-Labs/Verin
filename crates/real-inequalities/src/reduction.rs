@@ -2,10 +2,9 @@
 //! that share no variable.
 
 use verin_arithmetic::Integer;
-use verin_execution::Run;
 
 use crate::formula::Formula;
-use crate::limits::Stop;
+use crate::limits::{Stop, Work};
 use crate::polynomial::{self, Polynomial};
 use crate::sign_set::SignSet;
 
@@ -73,7 +72,7 @@ pub(crate) fn find_equation(formula: &Formula) -> Result<Option<SolvedEquation>,
 pub(crate) fn use_equation(
     formula: &Formula,
     equation: &SolvedEquation,
-    run: &Run,
+    work: &Work<'_>,
 ) -> Result<Option<Formula>, Stop> {
     let Some((factor, rest)) = solved_form(formula, equation)? else {
         return Ok(None);
@@ -86,14 +85,14 @@ pub(crate) fn use_equation(
     Formula::all(parts)
         .map_atoms(&mut |atom| {
             // The factor is positive, so clearing it keeps every sign.
-            let (p, _) = polynomial::substitute_fraction(
+            let p = polynomial::substitute_fraction(
                 atom.polynomial(),
                 equation.variable,
                 &numerator,
                 &denominator,
-                run,
+                work,
             )?;
-            Ok(Formula::sign(&p, atom.signs(), run)?)
+            Ok(Formula::sign(&p, atom.signs(), work.run())?)
         })
         .map(Some)
 }

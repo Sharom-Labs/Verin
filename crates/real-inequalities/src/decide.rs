@@ -100,7 +100,7 @@ pub(crate) fn check_ring(formula: &Formula, count: usize) -> Result<(), Polynomi
 pub(crate) fn exists(formula: &Formula, count: usize, work: &Work<'_>) -> Result<Existence, Stop> {
     let found = search(formula, count, work)?;
     // The check has its own steps, so that a long search doesn't starve it.
-    let own = Work::new(work.run(), work.limits());
+    let own = work.fresh();
     let accepted = match &found {
         Existence::Possible(witness) => witness.verify(formula, &own)?,
         Existence::Impossible(refutation) => {
@@ -151,7 +151,7 @@ fn search(formula: &Formula, count: usize, work: &Work<'_>) -> Result<Existence,
     let mut stages = Vec::new();
     let mut rest = formula.clone();
     while let Some(equation) = reduction::find_equation(&rest)? {
-        let Some(next) = reduction::use_equation(&rest, &equation, work.run())? else {
+        let Some(next) = reduction::use_equation(&rest, &equation, work)? else {
             break;
         };
         stages.push((equation.variable, rest));
@@ -341,7 +341,7 @@ fn fill(point: Point, names: Vec<usize>) -> Partial {
 }
 
 fn by_covering(formula: &Formula, count: usize, work: &Work<'_>) -> Result<PartAnswer, Stop> {
-    let own = Work::new(work.run(), work.limits());
+    let own = work.fresh();
     let (names, renamed) = compact(formula, count, &own)?;
     Ok(match covering::search(&renamed, names.len(), &own)? {
         CoveringAnswer::Possible(point) => PartAnswer::Possible(fill(point, names)),
@@ -352,7 +352,7 @@ fn by_covering(formula: &Formula, count: usize, work: &Work<'_>) -> Result<PartA
 }
 
 fn by_decomposition(formula: &Formula, count: usize, work: &Work<'_>) -> Result<PartAnswer, Stop> {
-    let own = Work::new(work.run(), work.limits());
+    let own = work.fresh();
     let (names, renamed) = compact(formula, count, &own)?;
     let open = renamed.is_open();
     let projection = Projection::new(names.len(), &renamed, open, 0, &own)?;
@@ -381,7 +381,7 @@ fn by_substitution(
     count: usize,
     work: &Work<'_>,
 ) -> Result<Option<PartAnswer>, Stop> {
-    let own = Work::new(work.run(), work.limits());
+    let own = work.fresh();
     let mut stages: Vec<(usize, Formula)> = Vec::new();
     let mut rest = formula.clone();
     let mut stuck: Vec<usize> = Vec::new();

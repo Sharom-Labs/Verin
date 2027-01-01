@@ -15,6 +15,7 @@ mod root;
 
 use root::RootExpression;
 
+use crate::counted;
 use crate::formula::{Atom, Formula};
 use crate::limits::{Stop, Work};
 use crate::polynomial::{self, Polynomial};
@@ -105,7 +106,6 @@ fn test_points(
     variable: usize,
     work: &Work<'_>,
 ) -> Result<Option<Vec<TestPoint>>, Stop> {
-    let run = work.run();
     // (polynomial, whether its roots are taken, whether right after them)
     let mut sources: Vec<(Polynomial, bool, bool)> = Vec::new();
     for atom in formula.atoms() {
@@ -116,7 +116,11 @@ fn test_points(
         let pieces = if polynomial::degree_in(p, variable) <= 2 {
             vec![p.clone()]
         } else if p.terms().len() <= MAXIMUM_TERMS_TO_FACTOR {
-            p.factor(run)?.factors.into_iter().map(|(q, _)| q).collect()
+            counted::factor(p, work)?
+                .factors
+                .into_iter()
+                .map(|(q, _)| q)
+                .collect()
         } else {
             return Ok(None);
         };
@@ -141,7 +145,7 @@ fn test_points(
         place: TestPlace::MinusInfinity,
     }];
     for (p, at, after) in sources {
-        for (guards, root) in RootExpression::roots(&p, variable, run)? {
+        for (guards, root) in RootExpression::roots(&p, variable, work)? {
             if at {
                 points.push(TestPoint {
                     guards: guards.clone(),
@@ -167,7 +171,7 @@ impl TestPlace {
         }
         match self {
             TestPlace::MinusInfinity => at_minus_infinity(p, atom.signs(), variable, work),
-            TestPlace::Root(root) => root.condition(p, atom.signs(), variable, work.run()),
+            TestPlace::Root(root) => root.condition(p, atom.signs(), variable, work),
             TestPlace::AfterRoot(root) => right_after(root, p, atom.signs(), variable, work),
         }
     }
@@ -229,9 +233,9 @@ fn right_after(
     for derivative in derivatives.iter().rev() {
         let nonzero = signs.intersection(SignSet::NONZERO);
         result = Formula::any(vec![
-            root.condition(derivative, nonzero, variable, run)?,
+            root.condition(derivative, nonzero, variable, work)?,
             Formula::all(vec![
-                root.condition(derivative, SignSet::ZERO, variable, run)?,
+                root.condition(derivative, SignSet::ZERO, variable, work)?,
                 result,
             ]),
         ]);
@@ -248,7 +252,7 @@ pub(crate) fn tidy(formula: &Formula, work: &Work<'_>) -> Result<Formula, Stop> 
         if p.terms().len() > MAXIMUM_TERMS_TO_FACTOR || p.total_degree().unwrap_or(0) < 2 {
             return Ok(Formula::Atom(atom.clone()));
         }
-        let (content, factors) = p.square_free_decomposition(run)?;
+        let (content, factors) = counted::square_free_decomposition(p, work)?;
         if factors.iter().all(|(_, multiplicity)| *multiplicity == 1) {
             return Ok(Formula::Atom(atom.clone()));
         }
@@ -256,9 +260,9 @@ pub(crate) fn tidy(formula: &Formula, work: &Work<'_>) -> Result<Formula, Stop> 
         let (mut odd, mut even) = (one.clone(), one);
         for (factor, multiplicity) in &factors {
             if multiplicity % 2 == 1 {
-                odd = odd.multiply(factor, run)?;
+                odd = counted::multiply(&odd, factor, work)?;
             } else {
-                even = even.multiply(factor, run)?;
+                even = counted::multiply(&even, factor, work)?;
             }
         }
         if content.is_negative() {
@@ -275,7 +279,7 @@ pub(crate) fn tidy(formula: &Formula, work: &Work<'_>) -> Result<Formula, Stop> 
         }
         if signs == SignSet::ZERO {
             return Ok(Formula::sign(
-                &odd.multiply(&even, run)?,
+                &counted::multiply(&odd, &even, work)?,
                 SignSet::ZERO,
                 run,
             )?);

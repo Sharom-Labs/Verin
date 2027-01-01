@@ -5,7 +5,7 @@ use verin_arithmetic::{Integer, Rational};
 use verin_execution::Run;
 use verin_polynomials::PolynomialError;
 
-use crate::limits::Stop;
+use crate::limits::{Limits, Stop, Work};
 use crate::polynomial::{self, ORDER, Polynomial};
 use crate::sign_set::SignSet;
 
@@ -166,6 +166,7 @@ impl Formula {
 
     /// Whether the formula holds at a rational point, one value per variable.
     pub fn holds_at(&self, point: &[Rational], run: &Run) -> Result<bool, PolynomialError> {
+        let work = Work::new(run, &Limits::default());
         let value = self.truth(&mut |atom| {
             let p = &atom.polynomial;
             if p.variable_count() != point.len() {
@@ -173,7 +174,7 @@ impl Formula {
             }
             let mut p = p.clone();
             for (variable, coordinate) in point.iter().enumerate() {
-                p = polynomial::substitute_rational(&p, variable, coordinate, run)?;
+                p = polynomial::substitute_rational(&p, variable, coordinate, &work)?;
             }
             Ok(polynomial::constant_value(&p).map(|constant| constant.signum()))
         });

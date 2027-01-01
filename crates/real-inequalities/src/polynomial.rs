@@ -8,6 +8,9 @@ use verin_polynomials::{
     IntegerPolynomial, Monomial, MonomialOrder, MultivariateIntegerPolynomial, PolynomialError,
 };
 
+use crate::counted;
+use crate::limits::{Stop, Work};
+
 /// The polynomials of this crate: integer coefficients, lexicographic order.
 pub type Polynomial = MultivariateIntegerPolynomial;
 
@@ -128,29 +131,30 @@ pub(crate) fn primitive(p: &Polynomial, run: &Run) -> Result<Polynomial, Polynom
 }
 
 /// `denominator^d * p(x_variable = numerator / denominator)` with `d` the
-/// degree of `p` in `x_variable`, and `d`.
+/// degree of `p` in `x_variable`.
 pub(crate) fn substitute_fraction(
     p: &Polynomial,
     variable: usize,
     numerator: &Polynomial,
     denominator: &Polynomial,
-    run: &Run,
-) -> Result<(Polynomial, u32), PolynomialError> {
+    work: &Work<'_>,
+) -> Result<Polynomial, Stop> {
     let coefficients = coefficients_in(p, variable)?;
     let Some((last, rest)) = coefficients.split_last() else {
-        return Ok((p.clone(), 0));
+        return Ok(p.clone());
     };
     // Horner's rule, made homogeneous.
     let mut result = last.clone();
     let mut power = one(p.variable_count());
     for coefficient in rest.iter().rev() {
-        run.check()?;
-        power = power.multiply(denominator, run)?;
-        result = result
-            .multiply(numerator, run)?
-            .add(&coefficient.multiply(&power, run)?)?;
+        power = counted::multiply(&power, denominator, work)?;
+        result = counted::multiply(&result, numerator, work)?.add(&counted::multiply(
+            coefficient,
+            &power,
+            work,
+        )?)?;
     }
-    Ok((result, rest.len() as u32))
+    Ok(result)
 }
 
 /// A positive multiple of `p(x_variable = value)`.
@@ -158,16 +162,16 @@ pub(crate) fn substitute_rational(
     p: &Polynomial,
     variable: usize,
     value: &Rational,
-    run: &Run,
-) -> Result<Polynomial, PolynomialError> {
+    work: &Work<'_>,
+) -> Result<Polynomial, Stop> {
     if degree_in(p, variable) == 0 {
         return Ok(p.clone());
     }
     let count = p.variable_count();
     let numerator = constant(count, value.numerator().clone());
     let denominator = constant(count, value.denominator().clone());
-    let (result, _) = substitute_fraction(p, variable, &numerator, &denominator, run)?;
-    primitive(&result, run)
+    let result = substitute_fraction(p, variable, &numerator, &denominator, work)?;
+    Ok(primitive(&result, work.run())?)
 }
 
 /// `p` as a dense polynomial when it uses no variable but `x_variable`.

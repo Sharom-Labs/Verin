@@ -265,7 +265,7 @@ impl Tableau {
 
 /// What minimizing a linear form over a closed polyhedron found.
 pub(crate) enum ClosedOptimum {
-    Empty(FarkasCertificate),
+    Empty,
     /// A direction in which the form falls forever.
     Unbounded(Vec<Rational>),
     /// Multipliers `λ` with `objective = value + Σ λ_i form_i`.
@@ -292,8 +292,8 @@ pub(crate) fn minimize_closed(
             },
         })
         .collect();
-    if let SimplexAnswer::Impossible(certificate) = solve(count, &rows, work)? {
-        return Ok(ClosedOptimum::Empty(certificate));
+    if let SimplexAnswer::Impossible(_) = solve(count, &rows, work)? {
+        return Ok(ClosedOptimum::Empty);
     }
     rows.push(LinearConstraint {
         form: objective.clone(),
@@ -305,11 +305,7 @@ pub(crate) fn minimize_closed(
     while let Some((row, too_low)) = tableau.violated() {
         work.pivot()?;
         let Some(column) = tableau.entering(row, too_low) else {
-            return Ok(ClosedOptimum::Empty(tableau.refutation(
-                row,
-                too_low,
-                constraints,
-            )));
+            return Ok(ClosedOptimum::Empty);
         };
         tableau.pivot(row, column, too_low, run)?;
     }

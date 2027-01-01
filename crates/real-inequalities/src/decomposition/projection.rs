@@ -1,5 +1,6 @@
 //! Projection sets and the factors that the sign conditions are built from.
 
+use crate::counted;
 use crate::formula::{Atom, Formula};
 use crate::limits::{Limit, Stop, Work};
 use crate::polynomial::{self, Polynomial};
@@ -89,7 +90,7 @@ impl Projection {
                 factors: Vec::new(),
             });
         }
-        let factorization = p.factor(work.run())?;
+        let factorization = counted::factor(p, work)?;
         let mut product = FactorProduct {
             sign: factorization.content.signum(),
             factors: Vec::with_capacity(factorization.factors.len()),
@@ -149,7 +150,6 @@ impl Projection {
         open_cells_only: bool,
         work: &Work<'_>,
     ) -> Result<(), Stop> {
-        let run = work.run();
         let here = self.levels[level].clone();
         for (index, p) in here.iter().enumerate() {
             self.insert(&polynomial::leading_in(p, level)?, work)?;
@@ -160,13 +160,11 @@ impl Projection {
                     self.insert(trailing, work)?;
                 }
             }
-            if polynomial::degree_in(p, level) >= 2
-                && let Some(discriminant) = p.discriminant(level, run)?
-            {
+            if let Some(discriminant) = counted::discriminant(p, level, work)? {
                 self.insert(&discriminant, work)?;
             }
             for q in &here[index + 1..] {
-                let resultant = p.resultant(q, level, run)?;
+                let resultant = counted::resultant(p, q, level, work)?;
                 self.insert(&resultant, work)?;
             }
         }

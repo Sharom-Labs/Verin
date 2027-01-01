@@ -2,10 +2,10 @@
 //! there as a formula without the square root.
 
 use verin_arithmetic::Integer;
-use verin_execution::Run;
 
+use crate::counted::multiply;
 use crate::formula::Formula;
-use crate::limits::Stop;
+use crate::limits::{Stop, Work};
 use crate::polynomial::{self, Polynomial};
 use crate::sign_set::SignSet;
 
@@ -25,7 +25,7 @@ impl RootExpression {
     pub(super) fn roots(
         p: &Polynomial,
         variable: usize,
-        run: &Run,
+        work: &Work<'_>,
     ) -> Result<Vec<(Vec<Formula>, RootExpression)>, Stop> {
         let count = p.variable_count();
         let coefficients = polynomial::coefficients_in(p, variable)?;
@@ -36,8 +36,8 @@ impl RootExpression {
         let mut roots = Vec::new();
         // a = 0 and b != 0: the root -c / b.
         let guards = vec![
-            Formula::sign(quadratic, SignSet::ZERO, run)?,
-            Formula::sign(linear, SignSet::NONZERO, run)?,
+            Formula::sign(quadratic, SignSet::ZERO, work.run())?,
+            Formula::sign(linear, SignSet::NONZERO, work.run())?,
         ];
         if !guards.contains(&Formula::False) {
             roots.push((
@@ -51,18 +51,18 @@ impl RootExpression {
             ));
         }
         // a != 0 and b^2 - 4 a c >= 0: the roots (-b ± √(b^2 - 4 a c)) / (2 a).
-        let product = quadratic.multiply(constant, run)?;
-        let discriminant = linear.multiply(linear, run)?.subtract(&polynomial::scale(
+        let product = multiply(quadratic, constant, work)?;
+        let discriminant = multiply(linear, linear, work)?.subtract(&polynomial::scale(
             &product,
             &Integer::from_i64(4),
-            run,
+            work.run(),
         )?)?;
         let guards = vec![
-            Formula::sign(quadratic, SignSet::NONZERO, run)?,
-            Formula::sign(&discriminant, SignSet::NONNEGATIVE, run)?,
+            Formula::sign(quadratic, SignSet::NONZERO, work.run())?,
+            Formula::sign(&discriminant, SignSet::NONNEGATIVE, work.run())?,
         ];
         if !guards.contains(&Formula::False) {
-            let denominator = polynomial::scale(quadratic, &Integer::from_i64(2), run)?;
+            let denominator = polynomial::scale(quadratic, &Integer::from_i64(2), work.run())?;
             for sign in [-1, 1] {
                 roots.push((
                     guards.clone(),
@@ -84,37 +84,37 @@ impl RootExpression {
         p: &Polynomial,
         signs: SignSet,
         variable: usize,
-        run: &Run,
+        work: &Work<'_>,
     ) -> Result<Formula, Stop> {
         if signs == SignSet::ALL || signs == SignSet::NONE {
             return Ok(Formula::from_bool(signs == SignSet::ALL));
         }
-        let (rational, radical) = self.evaluate(p, variable, run)?;
+        let (rational, radical) = self.evaluate(p, variable, work)?;
         if radical.is_zero() || self.radicand.is_zero() {
-            return Ok(Formula::sign(&rational, signs, run)?);
+            return Ok(Formula::sign(&rational, signs, work.run())?);
         }
         // norm = u^2 - v^2 c for the value u + v √c.
-        let norm = rational.multiply(&rational, run)?.subtract(
-            &radical
-                .multiply(&radical, run)?
-                .multiply(&self.radicand, run)?,
-        )?;
+        let norm = multiply(&rational, &rational, work)?.subtract(&multiply(
+            &multiply(&radical, &radical, work)?,
+            &self.radicand,
+            work,
+        )?)?;
         let parts = Parts {
             rational,
             radical,
             norm,
         };
         if signs == SignSet::ZERO {
-            return parts.is_zero(run);
+            return parts.is_zero(work);
         }
         if signs == SignSet::NONZERO {
-            return Ok(parts.is_zero(run)?.negate());
+            return Ok(parts.is_zero(work)?.negate());
         }
         let zero = signs.contains(0);
         if signs.contains(-1) {
-            parts.is_negative(zero, run)
+            parts.is_negative(zero, work)
         } else if signs.contains(1) {
-            parts.negated().is_negative(zero, run)
+            parts.negated().is_negative(zero, work)
         } else {
             Ok(Formula::False)
         }
@@ -126,7 +126,7 @@ impl RootExpression {
         &self,
         p: &Polynomial,
         variable: usize,
-        run: &Run,
+        work: &Work<'_>,
     ) -> Result<(Polynomial, Polynomial), Stop> {
         let coefficients = polynomial::coefficients_in(p, variable)?;
         let count = p.variable_count();
@@ -137,26 +137,26 @@ impl RootExpression {
         let mut radical = polynomial::zero(count);
         let mut power = polynomial::one(count);
         for coefficient in rest.iter().rev() {
-            run.check()?;
-            power = power.multiply(&self.denominator, run)?;
+            power = multiply(&power, &self.denominator, work)?;
             // (u + v √c)(a + b √c) = (u a + v b c) + (u b + v a) √c.
-            let new_rational = rational
-                .multiply(&self.rational, run)?
-                .add(
-                    &radical
-                        .multiply(&self.radical, run)?
-                        .multiply(&self.radicand, run)?,
-                )?
-                .add(&coefficient.multiply(&power, run)?)?;
-            radical = rational
-                .multiply(&self.radical, run)?
-                .add(&radical.multiply(&self.rational, run)?)?;
+            let new_rational = multiply(&rational, &self.rational, work)?
+                .add(&multiply(
+                    &multiply(&radical, &self.radical, work)?,
+                    &self.radicand,
+                    work,
+                )?)?
+                .add(&multiply(coefficient, &power, work)?)?;
+            radical = multiply(&rational, &self.radical, work)?.add(&multiply(
+                &radical,
+                &self.rational,
+                work,
+            )?)?;
             rational = new_rational;
         }
         // The value was multiplied by denominator^degree; make that a square.
         if rest.len() % 2 == 1 {
-            rational = rational.multiply(&self.denominator, run)?;
-            radical = radical.multiply(&self.denominator, run)?;
+            rational = multiply(&rational, &self.denominator, work)?;
+            radical = multiply(&radical, &self.denominator, work)?;
         }
         Ok((rational, radical))
     }
@@ -179,19 +179,19 @@ impl Parts {
     }
 
     /// `u v <= 0` and `u^2 = v^2 c`.
-    fn is_zero(&self, run: &Run) -> Result<Formula, Stop> {
-        let product = self.rational.multiply(&self.radical, run)?;
+    fn is_zero(&self, work: &Work<'_>) -> Result<Formula, Stop> {
+        let product = multiply(&self.rational, &self.radical, work)?;
         Ok(Formula::all(vec![
-            Formula::sign(&product, SignSet::NONPOSITIVE, run)?,
-            Formula::sign(&self.norm, SignSet::ZERO, run)?,
+            Formula::sign(&product, SignSet::NONPOSITIVE, work.run())?,
+            Formula::sign(&self.norm, SignSet::ZERO, work.run())?,
         ]))
     }
 
     /// Negative, or zero when `or_zero`:
     /// `(u < 0 and norm > 0) or (v <= 0 and (u < 0 or norm < 0))`, and
     /// `(u <= 0 and norm >= 0) or (v <= 0 and norm <= 0)`.
-    fn is_negative(&self, or_zero: bool, run: &Run) -> Result<Formula, Stop> {
-        let sign = |p: &Polynomial, signs: SignSet| Formula::sign(p, signs, run);
+    fn is_negative(&self, or_zero: bool, work: &Work<'_>) -> Result<Formula, Stop> {
+        let sign = |p: &Polynomial, signs: SignSet| Formula::sign(p, signs, work.run());
         if or_zero {
             return Ok(Formula::any(vec![
                 Formula::all(vec![

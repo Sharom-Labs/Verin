@@ -26,6 +26,7 @@
 //! for example because of an equation, needs a proof of its own.
 
 use super::cell::{Cell, insert_factors};
+use crate::counted;
 use crate::limits::{Limit, Stop, Work};
 use crate::point::Point;
 use crate::polynomial::{self, Polynomial};
@@ -40,16 +41,13 @@ pub(super) fn characterize(
     work: &Work<'_>,
 ) -> Result<Vec<Polynomial>, Stop> {
     let level = point.len();
-    let run = work.run();
     let mut result = Vec::new();
     for cell in cells {
         for p in &cell.before {
             insert_factors(&mut result, p, work)?;
         }
         for p in &cell.here {
-            if polynomial::degree_in(p, level) >= 2
-                && let Some(discriminant) = p.discriminant(level, run)?
-            {
+            if let Some(discriminant) = counted::discriminant(p, level, work)? {
                 insert_factors(&mut result, &discriminant, work)?;
             }
             required_coefficients(point, p, level, &mut result, work)?;
@@ -66,7 +64,7 @@ pub(super) fn characterize(
             );
         for (p, q) in pairs {
             if p != q {
-                insert_factors(&mut result, &p.resultant(q, level, run)?, work)?;
+                insert_factors(&mut result, &counted::resultant(p, q, level, work)?, work)?;
             }
         }
     }
@@ -75,7 +73,7 @@ pub(super) fn characterize(
         for p in &pair[0].upper_polynomials {
             for q in &pair[1].lower_polynomials {
                 if p != q {
-                    insert_factors(&mut result, &p.resultant(q, level, run)?, work)?;
+                    insert_factors(&mut result, &counted::resultant(p, q, level, work)?, work)?;
                 }
             }
         }

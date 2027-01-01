@@ -18,6 +18,7 @@
 //! Conditions are [`Formula`]s in integer polynomials; only
 //! [`read_condition`] knows expressions. See docs/design/real-inequalities.md.
 
+mod counted;
 mod covering;
 mod decide;
 mod decomposition;

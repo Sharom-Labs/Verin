@@ -110,7 +110,7 @@ fn eliminate(problem: &QuantifiedFormula, work: &Work<'_>) -> Result<Formula, St
             formula,
         };
         // Rewriting only shortens; a limit there leaves the formula as it is.
-        let own = Work::new(work.run(), work.limits());
+        let own = work.fresh();
         return match by_decomposition(&plain, &own) {
             Ok(shorter) if shorter.atoms().len() < plain.formula.atoms().len() => Ok(shorter),
             Ok(_) | Err(Stop::Limit(_)) => Ok(plain.formula),
@@ -170,7 +170,7 @@ pub(crate) fn substitute_inner(
             else {
                 continue;
             };
-            let own = Work::new(work.run(), work.limits());
+            let own = work.fresh();
             match substitution::eliminate_exists(&body, variable, &own) {
                 Ok(Some(result)) => {
                     problem.formula = match kind {

@@ -320,7 +320,7 @@ impl Point {
                 result = polynomial::primitive(&result.derivative(index, run)?, run)?;
             }
             if let Coordinate::Rational(value) = &self.coordinates()[index] {
-                result = polynomial::substitute_rational(&result, index, value, run)?;
+                result = polynomial::substitute_rational(&result, index, value, work)?;
             }
         }
         Ok((result, vanishes))

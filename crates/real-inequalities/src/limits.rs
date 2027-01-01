@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 use std::fmt;
+use std::rc::Rc;
 
 use verin_arithmetic::ArithmeticError;
 use verin_execution::{Interrupt, Run};
@@ -28,6 +29,9 @@ pub enum Limit {
     /// A polynomial operation could not separate its roots or certify a
     /// factorization within its own bounds.
     PolynomialSearch,
+    /// Work on polynomials: products, remainders, resultants, factors, and
+    /// roots, by the size of what goes in and what may come out.
+    PolynomialWork,
     /// The certificate found did not pass its check. The answer is withheld.
     CertificateRejected,
     /// The projection meets a polynomial that vanishes on a whole line, which
@@ -51,6 +55,7 @@ impl fmt::Display for Limit {
                 "the limit on exact steps with algebraic coordinates was reached"
             }
             Limit::PolynomialSearch => "a polynomial operation stayed undecided within its bounds",
+            Limit::PolynomialWork => "the limit on work with polynomials was reached",
             Limit::CertificateRejected => "the certificate found did not pass its check",
             Limit::VanishingPolynomial => {
                 "a polynomial vanishes on a whole line over the sample point"
@@ -70,6 +75,9 @@ pub struct Limits {
     pub cells: u64,
     pub covering_intervals: u64,
     pub algebraic_reductions: u64,
+    /// In units of about one term of one machine word. What is kept in memory
+    /// was made by such work, so this bounds memory as well.
+    pub polynomial_work: u64,
 }
 
 impl Default for Limits {
@@ -82,6 +90,7 @@ impl Default for Limits {
             cells: 20_000,
             covering_intervals: 5_000,
             algebraic_reductions: 50_000,
+            polynomial_work: 400_000_000,
         }
     }
 }
@@ -123,7 +132,14 @@ pub(crate) struct Work<'a> {
     cells: Cell<u64>,
     covering_intervals: Cell<u64>,
     algebraic_reductions: Cell<u64>,
+    polynomial_work: Cell<u64>,
+    /// Polynomial work of all methods that were tried for one question.
+    total: Rc<Cell<u64>>,
 }
+
+/// A question is given up after this many times the polynomial work that one
+/// method may take.
+const METHODS: u64 = 8;
 
 impl<'a> Work<'a> {
     pub(crate) fn new(run: &'a Run, limits: &Limits) -> Work<'a> {
@@ -135,6 +151,17 @@ impl<'a> Work<'a> {
             cells: Cell::new(0),
             covering_intervals: Cell::new(0),
             algebraic_reductions: Cell::new(0),
+            polynomial_work: Cell::new(0),
+            total: Rc::new(Cell::new(0)),
+        }
+    }
+
+    /// The same question with all steps of one method left, so that one method
+    /// doesn't starve the next. Only the total of polynomial work goes on.
+    pub(crate) fn fresh(&self) -> Work<'a> {
+        Work {
+            total: Rc::clone(&self.total),
+            ..Work::new(self.run, &self.limits)
         }
     }
 
@@ -199,6 +226,21 @@ impl<'a> Work<'a> {
             1,
             self.limits.algebraic_reductions,
             Limit::AlgebraicReductions,
+        )
+    }
+
+    pub(crate) fn polynomials(&self, amount: u64) -> Result<(), Stop> {
+        self.spend(
+            &self.total,
+            amount,
+            self.limits.polynomial_work.saturating_mul(METHODS),
+            Limit::PolynomialWork,
+        )?;
+        self.spend(
+            &self.polynomial_work,
+            amount,
+            self.limits.polynomial_work,
+            Limit::PolynomialWork,
         )
     }
 }

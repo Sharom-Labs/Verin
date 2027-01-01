@@ -2,6 +2,7 @@
 
 use std::cmp::Ordering;
 
+use crate::counted;
 use crate::limits::{Limit, Stop, Work};
 use crate::point::{Coordinate, Point};
 use crate::polynomial::{self, Polynomial};
@@ -43,7 +44,7 @@ pub(super) fn insert_factors(
     if polynomial::constant_value(p).is_some() {
         return Ok(());
     }
-    for (factor, _) in p.factor(work.run())?.factors {
+    for (factor, _) in counted::factor(p, work)?.factors {
         if polynomial::constant_value(&factor).is_none() && !list.contains(&factor) {
             list.push(factor);
         }

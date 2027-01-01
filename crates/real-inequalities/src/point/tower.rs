@@ -3,6 +3,7 @@
 //! sequences. A polynomial stands for its value at those coordinates.
 
 use super::{Coordinate, Point};
+use crate::counted;
 use crate::limits::{Stop, Work};
 use crate::polynomial::{self, Polynomial};
 
@@ -35,9 +36,9 @@ impl Point {
         work: &Work<'_>,
     ) -> Result<Polynomial, Stop> {
         let mut result = p.clone();
-        for index in 0..variable {
-            if let Coordinate::Rational(value) = &self.coordinates[index] {
-                result = polynomial::substitute_rational(&result, index, value, work.run())?;
+        for (index, coordinate) in self.coordinates[..variable].iter().enumerate() {
+            if let Coordinate::Rational(value) = coordinate {
+                result = polynomial::substitute_rational(&result, index, value, work)?;
             }
         }
         Ok(result)
@@ -62,7 +63,7 @@ impl Point {
             return Ok(p.clone());
         }
         // lc^(high - low + 1) * p = q * divisor + remainder.
-        let remainder = p.pseudo_remainder(divisor, variable, run)?;
+        let remainder = counted::pseudo_remainder(p, divisor, variable, work)?;
         if remainder.is_zero() || (high - low + 1) % 2 == 0 {
             return Ok(polynomial::primitive(&remainder, run)?);
         }
@@ -97,13 +98,13 @@ impl Point {
         }
         // Divide out what all coefficients share; it is nonzero at the point
         // because the leading coefficient is.
-        let content = result.content_in(variable, run)?;
+        let (divided, content) = counted::split_content(&result, variable, work)?;
         if polynomial::constant_value(&content).is_none() {
-            let sign = self.sign_of_nonzero(&content, work)?;
-            result = result.divide_exact(&content, run)?;
-            if sign < 0 {
-                result = result.negate();
-            }
+            result = if self.sign_of_nonzero(&content, work)? < 0 {
+                divided.negate()
+            } else {
+                divided
+            };
         }
         Ok(polynomial::primitive(&result, run)?)
     }
@@ -127,7 +128,7 @@ impl Point {
                 return Ok(polynomial::one(self.variable_count));
             }
             work.reduction()?;
-            let remainder = left.pseudo_remainder(&right, variable, work.run())?;
+            let remainder = counted::pseudo_remainder(&left, &right, variable, work)?;
             left = right;
             right = self.normalize(&remainder, variable, work)?;
         }
@@ -152,7 +153,7 @@ impl Point {
         }
         work.reduction()?;
         // The remainder vanishes at the point, and the multiplier doesn't.
-        let (quotient, _) = p.pseudo_divide(&common, variable, work.run())?;
+        let quotient = counted::pseudo_quotient(&p, &common, variable, work)?;
         self.normalize(&quotient, variable, work)
     }
 
