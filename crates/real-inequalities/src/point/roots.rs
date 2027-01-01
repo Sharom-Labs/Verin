@@ -128,7 +128,7 @@ impl Point {
             return Ok(Rational::ONE);
         };
         let smallest = loop {
-            run.check()?;
+            work.reduction()?;
             let range = self.enclose(&leading, work)?;
             if range.sign().is_some_and(|sign| sign != 0) {
                 break range.lower.abs().min(range.upper.abs());
@@ -274,6 +274,9 @@ impl Point {
                 distinct = true;
             }
             round += 1;
+            if distinct {
+                work.reduction()?;
+            }
             self.narrow(left, 1 << round.min(6), work)?;
             self.narrow(right, 1 << round.min(6), work)?;
         }

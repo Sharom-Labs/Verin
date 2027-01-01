@@ -9,7 +9,7 @@ use super::certificate::{LinearConstraint, LinearRelation};
 use super::form::LinearForm;
 use super::simplex::{self, SimplexAnswer};
 use super::system::{LinearSystem, read};
-use crate::decide::{Outcome, settle};
+use crate::decide::{Outcome, check_ring, settle};
 use crate::formula::Formula;
 use crate::limits::{Limit, Limits, Stop, Work};
 use crate::polynomial::{ORDER, Polynomial};
@@ -30,6 +30,7 @@ pub fn project_linear(
     limits: &Limits,
     run: &Run,
 ) -> Result<Option<Outcome<Formula>>, PolynomialError> {
+    check_ring(formula, count)?;
     let system = read(formula, count);
     if !system.is_complete || eliminated.iter().any(|&variable| variable >= count) {
         return Ok(None);

@@ -5,8 +5,7 @@ always hold, for which parameters, how small and how large. The crate is
 `crates/real-inequalities`.
 
 **Status (2026-12-31): written, not compiled and not tested yet.** There is no public operation,
-and the `verin` crate does not link it. The sign rules for square roots, the choice of test
-points, and the covering search were checked in separate prototypes (see [Checks](#checks)).
+and the `verin` crate does not link it. The main methods were tried in separate prototypes (see [Checks](#checks)).
 Every name on this page is **proposed**.
 
 ## Rules
@@ -148,5 +147,13 @@ refused, not answered over the reals.
   systems of quadratics in two and three variables. Of the 321 it refuted, those with nothing but
   inequalities were sampled at 1,500 points each, and no solution turned up. This tests the
   method, not the crate's code.
-- The simplex method, the exact coordinates, Lazard's lifting, and the solution formulas have
-  been read but not run in any form.
+- The simplex method was transcribed to another language and run on 20,000 random systems in up to
+  four variables. Every point, every set of multipliers, every minimum, and every direction of
+  descent passed its check.
+- The exact coordinates, Lazard's lifting, and the solution formulas were transcribed too, and run
+  on 177 random formulas with one parameter and one quantified variable. The resulting condition
+  agreed with separate root isolation at all 25 parameter values tried for each. Nothing was
+  completed with two parameters, so towers of two algebraic coordinates, polynomials that vanish on
+  a line, and the added derivatives are **untested in any form**.
+- A transcription tests the method. Whether the crate's own code compiles and does the same is
+  open.

@@ -61,7 +61,8 @@ pub fn solution_intervals(
 ) -> Result<Outcome<Vec<SolutionInterval>>, PolynomialError> {
     check(problem)?;
     let free = free_variables(problem);
-    if variable >= problem.variable_count || free.iter().any(|&other| other != variable) {
+    let bound = problem.prefix.iter().any(|(_, other)| *other == variable);
+    if variable >= problem.variable_count || bound || free.iter().any(|&other| other != variable) {
         return Err(PolynomialError::DifferentRings);
     }
     let work = Work::new(run, limits);

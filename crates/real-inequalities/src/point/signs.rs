@@ -59,6 +59,10 @@ impl Point {
                 nonzero = true;
             }
             round += 1;
+            if nonzero {
+                // Ends because the value isn't zero; counted all the same.
+                work.reduction()?;
+            }
             // The exact test may have found that a coordinate is rational.
             for variable in used {
                 self.halve(variable, 1u32 << round.min(8), work)?;
