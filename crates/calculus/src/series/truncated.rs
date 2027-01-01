@@ -79,6 +79,15 @@ impl Bound {
         )
     }
 
+    /// The bound, raised to reach past the constant term.
+    pub(crate) fn at_least_zero(self) -> Bound {
+        if self.numerator < 0 {
+            Bound::new(0, 1)
+        } else {
+            self
+        }
+    }
+
     pub(crate) fn plus_integer(self, n: i64) -> Bound {
         Bound::new(self.numerator + n * self.denominator, self.denominator)
     }

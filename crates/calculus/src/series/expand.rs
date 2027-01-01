@@ -364,12 +364,7 @@ impl<'c, 'w> Expander<'c, 'w> {
     /// `base^exponent`.
     fn power(&mut self, base: Expr, exponent: Expr, bound: Bound) -> Result<Series, Error> {
         if self.mentions(exponent)? {
-            // b^w = exp(w·log b).
-            self.cite("Verin.Rules.seriesPowerAsExponential");
-            let logarithm = self.logarithm_of(base, bound)?;
-            let w = self.expand(exponent, bound)?;
-            let product = Series::multiply(&self.arithmetic, &w, &logarithm)?;
-            return self.exponential(product, bound);
+            return self.variable_power(base, exponent, bound);
         }
         let p = self.arithmetic.read(exponent)?;
         match &p {
