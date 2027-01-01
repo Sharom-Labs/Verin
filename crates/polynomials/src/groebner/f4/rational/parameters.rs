@@ -147,15 +147,17 @@ impl Support {
 }
 
 impl Curve {
-    /// Small numbers, which depend on the attempt only.
+    /// Numbers that depend on the attempt only. All points of the curve have
+    /// larger coordinates: coefficients that one writes down, as `a - 10`,
+    /// rarely vanish there, and more bits would make the lift longer.
     fn new(parameters: usize, attempt: u64, base: u64) -> Curve {
         let mut state = attempt.wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        let bound = 30u64 << (4 * attempt);
+        let bound = 1u64 << (10 + 4 * attempt);
         let shift = (0..parameters)
             .map(|_| {
                 state ^= state >> 29;
                 state = state.wrapping_mul(0xbf58_476d_1ce4_e5b9);
-                (2 + (state >> 32) % bound) as u32
+                (bound + (state >> 32) % bound) as u32
             })
             .collect();
         Curve { shift, base }
