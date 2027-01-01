@@ -135,6 +135,12 @@ fn hypotheses_that_fail_are_refused() {
             ("exp(-L*t)/t", Some("0"), Some("2")),
             // Not integrable at 0.
             ("exp(-L*t)*t^(-3/2)", Some("0"), None),
+            // Each power is integrable at 1, but not their product.
+            (
+                "exp(-L*t)*(1 - t)^(-2/3)*(1 - t^2)^(-2/3)",
+                Some("0"),
+                Some("1"),
+            ),
             // The exponent has no largest value.
             ("exp(-L*t)", None, Some("0")),
             // The minimum is not rational.

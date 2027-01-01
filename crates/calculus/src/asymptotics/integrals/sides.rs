@@ -257,6 +257,8 @@ fn side(
         ));
     }
     let mut singular = Rational::ZERO;
+    // The exponent of (length - s) at the far end, from all powers together.
+    let mut far = Rational::ZERO;
     let mut factors = Vec::new();
     let mut powers = Vec::new();
     for (base, exponent) in &integrand.powers {
@@ -277,12 +279,10 @@ fn side(
             ));
         };
         // Near the far end the factor is like (length - s)^(exponent·k).
-        let far = exponent.multiply(&whole(i64::from(multiplicity)), run)?;
-        if far <= whole(-1) {
-            return Err(Refusal::Unsupported(
-                "a power that is not integrable at an end",
-            ));
-        }
+        far = far.add(
+            &exponent.multiply(&whole(i64::from(multiplicity)), run)?,
+            run,
+        )?;
         let value = base.at_zero();
         factors.push(constants::power(
             ctx,
@@ -291,6 +291,11 @@ fn side(
         )?);
         let inverse = value.reciprocal().map_err(arithmetic)?;
         powers.push((base.scale(&inverse, ctx)?, exponent.clone()));
+    }
+    if far <= whole(-1) {
+        return Err(Refusal::Unsupported(
+            "a power that is not integrable at an end",
+        ));
     }
     if singular <= whole(-1) {
         return Err(Refusal::Unsupported(

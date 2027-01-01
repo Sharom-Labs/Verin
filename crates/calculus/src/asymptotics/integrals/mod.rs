@@ -249,6 +249,7 @@ fn verify_coefficients(
     for (side, (direction, coefficients)) in sides.iter().zip(&certificate.sides) {
         if side.direction != *direction
             || side.order != certificate.order
+            || coefficients.is_empty()
             || !substitutes_back(ctx, side, coefficients)?
         {
             return Ok(false);
