@@ -373,6 +373,7 @@ impl Recording {
                                 "expand"
                                     | "cancel"
                                     | "together"
+                                    | "apart"
                                     | "factor"
                                     | "simplify"
                                     | "replace_matching"

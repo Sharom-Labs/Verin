@@ -510,6 +510,22 @@ fn certification_keeps_the_producing_claim_after_unchanged_calls() {
     }
 }
 
+/// `1/(x + 1)` is its own partial fraction: that call only says `t = t`.
+#[test]
+fn unchanged_partial_fractions_certify_nothing() {
+    use verin_api::AlgebraOperations;
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let input = ctx.power(ctx.add(x, int(ctx, 1))?, int(ctx, -1))?;
+        let (result, recording) = record(ctx, |ctx| {
+            ctx.force(ctx.apart(input, x, Default::default())?)
+        });
+        assert_eq!(result?, input);
+        assert!(recording.certify(ctx, input).is_err());
+        Ok(())
+    });
+}
+
 #[test]
 fn a_failed_root_call_does_not_certify_its_intermediate_expansion() {
     use verin_api::{AlgebraOperations, AlgebraicNumbersOperations};
