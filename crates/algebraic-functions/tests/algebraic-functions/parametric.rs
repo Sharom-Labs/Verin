@@ -160,7 +160,7 @@ fn a_value_where_only_the_stored_form_is_undefined_is_an_exception() {
 
 /// The integral that Chebyshev's theory is known for: elementary for 71, not
 /// for 72. The class has order 8 modulo each of nine primes for 71, and
-/// for 72 the orders 4 and 3 modulo 5 and 7. So infinite order for the
+/// for 72 the orders 3 and 13 modulo 7 and 11. So infinite order for the
 /// letter says nothing about a value.
 #[test]
 fn infinite_order_for_a_letter_is_no_statement_about_values() {

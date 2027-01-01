@@ -251,3 +251,51 @@ fn derivatives_of_random_algebraic_functions_are_integrated() {
         ));
     }
 }
+
+/// `u′/u + v′` for random `u = a + b y` and `v = c y` on curves of genus 1 and
+/// 2. An integral exists by construction, so "not elementary" is never right.
+#[test]
+fn derivatives_of_random_logarithms_are_never_called_not_elementary() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let mut random = Generator::new(17);
+    for degree in [3, 4, 5, 6, 3, 4] {
+        let radicand = loop {
+            let found = random.nonzero_polynomial(&k, degree);
+            let slope = polynomial::derivative(&k, &found).unwrap();
+            if found.degree() == Some(degree)
+                && polynomial::gcd(&k, &found, &slope).unwrap().is_constant()
+            {
+                break found;
+            }
+        };
+        let whole = |p| Fraction::from_polynomial(&k, p);
+        let found =
+            AlgebraicIntegrand::with_root(&k, 2, whole(radicand), vec![Fraction::zero(&k); 2])
+                .unwrap();
+        let algebra = verin_algebraic_functions::Algebra::new(&k, &found.extensions).unwrap();
+        let u = vec![
+            whole(random.nonzero_polynomial(&k, 1)),
+            whole(random.nonzero_polynomial(&k, 0)),
+        ];
+        let v = vec![Fraction::zero(&k), whole(random.nonzero_polynomial(&k, 1))];
+        // The radicand is square-free, so u is not zero or a zero divisor.
+        let inverse = algebra.inverse(&k, &u).unwrap().unwrap();
+        let slope = algebra.derivative(&k, &u).unwrap();
+        let logarithmic = algebra.multiply(&k, &slope, &inverse).unwrap();
+        let of_algebraic = algebra.derivative(&k, &v).unwrap();
+        let coefficients = logarithmic
+            .iter()
+            .zip(&of_algebraic)
+            .map(|(a, b)| a.add(b, &k).unwrap())
+            .collect();
+        let integrand = AlgebraicIntegrand {
+            coefficients,
+            ..found
+        };
+        assert!(!matches!(
+            integral(k, &integrand),
+            Integral::NotElementary(_)
+        ));
+    }
+}
