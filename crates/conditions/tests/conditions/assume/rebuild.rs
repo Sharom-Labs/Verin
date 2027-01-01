@@ -184,3 +184,25 @@ fn a_later_operand_may_be_undefined_under_the_condition_of_the_first() {
         Ok(())
     });
 }
+
+#[test]
+fn a_test_that_is_false_only_where_defined_keeps_its_branch() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let (zero, one, two) = (int(ctx, 0), int(ctx, 1), int(ctx, 2));
+        let truth = ctx.construct_builtin(F::True, &[])?;
+        let condition = relation(ctx, F::GreaterOrEqual, x, zero);
+        let assumed = |test| {
+            let value = ctx.construct_builtin(F::Piecewise, &[one, test, two, truth])?;
+            assume(ctx, value, condition)
+        };
+        let plain = ctx.guarded(two, &[condition])?;
+        // `x < 0` has a value everywhere, so its branch goes. `x**-2 < 0`
+        // has none at `x = 0`, where the piecewise value is undefined.
+        assert_eq!(assumed(relation(ctx, F::Less, x, zero))?, plain);
+        let reciprocal = ctx.power(x, int(ctx, -2))?;
+        assert_ne!(assumed(relation(ctx, F::Less, reciprocal, zero))?, plain);
+        Ok(())
+    });
+}

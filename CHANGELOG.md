@@ -40,6 +40,8 @@ result that you already have is affected.
   factorization cancels a part, and where a function ignores its argument.
 - A rule fired where its condition is undefined: `f(a) → g(a)` under `1/a = 1/a` rewrote
   `f(x)` at 0, too.
+- Assuming a condition dropped a branch whose test is false only where it has a value: with
+  `x` real, `1` if `x^-2 < 0`, otherwise `2`, became `2` for `x ≥ 0`, also at 0.
 - A condition of a later operand of `And`, `Or`, or `Implies` became one of the whole, so
   a piecewise value was undefined also where an earlier operand decides its test. A rule
   could also fire at a point where only an unread operand is undefined.

@@ -246,33 +246,39 @@ impl Rebuild {
     /// Branch values are not strict arguments. A dead reciprocal must
     /// never turn an otherwise defined piecewise value into an error. If a
     /// later branch becomes undefined, leave it in place (do not fall through).
+    /// A test decided false is false only where it is defined: construction
+    /// drops its branch if the test is total and keeps it otherwise.
     fn piecewise(&mut self, ctx: &Ctx<'_>, args: &[Expr]) -> Result<Expr, Error> {
         let mut out = Vec::new();
+        // Whether an earlier branch may be chosen.
+        let mut open = false;
         for pair in args.as_chunks::<2>().0 {
             let condition = match self.run(ctx, pair[1]) {
                 Err(Error {
                     kind: ErrorKind::Undefined { .. },
                     ..
-                }) if !out.is_empty() => pair[1],
+                }) if open => pair[1],
                 r => r?,
             };
             let truth = verin_core_functions::decide(ctx, condition)?;
             if truth == Truth::False {
+                out.extend([pair[0], condition]);
                 continue;
             }
             let value = match self.run(ctx, pair[0]) {
                 Err(Error {
                     kind: ErrorKind::Undefined { .. },
                     ..
-                }) if !out.is_empty() || truth != Truth::True => pair[0],
+                }) if open || truth != Truth::True => pair[0],
                 r => r?,
             };
             out.extend([value, condition]);
+            open = true;
             if truth == Truth::True {
                 break;
             }
         }
-        if out.is_empty() {
+        if !open {
             return Err(Error::new(
                 ErrorKind::Undefined { condition: None },
                 "no piecewise branch holds under this assumption",
