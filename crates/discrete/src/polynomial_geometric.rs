@@ -131,7 +131,8 @@ pub(super) fn sum(
             return Ok(None);
         }
         guards.push(contract);
-        if start <= 0 {
+        // At start = 0 the first term is p(0)·r^0 = p(0), also for r = 0.
+        if start < 0 {
             guards.push(ctx.construct_builtin(B::NotEqual, &[r, zero])?);
         }
     }
