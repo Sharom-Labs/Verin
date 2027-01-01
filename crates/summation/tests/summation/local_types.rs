@@ -23,8 +23,11 @@ fn growth_contains_that_of_the_solutions() {
         bounds(&["2*n*(n + 1)", "-(n^2 + 3*n - 2)", "n - 1"]),
         [(0, 1)]
     );
-    // 1 and Π (j² + 1)
-    assert_eq!(bounds(&["n^2 + 1", "-(n^2 + 2*n + 3)", "1"]), [(0, 1)]);
+    // 1 and Π (j² + 1): the class of i, and that of the integers
+    assert_eq!(
+        bounds(&["(n^2 + 1)*(n + 1)^2", "-(n^2 + n + 1)^2", "n^2"]),
+        [(0, 0), (0, 1)]
+    );
     assert_eq!(
         bounds(&["(n + 1)^3", "-(2*n + 3)*(17*n^2 + 51*n + 39)", "(n + 2)^3"]),
         [(-3, 3)]
@@ -53,7 +56,7 @@ fn leading_terms_at_infinity() {
 fn irrational_singularities_do_not_leave_the_answer_open() {
     for (coefficients, dimension) in [
         (["n^2 + 1", "-1", "1"], 0),
-        (["n^2 + 1", "-(n^2 + 2*n + 3)", "1"], 2),
+        (["(n^2 + 1)*(n + 1)^2", "-(n^2 + n + 1)^2", "n^2"], 2),
     ] {
         with_functions(&[], |f, read| {
             let found = complete_solutions(f.constants, &recurrence(read, &coefficients))?;
