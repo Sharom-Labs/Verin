@@ -9,9 +9,8 @@ use super::super::{
 use super::{
     internal, irreducible, quotient,
     reading::{lower, read_expanded, read_lambda, upper},
-    widen,
 };
-use verin_arithmetic::{Ball, Rational};
+use verin_arithmetic::{Ball, Integer, Rational};
 use verin_kernel::{Ctx, Error, ErrorKind, EvidenceLevel as Level, Expr, IdMap, NodeView, Value};
 use verin_polynomials::{ComplexBox as Area, IntegerPolynomial as Poly};
 
@@ -175,6 +174,17 @@ fn same_root(ctx: &Ctx<'_>, q: &Poly, e: Expr, value: Expr) -> Result<bool, Erro
         }
     }
     Ok(false)
+}
+
+/// `area` with a margin of `2^-precision` on every side.
+fn widen(area: &Area, precision: u64, run: &verin_execution::Run) -> Result<Area, Error> {
+    let margin = Rational::new(Integer::ONE, Integer::ONE.shift_left(precision), run)?;
+    Ok(Area {
+        real_lower: area.real_lower.subtract(&margin, run)?,
+        real_upper: area.real_upper.add(&margin, run)?,
+        imaginary_lower: area.imaginary_lower.subtract(&margin, run)?,
+        imaginary_upper: area.imaginary_upper.add(&margin, run)?,
+    })
 }
 
 /// Square a product before elimination, eliminating its outer square

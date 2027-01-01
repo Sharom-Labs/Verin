@@ -492,3 +492,23 @@ fn sparse_inputs_can_have_large_affordable_cofactors() {
         assert_eq!(l.terms().len(), if b == "x - 1" { 20000 } else { 100000 });
     }
 }
+
+#[test]
+fn huge_degrees_with_a_common_factor_decline_without_dense_powers() {
+    let _test = verin_test_support::start();
+    let common = sparse(2, "x + y + 1");
+    for (left, right) in [
+        ("x^1073741824 + y", "x^1073741824 + y + 1"),
+        (
+            "x^1073741824*y^1073741823 + y",
+            "x^1073741824*y^1073741823 + y + 1",
+        ),
+    ] {
+        let a = product(&[&sparse(2, left), &common]);
+        let b = product(&[&sparse(2, right), &common]);
+        match a.gcd(&b, &run()) {
+            Ok((gcd, _, _)) => assert_eq!(gcd, common),
+            Err(error) => assert_eq!(error, PolynomialError::Undecided),
+        }
+    }
+}

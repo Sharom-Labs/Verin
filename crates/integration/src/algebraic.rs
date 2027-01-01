@@ -135,7 +135,9 @@ fn chart(
     let pow = |e, n| ctx.power(e, b.integer(n)?);
     let nonzero = |u| {
         let neq = ctx.construct_builtin(B::NotEqual, &[u, zero])?;
-        Ok::<_, Error>(decide_condition(ctx, neq)? == Truth::True)
+        Ok::<_, Error>(
+            decide_condition(ctx, neq)?.where_defined(crate::DOMAIN_IS_ATTACHED) == Truth::True,
+        )
     };
     if n <= 1 && d <= 1 && (!extended || depth != 0) {
         let a = k.expression(&b, &f.numerator.coefficient(&k, 1))?;
@@ -151,7 +153,8 @@ fn chart(
             let excluded = nonzero(h)? && {
                 let nonpositive =
                     ctx.construct_builtin(B::LessOrEqual, &[b.divide(a, h)?, zero])?;
-                decide_condition(ctx, nonpositive)? == Truth::True
+                decide_condition(ctx, nonpositive)?.where_defined(crate::DOMAIN_IS_ATTACHED)
+                    == Truth::True
             };
             if !excluded {
                 if charts == Charts::Settled {
@@ -170,7 +173,10 @@ fn chart(
                         &f.denominator.coefficient(&k, 1),
                     )?,
                 )?;
-                if k.is_zero(&determinant) || decide_condition(ctx, vanishes)? == Truth::True {
+                if k.is_zero(&determinant)
+                    || decide_condition(ctx, vanishes)?.where_defined(crate::DOMAIN_IS_ATTACHED)
+                        == Truth::True
+                {
                     return Ok(None);
                 }
                 degenerate = Some((determinant.numerator, b.parameters.clone()));
@@ -217,7 +223,10 @@ fn chart(
         let line = b.add(&[i.variable, shift])?;
         let positive = |e| {
             let condition = ctx.construct_builtin(B::Greater, &[e, zero])?;
-            Ok::<_, Error>(decide_condition(ctx, condition)? == Truth::True)
+            Ok::<_, Error>(
+                decide_condition(ctx, condition)?.where_defined(crate::DOMAIN_IS_ATTACHED)
+                    == Truth::True,
+            )
         };
         if !positive(a)? {
             return Ok(None);

@@ -450,10 +450,11 @@ pub(crate) fn with_shared<T>(
         .lock()
         .map_err(|_| LeanError("the resident checker's lock is poisoned".into()))?;
     let wanted = ResidentChecker::new(checker);
-    if shared
-        .as_ref()
-        .is_none_or(|current| current.command != wanted.command)
-    {
+    // A rebuilt checker at the same path must not answer under the old
+    // one's identity when its process is started again.
+    if shared.as_ref().is_none_or(|current| {
+        current.command != wanted.command || current.fingerprint != wanted.fingerprint
+    }) {
         *shared = Some(wanted);
     }
     body(shared.as_mut().expect("set above"))

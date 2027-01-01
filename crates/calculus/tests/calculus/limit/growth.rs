@@ -182,6 +182,15 @@ fn values_of_gamma_at_shifted_arguments_cancel() {
     ]));
 }
 
+/// `log Γ(x)` exceeds its equivalent's logarithm by `1/(12·x)`, so the power
+/// `x` of the ratio tends to `exp(1/12)`, not to 1.
+#[test]
+fn an_equivalent_is_not_raised_to_a_varying_power() {
+    let input = "(gamma_function(x)*sqrt(x/(2*pi))*exp(x - x*log(x)))^x";
+    let got = limit_declared(&[("x", "Reals")], input, UP, LimitSide::Both);
+    assert!(got.starts_with("limit("), "{input}: {got}");
+}
+
 /// `log(-y) = log(y) + iπ`: the direction of the product tends to the
 /// positive real axis.
 #[test]

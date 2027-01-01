@@ -39,6 +39,19 @@ pub(super) fn conditions(
     Ok(())
 }
 
+/// Whether the second-kind and Hankel derivative theorems cover order `nu`.
+/// Their functions are the connection formulas, which divide by `sin(πν)`
+/// (`sin(π(ν + 1/2))` for the spherical one): an integer order, or one not
+/// known to avoid them, has the same derivative but no theorem to cite.
+pub(crate) fn has_connection_formula(ctx: &Ctx<'_>, f: Named, nu: Expr) -> Result<bool, Error> {
+    let spherical = f == Named::SphericalY;
+    Ok(match ctx.view(nu)? {
+        NodeView::Integer(_) => spherical,
+        NodeView::Rational(q) => !spherical || q.denominator().to_i64() != Some(2),
+        _ => false,
+    })
+}
+
 impl Differentiator<'_, '_> {
     pub(super) fn cylindrical(&mut self, f: Named, args: &[Expr]) -> Result<Expr, Error> {
         let ctx = self.ctx;
@@ -81,11 +94,11 @@ impl Differentiator<'_, '_> {
             let difference = ctx.add(a, ctx.multiply(minus, b)?)?;
             let over_x = ctx.multiply(f.call(ctx, args)?, ctx.power(x, minus)?)?;
             let slope = ctx.add(difference, ctx.multiply(minus, over_x)?)?;
-            self.cite(if f == Named::SphericalJ {
-                "Verin.Rules.derivativeSphericalBesselFirstKind"
-            } else {
-                "Verin.Rules.derivativeSphericalBesselSecondKind"
-            });
+            if f == Named::SphericalJ {
+                self.cite("Verin.Rules.derivativeSphericalBesselFirstKind");
+            } else if has_connection_formula(ctx, f, nu)? {
+                self.cite("Verin.Rules.derivativeSphericalBesselSecondKind");
+            }
             return ctx.add(self.multiply(&[half, slope, dx])?, order_term);
         }
         let exact_integer = matches!(ctx.view(nu)?, NodeView::Integer(_));
@@ -131,7 +144,9 @@ impl Differentiator<'_, '_> {
             ),
             _ => unreachable!("not a cylindrical Bessel function"),
         };
-        self.cite(theorem);
+        if matches!(f, Named::BesselJ | Named::BesselI) || has_connection_formula(ctx, f, nu)? {
+            self.cite(theorem);
+        }
         ctx.add(self.multiply(&[half, slope, dx])?, order_term)
     }
 }

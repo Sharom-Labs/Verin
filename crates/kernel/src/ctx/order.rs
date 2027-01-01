@@ -9,8 +9,8 @@
 use std::cmp::Ordering;
 
 use crate::node::Node;
-use crate::store::SymbolKey;
-use crate::{Ctx, Expr, FunctionId, NodeKind, SymbolId};
+use crate::store::{PendingEntry, SymbolKey};
+use crate::{Certificate, Ctx, Expr, FunctionId, NodeKind, PendingId, SymbolId, Truth, Value};
 
 fn rank(node: &Node) -> u8 {
     match node {
@@ -117,10 +117,7 @@ pub(super) fn compare(ctx: &Ctx<'_>, a: Expr, b: Expr) -> Ordering {
                     formula: g,
                 },
             ) => n.cmp(m).then_with(|| compare(ctx, *f, *g)),
-            (Node::Pending(p), Node::Pending(q)) => {
-                let key = |id| ctx.store().pending(id).map(|entry| entry.key);
-                key(*p).cmp(&key(*q))
-            }
+            (Node::Pending(p), Node::Pending(q)) => compare_pending(ctx, *p, *q),
             _ => unreachable!("nodes of equal rank have the same kind"),
         })
 }
@@ -134,6 +131,88 @@ fn compare_lists(ctx: &Ctx<'_>, xs: &[Expr], ys: &[Expr]) -> Ordering {
         }
     }
     xs.len().cmp(&ys.len())
+}
+
+/// Deferred calls order by what they compute, never by a hash of it: the
+/// operation's name, its arguments, and the settings they captured.
+#[cold]
+fn compare_pending(ctx: &Ctx<'_>, p: PendingId, q: PendingId) -> Ordering {
+    let store = ctx.store();
+    let (Some(a), Some(b)) = (store.pending(p), store.pending(q)) else {
+        unreachable!("pending nodes always have an entry");
+    };
+    let registry = ctx.registry();
+    let settings = |entry: &PendingEntry| {
+        let (precision, rounding) = entry.spec.settings.result_key();
+        (precision, rounding as u8)
+    };
+    let stop = |entry: &PendingEntry| entry.unbounded.as_ref().map(|pending| pending.stop);
+    registry
+        .operation_name(a.spec.operation)
+        .cmp(registry.operation_name(b.spec.operation))
+        .then_with(|| compare_values(ctx, &a.spec.arguments, &b.spec.arguments))
+        .then_with(|| settings(a).cmp(&settings(b)))
+        .then_with(|| stop(a).cmp(&stop(b)))
+}
+
+fn value_rank(value: &Value) -> u8 {
+    match value {
+        Value::Nothing => 0,
+        Value::Bool(_) => 1,
+        Value::Truth(_) => 2,
+        Value::Integer(_) => 3,
+        Value::Text(_) => 4,
+        Value::Expr(_) => 5,
+        Value::List(_) => 6,
+        Value::Certificate(_) => 7,
+        Value::CostFunction(_) => 8,
+    }
+}
+
+/// Lexicographic; a proper prefix comes first.
+fn compare_values(ctx: &Ctx<'_>, xs: &[Value], ys: &[Value]) -> Ordering {
+    let kind = |certificate: &Certificate| {
+        let descriptor = ctx.registry().certificate_kind_descriptor(certificate.kind);
+        descriptor.map(|kind| kind.name.as_str())
+    };
+    for (x, y) in xs.iter().zip(ys) {
+        let order = value_rank(x)
+            .cmp(&value_rank(y))
+            .then_with(|| match (x, y) {
+                (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
+                (Value::Truth(x), Value::Truth(y)) => compare_truths(ctx, x, y),
+                (Value::Integer(x), Value::Integer(y)) => x.cmp(y),
+                (Value::Text(x), Value::Text(y)) => x.cmp(y),
+                (Value::Expr(x), Value::Expr(y)) => compare(ctx, *x, *y),
+                (Value::List(xs), Value::List(ys)) => compare_values(ctx, xs, ys),
+                // By name: numbers follow the order of registration.
+                (Value::Certificate(x), Value::Certificate(y)) => kind(x)
+                    .cmp(&kind(y))
+                    .then_with(|| compare(ctx, x.claim, y.claim))
+                    .then_with(|| compare_lists(ctx, &x.payload, &y.payload))
+                    .then_with(|| x.cites.cmp(&y.cites)),
+                // Nothing is equal to itself, and a callback is never
+                // deferred.
+                _ => Ordering::Equal,
+            });
+        if order != Ordering::Equal {
+            return order;
+        }
+    }
+    xs.len().cmp(&ys.len())
+}
+
+fn compare_truths(ctx: &Ctx<'_>, x: &Truth, y: &Truth) -> Ordering {
+    let rank = |truth: &Truth| match truth {
+        Truth::True => 0,
+        Truth::False => 1,
+        Truth::Unknown => 2,
+        Truth::UnknownWith(_) => 3,
+    };
+    match (x, y) {
+        (Truth::UnknownWith(p), Truth::UnknownWith(q)) => compare(ctx, *p, *q),
+        _ => rank(x).cmp(&rank(y)),
+    }
 }
 
 fn compare_symbols(ctx: &Ctx<'_>, x: SymbolId, y: SymbolId) -> Ordering {

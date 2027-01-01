@@ -98,7 +98,26 @@ impl<'w> Ctx<'w> {
     pub fn fresh_symbol(&self, local_index: u32, options: SymbolOptions) -> Result<Expr, Error> {
         self.restore_fresh_symbol(
             FreshOrigin {
-                invocation: self.invocation,
+                invocation: self.invocation_digest()?,
+                local_index,
+            },
+            options,
+        )
+    }
+
+    /// As [`fresh_symbol`](Self::fresh_symbol), where `parts` are part of
+    /// the identity too: symbols with different parts are different ones,
+    /// whatever their index.
+    #[doc(hidden)]
+    pub fn fresh_symbol_apart(
+        &self,
+        parts: &[Expr],
+        local_index: u32,
+        options: SymbolOptions,
+    ) -> Result<Expr, Error> {
+        self.restore_fresh_symbol(
+            FreshOrigin {
+                invocation: self.invocation_digest_apart(parts)?,
                 local_index,
             },
             options,

@@ -2,8 +2,9 @@ mod chart;
 use super::jet::Stop::Unsupported;
 use super::jet::{Check, Jet, Key, Outer, Stop, int};
 use crate::checkers::{gaussian::Gaussian as G, roots::reading::number};
+use crate::scalars::finite_symbol;
 pub(in crate::checkers) use chart::{proved, scaled};
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, NodeView, Rational as Q};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, FactBits, NodeView, Rational as Q};
 
 pub(super) fn optional<T>(v: Check<T>) -> Result<Option<T>, Error> {
     match v {
@@ -22,6 +23,11 @@ pub(crate) struct Path {
 impl Path {
     pub(super) fn read(ctx: &Ctx<'_>, x: Expr, at: Expr, side: i64) -> Check<Self> {
         if !matches!(ctx.view(x)?, NodeView::Symbol(_)) || !(-1..=1).contains(&side) {
+            return Err(Unsupported);
+        }
+        // The variable may tend to infinity, but it must be a number.
+        let facts = ctx.stored_facts(x)?;
+        if facts.domain.shape.is_some() || !facts.bits.contains(FactBits::SCALAR) {
             return Err(Unsupported);
         }
         if let Some(center) = number(ctx, at)? {
@@ -213,6 +219,9 @@ impl Reader<'_, '_> {
             return Ok(j);
         }
         if matches!(ctx.view(e)?, NodeView::Symbol(_)) {
+            if !finite_symbol(ctx, e)? {
+                return Err(Unsupported);
+            }
             let mut k = Key::new(Q::ZERO);
             k.parameters.push(e.to_bits());
             return Ok(Jet::single(&self.cap, k, G::ONE));

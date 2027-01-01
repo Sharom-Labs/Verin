@@ -154,3 +154,23 @@ fn multiplication_rejects_an_unrepresentable_logarithmic_remainder() {
         Ok(())
     });
 }
+
+/// The storage is dense: exponents too large or too far apart are refused,
+/// not allocated or wrapped around.
+#[test]
+fn exponents_beyond_the_grid_are_refused() {
+    with_ctx(|ctx| {
+        for input in [
+            "x + x^(1/1000000000000)",
+            "(x^2 + x^3)^4611686018427387904",
+            "sin(x)^(-1000000000)",
+        ] {
+            let error = series(ctx, input, "0", "1", SeriesExpansionSide::Right).unwrap_err();
+            assert!(
+                matches!(error.kind, ErrorKind::PrecisionNotReached),
+                "{input}"
+            );
+        }
+        Ok(())
+    });
+}

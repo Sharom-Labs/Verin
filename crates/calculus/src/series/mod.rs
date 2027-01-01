@@ -19,6 +19,7 @@
 //! - [`operations`]: the declared operations.
 
 mod airy;
+mod argument;
 pub(crate) mod arithmetic;
 mod bessel;
 mod bessel_composed_origin;

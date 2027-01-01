@@ -41,17 +41,17 @@ pub fn slotless_scalar(ctx: &Ctx<'_>, expression: Expr) -> Result<bool, Error> {
     walk(ctx, expression, &mut 32)
 }
 
-/// Specializes a lexical lambda. Lifts the values' free slots and refuses
-/// a value that a call binding symbols would capture, as every application
-/// does.
+/// Specializes a lexical lambda. This is an application: it lifts the
+/// values' free slots, refuses a value that a call binding symbols would
+/// capture, and keeps the conditions of a value that the body ignores.
 pub fn instantiate(ctx: &Ctx<'_>, lambda: Expr, values: &[Expr]) -> Result<Expr, Error> {
-    let NodeView::Lambda { arity, body } = ctx.view(lambda)? else {
+    let NodeView::Lambda { arity, .. } = ctx.view(lambda)? else {
         return Err(invalid("variables", "expected a bound summand or factor"));
     };
     if arity as usize != values.len() {
         return Err(invalid("over", "each point must give one value per index"));
     }
-    ctx.instantiate_body(body, values)
+    ctx.apply(lambda, values)
 }
 
 /// Replaces variables by the slots of a lambda put around the expression,

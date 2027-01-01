@@ -34,8 +34,6 @@ pub(crate) struct Reading {
     /// The generators that are numeric roots (`I`, `√2`), reduced by
     /// their relations so that degrees are the values' degrees.
     roots: Vec<NumericRoot>,
-    /// The arguments' guards, to keep on the result.
-    pub guards: Vec<Expr>,
     /// Each argument as `(c, P)`.
     pub parts: Vec<(Rational, IntegerPolynomial)>,
 }
@@ -48,11 +46,9 @@ impl Reading {
         variable: Expr,
     ) -> Result<Reading, Error> {
         let mut values = Vec::with_capacity(expressions.len() + 1);
-        let mut guards = Vec::new();
         for &e in expressions {
-            let (value, conditions) = split_guards(ctx, e)?;
-            values.push(value);
-            guards.extend(conditions);
+            // The call's `Input` keeps the conditions.
+            values.push(split_guards(ctx, e)?.0);
         }
         let mut all = values.clone();
         all.push(variable);
@@ -62,7 +58,7 @@ impl Reading {
             .index_of(variable)
             .filter(|&index| !roots.iter().any(|root| root.index == index))
             .ok_or_else(crate::operations::degree::not_a_variable)?;
-        generators.check_independent(ctx, &[index], operation)?;
+        generators.check_independent(ctx, &[index], &[variable], operation)?;
         let parts = if roots.is_empty() {
             read_primitive(ctx, &generators, &values)?
         } else {
@@ -79,7 +75,6 @@ impl Reading {
             generators,
             variable: index,
             roots,
-            guards,
             parts,
         })
     }

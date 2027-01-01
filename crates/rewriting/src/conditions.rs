@@ -4,6 +4,10 @@
 //! When an `always` operation is registered (the conditions area), it
 //! decides. Otherwise this file decides from build-time facts alone, using
 //! sufficient conditions only, so `True` is always a proof.
+//!
+//! Either way, `True` means true wherever the condition is defined:
+//! `1/x = 1/x` is true, yet says nothing at 0. Before a rule fires,
+//! [`has_domain_of`] tells whether nothing is claimed there.
 
 use verin_kernel::{
     BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, NodeView, Truth, Value,
@@ -28,7 +32,124 @@ pub fn decide(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     from_facts(ctx, condition)
 }
 
-pub fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
+/// Whether `condition` is defined wherever all of `others` are.
+pub fn has_domain_of(ctx: &Ctx<'_>, condition: Expr, others: &[Expr]) -> Result<bool, Error> {
+    if verin_core_functions::condition_is_total(ctx, condition)? {
+        return Ok(true);
+    }
+    use BuiltinFunction as F;
+    let mut values = Vec::new();
+    let mut pending = vec![condition];
+    while let Some(part) = pending.pop() {
+        ctx.check()?;
+        let NodeView::Call {
+            function,
+            arguments,
+        } = ctx.view(part)?
+        else {
+            return Ok(false);
+        };
+        let is_any = |builtins: &[F]| builtins.iter().any(|builtin| function == builtin.id());
+        if is_any(&[F::And, F::Or, F::Implies, F::Not]) {
+            pending.extend_from_slice(arguments);
+        } else if is_any(&[
+            F::Equal,
+            F::NotEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Element,
+        ]) {
+            values.extend_from_slice(arguments);
+        } else if !is_any(&[F::True, F::False]) {
+            return Ok(false);
+        }
+    }
+    verin_core_functions::defined_with(ctx, &values, others)
+}
+
+/// What the facts say about a condition, and where.
+///
+/// `1/a ≠ 0` is true at every `a` where it has a value, and has none at
+/// `a = 0`. Whoever replaces such a condition by `True` loses `a ≠ 0`, so
+/// this isn't a [`Truth`]: a caller has to choose between [`proved`],
+/// which is false here, and [`where_defined`], which wants a reason.
+///
+/// [`proved`]: Decision::proved
+/// [`where_defined`]: Decision::where_defined
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use]
+pub enum Decision {
+    /// The condition has this value at every point.
+    Everywhere(bool),
+    /// It has this value wherever it has one, and may have none.
+    WhereDefined(bool),
+    Unknown,
+}
+
+impl Decision {
+    /// True at every point, so that the condition can be dropped.
+    pub fn proved(self) -> bool {
+        self == Decision::Everywhere(true)
+    }
+
+    /// True nowhere. A method that needs the condition can't be used; this
+    /// says nothing about where the negation is defined.
+    pub fn refuted(self) -> bool {
+        matches!(
+            self,
+            Decision::Everywhere(false) | Decision::WhereDefined(false)
+        )
+    }
+
+    /// The answer at every point; `Unknown` where the condition may have no
+    /// value.
+    pub fn everywhere(self) -> Truth {
+        match self {
+            Decision::Everywhere(true) => Truth::True,
+            Decision::Everywhere(false) => Truth::False,
+            Decision::WhereDefined(_) | Decision::Unknown => Truth::Unknown,
+        }
+    }
+
+    /// The answer at the points where the condition has a value. Right only
+    /// if the other points are excluded by something else: `reason` says
+    /// what.
+    pub fn where_defined(self, reason: &'static str) -> Truth {
+        debug_assert!(!reason.is_empty(), "say what excludes the other points");
+        match self {
+            Decision::Everywhere(value) | Decision::WhereDefined(value) => {
+                if value {
+                    Truth::True
+                } else {
+                    Truth::False
+                }
+            }
+            Decision::Unknown => Truth::Unknown,
+        }
+    }
+}
+
+/// Decides `condition` from facts alone, uniformly on its parameters:
+/// "false" means impossible, not only that a counterexample exists.
+pub fn decide_condition(ctx: &Ctx<'_>, condition: Expr) -> Result<Decision, Error> {
+    let value = match from_facts(ctx, condition)? {
+        Truth::True => true,
+        Truth::False => false,
+        Truth::Unknown | Truth::UnknownWith(_) => return Ok(Decision::Unknown),
+    };
+    Ok(
+        if verin_core_functions::condition_is_total(ctx, condition)? {
+            Decision::Everywhere(value)
+        } else {
+            Decision::WhereDefined(value)
+        },
+    )
+}
+
+/// Decides from facts where the condition is defined.
+fn from_facts(ctx: &Ctx<'_>, condition: Expr) -> Result<Truth, Error> {
     use BuiltinFunction as F;
     let NodeView::Call {
         function,

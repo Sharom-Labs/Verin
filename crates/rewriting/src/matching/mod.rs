@@ -167,6 +167,18 @@ impl<'c, 'w> Matcher<'c, 'w> {
         variable.domain.admits(self.ctx, value)
     }
 
+    /// Whether `p` with the current bindings put in is `s`. Bindings that
+    /// make it undefined (a default exponent −1 on 0) don't match.
+    fn rebuilds(&self, p: &Pattern, s: Expr) -> Result<bool, Error> {
+        match self.instantiate(p) {
+            Ok(value) => Ok(value == s),
+            Err(error) if matches!(error.kind, verin_kernel::ErrorKind::Undefined { .. }) => {
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     /// `p` with the current bindings put in, built through construction.
     /// Every placeholder in `p` must be bound.
     pub(crate) fn instantiate(&self, p: &Pattern) -> Result<Expr, Error> {

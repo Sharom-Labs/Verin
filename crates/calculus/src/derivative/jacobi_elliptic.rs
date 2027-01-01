@@ -1,6 +1,6 @@
 //! Jacobi argument and parameter derivatives on the certified real branch.
 
-use verin_kernel::{BuiltinFunction as B, Ctx, Error, Expr, Integer};
+use verin_kernel::{BuiltinFunction as B, Ctx, Error, ErrorKind, Expr, Integer};
 
 use super::{Differentiator, named::Named, parameterized_integrals::member};
 
@@ -16,6 +16,44 @@ pub(super) fn conditions(ctx: &Ctx<'_>, args: &[Expr], out: &mut Vec<Expr>) -> R
     out.push(ctx.construct_builtin(B::LessOrEqual, &[zero, m])?);
     out.push(ctx.construct_builtin(B::LessOrEqual, &[m, one])?);
     Ok(())
+}
+
+/// Where sn, cn, and dn continue to a complex argument `x + iy` at a real
+/// `0 ≤ m ≤ 1`: off the zeros of `cn(y|1-m)² + m sn(x|m)² sn(y|1-m)²`, the
+/// common denominator of their addition formulas.
+pub(super) fn regular_conditions(ctx: &Ctx<'_>, args: &[Expr]) -> Result<Vec<Expr>, Error> {
+    let &[z, m] = args else {
+        unreachable!("Jacobi arity is checked at construction")
+    };
+    let part = |name: &str| {
+        let function = ctx
+            .registry()
+            .function(name)
+            .ok_or_else(|| Error::new(ErrorKind::Internal, format!("{name} is not registered")))?;
+        ctx.construct(function, &[z])
+    };
+    let (x, y) = (part("real_part")?, part("imaginary_part")?);
+    let zero = ctx.integer(Integer::ZERO)?;
+    let one = ctx.integer(Integer::ONE)?;
+    let two = ctx.integer(Integer::from_i64(2))?;
+    let minus = ctx.integer(Integer::from_i64(-1))?;
+    let complement = ctx.add(one, ctx.multiply(minus, m)?)?;
+    let square = |f: Named, u, p| ctx.power(f.call(ctx, &[u, p])?, two);
+    let crossed = ctx.construct_builtin(
+        B::Multiply,
+        &[
+            m,
+            square(Named::JacobiSn, x, m)?,
+            square(Named::JacobiSn, y, complement)?,
+        ],
+    )?;
+    let denominator = ctx.add(square(Named::JacobiCn, y, complement)?, crossed)?;
+    Ok(vec![
+        member(ctx, m, "Reals")?,
+        ctx.construct_builtin(B::LessOrEqual, &[zero, m])?,
+        ctx.construct_builtin(B::LessOrEqual, &[m, one])?,
+        ctx.construct_builtin(B::NotEqual, &[denominator, zero])?,
+    ])
 }
 
 impl Differentiator<'_, '_> {

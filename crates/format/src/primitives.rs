@@ -124,13 +124,14 @@ impl<'b> Decoder<'b> {
         Err(invalid("a variable-length integer is too large"))
     }
 
-    /// A count or index, which must also fit in the remaining bytes'
-    /// worth of items to prevent huge allocations from corrupt input.
+    /// A count of bytes or of items, each of which takes at least one byte:
+    /// larger than the bytes left, it is refused before anything is
+    /// allocated for it.
     pub(crate) fn length(&mut self) -> Result<usize, Error> {
         let value = self.unsigned()?;
         usize::try_from(value)
             .ok()
-            .filter(|&value| value <= self.bytes.len())
+            .filter(|&value| value <= self.bytes.len() - self.position)
             .ok_or_else(|| invalid("a length is larger than the input"))
     }
 

@@ -273,7 +273,8 @@ spellings like `sqrt`: `sec(z)` constructs `cos(z)^-1`, `cot(z)` constructs
 and the hyperbolic ones the same over `cosh`, `sinh`. None exists as a node,
 so `sin`, `cos`, and the power rules decide everything about them (the design
 already reads `sqrt` this way; a node of their own would need its own copy of
-every rule). They cite nothing: the spelling is the definition.
+every rule). They cite nothing: the spelling is the definition. `coth(±∞)` is
+`tanh(±∞) = ±1`, since the product would be `∞·0`.
 
 ### Rules
 

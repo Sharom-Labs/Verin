@@ -95,6 +95,9 @@ pub(super) fn modular_image(
     }
     let variable = level - 1;
     let modulus = a.modulus;
+    if a.degree_in(variable).max(b.degree_in(variable)) as usize >= crate::multivariate::MAX_SLOTS {
+        return Err(PolynomialError::Undecided);
+    }
     let left = to_recursive(a, variable);
     let right = to_recursive(b, variable);
     let left_content = content(&left, run)?;

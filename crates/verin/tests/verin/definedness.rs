@@ -344,3 +344,50 @@ fn a_binder_keeps_the_conditions_of_its_body_and_range() {
         Ok(())
     });
 }
+
+#[test]
+fn an_argument_a_function_ignores_leaves_its_condition() {
+    with_ctx(|ctx| {
+        let (x, y) = (symbol(ctx, "x")?, symbol(ctx, "y")?);
+        let zero = integer(ctx, 0)?;
+        let inverse = ctx.power(y, integer(ctx, -1)?)?;
+        let expected = ctx.guarded(
+            zero,
+            &[ctx.construct_builtin(BuiltinFunction::NotEqual, &[y, zero])?],
+        )?;
+        let constant = ctx.lambda(1, zero)?;
+        assert_eq!(ctx.apply(constant, &[inverse])?, expected);
+        assert_eq!(ctx.apply(constant, &[x])?, zero);
+        // The body of z ↦ z - z has no z left.
+        let slot = ctx.slot(0)?;
+        let negated = ctx.multiply(integer(ctx, -1)?, slot)?;
+        let difference = ctx.lambda(1, ctx.add(slot, negated)?)?;
+        assert_eq!(ctx.apply(difference, &[inverse])?, expected);
+        // Of two arguments, only the ignored one asks for a condition.
+        let second = ctx.lambda(2, ctx.slot(1)?)?;
+        assert_eq!(ctx.apply(second, &[x, inverse])?, inverse);
+        let value = ctx.apply(second, &[inverse, x])?;
+        assert!(accounts_for(ctx, value, y)?);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_sum_keeps_the_condition_of_a_point_its_body_ignores() {
+    with_ctx(|ctx| {
+        let (k, y) = (symbol(ctx, "k")?, symbol(ctx, "y")?);
+        let (zero, two) = (integer(ctx, 0)?, integer(ctx, 2)?);
+        let inverse = ctx.power(y, integer(ctx, -1)?)?;
+        let finite_set = ctx.registry().function("FiniteSet").unwrap();
+        let over = ctx.construct(finite_set, &[inverse])?;
+        let nonzero = ctx.construct_builtin(BuiltinFunction::NotEqual, &[y, zero])?;
+        let expected = ctx.guarded(two, &[nonzero])?;
+        let sum = |body| ctx.force(ctx.sum(body, k, over, Default::default())?);
+        assert_eq!(sum(two)?, expected);
+        let product = ctx.product(two, k, over, Default::default())?;
+        assert_eq!(ctx.force(product)?, expected);
+        // The body itself says where this one is defined.
+        assert_eq!(sum(k)?, inverse);
+        Ok(())
+    });
+}

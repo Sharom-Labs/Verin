@@ -17,6 +17,7 @@ use verin_kernel::{
 use crate::numbers::{small, write_integer, write_unsigned};
 use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify};
+use crate::rings::Place;
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, number_sign, order_terms, resolve, split_product,
 };
@@ -33,6 +34,30 @@ mod level {
     pub(super) const POWER: u8 = 6;
     /// Names, literals, calls, and method calls.
     pub(super) const PRIMARY: u8 = 7;
+}
+
+/// Python refuses decimal literals beyond a length (4,300 digits unless the
+/// program changed it), but reads hexadecimal ones of any length.
+const DECIMAL_BITS: u64 = 13_000;
+
+/// An integer, or its magnitude, as a literal that Python reads back.
+fn write_literal(out: &mut String, value: &Integer, absolute: bool) {
+    use std::fmt::Write as _;
+    if value.bit_length() <= DECIMAL_BITS {
+        write_integer(out, value, absolute);
+        return;
+    }
+    if value.is_negative() && !absolute {
+        out.push('-');
+    }
+    out.push_str("0x");
+    for (index, limb) in value.magnitude_limbs().iter().rev().enumerate() {
+        if index == 0 {
+            write!(out, "{limb:x}").unwrap();
+        } else {
+            write!(out, "{limb:016x}").unwrap();
+        }
+    }
 }
 
 pub(crate) fn write(ctx: &Ctx<'_>, e: Expr, out: &mut String) -> Result<(), Error> {
@@ -195,10 +220,10 @@ impl<'w> Printer<'_, 'w> {
     fn integer(&mut self, value: &Integer, absolute: bool) {
         if std::mem::take(&mut self.wrap_integer) {
             self.out.push_str("Integer(");
-            write_integer(self.out, value, absolute);
+            write_literal(self.out, value, absolute);
             self.out.push(')');
         } else {
-            write_integer(self.out, value, absolute);
+            write_literal(self.out, value, absolute);
         }
     }
 
@@ -217,9 +242,9 @@ impl<'w> Printer<'_, 'w> {
             NodeView::Integer(value) => self.integer(value, false),
             NodeView::Rational(value) => {
                 self.out.push_str("Rational(");
-                write_integer(self.out, value.numerator(), false);
+                write_literal(self.out, value.numerator(), false);
                 self.out.push_str(", ");
-                write_integer(self.out, value.denominator(), false);
+                write_literal(self.out, value.denominator(), false);
                 self.out.push(')');
             }
             NodeView::Symbol(id) => self.symbol(e, id)?,
@@ -470,7 +495,7 @@ impl<'w> Printer<'_, 'w> {
             self.out.push(']');
             return Ok(());
         }
-        if crate::rings::write(self.ctx, self.out, function, arguments, true)? {
+        if crate::rings::write(self.ctx, self, function, arguments, true)? {
             return Ok(());
         }
         if self.units
@@ -641,13 +666,18 @@ impl<'w> Printer<'_, 'w> {
                 if descriptor.name == "rule"
                     && let [lambda] = arguments
                     && let NodeView::Lambda { body, .. } = self.ctx.view(*lambda)?
+                    && let (body, guards) = match self.ctx.view(body)? {
+                        NodeView::Guarded { value, conditions } => (value, conditions),
+                        _ => (body, &[][..]),
+                    }
                     && let NodeView::Call {
                         function: head,
                         arguments: [pattern, becomes, condition],
                     } = self.ctx.view(body)?
                     && head == BuiltinFunction::Tuple.id()
                 {
-                    return self.rule(*pattern, *becomes, *condition);
+                    let becomes = self.ctx.guarded(*becomes, guards)?;
+                    return self.rule(*pattern, becomes, *condition);
                 }
                 if descriptor.name == "sequence_pattern_variable"
                     && let Some((name, minimum)) = verin_rewriting::sequence_spelling(self.ctx, e)
@@ -845,9 +875,9 @@ impl<'w> Printer<'_, 'w> {
                     NodeView::Integer(value) => self.integer(value, true),
                     NodeView::Rational(value) => {
                         self.out.push_str("Rational(");
-                        write_integer(self.out, value.numerator(), true);
+                        write_literal(self.out, value.numerator(), true);
                         self.out.push_str(", ");
-                        write_integer(self.out, value.denominator(), false);
+                        write_literal(self.out, value.denominator(), false);
                         self.out.push(')');
                     }
                     NodeView::Call { arguments: [], .. } => self.out.push_str("infinity"),
@@ -892,7 +922,7 @@ impl<'w> Printer<'_, 'w> {
             }
             let mut first = true;
             if let Some(coefficient) = product.denominator_coefficient {
-                write_integer(self.out, coefficient, true);
+                write_literal(self.out, coefficient, true);
                 first = false;
             }
             for index in product.denominator.clone() {
@@ -930,21 +960,47 @@ impl<'w> Printer<'_, 'w> {
     /// `x**2`, `x**Rational(1, 2)`, `x**(y + 1)`; `negated` writes the
     /// exponent's magnitude.
     fn power(&mut self, base: Expr, exponent: Expr, negated: bool) -> Result<(), Error> {
+        let (exponent, view) = resolve(self.ctx, exponent, false)?;
+        // A power of integers stays a power only when it is too large to
+        // write out. Python must not compute it with its own ints.
+        if matches!(view, NodeView::Integer(_)) && self.is_numeric(base)? {
+            self.wrap_integer = true;
+        }
         self.expression(base, level::PRIMARY)?;
         self.out.push_str("**");
-        let (exponent, view) = resolve(self.ctx, exponent, false)?;
         match view {
-            NodeView::Integer(value) if negated => write_integer(self.out, value, true),
+            NodeView::Integer(value) if negated => write_literal(self.out, value, true),
             NodeView::Rational(value) if negated => {
                 self.out.push_str("Rational(");
-                write_integer(self.out, value.numerator(), true);
+                write_literal(self.out, value.numerator(), true);
                 self.out.push_str(", ");
-                write_integer(self.out, value.denominator(), false);
+                write_literal(self.out, value.denominator(), false);
                 self.out.push(')');
             }
             _ => self.expression(exponent, level::PRIMARY)?,
         }
         Ok(())
+    }
+}
+
+impl crate::rings::Operands for Printer<'_, '_> {
+    fn text(&mut self) -> &mut String {
+        self.out
+    }
+
+    fn operand(&mut self, e: Expr, place: Place) -> Result<(), Error> {
+        let required = match place {
+            Place::Item => level::OR,
+            Place::LeftTerm => level::SUM,
+            Place::RightTerm | Place::LeftFactor => level::PRODUCT,
+            Place::RightFactor | Place::Exponent => level::UNARY,
+            Place::Base => level::PRIMARY,
+        };
+        let outer = std::mem::replace(&mut self.units, units::anywhere(self.ctx, e)?);
+        self.wrap_integer = self.is_numeric(e)?;
+        let printed = self.expression(e, required);
+        self.units = outer;
+        printed
     }
 }
 

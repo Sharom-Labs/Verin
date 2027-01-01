@@ -3,6 +3,7 @@
 //! with an enclosure, irrational powers). Conditions are in `truth`.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{
@@ -13,7 +14,7 @@ use super::boxes::ComplexBox;
 use super::compare::boxed;
 use super::enclosures::{Enclosures, classify};
 use super::gaussian::{Gaussian, PowerResult};
-use super::undefined::{Term, sample};
+use super::undefined::{Sampled, Term, sample};
 
 mod grouped;
 mod partials;
@@ -74,6 +75,10 @@ impl Evaluation {
     }
 }
 
+/// Sampled functions by head and number of arguments; `None` for a head that
+/// is no declared function.
+pub(super) type Samples = IdMap<(Expr, u32), Option<Rc<Sampled>>>;
+
 /// Evaluates expressions at one point, exactly only or also with boxes at
 /// one precision, remembering shared subexpressions.
 pub(crate) struct Evaluator<'c, 'w> {
@@ -90,6 +95,9 @@ pub(crate) struct Evaluator<'c, 'w> {
     memory: IdMap<Expr, Evaluation>,
     /// The check's seed, from which undefined functions are sampled.
     pub(crate) seed: u128,
+    /// The functions sampled so far. They depend on the seed and not on the
+    /// point, so a loop over points hands them on.
+    pub(super) samples: Samples,
     sample_functions: bool,
     closed_root: bool,
     pub(super) guard_needs_bits: bool,
@@ -118,11 +126,26 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             definition_key: ctx.registry().property_key("elementary_definition"),
             memory: IdMap::default(),
             seed,
+            samples: Samples::default(),
             sample_functions: true,
             closed_root: false,
             guard_needs_bits: false,
             closed_guards: None,
         }
+    }
+
+    /// The sample of `head` called with `arity` arguments (see [`sample`]).
+    pub(crate) fn sampled(
+        &mut self,
+        head: Expr,
+        arity: usize,
+    ) -> Result<Option<Rc<Sampled>>, Error> {
+        if let Some(known) = self.samples.get(&(head, arity as u32)) {
+            return Ok(known.clone());
+        }
+        let sampled = sample(self.ctx, self.seed, head, arity)?.map(Rc::new);
+        self.samples.insert((head, arity as u32), sampled.clone());
+        Ok(sampled)
     }
 
     /// Closed numeric evaluation must never invent values for undefined functions.
@@ -725,7 +748,7 @@ impl<'c, 'w> Evaluator<'c, 'w> {
         if !self.sample_functions {
             return Ok(Evaluation::Unknown);
         }
-        let Some(sampled) = sample(self.ctx, self.seed, head, arguments.len())? else {
+        let Some(sampled) = self.sampled(head, arguments.len())? else {
             return Ok(Evaluation::Unknown);
         };
         let mut values = Vec::with_capacity(arguments.len());
@@ -751,6 +774,12 @@ impl<'c, 'w> Evaluator<'c, 'w> {
             return Ok(Evaluation::Unknown);
         }
         let value = self.polynomial(&sampled.terms, &values)?;
+        // Not a value of the function: the point says nothing.
+        if let Some(interval) = sampled.interval
+            && self.within(&value, interval)? != Truth::True
+        {
+            return Ok(Evaluation::Unknown);
+        }
         Ok(match &value {
             Evaluation::Value(exact) if sampled.admits(exact) == Some(false) => Evaluation::Unknown,
             Evaluation::Approximate(_) if sampled.signed() => Evaluation::Unknown,

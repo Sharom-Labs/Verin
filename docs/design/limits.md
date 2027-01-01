@@ -38,6 +38,12 @@ use an approach that contradicts the facts about the variable. For instance,
 `abs(p)/p` and `1/p` do not currently use a consistent
 interpretation of `side="left"` for positive `p` at `0`.
 
+Until that is decided, a point that the declared sign excludes is not
+evaluated: `abs(p)` is stored as `p` for positive `p`, so its limit at `-1`, at
+`-∞`, or at `0` from the left would be that of another function. The limit stays
+unevaluated there, and a symbolic point `a` adds the condition
+`a ≥ 0`. `side="both"` at `0` keeps its present meaning.
+
 Recommendation: interpret limits relative to the declared domain. For a
 finite real point, `"both"` should use each side that accumulates at the
 point and compare them only when both exist. An explicit side with no

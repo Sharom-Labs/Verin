@@ -162,3 +162,16 @@ fn a_parameterized_quadratic_square_keeps_all_specialized_roots() {
         Ok(())
     });
 }
+
+#[test]
+fn a_sparse_polynomial_costs_its_terms_not_its_degree() {
+    let got = solved("x^1000000000 + a*x + 1", "x");
+    assert!(got.starts_with("solve("), "{got}");
+}
+
+#[test]
+fn a_total_degree_past_the_machine_word_is_not_a_small_one() {
+    // 2³¹ + 2³¹ wraps to zero in 32 bits.
+    let got = solved("x^2147483648*y^2147483648 = 1", "x, y");
+    assert!(got.starts_with("solve("), "{got}");
+}

@@ -101,3 +101,22 @@ fn a_guard_that_needs_the_sign_of_a_parameter_splits() {
     let got = with_parameter(input, "infinity", LimitSide::Both);
     assert_eq!(got, "Piecewise((∞, s > 0 ∨ s < 0))");
 }
+
+/// The input or its point has no value at `s = 0`, so there is no limit.
+#[test]
+fn a_parameter_that_the_limit_loses_stays_nonzero() {
+    for (input, to, limit) in [
+        ("log(s)/x", "infinity", "0"),
+        ("2", "1/s", "2"),
+        ("1/x^2 + 1/s", "0", "∞"),
+    ] {
+        let got = with_parameter(input, to, LimitSide::Both);
+        assert_eq!(got, format!("{limit}  (s ≠ 0)"), "{input}");
+    }
+    // Every case says so itself.
+    assert_eq!(
+        with_parameter("x/s", "0", LimitSide::Both),
+        "Piecewise(((0  (s ≠ 0)), s ≠ 0), otherwise=limit(x/s, x, 0))"
+    );
+    assert_eq!(with_parameter("x", "1/s", LimitSide::Both), "1/s");
+}

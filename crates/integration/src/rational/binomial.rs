@@ -110,6 +110,7 @@ fn single(
         let relation = if positive { B::Greater } else { B::Less };
         let condition = ctx.construct_builtin(relation, &[c_expression, zero])?;
         verin_rewriting::decide_condition(ctx, condition)
+            .map(|decision| decision.where_defined(crate::DOMAIN_IS_ATTACHED))
     };
     let mut branches = [None, None];
     for (slot, positive) in [(0, true), (1, false)] {

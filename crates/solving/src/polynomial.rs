@@ -84,7 +84,8 @@ pub(crate) fn read(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<P
     walk(ctx, expanded, unknowns)
 }
 
-/// `None` when a factor mentioning an unknown is not a power of one.
+/// `None` when a factor mentioning an unknown is not a power of one, or
+/// a monomial's total degree is out of range.
 fn walk(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>, Error> {
     let count = unknowns.len();
     let terms = match builtin_arguments(ctx, e, BuiltinFunction::Add)? {
@@ -101,7 +102,10 @@ fn walk(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>,
         let mut coefficient = Vec::new();
         for factor in factors {
             if let Some(index) = unknowns.iter().position(|&u| u == factor) {
-                exponents[index] += 1;
+                let Some(power) = exponents[index].checked_add(1) else {
+                    return Ok(None);
+                };
+                exponents[index] = power;
                 continue;
             }
             if let Some(&[base, exponent]) = builtin_arguments(ctx, factor, BuiltinFunction::Power)?
@@ -113,7 +117,10 @@ fn walk(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>,
                 };
                 match power.and_then(|p| u32::try_from(p).ok()) {
                     Some(power) if power > 0 => {
-                        exponents[index] += power;
+                        let Some(power) = exponents[index].checked_add(power) else {
+                            return Ok(None);
+                        };
+                        exponents[index] = power;
                         continue;
                     }
                     _ => return Ok(None),
@@ -123,6 +130,14 @@ fn walk(ctx: &Ctx<'_>, e: Expr, unknowns: &[Expr]) -> Result<Option<Polynomial>,
                 return Ok(None);
             }
             coefficient.push(factor);
+        }
+        // Every total degree taken later fits its type.
+        if exponents
+            .iter()
+            .try_fold(0u32, |sum, &e| sum.checked_add(e))
+            .is_none()
+        {
+            return Ok(None);
         }
         let product = match coefficient.as_slice() {
             [] => build::integer(ctx, 1)?,

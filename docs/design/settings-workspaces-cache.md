@@ -111,10 +111,13 @@ A call made by a callback belongs to the call that runs the callback: Ctrl-C sto
   mostly system calls (`crates/storage/examples/cache_overhead.rs`).
 - **Keys** are the kernel's `ctx.cache_key` (operation name, the arguments'
   content hashes, `Settings::result_key`) hashed with the engine build identity.
-  A hit is also checked against the stored operation name and arguments, so even
-  a key collision is a miss, never a wrong answer.
-- **Build identity:** a hash of the entry format version, the engine version,
-  the source stamp (`VERIN_SOURCE_STAMP`, compiled in: a hash of every tracked
+  A hit is also checked against the stored operation name, result settings, and
+  arguments, as bytes and before the entry's expressions are read (which
+  would define the symbols of another call here), so a key collision is a
+  miss, never a wrong answer (see
+  [Hashes and collisions](#hashes-and-collisions)).
+- **Build identity:** 128 bits of SHA-256 over the entry format version, the engine version,
+  the source stamp (`VERIN_SOURCE_STAMP`, compiled in: SHA-256 of every tracked
   file under `crates/`, `lean/`, `Cargo.toml`, and `Cargo.lock`, computed by
   `just/source_stamp.py`), the registry's fingerprint (declared operations,
   functions, certificate kinds, fact slots, properties), and the Lean theorem
@@ -124,7 +127,7 @@ A call made by a callback belongs to the call that runs the callback: Ctrl-C sto
   from the code before the edit. `just test-python` builds are stamped; release
   wheels must be.
 - **Store: files, not SQLite** (approved 2026-12-18). One file per entry,
-  `entries-v3/<first key byte>/<key>.entry`, written to a temporary file and
+  `entries-v5/<first key byte>/<key>.entry`, written to a temporary file and
   renamed into place. No dependency (SQLite would add a C build to a crate
   every binding links), no shared index to corrupt or lock, atomic under
   concurrent processes, and a crash leaves at most a damaged file, which its
@@ -140,7 +143,7 @@ A call made by a callback belongs to the call that runs the callback: Ctrl-C sto
   evidence and workspace errors, and pending values are not finished results.
   A recording without cached steps recomputes; a hit replays the stored steps.
 - **Fresh symbols** in disk entries and save files round-trip by invocation
-  content key, local index, decorations, and domain. Loading interns that
+  digest, local index, decorations, and domain. Loading interns that
   identity in the destination workspace, so a cached fresh symbol equals its
   recomputed counterpart without colliding with a user-named symbol. No
   workspace handles or display names are persisted as identities.
@@ -164,6 +167,63 @@ A call made by a callback belongs to the call that runs the callback: Ctrl-C sto
 - **Status:** `cache_status()` returns a `CacheStatus` (`state`: `"active"`,
   `"off"`, or `"unavailable"`; `directory`; `reason`; and this process's
   `hits`, `misses`, and `writes`).
+
+## Hashes and collisions
+
+**Decided:** a hash collision never has a wrong result as its consequence. A
+hash says where to look; whether something was found is decided by comparing
+contents. What has to be identified where its contents cannot be compared (in
+another workspace, process, or file) is identified by a digest from a
+cryptographic hash (SHA-256, `verin_execution::Sha256`, of which 128 bits are
+kept).
+
+The structural hash (`crates/kernel/src/hash.rs`) is fast, not cryptographic:
+someone who looks for two expressions with one hash can find them.
+
+| Where | After equal hashes | On a collision |
+|---|---|---|
+| Intern table (`store/mod.rs`) | the whole node is compared | both nodes, in one bucket |
+| Symbol index, name indexes, facts of guards, all maps and sets | the whole key is compared | both entries |
+| Deferred calls (`find_pending`) | operation, arguments, result settings, and stop | the second takes the next free place in the index |
+| Canonical order (`ctx/order.rs`) | never uses a hash; deferred calls order by operation, arguments, settings, and stop | none |
+| Flattening sums and products (`has_duplicate`) | the full rule looks for equal terms | the full rule runs in vain |
+| Rule signatures (`rule_set/signature.rs`) | a filter; the rule is then matched | a rule is tried in vain |
+| Sample points of numerical checks | the hash only seeds the generator | two claims are checked at the same points |
+| Python `hash()` | Python asks `==`, which compares handles | both keys, in one bucket |
+| C equality | compares handles; no hash | none |
+| Recordings and step tables | keyed by handle or position; no hash | none |
+| Disk cache entries and checkpoints (`storage/workspace.rs`) | format, build, operation, settings, arguments, and the kind of entry | a miss, before anything of the entry is read; the later entry replaces the earlier |
+| Lean verdicts (`lean/cache.rs`) | the whole checked text, stored in the file | a miss |
+| Checksums of entries and save files | they find damage, and decide nothing else | damage is not noticed |
+
+One comparison still rests on a hash that is not cryptographic: the benchmark
+workloads store a long expected result as its length and 64-bit FNV-1a
+(`benchmark-harness/definitions.rs`), so a wrong result of the same length
+with the same hash would pass there. No answer depends on it.
+
+These stand alone, as SHA-256 over the full contents:
+
+| Identity | Over |
+|---|---|
+| Fresh symbols | the operation's name and its arguments, by structure, then the local index |
+| Variables of a rule stated as an equation | the same, and the placeholder's domain |
+| Coordinate chart markers | the chart's structure |
+| Sampled undefined functions in numerical checks | the function's structure |
+| Build identity and registry fingerprint | every declared name, the source stamp, and the theorem list |
+| Source stamp, Lean project identity, and Lean claim names | files, and the claim's text with its imports |
+
+A counter would also keep fresh symbols apart, but it would name one
+computation's symbols differently in another workspace, on another thread, or
+when read from the disk cache. The digest is worked out when a call makes its
+first fresh symbol, so other calls don't pay for it.
+
+**Tests.** The kernel feature `short-hashes` cuts the structural hash to six
+bits. `just test-short-hashes` runs the whole suite that way: almost everything
+collides, and every result must stay the same. Left out there are the tests
+that state hash values, or count the files of a cache. It does not reach
+hashes that are not the structural one: the name indexes of the registry, the
+term keys of `has_duplicate`, the heads in rule signatures, the standard maps,
+and the digests.
 
 ## Saving and loading
 

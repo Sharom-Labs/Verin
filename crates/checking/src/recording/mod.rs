@@ -3,6 +3,7 @@
 
 mod trace;
 
+pub(crate) use trace::add_subterms;
 pub use trace::check_operation_step;
 
 use std::cell::RefCell;
