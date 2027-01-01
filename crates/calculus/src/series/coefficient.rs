@@ -8,11 +8,11 @@
 //! operation, and symbolic ones a few per monomial. Expressions are built
 //! only to read a coefficient's facts or to return it.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, Expr, FactBits, Integer, Rational, StandardDomain,
+    BuiltinFunction, Ctx, Error, ErrorKind, Expr, FactBits, Integer, Rational, StandardDomain,
 };
 
 use super::symbolic::{self, Monomial, Symbolic};
@@ -74,6 +74,8 @@ pub(crate) struct Arithmetic<'c, 'w> {
     /// Symbolic coefficients the results rely on being nonzero, each up to
     /// a rational factor ([`super::requirements`]).
     required: RefCell<Vec<Symbolic>>,
+    /// Products of terms that may still be made, if they are limited.
+    pub(super) products_left: Cell<Option<usize>>,
 }
 
 impl<'c, 'w> Arithmetic<'c, 'w> {
@@ -81,6 +83,7 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         Arithmetic {
             ctx,
             required: RefCell::default(),
+            products_left: Cell::new(None),
         }
     }
 
@@ -175,6 +178,20 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
         self.add(a, &self.negate(b)?)
     }
 
+    /// Counts `products` of terms against the limit, where there is one.
+    fn spend(&self, products: usize) -> Result<(), Error> {
+        if let Some(left) = self.products_left.get() {
+            let Some(left) = left.checked_sub(products) else {
+                return Err(Error::new(
+                    ErrorKind::PrecisionNotReached,
+                    "the coefficients of the expansion have too many terms",
+                ));
+            };
+            self.products_left.set(Some(left));
+        }
+        Ok(())
+    }
+
     pub(crate) fn multiply(&self, a: &Coefficient, b: &Coefficient) -> Result<Coefficient, Error> {
         match (a, b) {
             (Coefficient::Rational(x), Coefficient::Rational(y)) => {
@@ -184,12 +201,18 @@ impl<'c, 'w> Arithmetic<'c, 'w> {
             _ if a.is_one() => Ok(b.clone()),
             _ if b.is_one() => Ok(a.clone()),
             (Coefficient::Rational(q), Coefficient::Symbolic(s))
-            | (Coefficient::Symbolic(s), Coefficient::Rational(q)) => Ok(Coefficient::of_terms(
-                symbolic::scale(self.ctx, &s.terms, q)?,
-            )),
-            (Coefficient::Symbolic(x), Coefficient::Symbolic(y)) => Ok(Coefficient::of_terms(
-                symbolic::multiply(self.ctx, &x.terms, &y.terms)?,
-            )),
+            | (Coefficient::Symbolic(s), Coefficient::Rational(q)) => {
+                self.spend(s.terms.len())?;
+                Ok(Coefficient::of_terms(symbolic::scale(
+                    self.ctx, &s.terms, q,
+                )?))
+            }
+            (Coefficient::Symbolic(x), Coefficient::Symbolic(y)) => {
+                self.spend(x.terms.len().saturating_mul(y.terms.len()))?;
+                Ok(Coefficient::of_terms(symbolic::multiply(
+                    self.ctx, &x.terms, &y.terms,
+                )?))
+            }
         }
     }
 

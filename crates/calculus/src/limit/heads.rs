@@ -125,14 +125,21 @@ fn problem(ctx: &Ctx<'_>, e: Expr, x: Expr, to: Expr, side: Side) -> Result<Vec<
 /// proved nonexistence. Its expression is then undefined where the
 /// problem's is.
 pub(crate) fn states_problem(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    Ok(has_head(ctx, value, LIMIT)? || has_head(ctx, value, NO_LIMIT)?)
+}
+
+/// Whether `value` is an unevaluated limit.
+pub(super) fn is_unevaluated(ctx: &Ctx<'_>, value: Expr) -> Result<bool, Error> {
+    has_head(ctx, value, LIMIT)
+}
+
+fn has_head(ctx: &Ctx<'_>, value: Expr, name: &str) -> Result<bool, Error> {
     let value = match ctx.view(value)? {
         NodeView::Guarded { value, .. } => value,
         _ => value,
     };
     Ok(match ctx.view(value)? {
-        NodeView::Call { function: head, .. } => {
-            head == function(ctx, LIMIT)? || head == function(ctx, NO_LIMIT)?
-        }
+        NodeView::Call { function: head, .. } => head == function(ctx, name)?,
         _ => false,
     })
 }

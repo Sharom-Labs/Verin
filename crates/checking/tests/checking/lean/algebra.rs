@@ -670,25 +670,39 @@ fn series_with_parameter(ctx: &Ctx<'_>, c: Expr) -> Result<Certificate, Error> {
     })
 }
 
+/// Certificates with a parameter in `domain`; none where it is finite.
+fn with_infinite_parameter(name: &str, domain: &str) {
+    with_ctx(|ctx| {
+        let c = member(ctx, name, domain);
+        // At c = oo the input is a difference of infinities.
+        refused(ctx, &series_with_parameter(ctx, c)?, "finite scalars")?;
+        refused(ctx, &about(ctx, &gcd(ctx)?, c)?, "finite scalars")?;
+        for kind in KINDS {
+            let certificate = basis_case(ctx, kind)?;
+            refused(ctx, &about(ctx, &certificate, c)?, "finite scalars")?;
+        }
+        Ok(())
+    });
+}
+
 #[test]
 fn a_symbol_that_may_be_infinite_is_no_parameter_of_a_theorem() {
+    with_infinite_parameter("r", "ExtendedReals");
+}
+
+#[test]
+fn a_complex_symbol_that_may_be_infinite_is_no_parameter_of_a_theorem() {
+    with_infinite_parameter("z", "ExtendedComplexes");
+}
+
+#[test]
+fn a_finite_symbol_is_a_parameter_of_a_theorem() {
     with_ctx(|ctx| {
-        let mut certificates = vec![gcd(ctx)?];
-        for kind in KINDS {
-            certificates.push(basis_case(ctx, kind)?);
-        }
         let finite = symbol(ctx, "c");
         lean_claim(ctx, &series_with_parameter(ctx, finite)?)?;
-        for certificate in &certificates {
-            lean_claim(ctx, certificate)?;
-        }
-        for (name, domain) in [("r", "ExtendedReals"), ("z", "ExtendedComplexes")] {
-            let c = member(ctx, name, domain);
-            // At c = oo the input is a difference of infinities.
-            refused(ctx, &series_with_parameter(ctx, c)?, "finite scalars")?;
-            for certificate in &certificates {
-                refused(ctx, &about(ctx, certificate, c)?, "finite scalars")?;
-            }
+        lean_claim(ctx, &gcd(ctx)?)?;
+        for kind in KINDS {
+            lean_claim(ctx, &basis_case(ctx, kind)?)?;
         }
         Ok(())
     });
