@@ -9,7 +9,7 @@ pub mod characteristic;
 pub mod rational;
 pub mod variation;
 
-use verin_kernel::{Error, Expr};
+use verin_kernel::{Ctx, Error, Expr};
 
 use crate::build;
 use crate::field::{Field, FunctionField, ParameterField};
@@ -74,7 +74,9 @@ pub fn solve(
     right: Expr,
 ) -> Result<Answer, Error> {
     let ctx = solver.ctx;
-    let real = equation.is_real(ctx)?;
+    // With complex coefficients the real solutions are among those with
+    // complex constants.
+    let real = equation.is_real(ctx)? && are_real(ctx, coefficients)?;
     let mut answer = Answer::default();
     let found = match bases(solver, equation.x, coefficients, real) {
         Ok(found) => found,
@@ -125,6 +127,16 @@ pub fn solve(
     Ok(answer)
 }
 
+/// Whether every coefficient is real wherever it is defined.
+pub(crate) fn are_real(ctx: &Ctx<'_>, coefficients: &[Expr]) -> Result<bool, Error> {
+    for &c in coefficients {
+        if !build::is_real(ctx, c)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn with_right_side(
     solver: &Solver<'_, '_>,
     equation: &Equation,
@@ -165,13 +177,16 @@ fn with_right_side(
     } else {
         Kind::Particular
     };
-    let family = Family::explicit(build::add(ctx, &terms)?, &constants, kind, basis.method)
-        .with_conditions(&basis.conditions);
-    Ok(Ok(if whole {
-        Candidates::complete(vec![family], basis.nonzero)
-    } else {
-        Candidates::of(vec![family])
-    }))
+    let value = build::add(ctx, &terms)?;
+    let family =
+        Family::explicit(value, &constants, kind, basis.method).with_conditions(&basis.conditions);
+    Ok(Ok(
+        if whole && (!real || build::keeps_real_solutions(ctx, value)?) {
+            Candidates::complete(vec![family], basis.nonzero)
+        } else {
+            Candidates::of(vec![family])
+        },
+    ))
 }
 
 /// Bases of the solutions of `Σ cᵢ y⁽ⁱ⁾ = 0`, one for each case of the
@@ -215,7 +230,7 @@ pub fn bases(
     rational::bases(solver, x, coefficients, real)
 }
 
-fn power_of(ctx: &verin_kernel::Ctx<'_>, x: Expr, n: usize) -> Result<Expr, Error> {
+fn power_of(ctx: &Ctx<'_>, x: Expr, n: usize) -> Result<Expr, Error> {
     build::power(ctx, x, n as i64)
 }
 

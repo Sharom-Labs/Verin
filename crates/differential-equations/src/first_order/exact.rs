@@ -3,9 +3,9 @@
 
 use verin_kernel::{BuiltinFunction as F, Error, Expr, Truth};
 
-use super::{Branch, found, not_applicable, not_found};
+use super::{Branch, complete_if_real, not_applicable, not_found};
 use crate::build;
-use crate::problem::{Candidates, Family, Found, Kind, Method, Relation, Solver};
+use crate::problem::{Family, Found, Kind, Method, Relation, Solver};
 
 /// The numerator and denominator of a product, by the signs of its
 /// exponents.
@@ -84,7 +84,7 @@ pub(super) fn level_sets(
             method,
         ));
     }
-    found(Candidates::complete(families, nonzero))
+    complete_if_real(solver, branch.real, potential, families, nonzero)
 }
 
 /// `μ` for the pair, and whether it is not simply one.

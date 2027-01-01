@@ -1,16 +1,23 @@
 //! `y = x a(y') + b(y')`: Clairaut's equation for `a(p) = p`, and
 //! Lagrange's otherwise.
 
-use verin_kernel::{Error, Expr};
+use verin_kernel::{Error, Expr, Truth};
 
-use super::{linear, not_applicable};
+use super::{complete_if_real, linear, not_applicable};
 use crate::build;
 use crate::problem::{
     Candidates, Equation, Family, Found, Kind, Method, Outcome, Relation, Solver,
 };
 
-/// `a(p)` and `b(p)`.
-fn form(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Option<(Expr, Expr)>, Error> {
+/// The equation as `divisor · (y - x a(p) - b(p)) = 0`.
+struct Form {
+    a: Expr,
+    b: Expr,
+    /// What must not vanish for the two to be the same equation.
+    divisor: Vec<Expr>,
+}
+
+fn form(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Option<Form>, Error> {
     let ctx = solver.ctx;
     let (x, y, p) = (equation.x, equation.y(), equation.highest());
     let zero = build::integer(ctx, 0)?;
@@ -40,7 +47,11 @@ fn form(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Option<(Expr, Ex
             return Ok(None);
         }
     }
-    Ok(Some((a, b)))
+    let mut divisor = Vec::new();
+    if build::decide(ctx, build::nonzero(ctx, by_y)?)? != Truth::True {
+        divisor.push(by_y);
+    }
+    Ok(Some(Form { a, b, divisor }))
 }
 
 pub(super) fn solve(
@@ -58,23 +69,31 @@ pub(super) fn solve(
         Err(error) if crate::is_recoverable(&error) => None,
         Err(error) => return Err(error),
     };
-    let Some((a, b)) = form else {
+    let Some(Form { a, b, divisor }) = form else {
         return Ok(vec![(Method::Lagrange, not_applicable()?)]);
     };
     let p = equation.highest();
     Ok(if solver.is_zero(build::subtract(solver.ctx, a, p)?)? {
-        vec![(Method::Clairaut, recovered(clairaut(solver, equation, b))?)]
+        vec![(
+            Method::Clairaut,
+            recovered(clairaut(solver, equation, b, divisor))?,
+        )]
     } else {
         vec![(
             Method::Lagrange,
-            recovered(lagrange(solver, equation, a, b))?,
+            recovered(lagrange(solver, equation, (a, b), divisor))?,
         )]
     })
 }
 
 /// Differentiated, `y = x p + b(p)` is `p' (x + b'(p)) = 0`: lines, and
 /// their envelope.
-fn clairaut(solver: &Solver<'_, '_>, equation: &Equation, b: Expr) -> Result<Found, Error> {
+fn clairaut(
+    solver: &Solver<'_, '_>,
+    equation: &Equation,
+    b: Expr,
+    mut nonzero: Vec<Expr>,
+) -> Result<Found, Error> {
     let ctx = solver.ctx;
     let (x, p) = (equation.x, equation.highest());
     let real = equation.is_real(ctx)?;
@@ -119,7 +138,8 @@ fn clairaut(solver: &Solver<'_, '_>, equation: &Equation, b: Expr) -> Result<Fou
         }
     }
     // A solution can follow a line up to the envelope and go on along it.
-    Ok(Ok(Candidates::complete(families, vec![contact])))
+    nonzero.push(contact);
+    Ok(Ok(Candidates::complete(families, nonzero)))
 }
 
 /// Differentiated, `p - a = (x a' + b') p'`: constant `p` where `a(p) = p`,
@@ -127,8 +147,8 @@ fn clairaut(solver: &Solver<'_, '_>, equation: &Equation, b: Expr) -> Result<Fou
 fn lagrange(
     solver: &Solver<'_, '_>,
     equation: &Equation,
-    a: Expr,
-    b: Expr,
+    (a, b): (Expr, Expr),
+    mut nonzero: Vec<Expr>,
 ) -> Result<Found, Error> {
     let ctx = solver.ctx;
     let (x, p) = (equation.x, equation.highest());
@@ -170,9 +190,10 @@ fn lagrange(
         Kind::General,
         Method::Lagrange,
     ));
-    Ok(Ok(if lines.complete {
-        Candidates::complete(families, vec![gap])
+    nonzero.push(gap);
+    if lines.complete {
+        complete_if_real(solver, real, along, families, nonzero)
     } else {
-        Candidates::of(families)
-    }))
+        Ok(Ok(Candidates::of(families)))
+    }
 }

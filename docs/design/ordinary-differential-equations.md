@@ -18,8 +18,10 @@ An equation is an expression `F(x, y, y', …) = 0` in which symbols stand for
   a particular one;
 - the method, and the certificate data of the check.
 
-The answer also says whether the families are all solutions (and which
-expressions must not vanish for that), which candidates the check could not
+The answer also says whether the families are all solutions. The claim holds on
+each interval where the listed expressions do not vanish and the formulas are
+defined, with constants of its own: `y = x |x|` solves `x y' = 2 y`, and `C x²`
+gives it on either side of zero. The answer also says which candidates the check could not
 decide, and what was tried with which result.
 
 ## The check
@@ -39,7 +41,8 @@ The identity is decided in a field of rational functions of independent parts:
 exponentials of the terms of exponents, principal roots `t = b^(1/q)` with
 `t^q = b`, and everything else as it is. Trigonometric and hyperbolic functions
 are written with exponentials. A square root whose radicand is a square of other
-parts is `±w`; the signs for which the residual vanishes become the condition.
+parts is `±w`; the sign is taken from the facts and the conditions that already hold, and
+the signs of the others for which the residual vanishes become the condition.
 A zero is a proof. Anything else goes to `simplify` and `always`, and what
 remains undecided is reported as unproved, never as a solution.
 
@@ -66,7 +69,9 @@ Initial and boundary values are a step of their own, `initial_data`. It solves
 for the constants, checks each result again in the equation and at the points,
 and says none, one, many, at least these, or not decided. "None" needs a
 complete answer. "One" needs a complete answer or the theorem of Picard and
-Lindelöf at the point.
+Lindelöf at the point. Conditions of a formula that fail at the point, or hold
+on one side of it only, do not exclude a solution: the count is then "at least"
+or "not decided".
 
 References: J. J. Kovacic, *J. Symbolic Computation* 2 (1986), 3-43; F. Ulmer
 and J.-A. Weil, *J. Symbolic Computation* 22 (1996), 179-200; M. Bronstein,
@@ -82,8 +87,14 @@ followed.
   yet as an expression.
 - Exponents outside the field of the coefficients are not used for linear
   equations of order three or more.
-- Generic parameters: a claim that no solution exists is made only when every
-  parameter is a symbol, and it holds outside the listed exceptions.
+- Parameters: that no solution exists is claimed only for equations without
+  parameters. `y'' = (x² + a) y` has none in general and `x exp(x²/2)` for
+  `a = 3`, and such special values are not searched for. A complete answer
+  lists the expressions in the parameters that must not vanish.
+- Real equations: a complete answer is claimed only when every real solution
+  has real constants in the formula. `C √x` for `2 x y' = y` and complex roots
+  of a characteristic factor of degree three or more, as for `y''' = 2 y`, do
+  not meet this.
 - The symmetry search has `ξ` and `η` polynomial of total degree at most two.
 - A method that offers several branches of a root loses its completeness claim
   when one of them is not proved.

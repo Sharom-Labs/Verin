@@ -34,6 +34,11 @@ pub fn solve_by_quadrature(
     let ctx = solver.ctx;
     let real = equation.is_real(ctx)?;
     let mut families = Vec::new();
+    let mut ignored = Vec::new();
+    let time = build::unguard(ctx, change.time, &mut ignored)?;
+    // Whether no candidate was dropped and no antiderivative narrows the
+    // real line.
+    let mut all = !real || build::keeps_real_solutions(ctx, time)?;
 
     let at_rest = solver.services.solve(ctx, change.rate, change.w)?;
     for Root { value, condition } in &at_rest.values {
@@ -42,13 +47,14 @@ pub fn solve_by_quadrature(
             families.push(
                 Family::explicit(y, &[], Kind::Singular, method).with_conditions(&[*condition]),
             );
+        } else {
+            all = false;
         }
     }
 
     let one = build::integer(ctx, 1)?;
     let integrand = build::divide(ctx, one, change.rate)?;
     let elapsed = solver.services.integrate(ctx, integrand, change.w)?;
-    let mut ignored = Vec::new();
     let elapsed = build::unguard(ctx, elapsed, &mut ignored)?;
     let constant = solver.symbol(real)?;
     let relation = match absorb_logarithms(solver, elapsed)? {
@@ -56,12 +62,15 @@ pub fn solve_by_quadrature(
         // stands for exp(m C₁) and for both signs, and for zero too where
         // that is a solution.
         Some((product, multiple)) => {
-            let exponent = build::multiply(ctx, &[multiple, change.time])?;
+            let exponent = build::multiply(ctx, &[multiple, time])?;
             let right =
                 build::multiply(ctx, &[constant, exponential_up_to_sign(solver, exponent)?])?;
             build::subtract(ctx, product, right)?
         }
-        None => build::subtract(ctx, elapsed, build::add(ctx, &[change.time, constant])?)?,
+        None => {
+            all = all && (!real || build::keeps_real_solutions(ctx, elapsed)?);
+            build::subtract(ctx, elapsed, build::add(ctx, &[time, constant])?)?
+        }
     };
     let roots = solver.services.solve(ctx, relation, change.w)?;
     for Root { value, condition } in &roots.values {
@@ -70,6 +79,8 @@ pub fn solve_by_quadrature(
                 Family::explicit(y, &[constant], Kind::General, method)
                     .with_conditions(&[*condition]),
             );
+        } else {
+            all = false;
         }
     }
     if !roots.complete || roots.values.is_empty() {
@@ -87,7 +98,7 @@ pub fn solve_by_quadrature(
     if families.is_empty() {
         return not_found("no solution of the separated equation");
     }
-    if at_rest.complete {
+    if all && at_rest.complete {
         // On an interval a solution is at rest everywhere or, where the
         // rate is Lipschitz, nowhere: solutions can only leave a zero of
         // the rate where its derivative is unbounded.
@@ -103,8 +114,10 @@ pub fn solve_by_quadrature(
         let singular = ctx.facts(steepness)?.bits.contains(partial);
         if singular || !guards.is_empty() {
             let rate = build::substitute(ctx, change.rate, &[(change.w, change.forward)])?;
-            let nonzero = rate.into_iter().collect();
-            return found(Candidates::complete(families, nonzero));
+            return found(match rate {
+                Some(rate) => Candidates::complete(families, vec![rate]),
+                None => Candidates::of(families),
+            });
         }
         return found(Candidates::complete(families, Vec::new()));
     }

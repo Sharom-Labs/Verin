@@ -1,6 +1,6 @@
-use verin_differential_equations::problem::{Kind, Method, Outcome};
+use verin_differential_equations::problem::{Completeness, Kind, Method, Outcome, Relation};
 
-use crate::support::{answer, assert_general, with_ctx};
+use crate::support::{answer, assert_general, text, with_ctx};
 
 #[test]
 fn linear_equations_are_solved() {
@@ -51,6 +51,43 @@ fn airys_equation_is_proved_to_have_no_such_solution() {
             "{:?}",
             answer.attempts
         );
+        Ok(())
+    });
+}
+
+/// `x exp(x²/2)` solves `y'' = (x² + a) y` for `a = 3`.
+#[test]
+fn nothing_is_denied_for_special_parameters() {
+    with_ctx(|ctx| {
+        let answer = answer(ctx, "q - (x^2 + a)*y");
+        assert!(
+            !answer
+                .attempts
+                .iter()
+                .any(|attempt| matches!(attempt.outcome, Outcome::NoneExists(_))),
+            "{:?}",
+            answer.attempts
+        );
+        Ok(())
+    });
+}
+
+/// `y''' = 2 y` has oscillating real solutions. A family with complex roots
+/// and real constants must not pass for all of them.
+#[test]
+fn complex_roots_are_not_given_real_constants() {
+    with_ctx(|ctx| {
+        let answer = answer(ctx, "r - 2*y");
+        if matches!(answer.completeness, Completeness::Complete { .. }) {
+            assert!(
+                answer.families.iter().any(|family| {
+                    matches!(family.relation, Relation::Explicit(y)
+                        if text(ctx, y).contains("sin"))
+                }),
+                "{:?}",
+                answer.families
+            );
+        }
         Ok(())
     });
 }

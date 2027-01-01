@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use verin_kernel::{Ctx, Error, Expr, SymbolOptions, Truth};
+use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, SymbolOptions, Truth};
 
 use crate::build;
 use crate::check::{self, Certificate, Verdict};
@@ -191,7 +191,8 @@ pub struct Attempt {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Completeness {
     /// Every solution, on an interval where the listed expressions do not
-    /// vanish, is in one of the families there.
+    /// vanish and the formulas are defined, is in one of the families
+    /// there. The constants may differ between two such intervals.
     Complete { nonzero: Vec<Expr> },
     /// Others may exist.
     NotProved,
@@ -352,12 +353,14 @@ impl<'a, 'w> Solver<'a, 'w> {
             }
         };
         let (mut proved, mut all) = (false, true);
+        let mut exceptions = Vec::new();
         let mut outcome = Outcome::NotFound("no candidate");
         for mut family in candidates.families {
             match check::verify(self, equation, &family)? {
                 Verdict::Holds(certificate) => {
                     family.conditions.clone_from(&certificate.conditions);
                     family.certificate = Some(certificate);
+                    all &= self.add_exceptions(equation, &family, &mut exceptions)?;
                     let known = answer
                         .families
                         .iter()
@@ -382,9 +385,76 @@ impl<'a, 'w> Solver<'a, 'w> {
             outcome = Outcome::Solved;
             if all && answer.completeness == Completeness::NotProved {
                 answer.completeness = candidates.completeness;
+                if let Completeness::Complete { nonzero } = &mut answer.completeness {
+                    for e in exceptions {
+                        if !nonzero.contains(&e) {
+                            nonzero.push(e);
+                        }
+                    }
+                }
             }
         }
         answer.attempts.push(Attempt { method, outcome });
         Ok(proved)
+    }
+
+    /// Adds what depends on parameters alone and must not vanish for the
+    /// formula of `family` to exist, such as `a - 1` for `x/(a - 1)`: the
+    /// equation has other solutions there. Returns `false` when a condition
+    /// on the parameters is not of this form, or not the sign of something,
+    /// for which there are other cases.
+    fn add_exceptions(
+        &self,
+        equation: &Equation,
+        family: &Family,
+        exceptions: &mut Vec<Expr>,
+    ) -> Result<bool, Error> {
+        let ctx = self.ctx;
+        let mut moving = family.constants.clone();
+        moving.push(equation.x);
+        moving.extend(&equation.jets);
+        let mut divisors = Vec::new();
+        match family.relation {
+            Relation::Explicit(e) | Relation::Implicit(e) => {
+                build::divisors(ctx, e, &mut divisors)?;
+            }
+            Relation::Parametric { parameter, x, y } => {
+                moving.push(parameter);
+                build::divisors(ctx, x, &mut divisors)?;
+                build::divisors(ctx, y, &mut divisors)?;
+            }
+        }
+        let is_fixed = |e: Expr| -> Result<bool, Error> {
+            for &symbol in &moving {
+                if build::mentions(ctx, e, symbol)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        };
+        let mut all = true;
+        for &condition in &family.conditions {
+            if !is_fixed(condition)? {
+                continue;
+            }
+            if let Some(&[a, b]) = build::arguments_of(ctx, condition, F::NotEqual)? {
+                divisors.push(build::subtract(ctx, a, b)?);
+            } else {
+                let mut is_sign = false;
+                for relation in [F::GreaterOrEqual, F::Greater, F::LessOrEqual, F::Less] {
+                    is_sign = is_sign || build::arguments_of(ctx, condition, relation)?.is_some();
+                }
+                all &= is_sign;
+            }
+        }
+        for e in divisors {
+            if is_fixed(e)?
+                && build::decide(ctx, build::nonzero(ctx, e)?)? != Truth::True
+                && !exceptions.contains(&e)
+            {
+                exceptions.push(e);
+            }
+        }
+        Ok(all)
     }
 }

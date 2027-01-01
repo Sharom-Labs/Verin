@@ -3,10 +3,10 @@
 
 use verin_kernel::Error;
 
-use super::{Branch, found, not_applicable, not_found};
+use super::{Branch, complete_if_real, not_applicable, not_found};
 use crate::build;
 use crate::linear;
-use crate::problem::{Candidates, Family, Found, Kind, Method, Solver};
+use crate::problem::{Family, Found, Kind, Method, Solver};
 
 pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Found, Error> {
     let ctx = solver.ctx;
@@ -29,7 +29,8 @@ pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fo
     let damping = build::negate(ctx, build::add(ctx, &[linear, growth])?)?;
     let stiffness = build::multiply(ctx, &[constant, square])?;
     let coefficients = [stiffness, damping, build::integer(ctx, 1)?];
-    let Ok(bases) = linear::bases(solver, x, &coefficients, branch.real)? else {
+    let real = branch.real && linear::are_real(ctx, &coefficients)?;
+    let Ok(bases) = linear::bases(solver, x, &coefficients, real)? else {
         return not_found("the linear equation of order two was not solved");
     };
     let mut families = Vec::new();
@@ -39,13 +40,15 @@ pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fo
         let slope = build::negate(ctx, build::derivative(ctx, u, x)?)?;
         build::divide(ctx, slope, below)
     };
+    let mut functions = Vec::new();
     for basis in &bases {
         let [u, v] = basis.functions.as_slice() else {
             return not_found("the linear equation of order two was not solved");
         };
         // The solutions u : v of the plane of solutions, a projective line:
         // one affine constant, and the point it misses.
-        let c = solver.symbol(branch.real)?;
+        functions.extend([*u, *v]);
+        let c = solver.symbol(real)?;
         let general = value(build::add(ctx, &[build::multiply(ctx, &[c, *u])?, *v])?)?;
         families.push(
             Family::explicit(general, &[c], Kind::General, Method::Riccati)
@@ -61,5 +64,6 @@ pub(super) fn riccati(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fo
             }
         }
     }
-    found(Candidates::complete(families, nonzero))
+    let functions = build::add(ctx, &functions)?;
+    complete_if_real(solver, real, functions, families, nonzero)
 }

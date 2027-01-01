@@ -55,6 +55,7 @@ pub fn solve(
     k.recording.set(true);
     let f = FunctionField::new(&k);
     let reader = Reader::new(&f, system.x, &parameters)?;
+    let real = system.real && reader.real;
     let mut matrix = Vec::with_capacity(n);
     for row in &system.matrix {
         let mut values = Vec::with_capacity(n);
@@ -70,9 +71,9 @@ pub fn solve(
     let characteristic = characteristic_polynomial(&k, &matrix)?;
     let factors = factors(&reader, &characteristic)?;
     let found = solutions(&k, &matrix, &factors)?;
-    let Some(cases) = cases(solver, &reader, &characteristic, system.real)? else {
+    let Some(cases) = cases(solver, &reader, &characteristic, real)? else {
         return Ok(Err(Outcome::NotFound(
-            "an eigenvalue has no formula in radicals",
+            "an eigenvalue has no formula in radicals, or no real one",
         )));
     };
     let recorded = reader.recorded()?;
@@ -91,7 +92,7 @@ pub fn solve(
         let mut constants = Vec::with_capacity(n);
         let mut values: Vec<Vec<Expr>> = vec![Vec::new(); n];
         for column in &columns {
-            let constant = solver.symbol(system.real)?;
+            let constant = solver.symbol(real)?;
             constants.push(constant);
             for (terms, entry) in values.iter_mut().zip(column) {
                 terms.push(build::multiply(ctx, &[constant, *entry])?);

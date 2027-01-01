@@ -50,7 +50,8 @@ pub fn factors(
     reader.f.constants.factor(p)
 }
 
-/// The roots of `p` with multiplicities, or `None` when one has no formula.
+/// The roots of `p` with multiplicities, or `None` when one has no formula,
+/// or none that is real or a pair where `real` asks for it.
 pub fn cases(
     solver: &Solver<'_, '_>,
     reader: &Reader<'_, '_, '_, '_>,
@@ -152,6 +153,11 @@ pub fn cases(
                     return Ok(None);
                 }
                 for root in &roots.values {
+                    // Real constants would lose the real and imaginary parts
+                    // of a conjugate pair.
+                    if real && !build::is_real(ctx, root.value)? {
+                        return Ok(None);
+                    }
                     for case in &mut found {
                         case.modes.push(mode(root.value, None));
                         build::add_condition(ctx, &mut case.conditions, root.condition)?;

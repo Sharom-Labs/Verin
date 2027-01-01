@@ -6,7 +6,7 @@ use verin_kernel::{Error, Expr};
 use super::quadrature::{Change, solve_by_quadrature};
 use super::{Branch, not_applicable};
 use crate::build;
-use crate::problem::{Found, Method, Solver};
+use crate::problem::{Completeness, Found, Method, Solver};
 
 /// `y' = g((y - k)/(x - h))`: with `w = (y - k)/(x - h)`,
 /// `w' = (g(w) - w)/(x - h)`.
@@ -38,7 +38,24 @@ fn through_center(
         forward: build::divide(ctx, rise, run)?,
         backward: build::add(ctx, &[k, build::multiply(ctx, &[w, run])?])?,
     };
-    solve_by_quadrature(solver, branch.equation, &change, method)
+    let mut found = solve_by_quadrature(solver, branch.equation, &change, method)?;
+    if let Ok(candidates) = &mut found {
+        // √(x² + y²)/x is a function of y/x on each side of x = 0, but not
+        // the same one: g is that for x > h.
+        let same = match build::substitute(ctx, g, &[(w, change.forward)])? {
+            Some(there) => solver.is_zero(build::subtract(ctx, branch.slope, there)?)?,
+            None => false,
+        };
+        if !same {
+            candidates.completeness = Completeness::NotProved;
+        }
+        // A solution can cross x = h, where w does not exist, and has
+        // constants of its own on both sides.
+        if let Completeness::Complete { nonzero } = &mut candidates.completeness {
+            nonzero.push(run);
+        }
+    }
+    Ok(found)
 }
 
 pub(super) fn homogeneous(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Found, Error> {

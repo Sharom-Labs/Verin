@@ -1,6 +1,7 @@
-use verin_differential_equations::problem::{Kind, Method, Outcome, Relation};
+use verin_differential_equations::check::{self, Verdict};
+use verin_differential_equations::problem::{Completeness, Kind, Method, Outcome, Relation};
 
-use crate::support::{answer, assert_general, text, with_ctx};
+use crate::support::{answer, assert_general, equation, explicit, text, with_ctx, with_solver};
 
 #[test]
 fn each_form_is_solved_by_its_method() {
@@ -85,6 +86,36 @@ fn an_unsolved_equation_says_what_was_tried() {
         assert!(answer.attempts.iter().any(|attempt| {
             attempt.method == Method::Riccati && matches!(attempt.outcome, Outcome::NotFound(_))
         }));
+        Ok(())
+    });
+}
+
+/// The lines `y = C x + √(1 + C²)` touch the upper half of the circle only.
+#[test]
+fn an_envelope_has_one_sign() {
+    with_ctx(|ctx| {
+        let equation = equation(ctx, "y - x*p - sqrt(1 + p^2)");
+        with_solver(ctx, |solver| {
+            let upper = check::verify(solver, &equation, &explicit(ctx, "sqrt(1 - x^2)"))?;
+            assert!(matches!(upper, Verdict::Holds(_)), "{upper:?}");
+            let lower = check::verify(solver, &equation, &explicit(ctx, "-sqrt(1 - x^2)"))?;
+            assert!(!matches!(lower, Verdict::Holds(_)), "{lower:?}");
+            Ok(())
+        })
+    });
+}
+
+/// `x |x|` solves `x y' = 2 y` and is not `C x²`.
+#[test]
+fn a_complete_answer_names_where_solutions_can_be_joined() {
+    with_ctx(|ctx| {
+        let answer = answer(ctx, "x*p - 2*y");
+        assert!(
+            matches!(&answer.completeness, Completeness::Complete { nonzero }
+                if nonzero.iter().any(|e| text(ctx, *e) == "x")),
+            "{:?}",
+            answer.completeness
+        );
         Ok(())
     });
 }

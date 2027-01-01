@@ -13,7 +13,7 @@ mod quadrature;
 mod riccati;
 mod symmetry;
 
-use verin_kernel::{Error, Expr};
+use verin_kernel::{Error, Expr, Truth};
 
 use crate::build;
 use crate::problem::{
@@ -71,9 +71,12 @@ pub fn solve(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Answer, Err
     let mut nonzero = Vec::new();
     let mut complete = slopes.complete && !slopes.values.is_empty();
     // Where ∂F/∂y' = 0 branches meet, and a solution can change from one
-    // to another.
-    if slopes.values.len() > 1 || !is_linear_in_highest(solver, equation)? {
-        nonzero.push(build::derivative(ctx, equation.left, equation.highest())?);
+    // to another. Where F is linear in y', the solved form divides by it:
+    // y = x |x| solves x y' = 2 y, and y = C x² gives only its halves.
+    let steepness = build::derivative(ctx, equation.left, equation.highest())?;
+    let steepness = build::unguard(ctx, steepness, &mut Vec::new())?;
+    if build::decide(ctx, build::nonzero(ctx, steepness)?)? != Truth::True {
+        nonzero.push(steepness);
     }
     for root in &slopes.values {
         ctx.check()?;
@@ -126,13 +129,6 @@ pub fn solve(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Answer, Err
     Ok(answer)
 }
 
-fn is_linear_in_highest(solver: &Solver<'_, '_>, equation: &Equation) -> Result<bool, Error> {
-    let ctx = solver.ctx;
-    let highest = equation.highest();
-    let slope = build::derivative(ctx, equation.left, highest)?;
-    Ok(!build::mentions(ctx, slope, highest)?)
-}
-
 /// The condition of a branch, on `x` and `y`, for an explicit family. An
 /// implicit family keeps `y` in it.
 fn on_family(
@@ -164,4 +160,22 @@ fn not_found(reason: &'static str) -> Result<Found, Error> {
 
 fn found(candidates: Candidates) -> Result<Found, Error> {
     Ok(Ok(candidates))
+}
+
+/// `families` with the claim that they are all where `nonzero` holds, if
+/// the antiderivatives in `formula` lose no real solution.
+fn complete_if_real(
+    solver: &Solver<'_, '_>,
+    real: bool,
+    formula: Expr,
+    families: Vec<Family>,
+    nonzero: Vec<Expr>,
+) -> Result<Found, Error> {
+    found(
+        if !real || build::keeps_real_solutions(solver.ctx, formula)? {
+            Candidates::complete(families, nonzero)
+        } else {
+            Candidates::of(families)
+        },
+    )
 }

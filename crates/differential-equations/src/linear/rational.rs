@@ -76,10 +76,11 @@ pub(super) fn bases(
     };
     let parts = match search.solve(&operator)? {
         Ok(parts) => parts,
-        // That only zero is a solution holds for generic parameters.
-        Err(Outcome::NoneExists(_)) if !parameters.independent => {
+        // For y'' = (x² + a) y only zero is a solution in general, and
+        // x exp(x²/2) is one for a = 3. The special values are not found.
+        Err(Outcome::NoneExists(_)) if !parameters.expressions.is_empty() => {
             return Ok(Err(NoBasis(Outcome::NotFound(
-                "there is no Liouvillian solution if the parameters are independent",
+                "there is no Liouvillian solution for general values of the parameters",
             ))));
         }
         Err(outcome) => return Ok(Err(NoBasis(outcome))),

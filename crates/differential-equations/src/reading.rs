@@ -4,8 +4,8 @@
 //! The parameters are the parts free of `x` that are not numbers, sums,
 //! products, or integer powers (symbols, `sin(a)`, `√a`), each read as an
 //! independent indeterminate. An identity found this way holds for every
-//! value of them. That something does *not* exist is proved only for
-//! independent ones: see [`Parameters::independent`].
+//! value of them. That something does *not* exist is not proved this way for
+//! any single value: it may exist for special ones.
 
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, IdMap, Integer, NodeView, Rational};
 use verin_polynomials::MultivariateIntegerPolynomial;
@@ -26,8 +26,6 @@ pub type Constant = ParameterFraction;
 pub struct Parameters {
     /// In canonical order.
     pub expressions: Vec<Expr>,
-    /// Every one is a symbol, so no relation between them can be missed.
-    pub independent: bool,
 }
 
 /// The parameters of `expressions`, or `None` when one is not a rational
@@ -46,14 +44,7 @@ pub fn parameters(
     }
     found.sort_by(|a, b| ctx.compare(*a, *b));
     found.dedup();
-    let mut independent = true;
-    for &e in &found {
-        independent &= matches!(ctx.view(e)?, NodeView::Symbol(_));
-    }
-    Ok(Some(Parameters {
-        expressions: found,
-        independent,
-    }))
+    Ok(Some(Parameters { expressions: found }))
 }
 
 fn collect(

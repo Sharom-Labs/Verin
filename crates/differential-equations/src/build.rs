@@ -342,11 +342,21 @@ pub fn keeps_real_solutions(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
         NodeView::Call {
             function,
             arguments,
-        } if [F::Add, F::Multiply, F::Power, F::Exp, F::Sin, F::Cos]
+        } if [F::Add, F::Multiply, F::Exp, F::Sin, F::Cos]
             .iter()
             .any(|builtin| function == builtin.id()) =>
         {
             arguments
+        }
+        // `√x` is as bad as `log(x)`: real constants give nothing real for
+        // `x < 0`.
+        NodeView::Call {
+            function,
+            arguments,
+        } if function == F::Power.id()
+            && rational_value(ctx, arguments[1])?.is_some_and(|value| value.is_integer()) =>
+        {
+            &arguments[..1]
         }
         // An unevaluated integral is real where its integrand is.
         NodeView::Call { arguments, .. } if is_call(ctx, e, "integral")? => &arguments[..1],

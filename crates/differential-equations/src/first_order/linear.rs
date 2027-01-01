@@ -2,10 +2,10 @@
 
 use verin_kernel::{BuiltinFunction as F, Error, Expr, Rational};
 
-use super::{Branch, found, not_applicable};
+use super::{Branch, complete_if_real, not_applicable};
 use crate::build;
 use crate::field::{FunctionField, ParameterField};
-use crate::problem::{Candidates, Equation, Family, Found, Kind, Method, Relation, Solver};
+use crate::problem::{Equation, Family, Found, Kind, Method, Relation, Solver};
 use crate::reading::{self, Reader};
 
 /// `exp(∫ a)`: as powers and an exponential for a rational `a`, so that no
@@ -62,7 +62,7 @@ pub(super) fn linear(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<Fou
     let value = linear_solution(solver, x, a, b, constant)?;
     let family = Family::explicit(value, &[constant], Kind::General, Method::LinearFirstOrder);
     // (y/μ)' = b/μ is equivalent to the equation, so nothing is lost.
-    found(Candidates::complete(vec![family], Vec::new()))
+    complete_if_real(solver, branch.real, value, vec![family], Vec::new())
 }
 
 /// `coefficient · yⁿ`.
@@ -176,8 +176,16 @@ pub(super) fn bernoulli(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<
             Method::Bernoulli,
         ));
     }
-    // Dividing by yⁿ loses y = 0, a solution where yⁿ is zero there.
-    if build::rational_value(ctx, n)?.is_some_and(|n| n.signum() > 0) {
+    // Dividing by yⁿ loses y = 0, a solution where yⁿ is zero there. Others
+    // can reach it where yⁿ has no bounded derivative, for 0 < n < 1.
+    let exponent = build::rational_value(ctx, n)?;
+    let nonzero = match value.as_ref() {
+        Some(m) if m.signum() < 0 || exponent.as_ref().is_some_and(|n| n.signum() < 0) => {
+            Vec::new()
+        }
+        _ => vec![y],
+    };
+    if exponent.is_some_and(|n| n.signum() > 0) {
         families.push(Family::explicit(
             zero,
             &[],
@@ -185,5 +193,5 @@ pub(super) fn bernoulli(solver: &Solver<'_, '_>, branch: &Branch<'_>) -> Result<
             Method::Bernoulli,
         ));
     }
-    found(Candidates::complete(families, Vec::new()))
+    complete_if_real(solver, branch.real, u, families, nonzero)
 }
