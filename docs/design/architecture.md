@@ -18,7 +18,7 @@ be clear and unambiguous). From the bottom:
 
 | Layer | Crates |
 |---|---|
-| No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend, on by default in published wheels) |
+| No expressions at all | `execution`, `arithmetic` (integers, rationals, core ball and `Float` operations), `number-theory`, `polynomials` (optional FLINT backend, on by default in published wheels), `algebraic-functions` ([design](algebraic-integration.md)) |
 | Kernel | `kernel`: also `Ctx`, the operation dispatch table, constructors for built-in functions, evidence levels, and the certificate record |
 | Base | `core-functions`, registered into the kernel's construction table |
 | Libraries and services | `rewriting`, `printing`, `parsing`, `format` (the binary formats), `storage`, `lean`, `checking` |

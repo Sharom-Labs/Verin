@@ -658,7 +658,8 @@ impl Integrator<'_, '_> {
         }
     }
 
-    /// The tower algorithm for what every other method left.
+    /// The tower algorithm for what every other method left, and then
+    /// Trager's algorithm for algebraic functions.
     fn by_general_tower(
         &self,
         depth: u32,
@@ -667,6 +668,12 @@ impl Integrator<'_, '_> {
         known: &mut Vec<Expr>,
     ) -> Result<(), Error> {
         crate::risch::integrate_terms(self, depth, remaining, known)
+            .and_then(|()| match self.method {
+                Method::Automatic => {
+                    crate::algebraic_function::integrate_terms(self, remaining, known)
+                }
+                _ => Ok(()),
+            })
             .map_err(|error| self.partial(depth, input, error, known, [&*remaining, &[], &[]]))
     }
 

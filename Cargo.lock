@@ -339,6 +339,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "verin-algebraic-functions"
+version = "0.0.1"
+dependencies = [
+ "verin-arithmetic",
+ "verin-execution",
+ "verin-polynomials",
+ "verin-test-support",
+]
+
+[[package]]
 name = "verin-algebraic-numbers"
 version = "0.0.1"
 dependencies = [
@@ -577,6 +587,7 @@ name = "verin-integration"
 version = "0.0.1"
 dependencies = [
  "verin-algebra",
+ "verin-algebraic-functions",
  "verin-algebraic-numbers",
  "verin-api",
  "verin-arithmetic",
