@@ -56,6 +56,7 @@ fn check(
         let exponent = ctx.integer(exponent.clone())?;
         ctx.claim_call(BuiltinFunction::Tuple, &[matrix, exponent, result])
     };
+    super::domain::check(ctx, &[matrix], result, "a matrix power")?;
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = match input_at(evaluator, matrix)? {

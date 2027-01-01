@@ -40,6 +40,7 @@ pub(crate) fn check_echelon(
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, result];
     let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
+    super::domain::check(ctx, &[matrix], result, "an echelon form")?;
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
@@ -63,6 +64,7 @@ fn check_space(
     let (Some(Value::Expr(matrix)), Value::Expr(space)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    super::domain::check(ctx, &[*matrix], *space, "a basis")?;
     let (space, guards): (Expr, &[Expr]) = match ctx.view(*space)? {
         NodeView::Guarded { value, conditions } => (value, conditions),
         _ => (*space, &[]),

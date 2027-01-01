@@ -161,3 +161,25 @@ attached the right conditions and weren't changed.
 `contains` split cases or are sequences, where the conditions are needed
 before there is a result. They now call `keep_entry_domains`, which is right
 but can be forgotten.
+
+## Checking the domain
+
+The matrix checkers compared values at points where the result's guards hold
+and skipped every other point, so a lost condition passed. `matrices/domain.rs`
+now goes to the other points on purpose: it takes each divisor, each argument
+of a logarithm, and each excluded value in the input, moves one symbol to the
+value where it vanishes, and evaluates both sides there with boxes. A result
+with a value where the input has none is refuted, with the point.
+
+- It shares no code with the mechanism above.
+- It finds zeros of expressions affine in some symbol. `1/(x² − 2)` isn't
+  tested, and finding no point proves nothing.
+- `pivot_columns` has a bare list as its answer and can't be checked.
+- The certificates of `echelon_form`, `matrix_power`, `cofactor`,
+  `cofactor_matrix`, `adjugate`, and `linear_solve` used to contain the result
+  without its conditions. They now contain the guarded result: the claim says
+  what the caller got. Stored certificates with a bare result whose input has
+  a pole are now refuted, and rightly so.
+- The checker of `subresultants` refuted a right answer if one argument is 0
+  and the other states a condition for a part that canceled. It now gives no
+  verdict there. A result that lost such a condition isn't proved.
