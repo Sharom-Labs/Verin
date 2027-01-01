@@ -532,16 +532,16 @@ is not reused here, since none of its steps is one of this algorithm.
 | The same with $c_i$ in quadratic fields, second campaign | one; two; nested | 2,868 | 131: reducible; 262: poles of too high degree; 63: stopped after 3 s |
 | Logarithms of functions of order 2 to 10 and 12 | genus 1 | 9,356 | none |
 | Derivatives plus a differential without poles | genus 1 and 2 | 5,894 times `FirstKind` | none |
-| Random functions, second campaign | all of these | 4,077 proofs that none exists | 1 refused by the second proof; the rest by limits |
+| Random functions, second campaign | all of these | 4,998 proofs that none exists | 1 refused by the second proof; the rest by limits |
 
 Nothing elementary was called not elementary. The one claim refused is true, and its identity holds at
 every prime (see [above](#the-second-proof)). The identity of the second proof was also tried on
 known derivatives at up to six primes, and always held. With a letter, 319 of 516 random
-derivatives were integrated within 3 s. At more than 3,000 values that the conditions allow, the answers and
-claims with a letter agreed with those for the value.
+derivatives were integrated within 3 s. At more than 5,000 values that the conditions allow,
+the answers and claims with a letter agreed with those for the value.
 
-**At 60 to 150 digits:** the derivatives of 230 answers at 920 complex points, and 106 pieces of
-elliptic normal forms of random square roots at 636 points, also with complex branch points.
+**At 50 to 150 digits:** the derivatives of 230 answers at 920 complex points, and 164 pieces of
+elliptic normal forms of random square roots at 983 points, also with complex branch points.
 
 **What these found:**
 
@@ -550,7 +550,8 @@ elliptic normal forms of random square roots at 636 points, also with complex br
   curves such as $y^3 = x^3 + 1$;
 - the derivative check did not know the elliptic integrals.
 
-Not confirmed by that check, and so not returned: about one elliptic normal form in 15.
+Not confirmed by that check, and so not returned: 15 of 152 elliptic normal forms, 13 of them with a
+radicand that has four real roots and is positive only between them.
 
 ## References
 

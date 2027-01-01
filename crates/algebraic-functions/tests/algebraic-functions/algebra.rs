@@ -1,6 +1,6 @@
 //! Towers of algebraic functions in the input's own monomials.
 
-use verin_algebraic_functions::{Algebra, Error, Extension, Fraction, RationalField};
+use verin_algebraic_functions::{Algebra, Error, Extension, RationalField};
 use verin_execution::Run;
 
 use crate::support::q;
