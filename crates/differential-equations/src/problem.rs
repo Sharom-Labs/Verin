@@ -6,7 +6,9 @@ use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, SymbolOptions, Truth}
 
 use crate::build;
 use crate::check::{self, Certificate, Verdict};
+use crate::reading::Constant;
 use crate::services::Services;
+use crate::special::NamedForm;
 
 /// `left = 0` in the unknown function `y(x)`.
 ///
@@ -198,10 +200,31 @@ pub enum Completeness {
     NotProved,
 }
 
+/// Solutions of a linear equation in functions with a name, on a region.
+///
+/// The change of the variable `form` was checked as an identity between
+/// rational functions. That the named functions solve their equations is a
+/// theorem about them, which this check relies on.
+#[derive(Clone, Debug)]
+pub struct SpecialFamily {
+    /// Solutions, not yet multiplied by constants.
+    pub functions: Vec<Expr>,
+    /// They are as many as the order and independent, so that every
+    /// solution on an interval in the region is a combination of them.
+    pub is_basis: bool,
+    pub conditions: Vec<Expr>,
+    /// Polynomials in the parameters that must not vanish.
+    pub nonzero: Vec<Expr>,
+    pub form: NamedForm<Constant>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Answer {
     /// Each one passed the check.
     pub families: Vec<Family>,
+    /// Solutions in Airy, Bessel, and hypergeometric functions. They are
+    /// looked for when no basis of Liouvillian ones was found.
+    pub special: Vec<SpecialFamily>,
     /// Candidates that the check neither proved nor refuted.
     pub unproved: Vec<Family>,
     pub completeness: Completeness,
@@ -213,6 +236,7 @@ impl Default for Answer {
     fn default() -> Self {
         Answer {
             families: Vec::new(),
+            special: Vec::new(),
             unproved: Vec::new(),
             completeness: Completeness::NotProved,
             attempts: Vec::new(),

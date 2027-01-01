@@ -29,6 +29,7 @@ pub mod check;
 pub mod constant_system;
 pub mod field;
 pub mod first_order;
+pub mod formal;
 pub mod higher_order;
 pub mod initial_data;
 pub mod kovacic;
@@ -37,10 +38,13 @@ pub mod linear_algebra;
 pub mod operator;
 pub mod polynomial;
 pub mod problem;
+pub mod rational_system;
 pub mod reading;
 pub mod series;
 pub mod services;
+pub mod special;
 pub mod system;
+pub mod third_order;
 
 mod solve;
 

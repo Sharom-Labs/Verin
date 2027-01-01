@@ -80,6 +80,37 @@ pub fn null_space<K: Field>(
     Ok(basis)
 }
 
+/// The determinant of a square matrix, by elimination.
+pub fn determinant<K: Field>(k: &K, mut rows: Vec<Vec<K::Element>>) -> Result<K::Element, Error> {
+    let mut product = k.one();
+    let size = rows.len();
+    for column in 0..size {
+        k.check()?;
+        let Some(found) = (column..size).find(|&row| !k.is_zero(&rows[row][column])) else {
+            return Ok(k.zero());
+        };
+        if found != column {
+            rows.swap(found, column);
+            product = k.negate(&product)?;
+        }
+        let pivot = rows[column].clone();
+        product = k.multiply(&product, &pivot[column])?;
+        let inverse = k.inverse(&pivot[column])?;
+        for row in rows.iter_mut().skip(column + 1) {
+            if k.is_zero(&row[column]) {
+                continue;
+            }
+            let factor = k.multiply(&row[column], &inverse)?;
+            for (entry, p) in row.iter_mut().zip(&pivot).skip(column) {
+                if !k.is_zero(p) {
+                    *entry = k.subtract(entry, &k.multiply(&factor, p)?)?;
+                }
+            }
+        }
+    }
+    Ok(product)
+}
+
 /// One solution of `rows · v = right`, or `None` when there is none.
 pub fn solve<K: Field>(
     k: &K,

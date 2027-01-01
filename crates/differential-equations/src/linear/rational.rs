@@ -9,11 +9,13 @@ use crate::build;
 use crate::field::{ConstantField, Field, Fraction, FunctionField, ParameterField};
 use crate::kovacic::{self, Liouvillian};
 use crate::operator::{
-    self, Operator, exponential_solutions, factor, least_common_left_multiple, rational_solutions,
+    self, Irreducibility, Operator, exponential_solutions, factor, least_common_left_multiple,
+    rational_solutions,
 };
 use crate::polynomial::{self, Polynomial};
 use crate::problem::{Method, Outcome, Solver};
 use crate::reading::{self, Constant, Constants, Reader};
+use crate::third_order::{self, ThirdOrder};
 
 /// A rational solution with the right side, if there is one.
 pub(super) fn particular(
@@ -211,24 +213,73 @@ impl<'b, 'c, 'w> Search<'_, '_, 'w, '_, 'b, 'c> {
         Ok(Ok(all))
     }
 
-    /// For an operator without exponential solutions: its last factor of
-    /// order two, if it has one.
+    /// For an operator of order three or more without exponential
+    /// solutions: the solutions of the factor that acts first, and with
+    /// them those of the others.
     fn by_factors(&self, operator: &Operator<Constant>) -> Result<Parts, Error> {
         let f = self.field();
         let factors = factor(f, operator)?;
-        if let Some(last) = factors.last()
-            && last.operator.order() == 2
-            && factors.len() > 1
-        {
-            return Ok(match self.kovacic(&last.operator)? {
+        let Some(last) = factors.last() else {
+            return Err(crate::internal("an operator without factors"));
+        };
+        if factors.len() > 1 && last.operator.order() > 1 {
+            return Ok(match self.solve(&last.operator)? {
                 Ok(known) => return self.extend(operator, &last.operator, known),
                 // Solutions of the other factors need not be found then.
-                Err(_) => Err(Outcome::NotFound("a factor of order two was not solved")),
+                Err(_) => Err(Outcome::NotFound("a factor of the operator was not solved")),
             });
         }
-        Ok(Err(Outcome::NotFound(
-            "no right factor of order one or two was found",
-        )))
+        if operator.order() == 3 {
+            return self.third_order(operator);
+        }
+        Ok(Err(Outcome::NotFound(match last.irreducible {
+            Irreducibility::Proved => "the operator is irreducible, of order four or more",
+            Irreducibility::NotDecided => "no factor of the operator was found",
+        })))
+    }
+
+    /// An operator of order three without factors.
+    fn third_order(&self, operator: &Operator<Constant>) -> Result<Parts, Error> {
+        let f = self.field();
+        Ok(match third_order::liouvillian_solutions(f, operator)? {
+            ThirdOrder::SymmetricSquare(root) => match self.solve(&root)? {
+                Ok(parts) => Ok(self.squares(parts)?),
+                Err(outcome) => Err(outcome),
+            },
+            ThirdOrder::Imprimitive { .. } => Err(Outcome::NotFound(
+                "the logarithmic derivatives of the solutions are algebraic of degree 3",
+            )),
+            ThirdOrder::NoneExists => Err(Outcome::NoneExists(
+                "no solution but zero is Liouvillian (Singer and Ulmer)",
+            )),
+            ThirdOrder::Reducible => {
+                return Err(crate::internal("a factor of order one was missed"));
+            }
+            ThirdOrder::Open(_) => Err(Outcome::NotFound(
+                "the criterion for order three is undecided",
+            )),
+        })
+    }
+
+    /// `y₁², y₁ y₂, y₂²`, which are independent when `y₁, y₂` are.
+    fn squares(&self, parts: Vec<Part>) -> Result<Vec<Part>, Error> {
+        let ctx = self.solver.ctx;
+        parts
+            .into_iter()
+            .map(|part| {
+                let &[first, second] = part.functions.as_slice() else {
+                    return Err(crate::internal("order two has two solutions"));
+                };
+                Ok(Part {
+                    functions: vec![
+                        build::power(ctx, first, 2)?,
+                        build::multiply(ctx, &[first, second])?,
+                        build::power(ctx, second, 2)?,
+                    ],
+                    ..part
+                })
+            })
+            .collect()
     }
 
     /// An operator of order two without exponential solutions.

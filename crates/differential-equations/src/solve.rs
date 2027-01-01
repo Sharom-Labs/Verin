@@ -33,6 +33,7 @@ pub fn solve(solver: &Solver<'_, '_>, equation: &Equation) -> Result<Answer, Err
 
 fn merge(answer: &mut Answer, mut other: Answer) {
     answer.families.append(&mut other.families);
+    answer.special.append(&mut other.special);
     answer.unproved.append(&mut other.unproved);
     answer.attempts.append(&mut other.attempts);
     if answer.completeness == Completeness::NotProved {

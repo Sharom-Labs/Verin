@@ -4,11 +4,13 @@
 //! Solving `L y = g` starts here. The solutions that are rational
 //! ([`rational_solutions`]) or have a rational logarithmic derivative
 //! ([`exponential_solutions`]) are found completely over the field of
-//! constants, and the latter are the right factors of order one, from which
-//! [`factor`] splits an operator.
+//! constants, and the latter are the right factors of order one. [`factor`]
+//! splits an operator into irreducible ones, with [`right_factor`] for the
+//! orders above one.
 
 mod exponential;
 mod factorization;
+mod higher_factor;
 mod local;
 mod polynomial_solutions;
 mod rational_solutions;
@@ -19,19 +21,23 @@ use verin_kernel::Error;
 use crate::field::{Field, Fraction, FunctionField};
 use crate::polynomial::{self, Polynomial};
 
-pub(crate) use exponential::next_choice;
 pub use exponential::{
     ExponentialSolutions, ExponentialSpace, IntegratedParts, exponential_solutions,
     integrate_logarithmic_derivative, solutions_with_exponents,
 };
+pub(crate) use exponential::{next_choice, pole_part, search_exponents};
 pub use factorization::{Factor, Irreducibility, factor};
+pub use higher_factor::{RightFactor, right_factor};
 pub use local::{
     Exponent, FinitePoint, LocalExponents, Singularities, at_infinity, at_zero, falling_factorial,
     singular_points,
 };
 pub use polynomial_solutions::{PolynomialSolutions, polynomial_solutions};
 pub use rational_solutions::{RationalSolutions, rational_solutions};
-pub use symmetric_power::symmetric_square;
+pub use symmetric_power::{
+    InducedSystem, companion, exterior_power, symmetric_power, symmetric_power_system,
+    symmetric_square, symmetric_square_root,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Operator<E> {

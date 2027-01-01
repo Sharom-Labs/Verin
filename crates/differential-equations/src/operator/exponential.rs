@@ -100,7 +100,7 @@ struct Part<E> {
 
 /// `Σₜ c(t)/(x - t)^(order + 1)`, the derivative of order `order` of
 /// `Σₜ c(t)/(x - t)` times `(-1)^order/order!`.
-fn pole_part<K: ConstantField>(
+pub(crate) fn pole_part<K: ConstantField>(
     f: &FunctionField<'_, K>,
     extension: &ExtensionField<'_, K>,
     c: &Polynomial<K::Element>,
@@ -177,6 +177,53 @@ pub fn solutions_with_exponents<K: ConstantField>(
     operator: &Operator<K::Element>,
     singularities: &Singularities<K::Element>,
 ) -> Result<ExponentialSolutions<K::Element>, Error> {
+    let mut spaces: Vec<ExponentialSpace<K::Element>> = Vec::new();
+    let mut within_limit = true;
+    let mut dimension = 0;
+    let covered = search_exponents(f, singularities, |w, degree| {
+        within_limit &= degree <= DEGREE;
+        let inner = twist(f, operator, w)?;
+        let solutions = polynomial_solutions(f, &inner, &[], Some(degree))?;
+        let polynomials: Vec<_> = solutions.basis.into_iter().map(|(p, _)| p).collect();
+        if !polynomials.is_empty() {
+            dimension += polynomials.len();
+            spaces.push(ExponentialSpace {
+                logarithmic_derivative: w.clone(),
+                polynomials,
+            });
+        }
+        Ok(dimension < operator.order())
+    })?;
+    // As many as the order are all of them, whatever was left out.
+    let all = dimension >= operator.order();
+    let complete = all || (covered.complete && within_limit);
+    Ok(ExponentialSolutions {
+        spaces,
+        complete,
+        complete_over_extensions: all || (complete && covered.complete_over_extensions),
+    })
+}
+
+/// What [`search_exponents`] went through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Covered {
+    /// Every choice of exponents in the field of constants.
+    pub complete: bool,
+    /// Also every one over a larger field of constants.
+    pub complete_over_extensions: bool,
+}
+
+/// Calls `visit(w, n)` for every choice of one local exponent at each
+/// singular point for which `exp(∫ w) P` with a polynomial `P` of degree
+/// at most `n ≥ 0` can have these exponents. `visit` returns whether to go
+/// on; where it stops, the choices count as covered.
+///
+/// Exponents that differ by integers are one choice, the least of them.
+pub(crate) fn search_exponents<K: ConstantField>(
+    f: &FunctionField<'_, K>,
+    singularities: &Singularities<K::Element>,
+    mut visit: impl FnMut(&Fraction<K::Element>, i64) -> Result<bool, Error>,
+) -> Result<Covered, Error> {
     let k = f.constants;
     let mut over_extensions = !singularities.infinity.outside_field;
     let mut places: Vec<Vec<Part<K::Element>>> = Vec::new();
@@ -200,21 +247,21 @@ pub fn solutions_with_exponents<K: ConstantField>(
     );
 
     let sizes: Vec<usize> = places.iter().map(Vec::len).collect();
-    let mut found = ExponentialSolutions {
-        spaces: Vec::new(),
+    let covered = Covered {
         complete: true,
         complete_over_extensions: over_extensions,
     };
     if sizes.contains(&0) {
-        return Ok(found);
+        return Ok(covered);
     }
     let count = sizes
         .iter()
         .try_fold(1usize, |product, size| product.checked_mul(*size));
     if count.is_none_or(|count| count > COMBINATIONS) {
-        found.complete = false;
-        found.complete_over_extensions = false;
-        return Ok(found);
+        return Ok(Covered {
+            complete: false,
+            complete_over_extensions: false,
+        });
     }
     let mut choice = vec![0; sizes.len()];
     loop {
@@ -224,25 +271,25 @@ pub fn solutions_with_exponents<K: ConstantField>(
             .zip(&places)
             .map(|(index, parts)| &parts[*index])
             .collect();
-        if let Some(space) = solutions_for(f, operator, &chosen, &mut found.complete)? {
-            found.spaces.push(space);
+        if let Some((w, degree)) = combined(f, &chosen)?
+            && !visit(&w, degree)?
+        {
+            break;
         }
-        if found.dimension() >= operator.order() || !next_choice(&mut choice, &sizes) {
+        if !next_choice(&mut choice, &sizes) {
             break;
         }
     }
-    found.complete_over_extensions &= found.complete;
-    Ok(found)
+    Ok(covered)
 }
 
-/// The solutions for one choice of local exponents; the last one is that
-/// at infinity.
-fn solutions_for<K: ConstantField>(
+/// `w` and the degree of the polynomial for one choice of local exponents,
+/// the last one that at infinity; `None` when the degree is not a natural
+/// number.
+fn combined<K: ConstantField>(
     f: &FunctionField<'_, K>,
-    operator: &Operator<K::Element>,
     chosen: &[&Part<K::Element>],
-    complete: &mut bool,
-) -> Result<Option<ExponentialSpace<K::Element>>, Error> {
+) -> Result<Option<(Fraction<K::Element>, i64)>, Error> {
     let k = f.constants;
     let Some((infinity, finite)) = chosen.split_last() else {
         return Ok(None);
@@ -254,21 +301,11 @@ fn solutions_for<K: ConstantField>(
     let Some(degree) = k.integer_value(&degree).filter(|degree| *degree >= 0) else {
         return Ok(None);
     };
-    *complete &= degree <= DEGREE;
     let mut w = infinity.logarithmic_derivative.clone();
     for part in finite {
         w = f.add(&w, &part.logarithmic_derivative)?;
     }
-    let inner = twist(f, operator, &w)?;
-    let solutions = polynomial_solutions(f, &inner, &[], Some(degree))?;
-    let polynomials: Vec<_> = solutions.basis.into_iter().map(|(p, _)| p).collect();
-    if polynomials.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(ExponentialSpace {
-        logarithmic_derivative: w,
-        polynomials,
-    }))
+    Ok(Some((w, degree)))
 }
 
 /// `w` split for writing down `exp(∫ w)`.

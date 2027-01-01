@@ -7,6 +7,7 @@
 
 pub mod characteristic;
 pub mod rational;
+pub mod special;
 pub mod variation;
 
 use verin_kernel::{Ctx, Error, Expr};
@@ -94,6 +95,13 @@ pub fn solve(
                 Err(outcome),
                 &mut answer,
             )?;
+            if solver.is_zero(right)? {
+                answer.special = match special::families(solver, equation.x, coefficients) {
+                    Ok(found) => found,
+                    Err(error) if crate::is_recoverable(&error) => Vec::new(),
+                    Err(error) => return Err(error),
+                };
+            }
             return Ok(answer);
         }
     };

@@ -151,6 +151,27 @@ impl<K: ConstantField> ExtensionField<'_, K> {
         Err(crate::internal("no shift gives a square-free norm"))
     }
 
+    /// For an irreducible `factor`, a shift `s` and the minimal polynomial
+    /// over `K` of `T + s t`, `T` a root of `factor`: the norm of
+    /// `factor(x - s t)`, which is irreducible when it is square-free.
+    pub(crate) fn primitive_element(
+        &self,
+        factor: &Polynomial<Polynomial<K::Element>>,
+    ) -> Result<(Polynomial<K::Element>, i64), Error> {
+        let k = self.base;
+        let generator = self.generator()?;
+        for shift in 0..SHIFTS {
+            self.check()?;
+            let by = self.multiply(&generator, &self.integer(-shift)?)?;
+            let norm = self.norm(&polynomial::translate(self, factor, &by)?)?;
+            let common = polynomial::gcd(k, &norm, &polynomial::derivative(k, &norm)?)?;
+            if common.degree_or_zero() == 0 {
+                return Ok((polynomial::monic(k, &norm)?, shift));
+            }
+        }
+        Err(crate::internal("no shift gives a square-free norm"))
+    }
+
     /// The norm of `f(x)` from `K(t)[x]` to `K[x]`: the resultant in `t` of
     /// the modulus and `f`.
     fn norm(
