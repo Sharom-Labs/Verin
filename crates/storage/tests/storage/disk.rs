@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use verin_execution::FakeClock;
 use verin_kernel::*;
-use verin_storage::{CacheConfig, DiskCache};
+use verin_storage::{CacheConfig, DiskCache, checksum};
 
 use crate::support::*;
 
@@ -23,6 +23,19 @@ fn stored_entry(
     let files = entry_files(directory);
     assert_eq!(files.len(), 1);
     files[0].clone()
+}
+
+/// Puts the entry of `other` in the place of `path`, under the key that the
+/// entry there has, as if the keys of the two calls were one.
+fn collide(other: &std::path::Path, path: &std::path::Path) {
+    // After the 16-byte header: the checksum of all that follows it, then
+    // the key.
+    let key = std::fs::read(path).unwrap()[32..48].to_vec();
+    let mut bytes = std::fs::read(other).unwrap();
+    bytes[32..48].copy_from_slice(&key);
+    let sum = checksum(&bytes[32..]).to_le_bytes();
+    bytes[16..32].copy_from_slice(&sum);
+    std::fs::write(path, &bytes).unwrap();
 }
 
 /// In a new workspace: the result is right, and whether it was computed.
@@ -66,6 +79,10 @@ fn damaged_entries_are_misses_and_are_replaced() {
 #[test]
 #[ignore = "slow: temporary directory"]
 fn an_entry_at_another_key_is_never_an_answer() {
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let cache = cache(directory.path(), &clock);
@@ -85,7 +102,69 @@ fn an_entry_at_another_key_is_never_an_answer() {
 
 #[test]
 #[ignore = "slow: temporary directory"]
+fn an_entry_for_other_settings_is_never_an_answer() {
+    if SHORT_HASHES {
+        return;
+    }
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let cache = cache(directory.path(), &clock);
+    let path = stored_entry(&cache, &clock, directory.path());
+    let workspace = workspace_with(registry(), &cache);
+    run(&workspace, &clock, |ctx| {
+        let precise = std::sync::Arc::new(Settings {
+            precision_bits: 300,
+            ..Settings::default()
+        });
+        ctx.with_settings(precise, |ctx| call(ctx, "test.double", symbol(ctx, "x")))
+    });
+    let other = entry_files(directory.path())
+        .into_iter()
+        .find(|file| *file != path)
+        .unwrap();
+    // The same call at 300 bits, under the key of the default precision.
+    collide(&other, &path);
+    assert!(recomputed(&cache, &clock));
+}
+
+#[test]
+#[ignore = "slow: temporary directory"]
+fn an_entry_for_another_call_defines_nothing() {
+    if SHORT_HASHES {
+        return;
+    }
+    let directory = TemporaryDirectory::new();
+    let clock = FakeClock::new();
+    let cache = cache(directory.path(), &clock);
+    let path = stored_entry(&cache, &clock, directory.path());
+    let workspace = workspace_with(registry(), &cache);
+    run(&workspace, &clock, |ctx| {
+        call(ctx, "test.double", member(ctx, "y", "Reals")?)
+    });
+    let other = entry_files(directory.path())
+        .into_iter()
+        .find(|file| *file != path)
+        .unwrap();
+    collide(&other, &path);
+    let workspace = workspace_with(registry(), &cache);
+    run(&workspace, &clock, |ctx| {
+        let (x, before) = (symbol(ctx, "x"), ctx.workspace_symbols().len());
+        let (value, computed) = call(ctx, "test.double", x)?;
+        assert_eq!((value, computed), (Value::Expr(ctx.add(x, x)?), 1));
+        assert_eq!(ctx.workspace_symbols().len(), before);
+        // y is still free to be any symbol.
+        ctx.symbol("y", SymbolOptions::default())?;
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "slow: temporary directory"]
 fn eviction_keeps_the_cap_and_the_recently_used() {
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     let directory = TemporaryDirectory::new();
     let clock = FakeClock::new();
     let size_limit = 3_000;
@@ -185,6 +264,10 @@ fn concurrent_writers_never_give_a_wrong_answer() {
             });
         }
     });
+    // With short hashes calls share files, and replace each other's entries.
+    if SHORT_HASHES {
+        return;
+    }
     assert_eq!(entry_files(directory.path()).len(), 20);
     let statistics = caches[0].statistics();
     assert!(

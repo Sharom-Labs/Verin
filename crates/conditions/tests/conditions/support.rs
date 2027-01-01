@@ -9,6 +9,29 @@ pub fn registry() -> Arc<Registry> {
     verin_core_functions::register(&mut builder).unwrap();
     verin_sets::register(&mut builder).unwrap();
     verin_conditions::register(&mut builder).unwrap();
+    // Calls that bind symbols, as calculus and solving register them.
+    for (name, binding, keeps_argument_guards) in [
+        ("limit", SymbolBinding::Second { fewest: 3, most: 4 }, true),
+        ("integral", SymbolBinding::Antiderivative, true),
+        ("solve", SymbolBinding::SecondTuple, true),
+        ("any_root", SymbolBinding::SecondTuple, false),
+    ] {
+        let properties = FunctionProperties {
+            keeps_argument_guards,
+            binds_symbols: Some(binding),
+            ..FunctionProperties::default()
+        };
+        builder
+            .function(FunctionDescriptor {
+                name: name.into(),
+                decorations: Decorations::default(),
+                arity: None,
+                properties,
+                construct: None,
+                facts: None,
+            })
+            .unwrap();
+    }
     Arc::new(builder.finish(verin_conditions::OPERATIONS).unwrap())
 }
 
@@ -46,6 +69,10 @@ pub fn symbol(ctx: &Ctx<'_>, name: &str) -> Expr {
 pub fn set(ctx: &Ctx<'_>, name: &str) -> Expr {
     let function = ctx.registry().function(name).unwrap();
     ctx.construct(function, &[]).unwrap()
+}
+
+pub fn call(ctx: &Ctx<'_>, name: &str, arguments: &[Expr]) -> Result<Expr, Error> {
+    ctx.construct(ctx.registry().function(name).unwrap(), arguments)
 }
 
 /// A symbol declared in the standard set `domain`.

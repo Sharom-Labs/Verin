@@ -63,6 +63,96 @@ fn fresh_symbols_derive_identity_from_their_origin() {
     });
 }
 
+#[test]
+fn symbols_apart_differ_by_their_parts() {
+    with_ctx(|ctx| {
+        let (s, t) = (sym(ctx, "S"), sym(ctx, "T"));
+        let apart = |parts: &[Expr]| {
+            let options = SymbolOptions {
+                domain: parts.first().copied(),
+                ..SymbolOptions::default()
+            };
+            ctx.fresh_symbol_apart(parts, 0, options)
+        };
+        let symbols = [
+            apart(&[])?,
+            apart(&[s])?,
+            apart(&[t])?,
+            ctx.fresh_symbol(0, SymbolOptions::default())?,
+        ];
+        for (i, a) in symbols.iter().enumerate() {
+            assert!(!symbols[i + 1..].contains(a));
+        }
+        assert_eq!(apart(&[s])?, symbols[1]);
+        Ok(())
+    });
+}
+
+#[test]
+fn a_content_digest_follows_the_structure_alone() {
+    let digests = |names: [&str; 3]| {
+        with_ctx(|ctx| {
+            // Created in another order, so under other handles.
+            for name in names {
+                sym(ctx, name);
+            }
+            let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+            let sum = ctx.add(x, y)?;
+            let parts = [x, y, sum, ctx.power(sum, int(ctx, 2))?, int(ctx, 2)];
+            parts
+                .into_iter()
+                .map(|e| ctx.content_digest(e))
+                .collect::<Result<Vec<_>, Error>>()
+        })
+    };
+    let first = digests(["x", "y", "z"]);
+    assert_eq!(first, digests(["z", "y", "x"]));
+    for (i, digest) in first.iter().enumerate() {
+        assert!(!first[i + 1..].contains(digest));
+    }
+}
+
+#[test]
+fn a_content_digest_says_which_part_is_where() {
+    with_ctx(|ctx| {
+        let (x, y) = (sym(ctx, "x"), sym(ctx, "y"));
+        let (xy, yx) = (ctx.power(x, y)?, ctx.power(y, x)?);
+        // The same parts in the same order, apart from which one is meant.
+        let towers = [
+            ctx.power(xy, x)?,
+            ctx.power(xy, y)?,
+            ctx.power(x, xy)?,
+            ctx.power(y, xy)?,
+            ctx.power(yx, x)?,
+            ctx.power(yx, y)?,
+            ctx.power(xy, yx)?,
+            ctx.power(yx, xy)?,
+            ctx.power(xy, xy)?,
+        ];
+        let digests: Vec<u128> = towers
+            .iter()
+            .map(|&e| ctx.content_digest(e))
+            .collect::<Result<_, Error>>()?;
+        for (i, digest) in digests.iter().enumerate() {
+            assert!(!digests[i + 1..].contains(digest));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn a_content_digest_visits_shared_parts_once() {
+    with_ctx(|ctx| {
+        // As a tree, this has 2^60 leaves.
+        let mut e = sym(ctx, "x");
+        for _ in 0..60 {
+            e = ctx.power(e, e)?;
+        }
+        assert_eq!(ctx.content_digest(e)?, ctx.content_digest(e)?);
+        Ok(())
+    });
+}
+
 /// Returns a fresh symbol, as an operation that introduces a variable would.
 fn introduce(ctx: &Ctx<'_>, _args: &[Value]) -> Result<Value, Error> {
     Ok(Value::Expr(ctx.fresh_symbol(0, SymbolOptions::default())?))

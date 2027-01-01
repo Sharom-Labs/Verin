@@ -2,7 +2,8 @@
 //! introduces a named assumption, not a built-in equality class.
 
 use verin_kernel::{
-    CostFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, IdMap, NodeView, ReportStep,
+    CostFunction, Ctx, Error, ErrorKind, EvidenceLevel, Expr, FunctionId, IdMap, IdSet, NodeView,
+    ReportStep,
 };
 use verin_rewriting::RuleSet;
 
@@ -37,6 +38,21 @@ impl Method<'_> {
     }
 }
 
+/// Whether a rule mentions a symbol that this call binds. The rule is about
+/// the free symbol, so inside the call it would rewrite something else, or
+/// put the free symbol where the call captures it.
+fn clashes(
+    ctx: &Ctx<'_>,
+    function: FunctionId,
+    arguments: &[Expr],
+    mentioned: &IdSet<Expr>,
+) -> Result<bool, Error> {
+    Ok(!mentioned.is_empty()
+        && ctx
+            .symbol_scope(function, arguments)?
+            .is_some_and(|scope| scope.bound().iter().any(|e| mentioned.contains(e))))
+}
+
 impl Engine<'_, '_, '_> {
     pub(super) fn apply_custom(
         &mut self,
@@ -46,6 +62,7 @@ impl Engine<'_, '_, '_> {
     ) -> Result<Expr, Error> {
         let ctx = self.tools.ctx;
         let mut methods = Vec::with_capacity(entries.len());
+        let mut mentioned = IdSet::default();
         for entry in entries {
             let implementation = match &entry.method {
                 Custom::Callable(callback) => Implementation::Callable(callback),
@@ -66,6 +83,7 @@ impl Engine<'_, '_, '_> {
                     } else {
                         RuleSet::from_rules(ctx, rules)?
                     };
+                    mentioned.extend(compiled.free_symbols(ctx)?);
                     Implementation::Rules(compiled)
                 }
             };
@@ -82,6 +100,7 @@ impl Engine<'_, '_, '_> {
             let next = self.custom_visit(
                 current,
                 &methods,
+                &mentioned,
                 checked,
                 &mut IdMap::default(),
                 &mut equal,
@@ -106,6 +125,7 @@ impl Engine<'_, '_, '_> {
         &mut self,
         input: Expr,
         methods: &[Method<'_>],
+        mentioned: &IdSet<Expr>,
         checked: bool,
         memo: &mut IdMap<Expr, Expr>,
         equal: &mut bool,
@@ -123,14 +143,18 @@ impl Engine<'_, '_, '_> {
             NodeView::Call {
                 function,
                 arguments,
-            } if enters(ctx, function) => arguments,
+            } if enters(ctx, function) => {
+                // Such a call is matched as a whole only.
+                let inside = !clashes(ctx, function, arguments, mentioned)?;
+                &arguments[..if inside { arguments.len() } else { 0 }]
+            }
             NodeView::Call { .. } | NodeView::Guarded { .. } => return Ok(input),
             NodeView::Apply { arguments, .. } => arguments,
             _ => &[],
         };
         let mut new = Vec::with_capacity(children.len());
         for &child in children {
-            new.push(self.custom_visit(child, methods, checked, memo, equal)?);
+            new.push(self.custom_visit(child, methods, mentioned, checked, memo, equal)?);
         }
         let node = if children == new {
             input

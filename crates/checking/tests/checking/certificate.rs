@@ -125,6 +125,114 @@ fn an_assume_certificate_cites_the_rules_the_rebuild_used() {
     });
 }
 
+/// Facts assumed about expressions, as a recorded step carries them.
+fn assumed(e: Expr, bits: u32) -> (Expr, Facts) {
+    let facts = Facts {
+        bits: FactBits(bits),
+        ..Facts::default()
+    };
+    (e, facts)
+}
+
+/// `x^a x^b = 1` where `x ≠ 0` and `a + b = 0`. The sum is no part of the
+/// product: the rule builds it.
+#[test]
+fn a_fact_about_what_a_rule_builds_stays_a_premise() {
+    with_ctx(|ctx| {
+        let [x, a, b, c] = ["x", "a", "b", "c"].map(|name| symbol(ctx, name));
+        let (sum, other) = (ctx.add(a, b)?, ctx.add(a, c)?);
+        let merged = ConstructionStep {
+            function: BuiltinFunction::Multiply.id(),
+            assumed: vec![
+                assumed(x, FactBits::NONZERO),
+                assumed(sum, FactBits::ZERO),
+                assumed(other, FactBits::NONZERO),
+            ],
+            ..step(
+                ctx,
+                vec![ctx.power(x, a)?, ctx.power(x, b)?],
+                int(ctx, 1),
+                &["Verin.Rules.mergePowers"],
+            )
+        };
+        let claim = ctx.claim_call(BuiltinFunction::Equal, &[x, x])?;
+        let certificate = rewrite_chain(ctx, claim, std::slice::from_ref(&merged))?;
+        let zero = int(ctx, 0);
+        // Nothing is said about `a + c`: the product has no `c`.
+        assert_eq!(
+            rewrite_chain_steps(ctx, &certificate)?[0].conditions,
+            [
+                ctx.claim_call(BuiltinFunction::NotEqual, &[x, zero])?,
+                ctx.claim_call(BuiltinFunction::Equal, &[sum, zero])?,
+            ]
+        );
+        // Without the premise on the sum, x = 2, a = b = 1 refutes it.
+        verin_checking::check_step(ctx, &merged)?;
+        Ok(())
+    });
+}
+
+/// `(p^2)^(1/2) = p` where `p` is `x` (given `y ≠ 0`) or 1, and `x ≥ 0`.
+#[test]
+fn a_fact_about_a_guarded_branch_stays_a_premise() {
+    with_ctx(|ctx| {
+        let (x, y, t) = (
+            symbol(ctx, "x"),
+            symbol(ctx, "y"),
+            member(ctx, "t", "Reals"),
+        );
+        let zero = int(ctx, 0);
+        let branch = ctx.guarded(x, &[relation(ctx, BuiltinFunction::NotEqual, y, zero)])?;
+        let p = ctx.construct_builtin(
+            BuiltinFunction::Piecewise,
+            &[
+                branch,
+                relation(ctx, BuiltinFunction::Greater, t, zero),
+                int(ctx, 1),
+                ctx.construct_builtin(BuiltinFunction::True, &[])?,
+            ],
+        )?;
+        let root = ConstructionStep {
+            assumed: vec![assumed(x, FactBits::NONNEGATIVE)],
+            ..step(
+                ctx,
+                vec![ctx.power(p, int(ctx, 2))?, fraction(ctx, 1, 2)],
+                p,
+                &["Verin.Rules.nonnegativeTower"],
+            )
+        };
+        let claim = ctx.claim_call(BuiltinFunction::Equal, &[x, x])?;
+        let certificate = rewrite_chain(ctx, claim, &[root])?;
+        assert_eq!(
+            rewrite_chain_steps(ctx, &certificate)?[0].conditions,
+            [ctx.claim_call(BuiltinFunction::GreaterOrEqual, &[x, zero])?]
+        );
+        Ok(())
+    });
+}
+
+/// A finite value assumed of an extended symbol is a premise as well.
+#[test]
+fn an_assumed_finite_value_stays_a_premise() {
+    with_ctx(|ctx| {
+        let z = member(ctx, "z", "ExtendedComplexes");
+        let mut finite = assumed(z, 0);
+        finite.1.domain.standard = StandardDomain(StandardDomain::COMPLEXES);
+        let power = ConstructionStep {
+            assumed: vec![finite],
+            ..step(ctx, vec![z, int(ctx, 1)], z, &["Verin.Rules.exponentOne"])
+        };
+        let claim = ctx.claim_call(BuiltinFunction::Equal, &[z, z])?;
+        let certificate = rewrite_chain(ctx, claim, &[power])?;
+        let set = ctx.construct(ctx.registry().function("Complexes").unwrap(), &[])?;
+        assert_eq!(
+            rewrite_chain_steps(ctx, &certificate)?[0].conditions,
+            [ctx.claim_call(BuiltinFunction::Element, &[z, set])?]
+        );
+        Ok(())
+    });
+}
+
 #[test]
 fn certifying_a_recorded_assumption_honors_the_minimum_evidence() {
     with_ctx(|ctx| {
@@ -400,6 +508,22 @@ fn certification_keeps_the_producing_claim_after_unchanged_calls() {
             Ok(())
         });
     }
+}
+
+/// `1/(x + 1)` is its own partial fraction: that call only says `t = t`.
+#[test]
+fn unchanged_partial_fractions_certify_nothing() {
+    use verin_api::AlgebraOperations;
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let input = ctx.power(ctx.add(x, int(ctx, 1))?, int(ctx, -1))?;
+        let (result, recording) = record(ctx, |ctx| {
+            ctx.force(ctx.apart(input, x, Default::default())?)
+        });
+        assert_eq!(result?, input);
+        assert!(recording.certify(ctx, input).is_err());
+        Ok(())
+    });
 }
 
 #[test]

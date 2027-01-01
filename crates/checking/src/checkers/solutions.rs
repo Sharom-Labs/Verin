@@ -457,7 +457,7 @@ fn sample(
 }
 /// An explicit domain is part of the equation. Substituting a zero
 /// residual says nothing about whether the proposed value belongs to it.
-fn in_unknown_domain(ctx: &Ctx<'_>, unknown: Expr, member: Expr) -> Result<bool, Error> {
+pub(crate) fn in_unknown_domain(ctx: &Ctx<'_>, unknown: Expr, member: Expr) -> Result<bool, Error> {
     let NodeView::Symbol(id) = ctx.view(unknown)? else {
         return Ok(false);
     };

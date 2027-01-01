@@ -87,7 +87,7 @@ pub(crate) fn degree_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
     if roots.iter().any(|root| indices.contains(&root.index)) {
         return Err(not_a_variable());
     }
-    generators.check_independent(ctx, &indices, "degree")?;
+    generators.check_independent(ctx, &indices, &variable_expressions, "degree")?;
     // Numeric roots (`I`, `√2`) by their relations, so a coefficient such
     // as `(1 + √2)**2 - 3 - 2*√2` is zero, not `t**2 - 2`.
     let polynomial = reduce_roots(ctx, to_polynomial(ctx, &generators, value)?, &roots)?;

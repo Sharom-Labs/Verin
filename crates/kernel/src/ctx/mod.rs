@@ -3,6 +3,7 @@ mod binders;
 pub use binders::{ArgumentScope, BINDER_NAMES, SymbolScope};
 mod construct;
 pub use construct::CanonicalPolynomialCalls;
+mod digest;
 mod dispatch;
 mod facts;
 mod guards;
@@ -41,9 +42,9 @@ pub struct Ctx<'w> {
     run: &'w Run,
     stack: StackProbe,
     recorder: Option<Arc<dyn Recorder>>,
-    /// Content key of the operation invocation in progress, from which fresh
-    /// symbols derive their identity.
-    invocation: u128,
+    /// The operation call in progress, from which fresh symbols derive their
+    /// identity.
+    invocation: Option<&'w digest::Invocation<'w>>,
     checkpoints: Option<Arc<dyn Checkpoints>>,
     /// Facts implied by conditions, while `.assume` rebuilds an expression.
     assumed: Option<Arc<assumed::AssumedScope>>,
@@ -62,7 +63,7 @@ impl<'w> Ctx<'w> {
             run,
             stack,
             recorder: None,
-            invocation: 0,
+            invocation: None,
             checkpoints: None,
             assumed: None,
         }
@@ -98,7 +99,7 @@ impl<'w> Ctx<'w> {
         &self,
         settings: Arc<Settings>,
         recorder: Option<Arc<dyn Recorder>>,
-        invocation: u128,
+        invocation: Option<&'w digest::Invocation<'w>>,
     ) -> Ctx<'w> {
         Ctx {
             workspace: self.workspace,
@@ -308,7 +309,9 @@ impl<'w> Ctx<'w> {
     }
 
     /// A stable 128-bit hash of the structure: the same on every run and
-    /// machine for the same engine build. Used for cache keys.
+    /// machine for the same engine build. Different structures can have the
+    /// same hash: compare the expressions themselves before relying on it, or
+    /// use [`content_digest`](Self::content_digest).
     ///
     /// Panics if the handle is not valid in this workspace (see
     /// [`check_handle`](Self::check_handle)). A pending value hashes by its

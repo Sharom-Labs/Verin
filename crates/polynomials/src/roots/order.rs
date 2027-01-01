@@ -22,6 +22,13 @@ use crate::{IntegerPolynomial, PolynomialError};
 /// Refinement rounds (two bits each) before the exact tie test.
 const TIE_TEST_ROUND: u64 = 8;
 
+/// Refinement rounds (two bits each) before two real roots that did not
+/// separate are tested for being the same.
+const SAME_REAL_ROOT_ROUND: u64 = 4;
+
+/// Pairs of boxes tried to decide whether two non-real roots are the same.
+const SAME_COMPLEX_ROOT_ATTEMPTS: u64 = 8;
+
 /// Where one root lies.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RootLocation {
@@ -126,6 +133,17 @@ fn same_root(
     if first == second {
         return Ok(true);
     }
+    let Some(common) = intersection(first, second) else {
+        return Ok(false);
+    };
+    match polynomial.complex_root_count(&common, run)? {
+        Some(count) => Ok(count > 0),
+        None => Err(PolynomialError::Undecided),
+    }
+}
+
+/// The open box common to two open boxes, if any.
+fn intersection(first: &ComplexBox, second: &ComplexBox) -> Option<ComplexBox> {
     let common = ComplexBox {
         real_lower: first.real_lower.clone().max(second.real_lower.clone()),
         real_upper: first.real_upper.clone().min(second.real_upper.clone()),
@@ -138,13 +156,83 @@ fn same_root(
             .clone()
             .min(second.imaginary_upper.clone()),
     };
-    if common.real_lower >= common.real_upper || common.imaginary_lower >= common.imaginary_upper {
-        return Ok(false);
+    (common.real_lower < common.real_upper && common.imaginary_lower < common.imaginary_upper)
+        .then_some(common)
+}
+
+/// The greatest common divisor of the two polynomials, or `None` when they
+/// have no root in common.
+fn shared_factor(
+    first: &IntegerPolynomial,
+    second: &IntegerPolynomial,
+    run: &Run,
+) -> Result<Option<IntegerPolynomial>, PolynomialError> {
+    if first == second {
+        return Ok(Some(first.clone()));
     }
-    match polynomial.complex_root_count(&common, run)? {
+    let (common, _, _) = first.gcd(second, run)?;
+    Ok((common.degree().unwrap_or(0) > 0).then_some(common))
+}
+
+/// Whether two intervals that did not separate hold the same root: exactly
+/// then the common divisor has a root in both. The ends of an interval
+/// are not roots of its polynomial, so they are none of the divisor.
+fn same_real_root(
+    first_polynomial: &IntegerPolynomial,
+    first: &RealInterval,
+    second_polynomial: &IntegerPolynomial,
+    second: &RealInterval,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    let Some(common) = shared_factor(first_polynomial, second_polynomial, run)? else {
+        return Ok(false);
+    };
+    for exact in [first, second] {
+        if exact.is_exact() {
+            // The point is inside the other interval.
+            return Ok(common.sign_at(&exact.lower, run)? == 0);
+        }
+    }
+    let lower = first.lower.clone().max(second.lower.clone());
+    let upper = first.upper.clone().min(second.upper.clone());
+    match common.real_root_count(Some(&lower), Some(&upper), run)? {
         Some(count) => Ok(count > 0),
         None => Err(PolynomialError::Undecided),
     }
+}
+
+/// Whether two boxes in the upper half-plane hold the same root, as
+/// [`same_real_root`]. The boxes are refined when the divisor's roots in
+/// their intersection cannot be counted.
+fn same_complex_root(
+    first_polynomial: &IntegerPolynomial,
+    first: &mut ComplexBox,
+    second_polynomial: &IntegerPolynomial,
+    second: &mut ComplexBox,
+    run: &Run,
+) -> Result<bool, PolynomialError> {
+    if first_polynomial == second_polynomial {
+        return same_root(first_polynomial, first, second, run);
+    }
+    if intersection(first, second).is_none() {
+        return Ok(false);
+    }
+    let Some(common) = shared_factor(first_polynomial, second_polynomial, run)? else {
+        return Ok(false);
+    };
+    let mut bits = 4;
+    for _ in 0..SAME_COMPLEX_ROOT_ATTEMPTS {
+        let Some(area) = intersection(first, second) else {
+            return Ok(false);
+        };
+        if let Some(count) = common.complex_root_count(&area, run)? {
+            return Ok(count > 0);
+        }
+        bits += 2;
+        *first = first_polynomial.refine_complex_root(first, bits, run)?;
+        *second = second_polynomial.refine_complex_root(second, bits, run)?;
+    }
+    Err(PolynomialError::Undecided)
 }
 
 /// Distinct roots with equal real parts: their imaginary parts differ.
@@ -225,11 +313,12 @@ pub(super) fn simplest_between(
     Ok(base.add(&inner.reciprocal()?, run)?)
 }
 
-/// Compares two distinct roots in root order: real roots first, ascending;
-/// then by real part, the magnitude of the imaginary part, and the sign of
-/// the imaginary part. The locations are refined as needed. Roots of
-/// different irreducible polynomials are always distinct; for roots of one
-/// polynomial the caller passes different roots.
+/// Compares two roots in root order: real roots first, ascending; then by
+/// real part, the magnitude of the imaginary part, and the sign of the
+/// imaginary part. The locations are refined as needed. The result is
+/// `Equal` exactly when the roots are the same number, which two different
+/// square-free polynomials may share; their greatest common divisor
+/// decides it.
 pub fn compare_roots(
     first_polynomial: &IntegerPolynomial,
     first: &mut RootLocation,
@@ -242,6 +331,7 @@ pub fn compare_roots(
         (RootLocation::Complex(_), RootLocation::Real(_)) => Ok(Ordering::Greater),
         (RootLocation::Real(a), RootLocation::Real(b)) => {
             let mut bits = 4;
+            let mut rounds = 0;
             loop {
                 run.check()?;
                 if a.is_exact() && b.is_exact() {
@@ -253,6 +343,13 @@ pub fn compare_roots(
                 if b.upper <= a.lower {
                     return Ok(Ordering::Greater);
                 }
+                // The same root never separates; different ones always do.
+                if rounds == SAME_REAL_ROOT_ROUND
+                    && same_real_root(first_polynomial, a, second_polynomial, b, run)?
+                {
+                    return Ok(Ordering::Equal);
+                }
+                rounds += 1;
                 bits += 2;
                 *a = first_polynomial.refine_real_root(a, bits, run)?;
                 *b = second_polynomial.refine_real_root(b, bits, run)?;
@@ -265,8 +362,13 @@ pub fn compare_roots(
             // negative imaginary part first.
             let mut a_mirror = if a_upper { a.clone() } else { a.conjugate() };
             let mut b_mirror = if b_upper { b.clone() } else { b.conjugate() };
-            let same_pair = first_polynomial == second_polynomial
-                && same_root(first_polynomial, &a_mirror, &b_mirror, run)?;
+            let same_pair = same_complex_root(
+                first_polynomial,
+                &mut a_mirror,
+                second_polynomial,
+                &mut b_mirror,
+                run,
+            )?;
             let ordering = if same_pair {
                 Ordering::Equal
             } else {

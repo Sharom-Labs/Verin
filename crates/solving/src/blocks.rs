@@ -34,6 +34,10 @@ pub(crate) fn solve(
         let indices: Vec<usize> = (0..unknowns.len())
             .filter(|&i| symbols.contains(&unknowns[i]))
             .collect();
+        // An equation without unknowns is a condition on every block.
+        if indices.is_empty() {
+            return Ok(None);
+        }
         mentioned.push(indices);
     }
     let blocks = components(&mentioned, unknowns.len());

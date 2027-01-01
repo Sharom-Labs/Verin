@@ -18,6 +18,11 @@ use super::truncated::Bound;
 /// How far past `t⁰` a probing call looks for a leading term.
 const PROBE_LIMIT: i64 = 64;
 
+/// Products of terms of symbolic coefficients in one search. A difference
+/// that is zero in disguise cancels at every length, and with several atoms
+/// in the coefficients their number of terms grows like a power of it.
+const LARGEST_WORK: usize = 200_000;
+
 /// `c·t^(numerator/denominator)`, `c = Σ c_k·(log t)^k`.
 #[derive(Clone, Debug)]
 pub(crate) struct LeadingTerm {
@@ -77,10 +82,13 @@ pub(crate) fn leading_term_beyond(
     } else {
         super::RETRIES
     };
+    let mut products_left = LARGEST_WORK;
     for _ in 0..attempts {
         let mut expander = Expander::new(ctx, place)?;
+        expander.arithmetic.products_left.set(Some(products_left));
         expander.log_value = log_value;
         let series = expander.expand(value, Bound::new(padding, 1))?;
+        products_left = expander.arithmetic.products_left.get().unwrap_or(0);
         let leading = if series.valuation().is_some() {
             let c = &series.coefficients[0];
             let by_log_power = if let Coefficient::Rational(_) = c {

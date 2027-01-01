@@ -91,8 +91,12 @@ pub(crate) fn heuristic_gcd(
         if point.bit_length() > MAXIMUM_POINT_BITS {
             return Ok(None);
         }
-        let left_image = evaluate(&a, variable, &point, run)?;
-        let right_image = evaluate(&b, variable, &point, run)?;
+        let (Some(left_image), Some(right_image)) = (
+            evaluate(&a, variable, &point, run)?,
+            evaluate(&b, variable, &point, run)?,
+        ) else {
+            return Ok(None);
+        };
         if !left_image.is_zero() && !right_image.is_zero() {
             let Some(images) = heuristic_gcd(&left_image, &right_image, level - 1, run)? else {
                 return Ok(None);

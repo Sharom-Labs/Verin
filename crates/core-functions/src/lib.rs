@@ -7,7 +7,9 @@ mod facts;
 mod full_exact;
 mod guards;
 #[doc(hidden)]
-pub use guards::generator_guards;
+pub use guards::{defined_with, generator_guards};
+#[doc(hidden)]
+pub mod border;
 pub mod infinite;
 mod kronecker;
 mod multiply;
@@ -24,9 +26,11 @@ pub use rounded::function as rounded_function;
 #[doc(hidden)]
 pub use full_exact::evaluate_exact_call;
 #[doc(hidden)]
-pub use piecewise::decide;
-#[doc(hidden)]
 pub use piecewise::register_piecewise_distribution;
+// `condition_is_total`: whether a condition has a truth value everywhere,
+// which `decide` leaves open.
+#[doc(hidden)]
+pub use piecewise::{condition_is_total, decide};
 
 use verin_kernel::{
     BuiltinFunction, Commutativity, Decorations, Definedness, Error, Expr, FunctionDescriptor,

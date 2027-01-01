@@ -200,6 +200,27 @@ fn guards_are_decided_by_boxes() {
 }
 
 #[test]
+fn values_of_very_different_sizes_are_ordered() {
+    with_ctx(|ctx| {
+        let x = member(ctx, "x", "Reals");
+        let sine = call(ctx, BuiltinFunction::Sin, x);
+        // exp(10^15) has about 1.4·10^15 bits before the point.
+        let huge = call(ctx, BuiltinFunction::Exp, int(ctx, 1_000_000_000_000_000));
+        let above = relation(ctx, BuiltinFunction::Greater, huge, int(ctx, 3));
+        let step = ConstructionStep {
+            function: BuiltinFunction::Sin.id(),
+            arguments: vec![x],
+            output: ctx.guarded(sine, &[above])?,
+            conditions: Vec::new(),
+            assumed: Vec::new(),
+            theorems: vec![RuleTheorem("Verin.Rules.keep".into())],
+        };
+        assert_eq!(check_step(ctx, &step)?, EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}
+
+#[test]
 fn a_box_decided_branch_does_not_prove_an_exact_number() {
     with_ctx(|ctx| {
         let one = int(ctx, 1);

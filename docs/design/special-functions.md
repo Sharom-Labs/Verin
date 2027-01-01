@@ -927,10 +927,11 @@ $p=q+1$ the principal continuation from zero has its conventional cut
 $[1,\infty)$; the numerical series does not evaluate on that cut. For
 $p>q+1$ only terminating series are evaluated. Lower parameters at
 nonpositive integers are singular unless the finite series ends before
-the first zero denominator. The derivative on the analytic series domain
-multiplies by the ratio of the products of the upper and lower
-parameters and increments both lists. The lower-parameter guard excludes
-singular cases from this derivative formula.
+the first zero denominator. The derivative multiplies by the ratio of the
+products of the upper and lower parameters and increments both lists. The
+rule is termwise on the disk of the series and continues to the slit
+plane. The lower-parameter guard excludes singular cases from this
+derivative formula; it is absent where the series ends in time.
 
 `appell_f1(x, y, upper=a, upper_per_variable=(b1, b2), lower=c)` requires
 exactly two per-variable upper parameters. The principal branch continues

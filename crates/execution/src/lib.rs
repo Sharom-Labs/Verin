@@ -8,6 +8,7 @@
 //! This crate knows nothing about expressions or settings.
 
 mod clock;
+mod digest;
 mod interrupt;
 mod limits;
 mod memory;
@@ -19,6 +20,7 @@ mod stack;
 pub use stack::*;
 
 pub use clock::{Clock, FakeClock};
+pub use digest::Sha256;
 pub use interrupt::{Interrupt, InterruptKind};
 pub use limits::Limits;
 pub use memory::EngineMemory;

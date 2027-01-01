@@ -220,15 +220,9 @@ impl Ctx<'_> {
             return Ok(condition);
         }
         if observed.len() == arguments.len() {
-            // Keep the original vocabulary when no suffix was skipped and
-            // rebuilding did not add a guard that could float past a test.
-            let mut guarded = false;
-            for &operand in observed {
-                guarded |= matches!(self.view(operand)?, NodeView::Guarded { .. });
-            }
-            if !guarded {
-                return self.construct(function, observed);
-            }
+            // Keep the original vocabulary when no suffix was skipped. A
+            // guard that rebuilding added to a later operand stays there.
+            return self.construct(function, observed);
         }
         let selected = self.construct_builtin(F::Piecewise, branches.as_slice())?;
         let survived = self.construct_builtin(F::Equal, &[selected, one])?;

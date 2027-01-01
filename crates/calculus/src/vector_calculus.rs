@@ -92,7 +92,7 @@ fn coordinate_jacobian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         None => variables(ctx, args.get(1))?,
     };
     let mut domain = Definedness::default();
-    let plain = strip(ctx, &mut domain, ctx.force_tree(*value)?)?;
+    let plain = strip_in(ctx, &mut domain, ctx.force_tree(*value)?, chart.as_ref())?;
     let input = if let Some(matrix) = crate::matrices::read(ctx, plain)? {
         if matrix.rows != 1 && matrix.columns != 1 {
             return Err(crate::invalid(
@@ -156,6 +156,23 @@ fn selected_chart<'w>(
     }
 }
 
+/// [`strip`], with the conditions written in the coordinates of `chart`: a
+/// condition left in another chart's coordinates says nothing about a
+/// result that no longer has them.
+fn strip_in(
+    ctx: &Ctx<'_>,
+    domain: &mut Definedness,
+    value: Expr,
+    chart: Option<&coordinates::Chart<'_>>,
+) -> Result<Expr, Error> {
+    let (Some(chart), NodeView::Guarded { value, conditions }) = (chart, ctx.view(value)?) else {
+        return strip(ctx, domain, value);
+    };
+    let carrier = ctx.guarded(ctx.integer(Integer::ZERO)?, conditions)?;
+    strip(ctx, domain, coordinates::scalar_in(ctx, carrier, chart)?)?;
+    Ok(value)
+}
+
 fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
     let [Value::Expr(expression), ..] = args else {
         return Err(crate::invalid("expression", "give a scalar field"));
@@ -181,7 +198,12 @@ fn hessian(ctx: &Ctx<'_>, args: &[Value]) -> Result<Value, Error> {
         selected_chart(ctx, *expression, argument)?
     };
     let mut domain = Definedness::default();
-    let mut field = strip(ctx, &mut domain, ctx.force_tree(*expression)?)?;
+    let mut field = strip_in(
+        ctx,
+        &mut domain,
+        ctx.force_tree(*expression)?,
+        chart.as_ref(),
+    )?;
     if let Some(chart) = &chart {
         field = strip(ctx, &mut domain, coordinates::scalar_in(ctx, field, chart)?)?;
     }
@@ -305,7 +327,12 @@ fn evaluate(ctx: &Ctx<'_>, args: &[Value], operator: Operator) -> Result<Value, 
         None => variables(ctx, argument)?,
     };
     let mut domain = Definedness::default();
-    let field = strip(ctx, &mut domain, ctx.force_tree(*expression)?)?;
+    let field = strip_in(
+        ctx,
+        &mut domain,
+        ctx.force_tree(*expression)?,
+        chart.as_ref(),
+    )?;
     let scalar = ctx.facts(field)?.is_finite_scalar();
     let entries = match (operator, scalar) {
         (Operator::Gradient | Operator::Laplacian, true) => vec![if let Some(chart) = &chart {

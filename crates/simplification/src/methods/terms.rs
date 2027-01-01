@@ -2,7 +2,7 @@
 //! factor, `a·x + b·x + c` to `(a + b)·x + c`. A ring identity, so it
 //! needs no condition and cites no theorem (Lean proves it by `ring`).
 
-use verin_kernel::{BuiltinFunction, Error, Expr, NodeView};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, FactBits, NodeView};
 
 use super::Tools;
 use crate::rewrite::{Rewrite, factor_slice, is_number, product, sum};
@@ -48,10 +48,17 @@ pub(crate) fn collect(
         }
         return Ok(None);
     };
+    let Some(side) = side(ctx, split, shared)? else {
+        return Ok(None);
+    };
     let mut inside = Vec::new();
     let mut outside = Vec::new();
     for (index, parts) in split.iter().enumerate() {
-        match parts.iter().position(|&f| f == shared) {
+        let at = match side {
+            Side::Left => parts.iter().position(|&f| f == shared),
+            Side::Right => parts.iter().rposition(|&f| f == shared),
+        };
+        match at {
             Some(at) => {
                 let mut rest = parts.to_vec();
                 rest.remove(at);
@@ -60,13 +67,66 @@ pub(crate) fn collect(
             None => outside.push(list[index]),
         }
     }
-    outside.push(ctx.multiply(sum(ctx, &inside)?, shared)?);
+    let inside = sum(ctx, &inside)?;
+    outside.push(match side {
+        Side::Left => ctx.multiply(shared, inside)?,
+        Side::Right => ctx.multiply(inside, shared)?,
+    });
     let output = sum(ctx, &outside)?;
     tools.best(node, vec![Rewrite::new(output, &[])])
 }
 
+/// The side of the collected sum that the shared factor stands on.
+#[derive(Clone, Copy)]
+enum Side {
+    Left,
+    Right,
+}
+
+/// Where `shared` can be written so that no product changes its order:
+/// anywhere for a scalar, otherwise only on the side where it stands in
+/// every term that has it. `None` when there is no such side, or when a
+/// scalar would be added to a matrix (`B·A + A` is not `(B + 1)·A`).
+fn side(ctx: &Ctx<'_>, split: &[&[Expr]], shared: Expr) -> Result<Option<Side>, Error> {
+    if is_scalar(ctx, shared)? {
+        return Ok(Some(Side::Right));
+    }
+    let (mut left, mut right) = (true, true);
+    let mut shaped = None;
+    for parts in split {
+        let (Some(first), Some(last)) = (
+            parts.iter().position(|&f| f == shared),
+            parts.iter().rposition(|&f| f == shared),
+        ) else {
+            continue;
+        };
+        right &= last + 1 == parts.len();
+        for &factor in &parts[..first] {
+            left &= is_scalar(ctx, factor)?;
+        }
+        let mut matrix = false;
+        for (index, &factor) in parts.iter().enumerate() {
+            matrix |= index != last && ctx.facts(factor)?.domain.shape.is_some();
+        }
+        if *shaped.get_or_insert(matrix) != matrix {
+            return Ok(None);
+        }
+    }
+    Ok(if right {
+        Some(Side::Right)
+    } else if left {
+        Some(Side::Left)
+    } else {
+        None
+    })
+}
+
+fn is_scalar(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
+    Ok(ctx.facts(e)?.bits.contains(FactBits::SCALAR))
+}
+
 // Two terms keep their direct scan: no incidence counts or size lookups.
-fn shared_pair(ctx: &verin_kernel::Ctx<'_>, a: &[Expr], b: &[Expr]) -> Result<Option<Expr>, Error> {
+fn shared_pair(ctx: &Ctx<'_>, a: &[Expr], b: &[Expr]) -> Result<Option<Expr>, Error> {
     for &factor in a {
         if b.contains(&factor) && !is_number(ctx, factor)? {
             return Ok(Some(factor));

@@ -44,9 +44,7 @@ mod variable;
 
 use verin_kernel::{RegistrationError, RegistryBuilder};
 
-/// Uniform truth on a parameter region. Unlike `always`, `False` means
-/// the condition is impossible, not merely that a counterexample exists.
-pub use conditions::from_facts as decide_condition;
+pub use conditions::{Decision, decide_condition};
 pub use replace::{Order, ReplaceOptions, replace_matching};
 pub use rule::{as_equation, is_rule, rule};
 pub use rule_set::{Rewrite, RuleEntry, RuleSet};
@@ -58,6 +56,8 @@ pub use table::{TableParts, table_parts};
 #[doc(hidden)]
 pub use variable::sequence_spelling;
 pub use variable::{PatternVariableOptions, pattern_variable, pattern_variables};
+#[doc(hidden)]
+pub use verin_core_functions::{border, condition_is_total};
 
 /// The operations this crate implements, for registries built in tests.
 pub const OPERATION_NAMES: &[&str] = operations::NAMES;

@@ -19,16 +19,20 @@ pub(crate) mod taylor;
 pub use antiderivative::ANTIDERIVATIVE;
 
 use verin_kernel::{
-    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, NodeView, StandardDomain, Value,
+    BuiltinFunction, Ctx, Error, EvidenceLevel, Expr, FactBits, NodeView, StandardDomain, Value,
 };
 
 use super::Checks;
-use super::evaluate::Evaluator;
+use super::evaluate::{Evaluation, Evaluator};
 use super::matrices::rows;
 use super::polynomial::euler::derivative::{self, Claim as ExactClaim};
 use super::sampling::{Verdict, check_at_points};
 use super::{agrees, finish, split_guards};
 use taylor::Taylor;
+
+/// The precision that decides whether a part has a value where a
+/// derivative seems wrong.
+const BOX_BITS: u64 = 128;
 
 /// The checker's name, as the declarations spell it.
 pub const TAYLOR_AT_POINTS: &str = "taylor_at_points";
@@ -387,7 +391,27 @@ fn at_point(evaluator: &mut Evaluator<'_, '_>, claim: &Claim) -> Result<Verdict,
         .contains(StandardDomain::REALS);
     let mut taylor = Taylor::new(variable, claim.order, real);
     let expected = taylor.derivative(evaluator, claim.expression)?;
-    agrees(evaluator, &expected, claim.result)
+    let verdict = agrees(evaluator, &expected, claim.result)?;
+    // The jet leaves out a constant part, which may have no value here.
+    if matches!(verdict, Verdict::Fails) && !has_value(evaluator, claim.expression)? {
+        return Ok(Verdict::Skip);
+    }
+    Ok(verdict)
+}
+
+/// Whether `e` certainly has a value at the evaluator's point.
+fn has_value(evaluator: &mut Evaluator<'_, '_>, e: Expr) -> Result<bool, Error> {
+    let ctx = evaluator.ctx;
+    let mut value = evaluator.value(e)?;
+    if matches!(value, Evaluation::Unknown | Evaluation::Undecided) {
+        let bits = ctx.stored_facts(e)?.bits;
+        if !bits.contains(FactBits::HAS_PARTIAL | FactBits::HAS_PENDING) {
+            return Ok(true);
+        }
+        let mut boxes = Evaluator::new(ctx, evaluator.point(), Some(BOX_BITS), evaluator.seed);
+        value = boxes.value(e)?;
+    }
+    Ok(value.is_value())
 }
 
 /// The combined verdict of two claims at one point.

@@ -1,35 +1,114 @@
 //! Rebuilds the parts of an expression that mention an assumed expression,
 //! bottom up through construction, so rules run again on the facts in
-//! effect.
+//! effect. A fact about a symbol stays outside the calls that bind it.
 
 use verin_kernel::{
-    BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, IdSet, Integer, NodeView,
-    Truth,
+    ArgumentScope, BuiltinFunction as F, Ctx, Error, ErrorKind, Expr, FactBits, IdMap, IdSet,
+    Integer, NodeView, SymbolScope, Truth,
 };
 
-pub(crate) struct Rebuild<'k> {
-    keys: &'k IdSet<Expr>,
+pub(crate) struct Rebuild {
+    keys: IdSet<Expr>,
+    /// Keys known to equal a literal.
+    replacements: IdMap<Expr, Expr>,
     mentions: IdMap<Expr, bool>,
     done: IdMap<Expr, Expr>,
     refine: bool,
     sibling: bool,
+    /// One for the inside of binders, per set of expressions that mean
+    /// something else there. Results hold only for the facts they were
+    /// built with.
+    inside: Vec<(IdSet<Expr>, Rebuild)>,
 }
 
-impl<'k> Rebuild<'k> {
-    pub fn new(keys: &'k IdSet<Expr>, refine: bool, done: IdMap<Expr, Expr>) -> Rebuild<'k> {
+/// What an expression that is entered binds.
+#[derive(Clone, Copy)]
+enum Binds<'a> {
+    Symbols(&'a [Expr]),
+    Slots,
+}
+
+impl Rebuild {
+    pub fn new(keys: IdSet<Expr>, refine: bool, replacements: IdMap<Expr, Expr>) -> Rebuild {
         Rebuild {
             keys,
             mentions: IdMap::default(),
-            done,
+            done: replacements.clone(),
+            replacements,
             refine,
             sibling: false,
+            inside: Vec::new(),
         }
     }
 
-    pub fn for_siblings(keys: &'k IdSet<Expr>) -> Self {
+    pub fn for_siblings(keys: IdSet<Expr>) -> Self {
         let mut rebuild = Self::new(keys, false, IdMap::default());
         rebuild.sibling = true;
         rebuild
+    }
+
+    /// Runs `body` with what is still known inside a binder. A fact about
+    /// an expression that mentions a bound symbol (or slot) is about
+    /// another one than the symbol bound there.
+    fn enter(
+        &mut self,
+        ctx: &Ctx<'_>,
+        binds: Binds<'_>,
+        body: impl FnOnce(&mut Rebuild, &Ctx<'_>) -> Result<Expr, Error>,
+    ) -> Result<Expr, Error> {
+        let mut dropped = IdSet::default();
+        for key in ctx.assumed_expressions().chain(self.keys.iter().copied()) {
+            ctx.check()?;
+            if changes_meaning(ctx, key, binds)? {
+                dropped.insert(key);
+            }
+        }
+        if dropped.is_empty() {
+            return body(self, ctx);
+        }
+        let index = match self.inside.iter().position(|(known, _)| *known == dropped) {
+            Some(index) => index,
+            None => {
+                let keys = self.keys.difference(&dropped).copied().collect();
+                let replacements = self
+                    .replacements
+                    .iter()
+                    .filter(|(key, _)| !dropped.contains(*key))
+                    .map(|(&key, &literal)| (key, literal))
+                    .collect();
+                let mut inner = Rebuild::new(keys, self.refine, replacements);
+                inner.sibling = self.sibling;
+                self.inside.push((dropped.clone(), inner));
+                self.inside.len() - 1
+            }
+        };
+        let inner = &mut self.inside[index].1;
+        ctx.without_assumed_facts(&dropped, |ctx| body(inner, ctx))
+    }
+
+    /// A call that binds symbols: its registration says which, and where.
+    /// The call itself is built with what holds inside, too.
+    fn binder(
+        &mut self,
+        ctx: &Ctx<'_>,
+        function: verin_kernel::FunctionId,
+        arguments: &[Expr],
+        scope: SymbolScope<'_>,
+    ) -> Result<Expr, Error> {
+        let mut new = arguments.to_vec();
+        for (index, part) in new.iter_mut().enumerate() {
+            if scope.argument(index) == ArgumentScope::Outside {
+                *part = self.run(ctx, *part)?;
+            }
+        }
+        self.enter(ctx, Binds::Symbols(scope.bound()), |inner, ctx| {
+            for (index, part) in new.iter_mut().enumerate() {
+                if scope.argument(index) != ArgumentScope::Outside {
+                    *part = inner.run(ctx, *part)?;
+                }
+            }
+            ctx.construct(function, &new)
+        })
     }
 
     fn boundary(&self, ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
@@ -134,8 +213,10 @@ impl<'k> Rebuild<'k> {
                 function,
                 arguments,
             } if !holds_arguments(ctx, function) => {
-                let arguments = self.all(ctx, arguments)?;
-                let result = ctx.construct(function, &arguments)?;
+                let result = match ctx.symbol_scope(function, arguments)? {
+                    Some(scope) => self.binder(ctx, function, arguments, scope)?,
+                    None => ctx.construct(function, &self.all(ctx, arguments)?)?,
+                };
                 if self.refine {
                     negative_root(ctx, result)?
                 } else {
@@ -148,7 +229,7 @@ impl<'k> Rebuild<'k> {
                 ctx.apply(head, &arguments)?
             }
             NodeView::Lambda { arity, body } => {
-                let body = self.run(ctx, body)?;
+                let body = self.enter(ctx, Binds::Slots, |inner, ctx| inner.run(ctx, body))?;
                 ctx.lambda(arity, body)?
             }
             NodeView::Guarded { value, conditions } => {
@@ -165,33 +246,39 @@ impl<'k> Rebuild<'k> {
     /// Branch values are not strict arguments. A dead reciprocal must
     /// never turn an otherwise defined piecewise value into an error. If a
     /// later branch becomes undefined, leave it in place (do not fall through).
+    /// A test decided false is false only where it is defined: construction
+    /// drops its branch if the test is total and keeps it otherwise.
     fn piecewise(&mut self, ctx: &Ctx<'_>, args: &[Expr]) -> Result<Expr, Error> {
         let mut out = Vec::new();
+        // Whether an earlier branch may be chosen.
+        let mut open = false;
         for pair in args.as_chunks::<2>().0 {
             let condition = match self.run(ctx, pair[1]) {
                 Err(Error {
                     kind: ErrorKind::Undefined { .. },
                     ..
-                }) if !out.is_empty() => pair[1],
+                }) if open => pair[1],
                 r => r?,
             };
             let truth = verin_core_functions::decide(ctx, condition)?;
             if truth == Truth::False {
+                out.extend([pair[0], condition]);
                 continue;
             }
             let value = match self.run(ctx, pair[0]) {
                 Err(Error {
                     kind: ErrorKind::Undefined { .. },
                     ..
-                }) if !out.is_empty() || truth != Truth::True => pair[0],
+                }) if open || truth != Truth::True => pair[0],
                 r => r?,
             };
             out.extend([value, condition]);
+            open = true;
             if truth == Truth::True {
                 break;
             }
         }
-        if out.is_empty() {
+        if !open {
             return Err(Error::new(
                 ErrorKind::Undefined { condition: None },
                 "no piecewise branch holds under this assumption",
@@ -202,6 +289,21 @@ impl<'k> Rebuild<'k> {
 
     fn all(&mut self, ctx: &Ctx<'_>, items: &[Expr]) -> Result<Vec<Expr>, Error> {
         items.iter().map(|&item| self.run(ctx, item)).collect()
+    }
+}
+
+/// Whether `key` mentions something that is bound here.
+fn changes_meaning(ctx: &Ctx<'_>, key: Expr, binds: Binds<'_>) -> Result<bool, Error> {
+    match binds {
+        Binds::Slots => Ok(ctx.lift_slots(key, 1)? != key),
+        Binds::Symbols(bound) => {
+            for &symbol in bound {
+                if ctx.has_free_symbol(key, symbol)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
     }
 }
 

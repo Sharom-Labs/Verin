@@ -10,7 +10,7 @@ use crate::claims::{LeanClaim, Verdict};
 use crate::hash::{Hasher, hex};
 
 /// The format version of a verdict file.
-const VERSION: &str = "verin lean verdict 1";
+const VERSION: &str = "verin lean verdict 2";
 
 /// A folder of cached verdicts.
 #[derive(Clone, Debug)]
@@ -90,15 +90,20 @@ impl VerdictCache {
     }
 }
 
-/// Everything the verdict depends on, written out in full.
+/// Everything the verdict depends on, written out in full. With the lengths
+/// of the statement and the proof, as a line of either can read like the
+/// heading between them: otherwise two claims could have one text.
 fn entry_header(identity: &str, claim: &LeanClaim) -> String {
     let mut header = format!("{VERSION}\nproject {identity}\n");
     for module in &claim.imports {
         header.push_str(&format!("import {module}\n"));
     }
     header.push_str(&format!(
-        "statement {}\nproof\n{}\nverdict ",
-        claim.statement, claim.proof
+        "lengths {} {}\nstatement {}\nproof\n{}\nverdict ",
+        claim.statement.len(),
+        claim.proof.len(),
+        claim.statement,
+        claim.proof
     ));
     header
 }

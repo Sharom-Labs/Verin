@@ -126,7 +126,6 @@ pub(crate) struct Ideal {
     /// For each variable (in the caller's order), its generator index.
     pub indices: Vec<usize>,
     pub order: MonomialOrder,
-    pub guards: Vec<Expr>,
     /// The polynomials, exponents in the caller's variable order.
     pub polynomials: Vec<MultivariateRationalPolynomial>,
 }
@@ -142,11 +141,9 @@ impl Ideal {
         order: MonomialOrder,
     ) -> Result<Ideal, Error> {
         let mut values = Vec::with_capacity(expressions.len() + variables.len());
-        let mut guards = Vec::new();
         for &e in expressions {
-            let (value, conditions) = split_guards(ctx, e)?;
-            values.push(value);
-            guards.extend(conditions);
+            // The call's `Input` keeps the conditions.
+            values.push(split_guards(ctx, e)?.0);
         }
         let count = values.len();
         values.extend_from_slice(variables);
@@ -188,7 +185,6 @@ impl Ideal {
             generators,
             indices,
             order,
-            guards,
             polynomials,
         })
     }

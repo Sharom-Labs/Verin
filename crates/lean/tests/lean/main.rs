@@ -256,5 +256,7 @@ fn a_project_whose_build_is_stale_is_refused() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[cfg(unix)]
+mod replay_project;
 mod resident;
 mod translation;

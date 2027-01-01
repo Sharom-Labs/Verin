@@ -100,3 +100,32 @@ fn powers_that_erase_original_poles_do_not_fill_them() {
         Ok(())
     });
 }
+
+#[test]
+fn a_positive_power_that_erases_a_logarithm_keeps_its_source_domain() {
+    with_ctx(|ctx| {
+        let x = parse(ctx, "x");
+        let zero = integers(ctx, &[&[0, 0], &[0, 0]]);
+        for input in [
+            matrix(ctx, &[&["0", "log(x)"], &["0", "0"]]),
+            matrix(ctx, &[&["log(x)", "-log(x)"], &["log(x)", "-log(x)"]]),
+        ] {
+            for exponent in [2, 3] {
+                let value = power(ctx, input, exponent)?;
+                let at = |n| {
+                    ctx.force(ctx.substitute_exact(
+                        value,
+                        &[(x, ctx.integer(Integer::from_i64(n))?)],
+                        SubstituteExactOptions::default(),
+                    )?)
+                };
+                assert_eq!(at(2)?, zero);
+                assert!(matches!(
+                    kind(at(0).unwrap_err()),
+                    ErrorKind::Undefined { .. }
+                ));
+            }
+        }
+        Ok(())
+    });
+}

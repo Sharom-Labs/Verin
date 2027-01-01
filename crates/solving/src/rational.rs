@@ -65,7 +65,20 @@ pub(crate) fn solve(
         record_denominators(solver, &parameter_denominators)?;
         return Ok(Some(cases));
     }
-    let inner = solver.solve_polynomials(&numerators, &polynomials, unknowns, depth)?;
+    // A numerator can lose every unknown to its denominator: `1/(x·y) = 0`
+    // leaves `1 = 0`, and `a/x = 0` leaves a condition on `a`. Such an
+    // equation belongs to no block of unknowns, so it is decided first.
+    let mut constant = false;
+    if forms.len() > 1 {
+        for &numerator in &numerators {
+            constant |= !mentions(ctx, numerator, unknowns)?;
+        }
+    }
+    let inner = if constant {
+        solver.solve(&numerators, unknowns, depth)?
+    } else {
+        solver.solve_polynomials(&numerators, &polynomials, unknowns, depth)?
+    };
     let mut cases = Vec::with_capacity(inner.len());
     for case in inner {
         let set = match value::finite_members(ctx, case.set)? {

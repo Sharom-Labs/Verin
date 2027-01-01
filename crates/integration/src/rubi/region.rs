@@ -8,7 +8,7 @@
 //! "Defined near the point" asks for an open set, so closed domains give
 //! strict conditions (`√u` needs `u > 0` over ℝ).
 
-use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain, Truth};
+use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, StandardDomain};
 use verin_osr::{Domain, Term};
 
 use super::build::TermBuilder;
@@ -54,14 +54,12 @@ pub(crate) fn conditions(
     let ctx = builder.ctx;
     let mut kept = Vec::new();
     for condition in found {
-        match verin_rewriting::decide_condition(ctx, condition)? {
-            Truth::True => {}
-            Truth::False => return Ok(None),
-            Truth::Unknown | Truth::UnknownWith(_) => {
-                if !kept.contains(&condition) {
-                    kept.push(condition);
-                }
-            }
+        let decision = verin_rewriting::decide_condition(ctx, condition)?;
+        if decision.refuted() {
+            return Ok(None);
+        }
+        if !decision.proved() && !kept.contains(&condition) {
+            kept.push(condition);
         }
     }
     if domain == Domain::Real && incompatible_square_bounds(ctx, &kept)? {

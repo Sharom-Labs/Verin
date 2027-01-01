@@ -147,6 +147,18 @@ def test_matrix_parameter_cases_specialize_rank_null_space_and_rank_decompositio
     assert space.generic.contains(Vector(0, 1)).always() is True
 
 
+def test_a_system_that_is_solvable_for_special_parameters_is_not_called_inconsistent():
+    from verin import Undefined
+
+    x = Symbol("consistency_parameter")
+    a = Matrix([[1], [1]])
+    with pytest.raises(Undefined, match="generic values"):
+        a.linear_solve(Matrix([[x], [1]])).evaluate()
+    with pytest.raises(Undefined, match="inconsistent"):
+        a.linear_solve(Matrix([[2], [1]])).evaluate()
+    assert a.linear_solve(Matrix([[1], [1]])).evaluate() == Matrix([[1]])
+
+
 def test_matrix_axes_return_ordered_vectors():
     a = Matrix([[1, 2, 3], [4, 5, 6]])
     assert a.row(1) == Vector(4, 5, 6)
@@ -663,6 +675,14 @@ def test_diagonalization_and_jordan_for_exact_rational_matrices():
     assert a * form.solve(right) == right
     assert a * p == p * j
     assert p.rank() == Integer(2)
+
+
+def test_membership_in_the_eigenspace_of_zero_keeps_the_vector_conditions():
+    x = Symbol("eigenspace_membership_x")
+    spaces = Matrix([[0, 0], [0, 1]]).eigenvectors()
+    (kernel,) = [space for space in spaces if space.eigenvalue == Integer(0)]
+    for vector, expected in ((Vector(1 / x, 0), True), (Vector(0, 1 / x), False)):
+        assert kernel.contains(vector).substitute({x: 2}).always() is expected
 
 
 def test_symbolic_eigenvalues_keep_order_and_algebraic_multiplicity():
@@ -1300,6 +1320,17 @@ def test_matrix_cases_keep_domains_of_erased_entries(operation):
     case = result.generic
     assert case.condition.substitute({x: 1}).always() is True
     assert case.condition.substitute({x: 0}).always() is False
+
+
+@pytest.mark.parametrize("operation", ["row_space", "column_space"])
+def test_the_dimension_of_a_space_keeps_the_domains_of_the_entries(operation):
+    from verin import Undefined, log
+
+    x = Symbol("matrix_space_source_domain")
+    dimension = getattr(Matrix([[1, log(x)]]), operation)().generic.dimension
+    assert dimension.substitute({x: 1}).evaluate() == Integer(1)
+    with pytest.raises(Undefined):
+        dimension.substitute({x: 0}).evaluate()
 
 
 @pytest.mark.parametrize("power", range(1, 7))

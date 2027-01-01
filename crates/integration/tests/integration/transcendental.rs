@@ -149,10 +149,35 @@ fn risch_tower_obstruction_families() {
             Some("exponential power"),
         ),
         ("exp(log(x)^2)", Some("exponential power")),
+        ("exp((log(x)^2+1)/log(x))", Some("exponential power")),
         ("1/(1+log(1+exp(x)+exp(x^2)))", Some("normal-pole residue")),
         ("1/(1+log(1+exp(x)))", Some("normal-pole residue")),
         ("log(1+exp(x))^2/(2+exp(x))", Some("limited logarithmic")),
     ]);
+}
+
+#[test]
+#[ignore = "slow: nested tower reduction and independent derivative checks"]
+fn an_exponent_asymptotic_to_a_logarithm_keeps_its_homogeneous_mode() {
+    // exp((log(x)^2+1)/log(x)) = x*exp(1/log(x)): the equation for the
+    // leading coefficient in log(x) has the rational solution 1/x, so the
+    // primitive log(x)/x*exp(..) has a higher degree than the integrand.
+    for s in [
+        "(1-1/log(x))/x^2*exp((log(x)^2+1)/log(x))",
+        "(1-2/log(x)^2)/x^3*exp((2*log(x)^3+1)/log(x)^2)",
+    ] {
+        with_plain_ctx(|ctx| {
+            let e = parse(ctx, s);
+            let f = integrate_with(ctx, e, "x", "risch")?;
+            assert!(
+                ctx.is_complete(f, IsCompleteOptions::default())?,
+                "{s}: {}",
+                text(ctx, f)
+            );
+            Ok(())
+        });
+        assert!(evidence(&[], s) <= NumericallyChecked, "{s}");
+    }
 }
 
 fn check_risch_attempts(examples: &[(&str, Option<&str>)]) {

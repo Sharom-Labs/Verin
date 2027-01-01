@@ -64,6 +64,7 @@ pub(super) fn integrate(
         let left = ctx.multiply(u_line[1], v_line[0])?;
         let right = ctx.multiply(u_line[0], v_line[1])?;
         verin_rewriting::decide_condition(ctx, ctx.construct_builtin(B::Equal, &[left, right])?)?
+            .where_defined(crate::DOMAIN_IS_ATTACHED)
             == Truth::True
     };
     let numerator = first.numerator * second.denominator + second.numerator * first.denominator;

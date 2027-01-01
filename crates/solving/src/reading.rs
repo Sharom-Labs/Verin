@@ -93,13 +93,15 @@ pub(crate) fn values_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Val
 }
 
 /// Whether there are finitely many solutions: unknown when part of the
-/// answer is unsolved; for cases, whether every case is finite.
+/// answer is unsolved, or a family is restricted by more than excluded
+/// points (`x = 2` leaves one member); for cases, whether every case is
+/// finite.
 pub(crate) fn is_finite_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
     let parts = read(ctx, arguments)?;
     let mut result = Truth::True;
     for case in &parts.cases {
         for part in value::union_parts(ctx, case.set)? {
-            if value::is_unsolved(ctx, part)? {
+            if value::is_unsolved(ctx, part)? || may_thin(ctx, part)? {
                 result = Truth::Unknown;
             } else if value::finite_members(ctx, part)?.is_none() {
                 return Ok(Value::Truth(Truth::False));
@@ -107,6 +109,22 @@ pub(crate) fn is_finite_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<
         }
     }
     Ok(Value::Truth(result))
+}
+
+/// Whether a family's restriction could leave finitely many members. A
+/// conjunction of `≠` only takes out points.
+fn may_thin(ctx: &Ctx<'_>, set: Expr) -> Result<bool, Error> {
+    let Some((_, Some(restriction))) = value::image_parts(ctx, set)? else {
+        return Ok(false);
+    };
+    let parts = build::builtin_arguments(ctx, restriction, BuiltinFunction::And)?
+        .unwrap_or(std::slice::from_ref(&restriction));
+    for &part in parts {
+        if !build::is_builtin(ctx, part, BuiltinFunction::NotEqual)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The symbols a case's one family ranges over, split into the user's

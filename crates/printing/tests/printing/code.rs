@@ -165,3 +165,46 @@ fn names_holds_and_decorations() {
         Ok(())
     });
 }
+
+#[test]
+fn integers_past_the_decimal_length_limit_are_hexadecimal() {
+    with_ctx(|ctx| {
+        // 2^13440 has 4,046 digits; Python reads 4,300 at most by default.
+        let mut limbs = vec![0; 210];
+        limbs.push(1);
+        let digits = format!("0x1{}", "0".repeat(210 * 16));
+        let big = ctx.integer(Integer::from_sign_and_limbs(false, limbs.clone()))?;
+        assert_eq!(code(ctx, big), format!("Integer({digits})"));
+        let negative = ctx.integer(Integer::from_sign_and_limbs(true, limbs))?;
+        assert_eq!(code(ctx, negative), format!("Integer(-{digits})"));
+        let x = symbol(ctx, "x");
+        assert_eq!(code(ctx, add(ctx, &[x, negative])), format!("x - {digits}"));
+        Ok(())
+    });
+}
+
+#[test]
+fn a_power_too_large_to_write_out_is_never_computed_by_python() {
+    with_ctx(|ctx| {
+        let x = symbol(ctx, "x");
+        let (two, huge) = (integer(ctx, 2), integer(ctx, 10_000_000_000));
+        let reciprocal = power(ctx, two, negate(ctx, huge));
+        assert_eq!(
+            code(ctx, multiply(ctx, &[x, reciprocal])),
+            "x/Integer(2)**10000000000"
+        );
+        let tuple = call(ctx, BuiltinFunction::Tuple, &[x, power(ctx, two, huge)]);
+        assert_eq!(code(ctx, tuple), "Tuple(x, Integer(2)**10000000000)");
+        Ok(())
+    });
+}
+
+#[test]
+fn symbols_never_take_the_name_of_a_printed_helper() {
+    with_ctx(|ctx| {
+        for name in ["special", "units", "bytes", "Piecewise", "__import__"] {
+            assert_eq!(code(ctx, symbol(ctx, name)), format!("Symbol(\"{name}\")"));
+        }
+        Ok(())
+    });
+}

@@ -10,6 +10,7 @@ use crate::names::{subscript_digit, superscript_digit};
 use crate::numbers::{small, write_fraction, write_integer, write_unsigned, write_unsigned_mapped};
 use crate::numeric_value::{self, Number};
 use crate::operators::{Operator, Relation, classify, level};
+use crate::rings::Place;
 use crate::structure::{
     Scratch, is_negative_term, is_reciprocal, negative_view, number_sign, order_terms, resolve,
     sort_key_from_view, split_product,
@@ -424,7 +425,7 @@ impl<'w> Printer<'_, 'w> {
                 {
                     return self.series(parts);
                 }
-                if crate::rings::write(self.ctx, self.out, function, arguments, false)? {
+                if crate::rings::write(self.ctx, self, function, arguments, false)? {
                     return Ok(());
                 }
                 let descriptor = self.ctx.registry().function_descriptor(function);
@@ -845,5 +846,25 @@ impl<'w> Printer<'_, 'w> {
             }
         }
         Ok(())
+    }
+}
+
+impl crate::rings::Operands for Printer<'_, '_> {
+    fn text(&mut self) -> &mut String {
+        self.out
+    }
+
+    fn operand(&mut self, e: Expr, place: Place) -> Result<(), Error> {
+        let required = match place {
+            Place::Item => level::GUARD,
+            Place::LeftTerm => level::SUM,
+            Place::RightTerm | Place::LeftFactor => level::PRODUCT,
+            Place::RightFactor | Place::Exponent => level::POWER,
+            Place::Base => level::ATOM,
+        };
+        let outer = std::mem::replace(&mut self.units, units::anywhere(self.ctx, e)?);
+        let printed = self.expression(e, required);
+        self.units = outer;
+        printed
     }
 }

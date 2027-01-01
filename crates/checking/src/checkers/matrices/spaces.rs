@@ -40,6 +40,7 @@ pub(crate) fn check_echelon(
 ) -> Result<EvidenceLevel, Error> {
     let roots = [matrix, result];
     let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
+    super::domain::check(ctx, &[matrix], result, "an echelon form")?;
     let outcome = check_at_points(ctx, &roots, |evaluator| {
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
@@ -63,6 +64,7 @@ fn check_space(
     let (Some(Value::Expr(matrix)), Value::Expr(space)) = (inputs.first(), output) else {
         return Ok(EvidenceLevel::Unsupported);
     };
+    super::domain::check(ctx, &[*matrix], *space, "a basis")?;
     let (space, guards): (Expr, &[Expr]) = match ctx.view(*space)? {
         NodeView::Guarded { value, conditions } => (value, conditions),
         _ => (*space, &[]),
@@ -74,7 +76,7 @@ fn check_space(
     };
     let NodeView::Call {
         function,
-        arguments: [basis, _],
+        arguments: [basis, source],
     } = ctx.view(space)?
     else {
         return Ok(EvidenceLevel::Unsupported);
@@ -92,7 +94,7 @@ fn check_space(
     if function != BuiltinFunction::Tuple.id() {
         return Ok(EvidenceLevel::Unsupported);
     }
-    check_basis_under(ctx, *matrix, vectors, rows, guards)
+    check_basis_under(ctx, *matrix, Some(*source), vectors, rows, guards)
 }
 
 pub(crate) fn check_row_space(
@@ -118,17 +120,20 @@ pub(crate) fn check_basis(
     vectors: &[Expr],
     rows: bool,
 ) -> Result<EvidenceLevel, Error> {
-    check_basis_under(ctx, matrix, vectors, rows, &[])
+    check_basis_under(ctx, matrix, None, vectors, rows, &[])
 }
 
 fn check_basis_under(
     ctx: &Ctx<'_>,
     matrix: Expr,
+    source: Option<Expr>,
     vectors: &[Expr],
     rows: bool,
     guards: &[Expr],
 ) -> Result<EvidenceLevel, Error> {
+    let source = source.filter(|&source| source != matrix);
     let mut roots = vec![matrix];
+    roots.extend(source);
     roots.extend_from_slice(vectors);
     roots.extend_from_slice(guards);
     let claim = || ctx.claim_call(BuiltinFunction::Tuple, &roots);
@@ -138,6 +143,19 @@ fn check_basis_under(
         }
         let run = evaluator.ctx.run();
         let a = take!(input_at(evaluator, matrix));
+        // The space's source matrix gives its ambient dimension, which an
+        // empty basis does not show.
+        if let Some(source) = source {
+            let space = take!(output_at(evaluator, source));
+            let same = if rows {
+                space.columns == a.columns
+            } else {
+                space.rows == a.rows
+            };
+            if !same {
+                return Ok(Verdict::Fails);
+            }
+        }
         let mut found = Vec::with_capacity(vectors.len());
         for &vector in vectors {
             let v = take!(basis_vector_at(evaluator, vector, rows));

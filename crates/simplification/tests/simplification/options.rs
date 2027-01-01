@@ -364,3 +364,27 @@ fn checked_custom_methods_require_an_independent_equality() {
         Ok(())
     });
 }
+
+#[test]
+fn custom_rules_leave_bound_symbols_alone() {
+    with_ctx(|ctx| {
+        declare(
+            ctx,
+            &[("x", "Complexes"), ("f", "Functions(Complexes, ())")],
+        );
+        let x = parse(ctx, "x");
+        let rule = ctx.rule(x, parse(ctx, "3"), RuleOptions::default())?;
+        let options = SimplifyOptions {
+            method: methods(&["custom"]),
+            method_custom: Some(vec![("three".into(), CustomMethod::rules(vec![rule]))]),
+            ..SimplifyOptions::default()
+        };
+        // The rule is about the free `x`, not the variable of the limit.
+        let limit = ctx.registry().function("limit").unwrap();
+        let bound = ctx.construct(limit, &[parse(ctx, "f(x)"), x, parse(ctx, "0")])?;
+        assert_eq!(ctx.simplify(bound, options.clone())?, bound);
+        let free = parse(ctx, "f(x)");
+        assert_eq!(ctx.simplify(free, options)?, parse(ctx, "f(3)"));
+        Ok(())
+    });
+}
