@@ -1,6 +1,6 @@
 //! Linear inequalities.
 
-use verin_real_inequalities::{Coordinate, Formula, Limits, Reason, project_linear};
+use verin_real_inequalities::{Coordinate, Formula, Limits, Outcome, Reason, project_linear};
 
 use crate::support::*;
 
@@ -73,4 +73,11 @@ fn the_shadow_of_a_polyhedron() {
             .unwrap()
             .is_none()
     );
+}
+
+#[test]
+fn the_shadow_of_nothing() {
+    let _test = verin_test_support::start();
+    let shadow = project_linear(&Formula::False, 2, &[1], &Limits::default(), &run()).unwrap();
+    assert_eq!(shadow, Some(Outcome::Done(Formula::False)));
 }

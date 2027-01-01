@@ -158,3 +158,49 @@ pub fn formula(random: &mut Random, count: usize, atoms: u64) -> Formula {
     }
     parts.remove(0)
 }
+
+/// Conditions in `count` variables, three or more, whose polynomials vanish
+/// identically on a line over a small integer point of the first two, and
+/// others that tell the points of that line apart.
+pub fn vanishing(random: &mut Random, count: usize) -> Formula {
+    let linear = |variable: usize, value: i64| {
+        let order = MonomialOrder::Lexicographic;
+        let x = Polynomial::variable(count, order, variable).unwrap();
+        x.subtract(&Polynomial::constant(
+            count,
+            order,
+            Integer::from_i64(value),
+        ))
+        .unwrap()
+    };
+    let (a, b) = (linear(0, random.integer(1)), linear(1, random.integer(1)));
+    let all: Vec<usize> = (0..count).collect();
+    let mut parts = Vec::new();
+    for _ in 0..1 + random.below(2) {
+        let (f, g) = (
+            sparse(random, count, &all, 2, 2),
+            sparse(random, count, &all, 2, 2),
+        );
+        let (a, b) = match random.below(3) {
+            0 => (a.clone(), b.clone()),
+            1 => (times(&a, &a), b.clone()),
+            _ => (times(&a, &a), times(&b, &b)),
+        };
+        let p = times(&a, &f).add(&times(&b, &g)).unwrap();
+        parts.push(Formula::sign(&p, signs(random), &run()).unwrap());
+    }
+    for _ in 0..1 + random.below(2) {
+        let p = if random.below(2) == 0 {
+            sparse(random, count, &all[2..], 2, 3)
+        } else {
+            polynomial(random, count)
+        };
+        parts.push(Formula::sign(&p, signs(random), &run()).unwrap());
+    }
+    if random.below(3) == 0 {
+        let last = parts.pop().unwrap_or(Formula::True);
+        Formula::any(vec![Formula::all(parts), last])
+    } else {
+        Formula::all(parts)
+    }
+}

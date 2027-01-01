@@ -4,11 +4,14 @@
 //! questions the crate answers.
 
 mod engine;
+mod line;
+mod random;
 mod support;
 
 // Installs the counting allocator the test runner reads.
 use verin_test_support as _;
 
+mod agreement;
 mod certificates;
 mod elimination;
 mod existence;
