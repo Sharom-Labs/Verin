@@ -13,6 +13,7 @@ mod initial_values;
 mod leading_terms;
 mod local_types;
 mod products;
+mod q_series;
 mod rational_sums;
 mod solutions;
 mod theorems;

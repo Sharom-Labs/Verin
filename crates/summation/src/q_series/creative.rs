@@ -1,0 +1,160 @@
+//! Recurrences for `S(n) = Σₖ F(n, k)` with a q-hypergeometric `F`, by
+//! q-Zeilberger: constants `cⱼ`, free of `k`, and `G` with
+//! `Σ cⱼ F(n+j, k) = G(n, k+1) - G(n, k)`.
+//!
+//! `qⁿ` is a parameter of the field, and a step of `n` multiplies it by `q`.
+//! The recurrence for `S` follows by adding over `k`, where `G` vanishes at
+//! both ends of the range; that is for the caller to check, since it is
+//! about the range. The identity itself is checked by expanding.
+
+use verin_kernel::{Error, Integer};
+use verin_polynomials::{Monomial, MultivariateIntegerPolynomial};
+
+use super::Base;
+use super::telescoping::{telescopers, telescopes};
+use crate::field::{Field, Fraction};
+use crate::polynomial::Polynomial;
+use crate::polynomial_error;
+use crate::reading::Constant;
+
+/// A term of two indices.
+#[derive(Clone, Debug)]
+pub struct DoubleTerm {
+    /// `F(n, k+1)/F(n, k)` as a function of `x = qᵏ`.
+    pub across: Fraction<Constant>,
+    /// `F(n+1, k)/F(n, k)`.
+    pub along: Fraction<Constant>,
+    /// Which parameter is `qⁿ`.
+    pub position: usize,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recurrence {
+    /// `c₀, …, c_J`, functions of `qⁿ`; the last is not zero.
+    pub coefficients: Vec<Constant>,
+    /// `G(n, k)/F(n, k)`.
+    pub certificate: Fraction<Constant>,
+}
+
+/// The two quotients belong to one term: a step of `k` and a step of `n`
+/// can be taken in either order.
+pub fn is_compatible(base: &Base<'_, '_, '_, '_>, term: &DoubleTerm) -> Result<bool, Error> {
+    let f = base.functions;
+    let first = f.multiply(&term.across, &base.dilate_fraction(&term.along, 1)?)?;
+    let second = f.multiply(&term.along, &raised(base, &term.across, term.position)?)?;
+    Ok(first == second)
+}
+
+/// The recurrence of the lowest order, at most `order`; `None` when there
+/// is none with this method.
+pub fn creative_telescoping(
+    base: &Base<'_, '_, '_, '_>,
+    term: &DoubleTerm,
+    order: usize,
+) -> Result<Option<Recurrence>, Error> {
+    let f = base.functions;
+    let k = f.constants;
+    if term.position >= k.count || term.position == base.index {
+        return Err(crate::internal(
+            "the power of q is not a parameter of its own",
+        ));
+    }
+    if !is_compatible(base, term)? {
+        return Err(crate::invalid(
+            "term",
+            "the quotients in the two directions do not belong to one term",
+        ));
+    }
+    let right = shifts(base, term, order)?;
+    for size in 1..=right.len() {
+        k.check()?;
+        let found = telescopers(base, &term.across, &right[..size])?;
+        for (certificate, coefficients) in found.basis {
+            if k.is_zero(&coefficients[size - 1]) {
+                continue;
+            }
+            let recurrence = Recurrence {
+                coefficients,
+                certificate,
+            };
+            if !verify(base, term, &recurrence)? {
+                return Err(crate::internal("a q-recurrence fails its check"));
+            }
+            return Ok(Some(recurrence));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether `Σ cⱼ F(n+j, k)/F(n, k) = ρ(x) y(q x) - y(x)`.
+pub fn verify(
+    base: &Base<'_, '_, '_, '_>,
+    term: &DoubleTerm,
+    recurrence: &Recurrence,
+) -> Result<bool, Error> {
+    let Some(order) = recurrence.coefficients.len().checked_sub(1) else {
+        return Ok(false);
+    };
+    telescopes(
+        base,
+        &term.across,
+        &shifts(base, term, order)?,
+        &recurrence.certificate,
+        &recurrence.coefficients,
+    )
+}
+
+/// `F(n+j, k)/F(n, k)` for `j ≤ order`.
+fn shifts(
+    base: &Base<'_, '_, '_, '_>,
+    term: &DoubleTerm,
+    order: usize,
+) -> Result<Vec<Fraction<Constant>>, Error> {
+    let f = base.functions;
+    let mut step = term.along.clone();
+    let mut found = vec![f.one()];
+    for j in 0..order {
+        let next = f.multiply(&found[j], &step)?;
+        found.push(next);
+        step = raised(base, &step, term.position)?;
+    }
+    Ok(found)
+}
+
+/// `a` with `qⁿ` replaced by `qⁿ⁺¹`.
+fn raised(
+    base: &Base<'_, '_, '_, '_>,
+    a: &Fraction<Constant>,
+    position: usize,
+) -> Result<Fraction<Constant>, Error> {
+    let k = base.functions.constants;
+    let side = |p: &Polynomial<Constant>| -> Result<Polynomial<Constant>, Error> {
+        let mut found = Vec::with_capacity(p.coefficients().len());
+        for c in p.coefficients() {
+            found.push(k.polynomial_fraction(
+                raised_polynomial(&c.numerator, position, base.index)?,
+                raised_polynomial(&c.denominator, position, base.index)?,
+            )?);
+        }
+        Ok(Polynomial::new(k, found))
+    };
+    base.functions
+        .fraction(&side(&a.numerator)?, &side(&a.denominator)?)
+}
+
+fn raised_polynomial(
+    p: &MultivariateIntegerPolynomial,
+    position: usize,
+    q: usize,
+) -> Result<MultivariateIntegerPolynomial, Error> {
+    let mut terms: Vec<(Monomial, Integer)> = Vec::with_capacity(p.terms().len());
+    for (monomial, value) in p.terms() {
+        let mut exponents = monomial.exponents().to_vec();
+        exponents[q] = exponents[q]
+            .checked_add(exponents[position])
+            .ok_or_else(|| crate::internal("an exponent of q is too large"))?;
+        terms.push((Monomial::new(exponents), value.clone()));
+    }
+    MultivariateIntegerPolynomial::new(p.variable_count(), p.order(), terms)
+        .map_err(polynomial_error)
+}

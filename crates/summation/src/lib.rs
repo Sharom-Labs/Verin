@@ -22,6 +22,7 @@
 //! - [`difference_field`]: indefinite sums with nested sums and products;
 //! - [`infinite`]: convergence and values of infinite sums;
 //! - [`product`]: finite and infinite products of rational functions;
+//! - [`q_series`]: telescoping for terms in `qᵏ`;
 //! - [`reading`], [`writing`]: between expressions and that data;
 //! - [`sums`]: sums of expressions, by all of this.
 
@@ -32,6 +33,7 @@ pub mod infinite;
 pub mod linear_algebra;
 pub mod polynomial;
 pub mod product;
+pub mod q_series;
 pub mod reading;
 pub mod recurrence;
 pub mod sequence;
