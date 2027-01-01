@@ -33,7 +33,7 @@ use super::buchberger::Computation;
 use super::coefficients::Integers;
 use super::reduction::Element;
 use super::sparse::Sparse;
-use field::{HalfWord, Word};
+use field::{Field, HalfWord, Word};
 use monomials::{FIELD_WIDTHS, Layout};
 use pace::{Outcome, Pace, Rival, Stop};
 
@@ -82,20 +82,40 @@ pub(super) fn modular_basis(
     run: &Run,
 ) -> Result<Option<Vec<Sparse<u64>>>, PolynomialError> {
     let pace = Pace::alone(run);
+    if modulus.value() >> 32 != 0 {
+        return basis_over(Word::new(modulus), inputs, width, order, &pace);
+    }
+    let inputs: Vec<Sparse<u32>> = inputs.iter().map(|f| mapped(f, |&c| c as u32)).collect();
+    let basis = basis_over(HalfWord::new(modulus), &inputs, width, order, &pace)?;
+    Ok(basis.map(|basis| basis.iter().map(|g| mapped(g, |&c| u64::from(c))).collect()))
+}
+
+/// The reduced, monic basis over a field, as [`modular_basis`].
+fn basis_over<F: Field>(
+    field: F,
+    inputs: &[Sparse<F::Coefficient>],
+    width: usize,
+    order: MonomialOrder,
+    pace: &Pace<'_>,
+) -> Result<Option<Vec<Sparse<F::Coefficient>>>, PolynomialError> {
     for bits in FIELD_WIDTHS {
         let layout = Layout::new(width - 1, bits, order);
-        let result = if modulus.value() >> 32 == 0 {
-            engine::basis(HalfWord::new(modulus), &layout, inputs, &pace)
-        } else {
-            engine::basis(Word::new(modulus), &layout, inputs, &pace)
-        };
-        match result {
+        match engine::basis(field, &layout, inputs, pace) {
             Ok(basis) => return Ok(Some(basis)),
             Err(Stop::Failed(error)) => return Err(error),
             Err(Stop::Overflow | Stop::Overtaken) => {}
         }
     }
     Ok(None)
+}
+
+/// The same monomials with other coefficients, none of them zero.
+fn mapped<V: Clone, W: Clone>(polynomial: &Sparse<V>, image: impl FnMut(&V) -> W) -> Sparse<W> {
+    Sparse {
+        width: polynomial.width,
+        exponents: polynomial.exponents.clone(),
+        coefficients: polynomial.coefficients.iter().map(image).collect(),
+    }
 }
 
 /// The reduced basis over the rationals, each element a primitive integer

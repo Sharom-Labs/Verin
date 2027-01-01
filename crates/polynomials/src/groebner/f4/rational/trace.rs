@@ -9,6 +9,7 @@ use verin_number_theory::Modulus;
 use super::super::super::sparse::Sparse;
 use super::super::engine::{Engine, Step, learn};
 use super::super::field::{Field, HalfWord, Lanes};
+use super::super::mapped;
 use super::super::monomials::Layout;
 use super::super::pace::{Pace, Stop};
 use super::primes::{LANES, residue, work_of_residues};
@@ -40,17 +41,9 @@ impl Trace {
         pace: &Pace<'_>,
     ) -> Result<Option<Trace>, Stop> {
         // The prime divides no coefficient, so no term is lost.
-        let image: Vec<Sparse<u64>> = generators
+        let image: Vec<Sparse<u32>> = generators
             .iter()
-            .map(|generator| Sparse {
-                width: generator.width,
-                exponents: generator.exponents.clone(),
-                coefficients: generator
-                    .coefficients
-                    .iter()
-                    .map(|c| u64::from(residue(c, prime)))
-                    .collect(),
-            })
+            .map(|generator| mapped(generator, |c| residue(c, prime)))
             .collect();
         let Some((engine, mut steps)) = learn(HalfWord::new(prime), layout, &image, pace)? else {
             return Ok(None);
@@ -101,22 +94,36 @@ impl Trace {
             };
             polynomials.push(polynomial);
         }
-        for step in &self.steps {
-            pace.check()?;
-            let (found, _) = step
-                .matrix
-                .echelon(field, &polynomials, &step.useful, pace)?;
-            let fits = found.len() == step.columns.len()
-                && found.iter().zip(&step.columns).all(|(row, columns)| {
-                    row.columns == *columns && !row.coefficients[0].contains(&0)
-                });
-            if !fits {
-                return Ok(None);
-            }
-            polynomials.extend(found.into_iter().map(|row| row.coefficients));
-        }
-        Ok(Some(polynomials))
+        let fits = replay(field, &self.steps, &mut polynomials, pace)?;
+        Ok(fits.then_some(polynomials))
     }
+}
+
+/// Repeat the steps of a computation over another field, for the monic
+/// generators in the engine's order that `polynomials` starts with, and
+/// append what each step finds. Whether all of it has the same monomials.
+pub(in crate::groebner::f4) fn replay<F: Field>(
+    field: F,
+    steps: &[Step],
+    polynomials: &mut Vec<Vec<F::Coefficient>>,
+    pace: &Pace<'_>,
+) -> Result<bool, Stop> {
+    for step in steps {
+        pace.check()?;
+        let (found, _) = step
+            .matrix
+            .echelon(field, polynomials, &step.useful, pace)?;
+        let fits = found.len() == step.columns.len()
+            && found
+                .iter()
+                .zip(&step.columns)
+                .all(|(row, columns)| row.columns == *columns && field.is_one(row.coefficients[0]));
+        if !fits {
+            return Ok(false);
+        }
+        polynomials.extend(found.into_iter().map(|row| row.coefficients));
+    }
+    Ok(true)
 }
 
 /// The leading coefficient of a polynomial modulo several primes, and its

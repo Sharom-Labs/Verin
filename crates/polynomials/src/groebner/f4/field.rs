@@ -34,6 +34,12 @@ pub(super) trait Field: Copy {
     /// The inverse, `None` if there is none. For several fields at once it is
     /// always there, and zero in the fields where the element has none.
     fn inverse(self, value: Self::Coefficient) -> Option<Self::Coefficient>;
+
+    /// Whether the element is 1, for several fields at once in each of them.
+    /// A product with an [`inverse`](Field::inverse) is, if that was one.
+    fn is_one(self, value: Self::Coefficient) -> bool {
+        value == self.element(1)
+    }
 }
 
 macro_rules! prime_field {

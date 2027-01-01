@@ -58,16 +58,16 @@ struct Input<C> {
 
 /// The reduced basis by decreasing leading monomial, for inputs whose terms
 /// decrease in the layout's order.
-pub(super) fn basis<F: Field<Coefficient: Into<u64>>>(
+pub(super) fn basis<F: Field>(
     field: F,
     layout: &Layout,
-    inputs: &[Sparse<u64>],
+    inputs: &[Sparse<F::Coefficient>],
     pace: &Pace<'_>,
-) -> Result<Vec<Sparse<u64>>, Stop> {
+) -> Result<Vec<Sparse<F::Coefficient>>, Stop> {
     let mut engine = Engine::new(field, layout, inputs)?;
     if engine.complete(pace)? {
         let mut one = Sparse::zero(layout.variables + 1);
-        one.push(&vec![0; layout.variables + 1], 1);
+        one.push(&vec![0; layout.variables + 1], field.element(1));
         return Ok(vec![one]);
     }
     engine.reduced(pace)
@@ -83,7 +83,7 @@ type Learned<F> = (Engine<F>, Vec<Step>);
 pub(super) fn learn<F: Field>(
     field: F,
     layout: &Layout,
-    inputs: &[Sparse<u64>],
+    inputs: &[Sparse<F::Coefficient>],
     pace: &Pace<'_>,
 ) -> Result<Option<Learned<F>>, Stop> {
     let mut engine = Engine::new(field, layout, inputs)?;
@@ -96,7 +96,11 @@ pub(super) fn learn<F: Field>(
 }
 
 impl<F: Field> Engine<F> {
-    fn new(field: F, layout: &Layout, polynomials: &[Sparse<u64>]) -> Result<Engine<F>, Stop> {
+    fn new(
+        field: F,
+        layout: &Layout,
+        polynomials: &[Sparse<F::Coefficient>],
+    ) -> Result<Engine<F>, Stop> {
         let mut table = Table::new();
         let mut inputs = Vec::new();
         for (origin, polynomial) in polynomials.iter().enumerate() {
@@ -404,8 +408,8 @@ impl<F: Field> Engine<F> {
     }
 }
 
-impl<F: Field<Coefficient: Into<u64>>> Engine<F> {
-    fn reduced(&self, pace: &Pace<'_>) -> Result<Vec<Sparse<u64>>, Stop> {
+impl<F: Field> Engine<F> {
+    fn reduced(&self, pace: &Pace<'_>) -> Result<Vec<Sparse<F::Coefficient>>, Stop> {
         let (step, found) = self.last_step(pace)?;
         let mut basis = Vec::with_capacity(found.len());
         for row in found.iter().rev() {
@@ -413,7 +417,7 @@ impl<F: Field<Coefficient: Into<u64>>> Engine<F> {
                 Sparse::with_capacity(self.layout.variables + 1, row.columns.len());
             for (&column, &coefficient) in row.columns.iter().zip(&row.coefficients) {
                 let words = step.matrix.monomial(&self.layout, column);
-                polynomial.push(&self.layout.unpack(words)?, coefficient.into());
+                polynomial.push(&self.layout.unpack(words)?, coefficient);
             }
             basis.push(polynomial);
         }
@@ -426,7 +430,7 @@ fn input<F: Field>(
     layout: &Layout,
     table: &mut Table,
     origin: usize,
-    polynomial: &Sparse<u64>,
+    polynomial: &Sparse<F::Coefficient>,
 ) -> Result<Input<F::Coefficient>, Stop> {
     let mut monomials = Vec::with_capacity(polynomial.len());
     let mut words = Vec::new();
@@ -441,7 +445,7 @@ fn input<F: Field>(
             .all(|pair| table.compare(layout, pair[0], pair[1]).is_gt())
     );
     let scale = field
-        .inverse(field.element(polynomial.coefficients[0]))
+        .inverse(polynomial.coefficients[0])
         .ok_or(PolynomialError::NotInvertible)?;
     Ok(Input {
         origin,
@@ -453,7 +457,7 @@ fn input<F: Field>(
         coefficients: polynomial
             .coefficients
             .iter()
-            .map(|&c| field.multiply(field.element(c), scale))
+            .map(|&c| field.multiply(c, scale))
             .collect(),
     })
 }
