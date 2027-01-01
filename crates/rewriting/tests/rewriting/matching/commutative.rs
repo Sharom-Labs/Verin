@@ -114,3 +114,21 @@ fn a_placeholder_bound_earlier_takes_exactly_its_value() {
         Ok(())
     });
 }
+
+#[test]
+fn a_factor_that_is_not_the_call_is_never_taken_for_its_argument() {
+    with_ctx(|ctx| {
+        let (a, b) = (placeholder(ctx, "a"), placeholder(ctx, "b"));
+        let n = member(ctx, "n", "Naturals");
+        let pattern = multiply(ctx, &[call(ctx, "factorial", &[a]), b]);
+        // `factorial(-1)` is undefined, and nobody asked for it.
+        let subject = multiply(ctx, &[int(ctx, -1), call(ctx, "factorial", &[n])]);
+        let found = all_matches(ctx, pattern, subject, 10);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            sorted(ctx, found[0].clone()),
+            sorted(ctx, vec![int(ctx, -1), n])
+        );
+        Ok(())
+    });
+}
