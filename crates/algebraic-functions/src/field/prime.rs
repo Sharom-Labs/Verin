@@ -1,0 +1,116 @@
+//! The integers modulo a small prime.
+
+use verin_arithmetic::{Integer, Rational};
+use verin_execution::Run;
+
+use super::Field;
+use crate::error::{Error, Result};
+
+/// Residues are stored in `0 .. prime`.
+#[derive(Clone, Copy)]
+pub struct PrimeField<'r> {
+    run: &'r Run,
+    prime: u64,
+}
+
+impl<'r> PrimeField<'r> {
+    /// `prime` must be a prime below 2³¹, so products of residues fit.
+    pub fn new(run: &'r Run, prime: u64) -> Result<Self> {
+        let mut divisor = 2;
+        while divisor * divisor <= prime && prime < 1 << 31 {
+            if prime % divisor == 0 {
+                return Err(Error::InvalidInput("the modulus is not a prime"));
+            }
+            divisor += 1;
+        }
+        if !(2..1 << 31).contains(&prime) {
+            return Err(Error::InvalidInput("the modulus is not a small prime"));
+        }
+        Ok(PrimeField { run, prime })
+    }
+
+    pub fn prime(&self) -> u64 {
+        self.prime
+    }
+
+    fn reduce_integer(&self, value: &Integer) -> Result<u64> {
+        let (_, remainder) = value.divide_floor(&Integer::from_u64(self.prime), self.run)?;
+        remainder
+            .to_i64()
+            .and_then(|r| u64::try_from(r).ok())
+            .ok_or(Error::Internal("a residue left its range"))
+    }
+
+    /// The residue of `value`; `None` when the prime divides its
+    /// denominator.
+    pub fn reduce(&self, value: &Rational) -> Result<Option<u64>> {
+        let denominator = self.reduce_integer(value.denominator())?;
+        if denominator == 0 {
+            return Ok(None);
+        }
+        let numerator = self.reduce_integer(value.numerator())?;
+        Ok(Some(
+            self.multiply(&numerator, &self.inverse(&denominator)?)?,
+        ))
+    }
+}
+
+impl Field for PrimeField<'_> {
+    type Element = u64;
+
+    fn run(&self) -> &Run {
+        self.run
+    }
+
+    fn zero(&self) -> u64 {
+        0
+    }
+
+    fn one(&self) -> u64 {
+        1
+    }
+
+    fn integer(&self, value: i64) -> Result<u64> {
+        // The prime is below 2³¹, so it is an `i64`, and the remainder is
+        // not negative.
+        Ok(value.rem_euclid(self.prime as i64) as u64)
+    }
+
+    fn is_zero(&self, a: &u64) -> bool {
+        *a == 0
+    }
+
+    fn add(&self, a: &u64, b: &u64) -> Result<u64> {
+        Ok((a + b) % self.prime)
+    }
+
+    fn subtract(&self, a: &u64, b: &u64) -> Result<u64> {
+        Ok((a + self.prime - b) % self.prime)
+    }
+
+    fn multiply(&self, a: &u64, b: &u64) -> Result<u64> {
+        Ok(a * b % self.prime)
+    }
+
+    fn negate(&self, a: &u64) -> Result<u64> {
+        Ok((self.prime - a) % self.prime)
+    }
+
+    /// Fermat: `a^(p − 2)`.
+    fn inverse(&self, a: &u64) -> Result<u64> {
+        if *a == 0 {
+            return Err(Error::NotInvertible);
+        }
+        let mut result = 1;
+        let mut square = *a;
+        let mut remaining = self.prime - 2;
+        while remaining > 0 {
+            if remaining % 2 == 1 {
+                result = result * square % self.prime;
+            }
+            square = square * square % self.prime;
+            remaining /= 2;
+        }
+        Ok(result)
+    }
+}
