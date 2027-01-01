@@ -159,8 +159,22 @@ Cheapest first (`limit/mod.rs`):
    from below), so the limit stays unevaluated.
 5. **Oscillation**: `sin(u)` or `cos(u)` with a real `u → ±∞` takes every
    value in `[-1, 1]` arbitrarily far out (a continuous `u` passes every
-   multiple of `π/2`): `no_limit(…, oscillation_bounds(-1, 1))`. Only the
-   whole expression; `x·sin(x)` and `sin(x)/x` (squeeze) are not read yet.
+   multiple of `π/2`): `no_limit(…, oscillation_bounds(-1, 1))`. This is for
+   the whole expression; a bounded factor times one that tends to 0
+   (`sin(x)/x`) is a later fallback, and sums and products are left to 6.
+6. **Expansion in a scale** (`beyond_leading_terms`, last, and proposed):
+   the [multiseries expansion](asymptotics.md), which keeps the later terms
+   of special functions when the leading ones cancel
+   (`Γ(x + 1/2)/Γ(x) - √x → 0`), then limits superior and inferior
+   (`x·sin(x)` has none, with the bounds `-∞` and `∞`). No Lean theorem
+   states either, so an answer that uses them cites nothing. Where the sign
+   of a parameter is asked for, the cases are stated only if they decide
+   something for a nonzero value. An undecided limit costs these searches as
+   well, up to a fixed limit of work.
+
+The series engine's search for a leading term also has a limit of work, in
+products of terms of its coefficients: a difference that is zero in disguise
+cancels at every length.
 
 ### Gruntz, as built
 

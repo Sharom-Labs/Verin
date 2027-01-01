@@ -88,8 +88,20 @@ result that you already have is affected.
   have conditions that exclude each other.
 - A condition that is undefined at a match, or a name that is not ASCII, raised an
   unrelated error or panicked.
+- `limit` of a difference that is zero, which its expansion doesn't show, such as
+  `sin(x) + artanh(1/x + exp(−x))` minus itself when written out, exhausted the memory.
+- Limits whose value is a large constant with repeated parts did not end.
 
 ### Printing
 
 - Operands of matrices and rings keep their parentheses: `(x + 1)·A` printed as `x + 1·A`.
 - The numbers in a LaTeX denominator are separated: `5·2^20000` read as a power of 52.
+
+### New answers
+
+- `limit` keeps the later terms of special functions where the leading ones cancel:
+  `Gamma(x + 1/2)/Gamma(x) − sqrt(x)` tends to 0 at infinity, and
+  `x·(J₀(x)² + Y₀(x)²)` to `2/π`. No Lean theorem states these limits yet, so nothing
+  marks them as proved.
+- `limit` finds that `x + sin(x)` tends to infinity, and that `x·sin(x)` and
+  `a·sin(x) + b·cos(x)` have no limit, with the bounds between which they oscillate.

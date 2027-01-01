@@ -232,63 +232,61 @@ fn every_exempt_rule_is_accounted_for() {
 /// The first test of a piecewise value is always evaluated, so the value is
 /// undefined where the test is, whatever the facts say about its truth. A
 /// later test or value matters only when it is reached.
-#[test]
-fn a_decided_test_was_defined() {
+fn decided_tests_were_defined(
+    domain: &str,
+    power: i64,
+    function: Option<BuiltinFunction>,
+    relations: &[BuiltinFunction],
+) {
     with_ctx(|ctx| {
         use BuiltinFunction as F;
         let (zero, one) = (integer(ctx, 0)?, integer(ctx, 1)?);
-        let real = ctx.symbol(
-            "r",
+        let y = ctx.symbol(
+            "y",
             SymbolOptions {
-                domain: Some(ctx.parse("Reals", Default::default())?),
+                domain: Some(ctx.parse(domain, Default::default())?),
                 ..Default::default()
             },
         )?;
         let otherwise = ctx.construct_builtin(F::True, &[])?;
         let never = ctx.construct_builtin(F::False, &[])?;
-        let reals = ctx.parse("Reals", Default::default())?;
+        let undefined = ctx.power(y, integer(ctx, power)?)?;
+        let left = match function {
+            Some(function) => ctx.construct_builtin(function, &[undefined])?,
+            None => undefined,
+        };
+        let mut tests = Vec::new();
+        for &relation in relations {
+            if relation == F::Element {
+                let reals = ctx.parse("Reals", Default::default())?;
+                tests.push(ctx.construct_builtin(relation, &[left, reals])?);
+                continue;
+            }
+            for right in [zero, one, left] {
+                tests.push(ctx.construct_builtin(relation, &[left, right])?);
+            }
+        }
         let mut lost = Vec::new();
-        for y in [symbol(ctx, "y")?, real] {
-            for power in [-1, -2] {
-                let undefined = ctx.power(y, integer(ctx, power)?)?;
-                let exponential = ctx.construct_builtin(F::Exp, &[undefined])?;
-                for left in [undefined, exponential] {
-                    let mut tests = vec![ctx.construct_builtin(F::Element, &[left, reals])?];
-                    for relation in [
-                        F::Equal,
-                        F::NotEqual,
-                        F::Less,
-                        F::LessOrEqual,
-                        F::Greater,
-                        F::GreaterOrEqual,
-                    ] {
-                        for right in [zero, one, left] {
-                            tests.push(ctx.construct_builtin(relation, &[left, right])?);
-                        }
-                    }
-                    for test in tests {
-                        // A later constant decides the truth of the last three,
-                        // but only after the first operand was evaluated.
-                        let composed = [
-                            test,
-                            ctx.construct_builtin(F::Not, &[test])?,
-                            ctx.construct_builtin(F::And, &[test, never])?,
-                            ctx.construct_builtin(F::Or, &[test, otherwise])?,
-                            ctx.construct_builtin(F::Implies, &[test, otherwise])?,
-                        ];
-                        for test in composed {
-                            for (first, second) in [(zero, one), (one, one)] {
-                                let arguments = [first, test, second, otherwise];
-                                let result = ctx.construct_builtin(F::Piecewise, &arguments)?;
-                                if !accounts_for(ctx, result, y)? {
-                                    lost.push(format!(
-                                        "{} from {}",
-                                        ctx.to_text(result, Default::default())?,
-                                        ctx.to_text(test, Default::default())?
-                                    ));
-                                }
-                            }
-                        }
+        for test in tests {
+            // A later constant decides the truth of the last three, but only
+            // after the first operand was evaluated.
+            let composed = [
+                test,
+                ctx.construct_builtin(F::Not, &[test])?,
+                ctx.construct_builtin(F::And, &[test, never])?,
+                ctx.construct_builtin(F::Or, &[test, otherwise])?,
+                ctx.construct_builtin(F::Implies, &[test, otherwise])?,
+            ];
+            for test in composed {
+                for (first, second) in [(zero, one), (one, one)] {
+                    let arguments = [first, test, second, otherwise];
+                    let result = ctx.construct_builtin(F::Piecewise, &arguments)?;
+                    if !accounts_for(ctx, result, y)? {
+                        lost.push(format!(
+                            "{} from {}",
+                            ctx.to_text(result, Default::default())?,
+                            ctx.to_text(test, Default::default())?
+                        ));
                     }
                 }
             }
@@ -296,6 +294,48 @@ fn a_decided_test_was_defined() {
         assert!(lost.is_empty(), "{lost:#?}");
         Ok(())
     });
+}
+
+const EQUALITIES: &[BuiltinFunction] = &[
+    BuiltinFunction::Element,
+    BuiltinFunction::Equal,
+    BuiltinFunction::NotEqual,
+];
+
+const ORDERS: &[BuiltinFunction] = &[
+    BuiltinFunction::Less,
+    BuiltinFunction::LessOrEqual,
+    BuiltinFunction::Greater,
+    BuiltinFunction::GreaterOrEqual,
+];
+
+#[test]
+fn a_decided_equation_was_defined() {
+    decided_tests_were_defined("Complexes", -1, None, EQUALITIES);
+}
+
+#[test]
+fn a_decided_inequality_was_defined() {
+    decided_tests_were_defined("Reals", -2, None, ORDERS);
+}
+
+#[test]
+fn a_decided_equation_of_an_exponential_was_defined() {
+    decided_tests_were_defined("Reals", -1, Some(BuiltinFunction::Exp), EQUALITIES);
+}
+
+#[test]
+#[ignore = "slow: every relation of every undefined part"]
+fn every_decided_test_was_defined() {
+    for domain in ["Complexes", "Reals"] {
+        for power in [-1, -2] {
+            for function in [None, Some(BuiltinFunction::Exp)] {
+                for relations in [EQUALITIES, ORDERS] {
+                    decided_tests_were_defined(domain, power, function, relations);
+                }
+            }
+        }
+    }
 }
 
 #[test]

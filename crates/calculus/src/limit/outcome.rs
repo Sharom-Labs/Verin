@@ -37,6 +37,10 @@ pub(crate) enum Stop {
     Undecided,
     /// The answer depends on the sign of this real symbol (a parameter).
     NeedsSign(Expr),
+    /// The same, asked by a last search after the other methods found
+    /// nothing: the cases are worth stating only where they decide the limit
+    /// for a nonzero parameter.
+    MayNeedSign(Expr),
     /// An error the caller must see: an interrupt, a limit reached, or a
     /// bug.
     Error(Error),
