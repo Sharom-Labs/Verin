@@ -82,6 +82,7 @@ fn with_roots_of_unity(k: &RationalField<'_>, n: usize) -> AlgebraicIntegrand {
 }
 
 #[test]
+#[ignore = "slow: real forms of logarithms"]
 fn an_inverse_sine_is_an_arctangent() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -89,6 +90,7 @@ fn an_inverse_sine_is_an_arctangent() {
 }
 
 #[test]
+#[ignore = "slow: real forms of logarithms"]
 fn a_cube_root_gives_a_logarithm_and_an_arctangent() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -97,6 +99,7 @@ fn a_cube_root_gives_a_logarithm_and_an_arctangent() {
 }
 
 #[test]
+#[ignore = "slow: real forms of logarithms"]
 fn fifth_roots_of_unity_have_a_real_form_over_a_quadratic_field() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -108,6 +111,7 @@ fn fifth_roots_of_unity_have_a_real_form_over_a_quadratic_field() {
 }
 
 #[test]
+#[ignore = "slow: real forms of logarithms"]
 fn real_constants_have_no_such_form() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

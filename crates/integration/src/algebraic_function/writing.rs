@@ -8,7 +8,7 @@
 //! derivative (branch cuts, zeros of denominators) are added by the caller.
 
 use verin_algebraic_functions::{
-    AlgebraicExtension, ElementaryIntegral, Fraction, Polynomial, RealLogarithms,
+    AlgebraicExtension, ElementaryIntegral, Field, Fraction, Polynomial, RealLogarithms,
 };
 use verin_kernel::{BuiltinFunction as B, Error, Expr, Integer, Rational};
 use verin_polynomials::RationalPolynomial;
@@ -67,7 +67,8 @@ pub(super) fn expression<K: Constants>(
                 builder.polynomial_at(&coefficients, generator)
             };
             for term in &integral.logarithms {
-                let argument = writer.element(&term.argument, &constant)?;
+                let argument = primitive(k, &integral.constants, &term.argument)?;
+                let argument = writer.element(&argument, &constant)?;
                 terms.push(builder.multiply(&[
                     constant(&term.coefficient)?,
                     builder.logarithm(argument, real)?,
@@ -110,6 +111,38 @@ fn monomials(builder: &Builder<'_, '_>, reading: &Survey) -> Result<Vec<Expr>, E
         result.push(builder.multiply(&factors)?);
     }
     Ok(result)
+}
+
+/// A positive multiple with coprime integers as coefficients, if they are
+/// rational. This changes the logarithm by a constant.
+fn primitive<K: Constants>(
+    k: &K,
+    constants: &AlgebraicExtension<K>,
+    argument: &[Fraction<Polynomial<K::Element>>],
+) -> Result<Vec<Fraction<Polynomial<K::Element>>>, Error> {
+    let run = constants.run();
+    let (mut above, mut below) = (Integer::ZERO, Integer::ONE);
+    for entry in argument {
+        for c in entry.numerator().coefficients() {
+            for part in c.coefficients() {
+                let Some(value) = k.as_rational(part) else {
+                    return Ok(argument.to_vec());
+                };
+                above = above.gcd(value.numerator(), run)?;
+                let common = below.gcd(value.denominator(), run)?;
+                let (rest, _) = value.denominator().divide_floor(&common, run)?;
+                below = below.multiply(&rest, run)?;
+            }
+        }
+    }
+    if above.is_zero() {
+        return Ok(argument.to_vec());
+    }
+    let factor = Polynomial::constant(k, k.constant(&Rational::new(below, above, run)?));
+    argument
+        .iter()
+        .map(|entry| checked(entry.scale(&factor, constants)))
+        .collect()
 }
 
 /// A root of the modulus of the constants, and whether it is known to be
@@ -232,7 +265,8 @@ impl Writer<'_, '_, '_> {
         };
         let scale = builder.square_root(constant(&form.radicand)?)?;
         for (coefficient, argument) in &form.logarithms {
-            let argument = self.element(argument, &constant)?;
+            let argument = primitive(k, &form.reals, argument)?;
+            let argument = self.element(&argument, &constant)?;
             terms.push(
                 builder.multiply(&[constant(coefficient)?, builder.logarithm(argument, true)?])?,
             );

@@ -6,21 +6,21 @@
 //! proof has to be confirmed by it before anything is claimed.
 //!
 //! **The identity.** In characteristic `p` let `D = d/dx`. Then `Dᵖ = 0`,
-//! and `D^(p−1) (u′/u) = −(u′/u)ᵖ` (Jacobson 1937; the Cartier operator is
-//! the root of the right side). For `h = v′ + Σ cᵢ uᵢ′/uᵢ` with `cᵢ` in the
-//! prime field, `cᵢᵖ = cᵢ` and so, with `w = Σ cᵢ uᵢ′/uᵢ`,
-//! `D^(p−1) h = −wᵖ = D^(p−1) w`. Conversely `w` is determined by
-//! `wᵖ = −D^(p−1) h`. So where
+//! and `D^(p−1) (u′/u) = −(u′/u)ᵖ` (Jacobson 1937). Let `C` be the Cartier
+//! operator: `C(h)ᵖ = −D^(p−1) h`. It is additive, `C(v′) = 0`,
+//! `C(u′/u) = u′/u`, and `C(cᵖ h) = c C(h)` for a constant `c`. So for
+//! `h = v′ + Σ cᵢ uᵢ′/uᵢ` with `cᵢ` in the field of `pᶠ` elements,
 //!
-//! `D^(p−1) (h − w) = 0` with `wᵖ = −D^(p−1) h`
+//! `C^(f+1) (h) = C(h)`.
 //!
-//! is false, `h` is no such sum.
+//! Where this is false, `h` is no such sum.
 //!
 //! **Reduction.** Let `h` have an elementary integral over the algebraic
-//! closure of `K`, and let `L` contain its residues, with the basis `βᵢ`
-//! over ℤ. Then `h = v′ + Σ (βᵢ/mᵢ) uᵢ′/uᵢ`, where `mᵢ` is the order of a
-//! class of the Jacobian variety over `L`. Take a place of `L` of degree 1
-//! over `p` with good reduction where
+//! closure of `K`, and let `L` be a normal extension of `K` of degree `f`
+//! that contains its residues, with the basis `βᵢ` over ℤ. Then
+//! `h = v′ + Σ (βᵢ/mᵢ) uᵢ′/uᵢ`, where `mᵢ` is the order of a class of the
+//! Jacobian variety over `L`. Take a prime `p` with good reduction, and a
+//! place of `L` above it, where
 //!
 //! 1. the equations and `h` are integral, and the equations keep simple
 //!    roots, so that the algebra reduces to the function field of the reduced
@@ -34,7 +34,13 @@
 //! even after subtracting a constant, then a multiple `v₀` of it would have
 //! a reduction that is not constant with the derivative zero, a `p`-th power,
 //! which has at least `p` poles; but a reduction has at most as many poles as
-//! `v₀`. So everything reduces, and the identity holds modulo `p`.
+//! `v₀`. So everything reduces, and as the degree of the residue field
+//! divides `f`, the identity holds modulo `p`. It is checked over the prime
+//! field, where `h` has its coefficients.
+//!
+//! Places of `L` of degree 1 alone are not enough: for the differential of the
+//! second kind `x y² dx` on `y³ = x³ + 1` the identity holds modulo 7 and 13,
+//! and it fails modulo 5.
 //!
 //! **Orders.** So each place where the identity fails shows that there is no
 //! elementary integral or that `p` divides an `mᵢ`. Torsion is injective at a
@@ -93,7 +99,11 @@ pub(crate) fn is_confirmed<K: BaseField>(
     let mut known = 0.0;
     let mut holding = 0;
     let mut last = 0;
-    for place in places()?.above_prime(poles(residual.curve.constants(), integrand)? as u64) {
+    // The curve needs a good reduction, but the constants need no image in
+    // the prime field.
+    let base = AlgebraicExtension::trivial(residual.curve.constants().clone());
+    let places = GoodReductions::new(residual.curve, &base, largest)?;
+    for place in places.above_prime(poles(residual.curve.constants(), integrand)? as u64) {
         let place = place?;
         if place.place.prime == last {
             // Another point for the letters.
@@ -155,9 +165,12 @@ fn identity_holds_at<K: BaseField>(
     {
         return Ok(None);
     }
-    for value in residual.basis {
-        if place.of_constants(value)?.is_none() {
-            return Ok(None);
+    // The generator of `L` is integral if its modulus is.
+    for value in residual.basis.iter().chain([residual.constants.modulus()]) {
+        for c in value.coefficients() {
+            if place.of_base(c)?.is_none() {
+                return Ok(None);
+            }
         }
     }
     let k = place.curve.constants();
@@ -178,27 +191,26 @@ fn identity_holds_at<K: BaseField>(
         extensions,
         coefficients,
     };
-    identity_holds(k, &integrand)
+    identity_holds(k, &integrand, residual.constants.degree())
 }
 
-/// Whether `D^(p−1) (h − w) = 0` with `wᵖ = −D^(p−1) h` for the integrand
-/// `h`; `None` if an equation has a repeated root.
+/// Whether `C^(f+1) (h) = C(h)` for the integrand `h` and the degree `f`;
+/// `None` if an equation has a repeated root.
 ///
 /// It holds for every derivative of a sum of an algebraic function and
-/// multiples of logarithms with coefficients in the prime field.
+/// multiples of logarithms with coefficients in the field of `pᶠ` elements.
 pub fn identity_holds(
     k: &PrimeField<'_>,
     integrand: &AlgebraicIntegrand<u64>,
+    degree: usize,
 ) -> Result<Option<bool>> {
     let h = &integrand.coefficients;
     // One root costs far less than the general case.
-    if let Some((degree, radicand)) = integrand.as_root() {
-        if (degree as u64).is_multiple_of(k.prime()) {
+    if let Some((root, radicand)) = integrand.as_root() {
+        if (root as u64).is_multiple_of(k.prime()) {
             return Ok(None);
         }
-        let first = operator_on_root(k, degree, radicand, h)?;
-        let second = operator_on_root(k, degree, radicand, &first)?;
-        return Ok(Some(first == second));
+        return returns(h, degree, |h| operator_on_root(k, root, radicand, h)).map(Some);
     }
     let algebra = match Algebra::new(k, &integrand.extensions) {
         Ok(algebra) => algebra,
@@ -206,16 +218,24 @@ pub fn identity_holds(
         Err(error) => return Err(error),
     };
     let cleared = Cleared::new(k, &algebra)?;
-    let Some(w) = root_of_derivative(k, &algebra, &cleared, h)? else {
-        return Ok(Some(true));
-    };
-    let mut rest = Vec::with_capacity(h.len());
-    for (a, b) in h.iter().zip(&w) {
-        rest.push(a.add(&b.negate(k)?, k)?);
+    returns(h, degree, |h| operator(k, &algebra, &cleared, h)).map(Some)
+}
+
+/// Whether `degree` more steps lead from `C(h)` back to it.
+fn returns(
+    h: &[Fraction<u64>],
+    degree: usize,
+    operator: impl Fn(&[Fraction<u64>]) -> Result<Vec<Fraction<u64>>>,
+) -> Result<bool> {
+    let first = operator(h)?;
+    let mut last = operator(&first)?;
+    for step in 1..degree {
+        if last == first && degree.is_multiple_of(step) {
+            return Ok(true);
+        }
+        last = operator(&last)?;
     }
-    let (numerators, denominator) = over_common_denominator(k, &rest)?;
-    let last = repeated_derivative(k, &cleared, numerators, &denominator)?;
-    Ok(Some(last.iter().all(Polynomial::is_zero)))
+    Ok(last == first)
 }
 
 fn reduced<K: BaseField>(
@@ -238,7 +258,7 @@ fn reduced<K: BaseField>(
     Ok(Some(result))
 }
 
-/// `w` with `wᵖ = −D^(p−1) h` for `h = Σ hⱼ yʲ` and `yⁿ = A/B`, `p` not a
+/// `C(h) = w` with `wᵖ = −D^(p−1) h` for `h = Σ hⱼ yʲ` and `yⁿ = A/B`, `p` not a
 /// divisor of `n`.
 ///
 /// With `i p = e n + j`, `yʲ = (B/A)ᵉ (yⁱ)ᵖ`, and the `p`-th powers are
@@ -339,20 +359,20 @@ fn repeated_derivative(
     Ok(value)
 }
 
-/// `w` with `wᵖ = −D^(p−1) h`; `None` for zero.
+/// `C(h) = w` with `wᵖ = −D^(p−1) h`.
 ///
 /// The coordinates of `wᵖ = Σ wᵢ(x)ᵖ eᵢᵖ` with respect to the `p`-th powers
 /// of the monomials are the `p`-th powers of those of `w`.
-fn root_of_derivative(
+fn operator(
     k: &PrimeField<'_>,
     algebra: &Algebra<u64>,
     cleared: &Cleared<u64>,
     h: &[Fraction<u64>],
-) -> Result<Option<Vec<Fraction<u64>>>> {
+) -> Result<Vec<Fraction<u64>>> {
     let (numerators, denominator) = over_common_denominator(k, h)?;
     let last = repeated_derivative(k, cleared, numerators, &denominator)?;
     if last.iter().all(Polynomial::is_zero) {
-        return Ok(None);
+        return Ok(vec![Fraction::zero(k); h.len()]);
     }
     let prime = usize::try_from(k.prime()).map_err(|_| Error::Internal("a large prime"))?;
     // −E W = (E q w)ᵖ.
@@ -392,7 +412,7 @@ fn root_of_derivative(
             )?,
         )?);
     }
-    Ok(Some(root))
+    Ok(root)
 }
 
 fn power_of_monomial(

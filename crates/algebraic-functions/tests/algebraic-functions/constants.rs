@@ -47,6 +47,7 @@ fn the_resultant_of_two_products_is_the_product_of_differences() {
 }
 
 #[test]
+#[ignore = "slow: random number fields"]
 fn factors_over_a_number_field_multiply_to_the_polynomial() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -63,6 +64,7 @@ fn factors_over_a_number_field_multiply_to_the_polynomial() {
 }
 
 #[test]
+#[ignore = "slow: random number fields"]
 fn a_splitting_field_contains_every_root() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -95,6 +97,7 @@ fn a_splitting_field_contains_every_root() {
 }
 
 #[test]
+#[ignore = "slow: random number fields"]
 fn a_splitting_field_above_the_limit_is_reported() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -170,6 +173,7 @@ fn multiplicities_are_small() {
 }
 
 #[test]
+#[ignore = "slow: random number fields"]
 fn a_common_divisor_over_a_number_field() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

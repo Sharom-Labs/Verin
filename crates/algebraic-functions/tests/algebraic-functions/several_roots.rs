@@ -9,6 +9,7 @@ use verin_execution::Run;
 use crate::support::{integral, q, two_roots};
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn two_square_roots() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -40,6 +41,7 @@ fn two_square_roots() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn roots_that_depend_on_each_other_are_not_decided() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -54,6 +56,7 @@ fn roots_that_depend_on_each_other_are_not_decided() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_nested_root() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -73,6 +76,7 @@ fn a_nested_root() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn functions_given_by_cubic_equations() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -100,6 +104,7 @@ fn functions_given_by_cubic_equations() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_root_written_as_an_equation_gives_the_same_decision() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

@@ -83,7 +83,11 @@ pub fn integrate_algebraic_function(
         citations: Default::default(),
         partial_guards: None,
     };
-    let budget = Budget::unlimited(ctx.run());
+    let allowance = Allowance::new(MOST_WORK_ALONE);
+    let budget = Budget {
+        run: ctx.run(),
+        allowance: Some(&allowance),
+    };
     let answer = decide(&integrator, budget, integrand, &survey, limits)?;
     let AlgebraicAnswer::Elementary(value) = answer else {
         return Ok(answer);
@@ -94,8 +98,10 @@ pub fn integrate_algebraic_function(
     ctx.guarded(value, &domain).map(AlgebraicAnswer::Elementary)
 }
 
-/// Work for one integrand in `integrate`.
+/// Work for one integrand in `integrate`: about 50 ms.
 const MOST_WORK: u64 = 2_000_000;
+/// The same when a proof is asked for.
+const MOST_WORK_ALONE: u64 = 200_000_000;
 
 /// Integrates terms that every other method left, their sum first, since it
 /// can be elementary when its terms are not. Moves each success from `terms`

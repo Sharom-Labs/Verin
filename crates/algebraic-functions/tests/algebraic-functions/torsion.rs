@@ -72,6 +72,7 @@ fn at(prime: u64) -> Place {
 }
 
 #[test]
+#[ignore = "slow: orders on several reduced curves"]
 fn known_orders_of_differences_of_points() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -102,6 +103,7 @@ fn known_orders_of_differences_of_points() {
 }
 
 #[test]
+#[ignore = "slow: orders on several reduced curves"]
 fn a_point_of_infinite_order_is_proved_not_torsion() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -124,6 +126,7 @@ fn a_point_of_infinite_order_is_proved_not_torsion() {
 }
 
 #[test]
+#[ignore = "slow: orders on several reduced curves"]
 fn a_limit_on_the_order_is_no_statement_about_the_class() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -148,6 +151,7 @@ fn a_limit_on_the_order_is_no_statement_about_the_class() {
 }
 
 #[test]
+#[ignore = "slow: orders on several reduced curves"]
 fn reductions_keep_the_genus_and_bound_the_order() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

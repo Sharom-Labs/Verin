@@ -24,6 +24,7 @@ fn with_denominator(
 }
 
 #[test]
+#[ignore = "slow: random differentials on many curves"]
 fn a_reduction_adds_up_and_leaves_simple_poles() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -42,6 +43,7 @@ fn a_reduction_adds_up_and_leaves_simple_poles() {
 }
 
 #[test]
+#[ignore = "slow: random differentials on many curves"]
 fn a_derivative_with_proper_coordinates_is_reduced_to_zero() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

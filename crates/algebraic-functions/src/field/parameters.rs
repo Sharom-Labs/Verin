@@ -66,6 +66,10 @@ impl ParameterFraction {
 #[derive(Default)]
 struct Record {
     nonzero: HashSet<Integral>,
+    /// Pairs without a common divisor, polynomials in the variable and the
+    /// letters. The resultant of each pair belongs to `nonzero`. It is
+    /// computed only when it is asked for.
+    coprime: Vec<(Integral, Integral)>,
     overflowed: bool,
 }
 
@@ -137,6 +141,51 @@ impl<'r> ParameterField<'r> {
         Ok(a.gcd(b, self.budget.run)?)
     }
 
+    /// A nonzero multiple by a polynomial in the letters, as a polynomial in
+    /// the variable, which comes first, and the letters.
+    fn with_variable(&self, p: &Polynomial<ParameterFraction>) -> Result<Integral> {
+        let mut common = self.whole(Integer::ONE);
+        for c in p.coefficients() {
+            let (_, missing, _) = self.common_divisor(&c.denominator, &common)?;
+            common = self.product(&common, &missing)?;
+        }
+        let mut terms = Vec::new();
+        for (power, c) in p.coefficients().iter().enumerate() {
+            let power = u32::try_from(power).map_err(|_| Error::Internal("a degree overflowed"))?;
+            let (_, scale, _) = self.common_divisor(&common, &c.denominator)?;
+            for (monomial, value) in self.product(&c.numerator, &scale)?.terms() {
+                let mut exponents = Vec::with_capacity(self.letters + 1);
+                exponents.push(power);
+                exponents.extend_from_slice(monomial.exponents());
+                terms.push((Monomial::new(exponents), value.clone()));
+            }
+        }
+        Ok(Integral::new(self.letters + 1, ORDER, terms)?)
+    }
+
+    fn in_variable(&self, p: &Integral) -> Result<Polynomial<ParameterFraction>> {
+        let mut by_power: Vec<Vec<(Monomial, Integer)>> = Vec::new();
+        for (monomial, value) in p.terms() {
+            let (power, letters) = monomial
+                .exponents()
+                .split_first()
+                .ok_or(Error::Internal("a monomial has no variables"))?;
+            let power = *power as usize;
+            if by_power.len() <= power {
+                by_power.resize(power + 1, Vec::new());
+            }
+            by_power[power].push((Monomial::from_slice(letters), value.clone()));
+        }
+        let mut coefficients = Vec::with_capacity(by_power.len());
+        for terms in by_power {
+            coefficients.push(ParameterFraction {
+                numerator: Integral::new(self.letters, ORDER, terms)?,
+                denominator: self.whole(Integer::ONE),
+            });
+        }
+        Ok(Polynomial::new(self, coefficients))
+    }
+
     fn whole(&self, value: Integer) -> Integral {
         Integral::constant(self.letters, ORDER, value)
     }
@@ -190,11 +239,19 @@ impl<'r> ParameterField<'r> {
     /// The irreducible factors of the polynomials recorded so far, or
     /// `None` when there were too many to keep.
     pub fn recorded(&self) -> Result<Option<Vec<Integral>>> {
-        let record = self.record.borrow();
-        if record.overflowed {
+        if self.record.borrow().overflowed {
             return Ok(None);
         }
-        let mut polynomials: Vec<Integral> = record.nonzero.iter().cloned().collect();
+        // Computing them asks for zeros, which is recorded as well.
+        let coprime = self.record.borrow().coprime.clone();
+        let mut resultants = HashSet::new();
+        for (a, b) in &coprime {
+            self.budget.spend(|| of_gcd(a, b))?;
+            let resultant = self.in_variable(&a.resultant(b, 0, self.budget.run)?)?;
+            resultants.extend(resultant.coefficients().iter().map(|c| c.numerator.clone()));
+        }
+        let record = self.record.borrow();
+        let mut polynomials: Vec<Integral> = record.nonzero.union(&resultants).cloned().collect();
         // An order that does not depend on the hashes.
         polynomials.sort_by_cached_key(|p| (p.total_degree(), format!("{p:?}")));
         self.irreducible_factors(&polynomials).map(Some)
@@ -307,6 +364,37 @@ impl Field for ParameterField<'_> {
         self.remember(&a.numerator);
         self.fraction(&a.denominator, &a.numerator)
     }
+
+    /// By the gcd over ℤ in the letters and the variable (Gauss' lemma).
+    ///
+    /// At a value of the letters where the leading coefficients and the
+    /// resultant of the cofactors don't vanish, the value of the gcd is the
+    /// gcd of the values. So these are recorded in place of Euclid's
+    /// remainders, whose coefficients swell.
+    fn faster_gcd(
+        &self,
+        a: &Polynomial<ParameterFraction>,
+        b: &Polynomial<ParameterFraction>,
+    ) -> Result<Option<Polynomial<ParameterFraction>>> {
+        if a.degree_or_zero().min(b.degree_or_zero()) < 2 {
+            return Ok(None);
+        }
+        for p in [a, b] {
+            if let Some(leading) = p.coefficients().last() {
+                self.remember(&leading.numerator);
+            }
+        }
+        let (common, a, b) =
+            self.common_divisor(&self.with_variable(a)?, &self.with_variable(b)?)?;
+        let mut record = self.record.borrow_mut();
+        if record.coprime.len() >= RECORDED {
+            record.overflowed = true;
+        } else {
+            record.coprime.push((a, b));
+        }
+        drop(record);
+        crate::polynomial::monic(self, &self.in_variable(&common)?).map(Some)
+    }
 }
 
 impl BaseField for ParameterField<'_> {
@@ -319,54 +407,15 @@ impl BaseField for ParameterField<'_> {
         if p.is_zero() {
             return Err(Error::InvalidInput("zero has no factorization"));
         }
-        let mut common = self.whole(Integer::ONE);
-        for c in p.coefficients() {
-            let (_, missing, _) = self.common_divisor(&c.denominator, &common)?;
-            common = self.product(&common, &missing)?;
-        }
-        let mut terms = Vec::new();
-        for (power, c) in p.coefficients().iter().enumerate() {
-            let power = u32::try_from(power).map_err(|_| Error::Internal("a degree overflowed"))?;
-            let (_, scale, _) = self.common_divisor(&common, &c.denominator)?;
-            for (monomial, value) in self.product(&c.numerator, &scale)?.terms() {
-                let mut exponents = Vec::with_capacity(self.letters + 1);
-                exponents.push(power);
-                exponents.extend_from_slice(monomial.exponents());
-                terms.push((Monomial::new(exponents), value.clone()));
-            }
-        }
-        let whole = Integral::new(self.letters + 1, ORDER, terms)?;
-        self.budget.spend(|| {
-            of_gcd(&whole, &whole).saturating_mul(u64::from(whole.total_degree().unwrap_or(0)))
-        })?;
+        let whole = self.with_variable(p)?;
+        self.budget
+            .spend(|| of_gcd(&whole, &whole).saturating_mul(whole.total_degree().unwrap_or(0)))?;
         let mut factors = Vec::new();
         for (factor, _) in whole.factor(self.budget.run)?.factors {
-            let mut by_power: Vec<Vec<(Monomial, Integer)>> = Vec::new();
-            for (monomial, value) in factor.terms() {
-                let (power, letters) = monomial
-                    .exponents()
-                    .split_first()
-                    .ok_or(Error::Internal("a monomial has no variables"))?;
-                let power = *power as usize;
-                if by_power.len() <= power {
-                    by_power.resize(power + 1, Vec::new());
-                }
-                by_power[power].push((Monomial::from_slice(letters), value.clone()));
+            let factor = self.in_variable(&factor)?;
+            if !factor.is_constant() {
+                factors.push(crate::polynomial::monic(self, &factor)?);
             }
-            if by_power.len() <= 1 {
-                continue;
-            }
-            let mut coefficients = Vec::with_capacity(by_power.len());
-            for terms in by_power {
-                coefficients.push(ParameterFraction {
-                    numerator: Integral::new(self.letters, ORDER, terms)?,
-                    denominator: self.whole(Integer::ONE),
-                });
-            }
-            factors.push(crate::polynomial::monic(
-                self,
-                &Polynomial::new(self, coefficients),
-            )?);
         }
         Ok(factors)
     }

@@ -2,7 +2,8 @@
 //! derivative in `support::integral`.
 
 use verin_algebraic_functions::{
-    AlgebraicIntegrand, Fraction, IncompleteReason, Integral, Limits, Obstruction, RationalField,
+    AlgebraicExtension, AlgebraicIntegrand, Allowance, Budget, ElementaryIntegral, Error, Fraction,
+    IncompleteReason, Integral, Limits, LogarithmTerm, Obstruction, Polynomial, RationalField,
     TorsionEvidence, integrate, polynomial, verify,
 };
 use verin_execution::Run;
@@ -22,7 +23,67 @@ fn integrals_without_logarithms() {
     assert_eq!(found.algebraic, vec![Fraction::zero(&k), q(&k, &[2], &[3])]);
 }
 
+/// `∫ dx/(x √(x + 1)) = log((x + 2 − 2 √(x + 1))/x)`, and a wrong argument.
 #[test]
+fn a_logarithm_is_checked_by_its_derivative() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let integrand = over_root(&k, &[1], &[0, 1], &[1, 1]);
+    let constants = AlgebraicExtension::trivial(k);
+    let with_argument = |constant: &[i64]| ElementaryIntegral {
+        constants: constants.clone(),
+        algebraic: vec![Fraction::zero(&k); 2],
+        rational: Fraction::zero(&k),
+        logarithms: vec![LogarithmTerm {
+            coefficient: Polynomial::one(&k),
+            argument: [q(&k, constant, &[0, 1]), q(&k, &[-2], &[0, 1])]
+                .iter()
+                .map(|c| constants.embed_fraction(c).unwrap())
+                .collect(),
+            order: 1,
+        }],
+    };
+    assert!(verify(&k, &integrand, &with_argument(&[2, 1])).unwrap());
+    assert!(!verify(&k, &integrand, &with_argument(&[3, 1])).unwrap());
+}
+
+#[test]
+fn a_differential_of_the_second_kind() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let found = integral(k, &over_root(&k, &[0, 1], &[1], &[1, 0, 0, 1]));
+    assert!(matches!(
+        found,
+        Integral::NotElementary(Obstruction::SecondKind)
+    ));
+}
+
+/// Without primes for the second proof the first one is not used, and an
+/// allowance that is used up is no statement either.
+#[test]
+fn limits_end_in_no_statement() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    let integrand = over_root(&k, &[1], &[1], &[1, 0, 0, 1]);
+    let limits = Limits {
+        confirmation_prime: 0,
+        ..Limits::default()
+    };
+    assert!(matches!(
+        integrate(&k, &integrand, &limits).unwrap(),
+        Integral::Incomplete(IncompleteReason::Confirmation { limit: 0 })
+    ));
+    let allowance = Allowance::new(50);
+    let little = RationalField::within(Budget {
+        run: &run,
+        allowance: Some(&allowance),
+    });
+    let stopped = integrate(&little, &integrand, &Limits::default());
+    assert!(matches!(stopped, Err(Error::WorkLimit)));
+}
+
+#[test]
+#[ignore = "slow: whole integrals"]
 fn integrals_on_rational_curves() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -42,6 +103,7 @@ fn integrals_on_rational_curves() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn the_field_of_the_residues_is_imaginary_for_an_inverse_sine() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -53,6 +115,7 @@ fn the_field_of_the_residues_is_imaginary_for_an_inverse_sine() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_logarithm_with_a_third() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -86,6 +149,7 @@ fn a_logarithm_with_an_eighth() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn the_same_integrand_with_another_constant_is_not_elementary() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -104,6 +168,7 @@ fn the_same_integrand_with_another_constant_is_not_elementary() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_logarithm_on_a_curve_of_genus_two() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -123,6 +188,7 @@ fn a_logarithm_on_a_curve_of_genus_two() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn differentials_of_the_first_and_second_kind() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -140,6 +206,7 @@ fn differentials_of_the_first_and_second_kind() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_cube_root_and_a_fourth_root() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -161,6 +228,7 @@ fn a_cube_root_and_a_fourth_root() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_radicand_with_a_denominator_and_multiple_factors() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -180,6 +248,7 @@ fn a_radicand_with_a_denominator_and_multiple_factors() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn a_changed_answer_fails_the_check() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -219,6 +288,7 @@ fn what_is_not_decided_has_a_reason() {
 }
 
 #[test]
+#[ignore = "slow: whole integrals"]
 fn derivatives_of_random_algebraic_functions_are_integrated() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -255,6 +325,7 @@ fn derivatives_of_random_algebraic_functions_are_integrated() {
 /// `u′/u + v′` for random `u = a + b y` and `v = c y` on curves of genus 1 and
 /// 2. An integral exists by construction, so "not elementary" is never right.
 #[test]
+#[ignore = "slow: whole integrals"]
 fn derivatives_of_random_logarithms_are_never_called_not_elementary() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

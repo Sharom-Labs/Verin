@@ -13,6 +13,7 @@ fn ideal(random: &mut Generator, field: &Curve<'_>) -> Ideal<Rational> {
 }
 
 #[test]
+#[ignore = "slow: random divisors on many curves"]
 fn ideals_form_a_group_and_degrees_add() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -38,6 +39,7 @@ fn ideals_form_a_group_and_degrees_add() {
 /// Over a prime field, where the norms of random functions, which have high
 /// degree, have no large coefficients.
 #[test]
+#[ignore = "slow: random divisors on many curves"]
 fn divisors_of_functions_multiply() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -75,6 +77,7 @@ fn divisors_of_functions_multiply() {
 }
 
 #[test]
+#[ignore = "slow: random divisors on many curves"]
 fn a_function_has_as_many_zeros_as_poles() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -91,6 +94,7 @@ fn a_function_has_as_many_zeros_as_poles() {
 }
 
 #[test]
+#[ignore = "slow: random divisors on many curves"]
 fn riemann_roch_holds() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

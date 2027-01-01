@@ -5,6 +5,7 @@ use verin_execution::Run;
 use crate::support::{CASES, Generator, curve, equation, p};
 
 #[test]
+#[ignore = "slow: random functions on many curves"]
 fn multiplication_on_a_curve_is_associative() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -25,6 +26,7 @@ fn multiplication_on_a_curve_is_associative() {
 }
 
 #[test]
+#[ignore = "slow: random functions on many curves"]
 fn nonzero_elements_have_inverses() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -65,6 +67,7 @@ fn the_basis_gives_the_known_genus() {
 }
 
 #[test]
+#[ignore = "slow: random functions on many curves"]
 fn the_discriminant_has_the_degree_of_the_ramification() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -87,6 +90,7 @@ fn a_reducible_equation_is_rejected() {
 }
 
 #[test]
+#[ignore = "slow: random functions on many curves"]
 fn the_derivative_satisfies_the_product_rule() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);

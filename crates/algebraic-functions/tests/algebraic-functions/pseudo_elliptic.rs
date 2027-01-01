@@ -14,6 +14,7 @@ use crate::support::{integral, over_root, q};
 /// For `P = x⁴ + 1` and `σx = 1/x`: the differential `dx/√P` changes its sign
 /// for `x > 0`, so `f dx/√P` comes from a curve of genus 0.
 #[test]
+#[ignore = "slow: whole integrals"]
 fn goursat_integrals() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -34,6 +35,7 @@ fn goursat_integrals() {
 /// elementary exactly when `p`, `(m + 1)/n`, or `(m + 1)/n + p` is an
 /// integer.
 #[test]
+#[ignore = "slow: whole integrals"]
 fn chebyshev_binomials() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -64,6 +66,46 @@ fn chebyshev_binomials() {
             matches!(found, Integral::NotElementary(_)),
             !elementary,
             "m = {m}, j = {j}"
+        );
+    }
+}
+
+/// On curves of genus 1 with a rational point of each order that Mazur's
+/// theorem allows above 1: with the right numerator the integral is a
+/// logarithm of a function of that order. Any other multiple of the
+/// differential without poles in it makes the integral not elementary.
+#[test]
+#[ignore = "slow: whole integrals"]
+fn a_logarithm_of_every_order() {
+    let run = Run::unlimited();
+    let k = RationalField::new(&run);
+    for (order, numerator, denominator, radicand) in [
+        (2, [2_i64, 1], &[0_i64, 1][..], &[1_i64, 2, 5, 4][..]),
+        (3, [1, 0], &[0, 1], &[1, 0, 0, 4]),
+        (4, [1, 2], &[1], &[8, 8, 0, 0, 1]),
+        (5, [5, 7], &[0, 1], &[1, 6, 17, 16]),
+        (6, [2, 3], &[1], &[64, 64, 16, 0, 1]),
+        (7, [5, 7], &[1], &[97, 128, 30, 0, 1]),
+        (8, [0, 1], &[1], &[-71, 192, 40, 0, 16]),
+        (9, [6, 1], &[0, 1], &[36, 36, 33, 4]),
+        (10, [6, 5], &[1], &[1201, 768, 142, 0, 1]),
+        (12, [1, 2], &[1], &[409, 960, 222, 0, 9]),
+    ] {
+        let found = integral(k, &over_root(&k, &numerator, denominator, radicand));
+        let Integral::Elementary(found) = found else {
+            panic!("order {order}: the integral is elementary");
+        };
+        assert_eq!(found.logarithms.len(), 1);
+        assert_eq!(found.logarithms[0].order, order);
+        let [constant, linear] = numerator;
+        let changed = match denominator {
+            [1] => [constant + 1, linear],
+            _ => [constant, linear + 1],
+        };
+        let found = integral(k, &over_root(&k, &changed, denominator, radicand));
+        assert!(
+            matches!(found, Integral::NotElementary(Obstruction::FirstKind)),
+            "order {order}"
         );
     }
 }

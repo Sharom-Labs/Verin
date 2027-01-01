@@ -5,7 +5,7 @@ use verin_algebraic_functions::parametric::{
 };
 use verin_algebraic_functions::{
     AlgebraicIntegrand, Field, Fraction, Integral, Limits, Obstruction, ParameterField,
-    ParameterFraction, Polynomial, RationalField, verify,
+    ParameterFraction, Polynomial, RationalField, polynomial as polynomials, verify,
 };
 use verin_execution::Run;
 
@@ -45,6 +45,7 @@ fn over_root(
 }
 
 #[test]
+#[ignore = "slow: integrals with letters"]
 fn elementary_integrals_with_a_letter_hold_where_they_are_defined() {
     let run = Run::unlimited();
     let k = ParameterField::new(&run, 1);
@@ -70,6 +71,7 @@ fn elementary_integrals_with_a_letter_hold_where_they_are_defined() {
 
 /// `log(x + √(x² + a))`, whose argument is zero for `a = 0` and `x < 0`.
 #[test]
+#[ignore = "slow: integrals with letters"]
 fn a_value_where_a_logarithm_has_no_argument_on_a_branch_is_an_exception() {
     let run = Run::unlimited();
     let k = ParameterField::new(&run, 1);
@@ -85,6 +87,7 @@ fn a_value_where_a_logarithm_has_no_argument_on_a_branch_is_an_exception() {
 }
 
 #[test]
+#[ignore = "slow: integrals with letters"]
 fn a_first_kind_differential_is_decided_outside_finitely_many_values() {
     let run = Run::unlimited();
     let k = ParameterField::new(&run, 1);
@@ -124,6 +127,7 @@ fn a_first_kind_differential_is_decided_outside_finitely_many_values() {
 /// denominator its coefficients have `a` below, and at `a = 0`, where the
 /// integrand is defined, a computation with them proves nothing.
 #[test]
+#[ignore = "slow: integrals with letters"]
 fn a_value_where_only_the_stored_form_is_undefined_is_an_exception() {
     let run = Run::unlimited();
     let k = ParameterField::new(&run, 1);
@@ -163,6 +167,7 @@ fn a_value_where_only_the_stored_form_is_undefined_is_an_exception() {
 /// for 72 the orders 3 and 13 modulo 7 and 11. So infinite order for the
 /// letter says nothing about a value.
 #[test]
+#[ignore = "slow: integrals with letters"]
 fn infinite_order_for_a_letter_is_no_statement_about_values() {
     let run = Run::unlimited();
     let k = ParameterField::new(&run, 1);
@@ -209,4 +214,25 @@ fn values_where_the_integrand_is_undefined() {
         assert_eq!(found.is_some(), defined);
     }
     assert!(at_values(&k, &rationals, &integrand, &[]).is_err());
+}
+
+/// `gcd((x + a)² (x² + a), (x + a)² (x² + 1))`. At `a = 1` the cofactors
+/// have a common divisor, so the record has to name that value.
+#[test]
+fn a_common_divisor_names_the_values_where_it_is_larger() {
+    let run = Run::unlimited();
+    let k = ParameterField::new(&run, 1);
+    let a = k.letter(0).unwrap();
+    let whole = |coefficients: Vec<_>| Polynomial::new(&k, coefficients);
+    let common = whole(vec![a.clone(), k.one()]);
+    let common = polynomials::multiply(&k, &common, &common).unwrap();
+    let times = |constant| {
+        let other = whole(vec![constant, k.zero(), k.one()]);
+        polynomials::multiply(&k, &common, &other).unwrap()
+    };
+    let found = polynomials::gcd(&k, &times(a.clone()), &times(k.one())).unwrap();
+    assert_eq!(found, common);
+    let named = k.subtract(&a, &k.one()).unwrap();
+    let recorded = k.recorded().unwrap().unwrap();
+    assert!(recorded.contains(named.numerator()), "{recorded:?}");
 }

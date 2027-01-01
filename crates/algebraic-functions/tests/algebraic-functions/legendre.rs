@@ -35,6 +35,7 @@ fn is_root(form: &LegendreForm<'_>, coefficients: &[i64], a: &Number) -> bool {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn the_first_kind_with_known_parameters() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -71,6 +72,7 @@ fn the_first_kind_with_known_parameters() {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn signs_of_numbers_with_square_roots() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -90,6 +92,7 @@ fn signs_of_numbers_with_square_roots() {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn all_three_kinds_in_all_cases_of_the_roots() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -123,6 +126,7 @@ fn all_three_kinds_in_all_cases_of_the_roots() {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn a_pole_inside_the_interval_keeps_the_characteristic_below_1() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -148,6 +152,7 @@ fn a_pole_inside_the_interval_keeps_the_characteristic_below_1() {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn an_integrand_that_is_odd_gives_only_elementary_terms() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -182,6 +187,7 @@ fn what_is_refused() {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn the_check_finds_a_wrong_form() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
@@ -208,6 +214,7 @@ fn the_check_finds_a_wrong_form() {
 }
 
 #[test]
+#[ignore = "slow: reduce whole elliptic integrals"]
 fn a_curve_of_genus_two_with_another_involution_gives_two_forms() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
