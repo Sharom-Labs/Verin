@@ -24,6 +24,7 @@ mod lattice;
 mod linear;
 mod model;
 mod outcome;
+mod real;
 mod riemann_roch;
 mod superelliptic;
 
@@ -49,5 +50,6 @@ pub use outcome::{
     OrderModulo, TorsionEvidence,
 };
 pub use polynomial::Polynomial;
+pub use real::{Arctangent, RealLogarithms, real_logarithms};
 pub use riemann_roch::Generator;
 pub use superelliptic::Superelliptic;

@@ -111,6 +111,31 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Algebra<E> {
         Ok(result)
     }
 
+    /// The inverse; `None` for zero and for a zero divisor.
+    pub fn inverse<K: Field<Element = E>>(
+        &self,
+        k: &K,
+        a: &[Fraction<E>],
+    ) -> Result<Option<MonomialCoordinates<E>>> {
+        solve(k, &self.multiplication_rows(k, a)?, &self.monomial(k, 0))
+    }
+
+    /// The matrix of `v ↦ a v`, by rows.
+    fn multiplication_rows<K: Field<Element = E>>(
+        &self,
+        k: &K,
+        a: &[Fraction<E>],
+    ) -> Result<Vec<Vec<Fraction<E>>>> {
+        let mut rows = vec![Vec::with_capacity(self.dimension()); self.dimension()];
+        for j in 0..self.dimension() {
+            let image = self.multiply(k, a, &self.monomial(k, j))?;
+            for (row, entry) in rows.iter_mut().zip(image) {
+                row.push(entry);
+            }
+        }
+        Ok(rows)
+    }
+
     /// The trace over `K(x)`: for a field, the sum over its embeddings.
     pub fn trace<K: Field<Element = E>>(&self, k: &K, a: &[Fraction<E>]) -> Result<Fraction<E>> {
         let mut trace = Fraction::zero(k);
@@ -221,14 +246,7 @@ impl<E: Clone + PartialEq + std::fmt::Debug> Algebra<E> {
                 add_multiple(k, &mut factor[below * (j - 1)..], &minus, r)?;
             }
         }
-        // The matrix of the multiplication by `factor`, by rows.
-        let mut rows = vec![Vec::with_capacity(self.dimension()); self.dimension()];
-        for j in 0..self.dimension() {
-            let image = self.multiply(k, &factor, &self.monomial(k, j))?;
-            for (row, entry) in rows.iter_mut().zip(image) {
-                row.push(entry);
-            }
-        }
+        let rows = self.multiplication_rows(k, &factor)?;
         solve(k, &rows, &right)?.ok_or(Error::InvalidInput(
             "an algebraic equation has a repeated root",
         ))

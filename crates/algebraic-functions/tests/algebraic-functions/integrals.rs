@@ -108,7 +108,7 @@ fn a_logarithm_on_a_curve_of_genus_two() {
     let run = Run::unlimited();
     let k = RationalField::new(&run);
     // (3 x⁵ + 2)/(√(x⁵ − 1) (x⁵ − x² − 1)) is the derivative of
-    // log ((x − √(x⁵ − 1))/(x + √(x⁵ − 1))) up to sign.
+    // log ((√(x⁵ − 1) − x)/(√(x⁵ − 1) + x)).
     let integrand = over_root(
         &k,
         &[2, 0, 0, 0, 0, 3],
