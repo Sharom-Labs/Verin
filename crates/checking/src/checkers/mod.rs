@@ -42,6 +42,7 @@ mod sampling;
 pub mod solutions;
 mod truth;
 mod undefined;
+pub(crate) mod witness;
 
 use verin_kernel::{
     BuiltinFunction, Certificate, Checker, ConstructionStep, Ctx, Error, EvidenceLevel, Expr,
