@@ -9,7 +9,7 @@ use super::reduction::{
     Divisor, Divisors, Element, Position, Reduction, normalize, reduce, reduce_inner,
 };
 use super::sparse::{Sparse, combine, compare, divides, mask, quotient_into};
-use super::work::{Meter, of_cancellation};
+use super::work::Meter;
 
 /// The reduced Gröbner basis of the ideal the `inputs` generate, sorted by
 /// decreasing leading monomial, each element normalized (monic over a
@@ -292,13 +292,23 @@ impl<'r, R: Coefficients> Computation<'r, R> {
                 elements: &self.elements,
                 list: std::slice::from_ref(&newest),
             };
-            // This reduction does not pause; count it as one cancellation.
-            meter.charge(of_cancellation(
-                element.polynomial.len() + self.elements[h].polynomial.len(),
-                self.ring
-                    .leading_weight(&self.elements[h].polynomial.coefficients[0]),
-            ));
-            let mut reduced = reduce(self.ring, self.order, element.clone(), 1, &divisors, None)?;
+            // This reduction does not pause; the meter learns of its work
+            // afterwards.
+            let own = Meter::unlimited();
+            let (ring, order, from) = (self.ring, self.order, Position::at(1));
+            let reduction = reduce_inner::<R, false>(
+                ring,
+                order,
+                element.clone(),
+                from,
+                &divisors,
+                None,
+                &own,
+            )?;
+            let Reduction::Finished(mut reduced) = reduction else {
+                unreachable!("an unlimited reduction finishes")
+            };
+            meter.charge(own.used());
             normalize(self.ring, &mut reduced)?;
             self.elements[old.element] = reduced;
         }

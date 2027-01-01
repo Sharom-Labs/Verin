@@ -27,6 +27,10 @@ impl Meter {
         }
     }
 
+    pub fn used(&self) -> u64 {
+        self.used.get()
+    }
+
     /// Let the computation go on until it has used `limit` in all.
     pub fn allow(&self, limit: u64) {
         self.limit.set(limit);
