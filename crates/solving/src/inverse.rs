@@ -20,6 +20,7 @@ use crate::value::{self, Case};
 /// The fresh-symbol indices this method uses.
 const INTEGER_PARAMETER: u32 = 0;
 const STAND_IN: u32 = 1;
+const REAL_STAND_IN: u32 = u32::MAX - 65;
 
 pub(crate) fn solve(
     solver: &Solver<'_, '_>,
@@ -177,7 +178,22 @@ fn solve_kernel(
         };
         (in_stand_in, p)
     };
-    let outer = crate::univariate::solve(solver, &[numerator], &[p], stand_in, depth)?;
+    // A real kernel takes no other value: only the real roots of a rational
+    // polynomial have preimages. Inverting the others would leave order
+    // conditions on numbers that are not real.
+    let outer = if p.is_rational(ctx)? && is_real(ctx, *kernel)? {
+        let real = ctx.fresh_symbol(
+            REAL_STAND_IN,
+            SymbolOptions {
+                domain: Some(build::call(ctx, "Reals", &[])?),
+                ..SymbolOptions::default()
+            },
+        )?;
+        let numerator = verin_rewriting::substitute_exact(ctx, numerator, &[(stand_in, real)])?;
+        crate::univariate::solve(solver, &[numerator], &[p], real, depth)?
+    } else {
+        crate::univariate::solve(solver, &[numerator], &[p], stand_in, depth)?
+    };
     let mut prepared = Vec::with_capacity(outer.len());
     for case in outer {
         let mut roots = value::finite_members(ctx, case.set)?;

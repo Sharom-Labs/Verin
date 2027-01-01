@@ -467,3 +467,14 @@ fn a_complex_affine_magnitude_gives_a_circle_or_the_empty_set() {
         Ok(())
     });
 }
+
+#[test]
+fn a_real_function_never_takes_a_nonreal_value() {
+    for equation in ["exp(2*x) + exp(x) + 1", "cos(x)^2 + 1"] {
+        assert_eq!(
+            solved_declared(&[("x", "Reals")], equation, "x"),
+            "FiniteSet()",
+            "{equation}"
+        );
+    }
+}
