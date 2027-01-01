@@ -495,7 +495,7 @@ fn contracting_conjugates_keeps_the_order_of_matrix_factors() {
         let output = ctx.simplify(
             input,
             SimplifyOptions {
-                method: methods(&["trig"]),
+                method: methods(&["trig.matching"]),
                 ..Default::default()
             },
         )?;
