@@ -2,10 +2,10 @@
 //! roots, and the conditions of its logarithms.
 //!
 //! Along a real variable and with real letters, the logarithms are written
-//! in real form when their constants are real or have a real form. That form needs real roots, so it is
-//! guarded by `radicand > 0` for every root. Otherwise the logarithms are
-//! complex and principal. The guards of the derivative (branch cuts, zeros
-//! of denominators) are added by the caller.
+//! in real form when their constants are real or have a real form. That form
+//! needs real roots, so it is guarded by `radicand > 0` for every root.
+//! Otherwise the logarithms are complex and principal. The guards of the
+//! derivative (branch cuts, zeros of denominators) are added by the caller.
 
 use verin_algebraic_functions::{
     AlgebraicExtension, ElementaryIntegral, Fraction, Polynomial, RealLogarithms,

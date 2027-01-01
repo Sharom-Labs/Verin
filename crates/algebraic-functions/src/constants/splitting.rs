@@ -1,4 +1,4 @@
-//! A number field that contains all roots of given polynomials over the base.
+//! An extension that contains all roots of given polynomials over the base.
 
 use super::factoring::{factor_over, with_square_free_norm};
 use crate::error::Result;
@@ -11,14 +11,14 @@ pub struct Splitting<K: Field> {
     pub roots: Vec<Vec<Polynomial<K::Element>>>,
 }
 
-/// The splitting field of irreducible polynomials over the base, built one root at
-/// a time with a primitive element; `Err` with the degree of a field it
-/// would need, when that is above `limit`.
+/// The splitting field of irreducible polynomials over the base, built one
+/// root at a time with a primitive element; `Err` with the degree of a field
+/// it would need, when that is above `limit`.
 ///
-/// For an irreducible factor `p` over the field `ℚ(s)` and a shift with a
-/// square-free norm `N` of `p(z − c s)`, `N` is irreducible over the base and is
-/// the minimal polynomial of `α + c s` for a root `α` of `p`, which
-/// generates `ℚ(s, α)`.
+/// For an irreducible factor `p` over `K(s)` and a shift with a square-free
+/// norm `N` of `p(z − c s)`, `N` is irreducible over the base `K` and is the
+/// minimal polynomial of `α + c s` for a root `α` of `p`, which generates
+/// `K(s, α)`.
 pub fn splitting_field<K: BaseField>(
     base: &K,
     polynomials: &[Polynomial<K::Element>],

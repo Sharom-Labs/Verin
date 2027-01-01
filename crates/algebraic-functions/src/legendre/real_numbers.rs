@@ -7,7 +7,7 @@ use verin_polynomials::{IntegerPolynomial, RationalPolynomial, RealInterval};
 use crate::constants::factor_over;
 use crate::error::{Error, Result};
 use crate::field::{AlgebraicExtension, Field, NumberField, RationalField};
-use crate::polynomial::{self, Polynomial};
+use crate::polynomial::Polynomial;
 
 /// `ℚ(θ)(√D)`.
 pub type NumberTower<'r> = AlgebraicExtension<NumberField<'r>>;
@@ -198,10 +198,5 @@ impl<'r> RealNumbers<'r> {
             &self.field,
             p.coefficients().iter().map(|c| self.embed(c)).collect(),
         )
-    }
-
-    /// `p(at)`.
-    pub(super) fn value(&self, p: &Polynomial<Number>, at: &Number) -> Result<Number> {
-        polynomial::evaluate(&self.field, p, at)
     }
 }

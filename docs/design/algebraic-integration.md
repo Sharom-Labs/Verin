@@ -8,8 +8,8 @@ changes a public name, default, or text. What the owner has to decide is under
 [open choices](#open-choices).
 
 The page is about the pure algebraic case of Risch's problem: given an algebraic function
-$f$ over $K(x)$, with $K = \mathbb{Q}$ or $K = \mathbb{Q}(a, b, \dots)$ for letters, find an elementary function whose derivative is $f$, or prove that
-there is none. Every answer is one of three, and the third is never reported as the second:
+$f$ over $K(x)$, with $K = \mathbb{Q}$ or $K = \mathbb{Q}(a, b, \dots)$ for letters, find an
+elementary function whose derivative is $f$, or prove that there is none. Every answer is one of three, and the third is never reported as the second:
 
 | Answer | What it says |
 |---|---|

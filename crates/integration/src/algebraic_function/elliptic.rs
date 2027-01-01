@@ -82,7 +82,7 @@ pub fn integrate_in_legendre_form(
     let rational = if read.coefficients[0].is_zero() {
         None
     } else {
-        let rest = writer.fraction(&read.coefficients[0], &|c| builder.rational(c))?;
+        let rest = writer.fraction(&read.coefficients[0], &|c: &Rational| builder.rational(c))?;
         let dependence = Dependence::new(variable);
         let value = integrator.rational(rest, &dependence, Vec::new(), 1, false)?;
         if value.is_none() {
