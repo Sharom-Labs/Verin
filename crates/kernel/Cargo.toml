@@ -11,6 +11,11 @@ description = "Internal part of Verin: expression nodes, the workspace store, co
 [lib]
 test = false
 
+[features]
+# For tests only: content hashes of six bits, so that nearly everything
+# collides. No result may change (see `just test-short-hashes`).
+short-hashes = []
+
 [dependencies]
 verin-arithmetic.workspace = true
 verin-execution.workspace = true

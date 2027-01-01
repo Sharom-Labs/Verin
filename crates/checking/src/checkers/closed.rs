@@ -91,8 +91,8 @@ impl<'a, 'w> Tree<'a, 'w> {
                 self.all(conditions, depth - 1, Guard)?,
                 self.read(value, depth - 1, position)?,
                 match position {
-                    Value => Kind::Undefined,
-                    Guard | Branch => Kind::Boolean(false),
+                    Value | Branch => Kind::Undefined,
+                    Guard => Kind::Boolean(false),
                 },
             ),
             _ => self.opaque(Some(e)),
@@ -153,6 +153,12 @@ impl<'a, 'w> Tree<'a, 'w> {
         if is(B::And) {
             return self.all(args, depth, position);
         }
+        // Below the other connectives an undefined part is not a false one:
+        // its negation would hold.
+        let position = match position {
+            Guard if is(B::Or) || is(B::Not) || is(B::Implies) => Branch,
+            other => other,
+        };
         if is(B::Or) {
             let mut rest = Kind::Boolean(false);
             for &arg in args.iter().rev() {

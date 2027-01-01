@@ -1,35 +1,29 @@
-//! A 128-bit FNV-1a hash, for cache file names. Not relied on for
-//! correctness: an entry stores the whole text it was checked for, and a
-//! hit is compared with it, so a collision is a miss.
+//! 128 bits of SHA-256, over parts with their lengths. A verdict's file name
+//! needs no more than a good hash, as the file holds the whole text it was
+//! checked for and a hit is compared with it; but the identity of a project
+//! stands for the contents of its files, which nothing compares.
 
-const OFFSET_BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
-const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
+use verin_execution::Sha256;
 
-pub(crate) struct Hasher(u128);
+pub(crate) struct Hasher(Sha256);
 
 impl Hasher {
     pub(crate) fn new() -> Hasher {
-        Hasher(OFFSET_BASIS)
+        Hasher(Sha256::new())
     }
 
     /// Adds `bytes` and their length (so concatenations differ).
     pub(crate) fn bytes(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.0 ^= u128::from(byte);
-            self.0 = self.0.wrapping_mul(PRIME);
-        }
-        for byte in (bytes.len() as u64).to_le_bytes() {
-            self.0 ^= u128::from(byte);
-            self.0 = self.0.wrapping_mul(PRIME);
-        }
+        self.0.update(&(bytes.len() as u64).to_le_bytes());
+        self.0.update(bytes);
     }
 
     pub(crate) fn text(&mut self, text: &str) {
         self.bytes(text.as_bytes());
     }
 
-    pub(crate) fn finish(&self) -> u128 {
-        self.0
+    pub(crate) fn finish(self) -> u128 {
+        self.0.finish_u128()
     }
 }
 

@@ -165,6 +165,8 @@ pub struct FunctionProperties {
     /// function should be neither associative nor have an identity.
     pub keeps_argument_guards: bool,
     /// The symbols a call binds. `for_all` and `exists` always bind theirs.
+    /// A guard on an argument stays there where it mentions a bound symbol,
+    /// even if the function does not keep its argument guards.
     pub binds_symbols: Option<SymbolBinding>,
     /// The rule itself keeps, as conditions, the definedness of everything
     /// it drops (`x/x` is `1` where `x ≠ 0`). Otherwise the kernel compares

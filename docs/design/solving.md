@@ -213,7 +213,7 @@ as the approved accessors):
 | `sol.general_solution` | `solution_general` | The one family (a value, or a dict of the solved unknowns) |
 | `sol.free_unknowns` | `solution_free_unknowns` | Unknowns an `ImageSet` ranges over |
 | `sol.introduced_symbols` | `solution_introduced_symbols` | The solver's symbols an `ImageSet` ranges over |
-| `sol.is_finite` | `solution_is_finite` | `True`, `False`, or `None` (unknown: part unsolved) |
+| `sol.is_finite` | `solution_is_finite` | `True`, `False`, or `None` (unknown: part unsolved, or a family whose `where=` holds more than `≠` conditions and may leave finitely many members) |
 | `sol.is_complete` | `is_complete` (existing) | No part is the unevaluated `solve(...)` |
 | `sol.definedness` | `solution_definedness` | The guards, as one condition (`true` when none) |
 | `sol.when(c)` | `when` | The cases compatible with `c`: refuted ones drop, proved ones take `c` as their condition, others join it |

@@ -6,7 +6,13 @@ use verin_execution::Run;
 
 use crate::{MonomialOrder, MultivariateIntegerPolynomial, PolynomialError};
 
-/// `x_variable = point`, keeping the variable with exponent zero.
+/// Largest `degree^2 * bits(point)` evaluated: twice the bits of the table
+/// of powers, and the work of reading digits back from a value of full
+/// degree.
+const MAXIMUM_POWER_BITS: u64 = 1 << 34;
+
+/// `x_variable = point`, keeping the variable with exponent zero, or `None`
+/// when the powers of the point would be too large.
 /// `x_variable` is the last variable that occurs, so (lexicographically)
 /// the terms that meet are adjacent and the result needs no sorting.
 pub(super) fn evaluate(
@@ -14,13 +20,19 @@ pub(super) fn evaluate(
     variable: usize,
     point: &Integer,
     run: &Run,
-) -> Result<MultivariateIntegerPolynomial, PolynomialError> {
+) -> Result<Option<MultivariateIntegerPolynomial>, PolynomialError> {
     let source = polynomial.terms();
     let degree = source
         .iter()
         .map(|(monomial, _)| monomial.exponents()[variable])
         .max()
         .unwrap_or(0) as usize;
+    let size = (degree as u64)
+        .saturating_mul(degree as u64)
+        .saturating_mul(point.bit_length());
+    if size > MAXIMUM_POWER_BITS {
+        return Ok(None);
+    }
     let mut powers = Vec::with_capacity(degree + 1);
     powers.push(Integer::ONE);
     let mut index = 1;
@@ -50,11 +62,11 @@ pub(super) fn evaluate(
         }
         index = next;
     }
-    Ok(MultivariateIntegerPolynomial::from_sorted_terms(
+    Ok(Some(MultivariateIntegerPolynomial::from_sorted_terms(
         polynomial.variable_count(),
         MonomialOrder::Lexicographic,
         terms,
-    ))
+    )))
 }
 
 /// The polynomial in `x_variable` whose coefficients are the balanced

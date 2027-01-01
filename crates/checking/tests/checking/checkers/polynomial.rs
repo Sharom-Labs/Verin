@@ -125,6 +125,27 @@ fn symbolic_resultants_are_proved_and_a_wrong_sign_refuted() {
 }
 
 #[test]
+fn a_result_that_lost_a_logarithm_is_not_proved() {
+    with_ctx(|ctx| {
+        // disc(x + log(y)) = 1 only where log(y) is defined, so not at 0.
+        let (x, y, one) = (symbol(ctx, "x"), symbol(ctx, "y"), int(ctx, 1));
+        let log = ctx.construct_builtin(BuiltinFunction::Log, &[y])?;
+        let a = ctx.add(x, log)?;
+        let b = ctx.add(a, one)?;
+        let [a, b, x, one] = [a, b, x, one].map(Value::Expr);
+        for (operation, inputs) in [
+            ("discriminant", vec![a.clone(), x.clone()]),
+            ("resultant", vec![a.clone(), b.clone(), x.clone()]),
+            ("pseudo_remainder", vec![b, a, x]),
+        ] {
+            let found = checked(ctx, operation, &inputs, &one)?;
+            assert_ne!(found, EvidenceLevel::VerinProved, "{operation}");
+        }
+        Ok(())
+    });
+}
+
+#[test]
 fn symbolic_resultant_survives_a_swap_after_a_nonunit_pivot() {
     with_ctx(|ctx| {
         // The third pivot is zero before swapping. The previous pivot is

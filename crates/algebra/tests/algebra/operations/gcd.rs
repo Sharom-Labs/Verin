@@ -198,3 +198,16 @@ fn gcd_does_not_treat_rational_angle_trigonometric_constants_as_independent() {
         Ok(())
     });
 }
+
+#[test]
+fn a_trivial_gcd_is_undefined_where_an_input_is() {
+    with_ctx(|ctx| {
+        let result = gcd(ctx, parse(ctx, "log(y)"), parse(ctx, "x"))?;
+        assert!(
+            matches!(ctx.view(result)?, verin_kernel::NodeView::Guarded { .. }),
+            "{}",
+            text(ctx, result)
+        );
+        Ok(())
+    });
+}

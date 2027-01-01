@@ -2,11 +2,12 @@
 //! elimination: exact over the rationals for numbers-only matrices, over
 //! rational functions otherwise (guarded by its symbolic pivots).
 
+use verin_core_functions::border::keeping_cases;
 use verin_kernel::{BuiltinFunction as F, Ctx, Error, Expr, Value};
 
 use super::{
-    elimination_argument, expression, from_rational, integer_value, rational_expression,
-    rational_matrix,
+    elimination_argument, expression, from_rational, integer_value, open_elimination,
+    rational_expression, rational_matrix,
 };
 use crate::exact::modular::{ModularMatrix, reduce as modular_reduce};
 use crate::exact::rational::{
@@ -213,19 +214,17 @@ pub(crate) fn row_reduction_cases(
     arguments: &[Value],
     take: usize,
 ) -> Result<Expr, Error> {
-    let (dense, mut guards) = elimination_argument(ctx, "row_reduce", arguments, 0)?;
-    super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
-    let cases = reduce_cases(ctx, &dense, &guards, take)?;
-    let mut results = Vec::with_capacity(cases.len());
-    for case in cases {
-        let reduced = Reduced::Symbolic(case);
-        results.push(super::parameter_cases::row_reduction(
-            ctx,
-            reduced.reduced(ctx)?,
-            reduced.pivots(),
-            reduced.guards(),
-        )?);
-    }
+    let results = keeping_cases(ctx, arguments, |ctx, mut input| {
+        let dense = open_elimination(ctx, "row_reduce", &mut input, 0)?;
+        let mut cases = input.into_cases(ctx)?;
+        for case in reduce_cases(ctx, &dense, cases.conditions(), take)? {
+            let reduced = Reduced::Symbolic(case);
+            let form = reduced.reduced(ctx)?;
+            let value = super::parameter_cases::row_reduction(ctx, form, reduced.pivots(), &[])?;
+            cases.add(ctx, value, reduced.guards())?;
+        }
+        Ok(cases)
+    })?;
     super::parameter_cases::join_as(ctx, "row_reduction_cases", &results)
 }
 
@@ -354,14 +353,15 @@ pub(crate) fn null_space_cases(
 ) -> Result<Expr, Error> {
     use super::parameter_cases::{join, subspace};
     let matrix = expression("null_space", arguments, 0)?;
-    let (dense, mut guards) = elimination_argument(ctx, "null_space", arguments, 0)?;
-    super::keep_entry_domains(ctx, &dense, &[], &mut guards)?;
-    let cases = reduce_cases(ctx, &dense, &guards, take)?;
-    let mut spaces = Vec::with_capacity(cases.len());
-    for case in cases {
-        let reduced = Reduced::Symbolic(case);
-        let vectors = reduced.null_space(ctx)?;
-        spaces.push(subspace(ctx, matrix, &vectors, reduced.guards())?);
-    }
+    let spaces = keeping_cases(ctx, arguments, |ctx, mut input| {
+        let dense = open_elimination(ctx, "null_space", &mut input, 0)?;
+        let mut cases = input.into_cases(ctx)?;
+        for case in reduce_cases(ctx, &dense, cases.conditions(), take)? {
+            let reduced = Reduced::Symbolic(case);
+            let value = subspace(ctx, matrix, &reduced.null_space(ctx)?, &[])?;
+            cases.add(ctx, value, reduced.guards())?;
+        }
+        Ok(cases)
+    })?;
     join(ctx, &spaces)
 }

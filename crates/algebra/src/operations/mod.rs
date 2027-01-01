@@ -13,6 +13,7 @@ pub(crate) mod groebner;
 pub(crate) mod resultant;
 pub(crate) mod together;
 
+use verin_core_functions::border::{Input, keeping};
 use verin_kernel::{Ctx, Error, Expr, NodeView, Value};
 
 use crate::error::invalid_arguments;
@@ -41,8 +42,9 @@ pub(crate) fn one_expression(operation: &str, arguments: &[Value]) -> Result<Exp
     }
 }
 
-/// Runs `body` on the value of a one-argument operation's expression and
-/// puts the input's guards back on the result.
+/// Runs `body` on the value of a one-argument operation's expression; the
+/// result keeps the input's conditions and domain (see
+/// [`border`](verin_core_functions::border)).
 ///
 /// While recording, the step carries a certificate of `kind` with payload
 /// `[input, result]` (`expansion` and `factorization`).
@@ -51,15 +53,27 @@ pub(crate) fn guarded_operation(
     operation: &str,
     kind: &str,
     arguments: &[Value],
-    body: impl FnOnce(Expr, &[Expr]) -> Result<(Expr, Vec<Expr>), Error>,
+    body: impl FnOnce(Expr, &mut Input<'_>) -> Result<Expr, Error>,
 ) -> Result<Value, Error> {
     let e = ctx.force(one_expression(operation, arguments)?)?;
-    let (value, mut guards) = split_guards(ctx, e)?;
-    let (result, added) = body(value, &guards)?;
-    guards.extend(added);
-    let output = with_guards(ctx, result, &guards)?;
-    if ctx.recording() {
-        crate::certificates::record(ctx, operation, &[e], output, kind, vec![e, output])?;
-    }
-    Ok(Value::Expr(output))
+    keeping(ctx, arguments, |ctx, mut input| {
+        let value = input
+            .open(ctx, 0)?
+            .ok_or_else(|| invalid_arguments(operation, "one expression"))?;
+        let result = body(value, &mut input)?;
+        let answer = input.attach(ctx, result)?;
+        if ctx.recording()
+            && let Value::Expr(output) = *answer.value()
+        {
+            crate::certificates::record(ctx, operation, &[e], output, kind, vec![e, output])?;
+        }
+        Ok(answer)
+    })
 }
+
+/// Why [`Input::redescribe`](verin_core_functions::border::Input::redescribe)
+/// is right for an expression read as a fraction in generators: it is
+/// built from them by sums, products, and integer powers only, and the
+/// polynomials under a negative power become conditions.
+pub(crate) const READ_AS_FRACTION: &str =
+    "a fraction is defined where its generators are and its divisors don't vanish";

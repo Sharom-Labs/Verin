@@ -22,7 +22,7 @@ use super::super::coefficients::Integers;
 use super::super::lifting::{accumulate, reconstruct::fraction};
 use super::super::reduction::{Element, remove_content};
 use super::super::sparse::Sparse;
-use super::Basis;
+use super::{Basis, DEPTH_LIMIT};
 use program::Program;
 
 /// Images at primes where the powers of `t` are dependent before any image
@@ -44,6 +44,16 @@ pub(super) fn shape_basis(
 ) -> Result<Option<Basis>, PolynomialError> {
     let Some(program) = Program::new(source, positions, width, run)? else {
         return Ok(None);
+    };
+    // The exact check raises the coordinates to every power a generator
+    // has. The source generates the same ideal in low degrees.
+    let high = |p: &Sparse<Integer>| (0..p.len()).any(|i| p.row(i)[0] as usize > DEPTH_LIMIT);
+    let low: Vec<_>;
+    let generators = if generators.iter().any(high) {
+        low = source.iter().map(|g| g.polynomial.clone()).collect();
+        &low[..]
+    } else {
+        generators
     };
     let dimension = positions.len();
     let mut lift = Lift::new(width - 1, dimension);

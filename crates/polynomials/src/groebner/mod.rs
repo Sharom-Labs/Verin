@@ -426,15 +426,15 @@ fn multilinear_system(inputs: &[Sparse<Integer>]) -> bool {
 /// likely to grow, and may give a small finite quotient in graded order.
 /// FGLM checks the leading ideal independently before using it.
 fn has_pure_powers(inputs: &[Sparse<Integer>], count: usize) -> bool {
-    let mut seen = 0u8;
+    let mut seen = vec![false; count];
     for p in inputs {
         for i in 0..p.len() {
             let row = p.row(i);
             if row[0] >= 2
                 && let Some(j) = row[1..].iter().position(|&e| e == row[0])
             {
-                seen |= 1 << j;
-                if seen.count_ones() as usize == count {
+                seen[j] = true;
+                if seen.iter().all(|&s| s) {
                     return true;
                 }
             }

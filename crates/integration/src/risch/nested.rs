@@ -194,10 +194,8 @@ impl Lower<'_, '_> {
                     shifted::PrimitiveInfinity::Limit => return Ok(None),
                 }
             }
-        } else if !grows
-            && !self.exp
-            && let Some(previous) = &self.previous
-        {
+        } else if !grows && !self.exp {
+            let previous = self.previous.as_deref();
             let infinity = hn.coefficient(k, hd.degree_or_zero());
             // If an exponent has bounded derivative at primitive infinity,
             // its polynomial part is c*t+u_0. Remove c*Dt by a rational
@@ -206,7 +204,13 @@ impl Lower<'_, '_> {
             let limited = if k.is_zero(&infinity) {
                 Decision::Elementary((k.zero(), k.zero()))
             } else {
-                previous.limited(k, &self.h, &infinity)?
+                match previous {
+                    Some(previous) => previous.limited(k, &self.h, &infinity)?,
+                    None => match base::limited(k, &self.h, &infinity)? {
+                        Some(pair) => Decision::Elementary(pair),
+                        None => return Ok(None),
+                    },
+                }
             };
             let Decision::Elementary((_, c)) = limited else {
                 return Ok(None);
@@ -239,7 +243,16 @@ impl Lower<'_, '_> {
                             argument: &self.argument,
                             scale: c,
                         };
-                        match log_derivative::shifted_product(previous, k, &exact, &log)? {
+                        let product = match previous {
+                            Some(previous) => {
+                                log_derivative::shifted_product(previous, k, &exact, &log)?
+                            }
+                            // At the base a nonzero exact rate is never a
+                            // logarithmic derivative, and without one the
+                            // power of the argument was just refused.
+                            None => log_derivative::Product::Irrational,
+                        };
+                        match product {
                             log_derivative::Product::Value(inverse) => {
                                 // The powers of the current argument and
                                 // the earlier factors can be rational as a
@@ -259,7 +272,9 @@ impl Lower<'_, '_> {
                     }
                     log_derivative::Product::Limit => return Ok(None),
                 }
-            } else if !k.is_zero(&infinity) {
+            } else if !k.is_zero(&infinity)
+                && let Some(previous) = previous
+            {
                 match log_derivative::exact_product(previous, k, &infinity)? {
                     log_derivative::Product::Value(gauge) => {
                         // This exact rate is itself a rational logarithmic

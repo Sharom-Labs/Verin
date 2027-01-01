@@ -11,10 +11,11 @@
 //! univariate factorizer in one variable, its Wang-style evaluation and
 //! Hensel lifting in several. Both multiply back before returning.
 
+use verin_core_functions::border::Input;
 use verin_kernel::{BuiltinFunction, Ctx, Error, Expr, Integer, NodeView, Rational, Value};
 use verin_polynomials::FactorProgress;
 
-use super::guarded_operation;
+use super::{READ_AS_FRACTION, guarded_operation};
 use crate::convert::{Generators, Mode, expanded_integer_sum, product, to_expression, to_fraction};
 use crate::error::from_polynomial;
 use crate::guards::removed_definedness;
@@ -23,21 +24,17 @@ use crate::ring::{
 };
 
 pub(crate) fn factor_operation(ctx: &Ctx<'_>, arguments: &[Value]) -> Result<Value, Error> {
-    guarded_operation(
-        ctx,
-        "factor",
-        "factorization",
-        arguments,
-        |value, guards| factor(ctx, value, guards),
-    )
+    guarded_operation(ctx, "factor", "factorization", arguments, |value, input| {
+        factor(ctx, value, input)
+    })
 }
 
-fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Expr>), Error> {
+fn factor(ctx: &Ctx<'_>, e: Expr, input: &mut Input<'_>) -> Result<Expr, Error> {
     let generators = Generators::of(ctx, &[e], Mode::Fraction)?;
     if ctx.run().limits().time_limit.is_none()
         && let Some(result) = factor_integer_product(ctx, &generators, e)?
     {
-        return Ok((result, Vec::new()));
+        return Ok(result);
     }
     let expanded = expanded_integer_sum(ctx, &generators, e)?;
     let flat = expanded.is_some();
@@ -67,44 +64,35 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
         }
         let one = integer_constant(generators.count(), Integer::ONE);
         let zero = ctx.integer(Integer::ZERO)?;
-        let mut guards = removed_definedness(ctx, &generators, &removed, &one)?;
-        guards.extend(verin_core_functions::generator_guards(
-            ctx,
-            &generators.expressions,
-            &[zero],
-        )?);
-        return Ok((zero, guards));
+        let guards = removed_definedness(ctx, &generators, &removed, &one)?;
+        input.redescribe(&generators.expressions, guards, READ_AS_FRACTION);
+        return Ok(zero);
     }
+    // Before the search, so that a partial answer can't forget a condition.
+    let guards = fraction_guards(ctx, &generators, &nonzero, &denominator)?;
+    input.redescribe(&generators.expressions, guards, READ_AS_FRACTION);
     let bounded = ctx.run().limits().time_limit.is_some();
-    // The bounded path computes domain guards before starting the search, so
-    // a published checkpoint cannot forget one on the interrupted path.
-    let early_guards = if bounded {
-        Some(fraction_guards(ctx, &generators, &nonzero, &denominator)?)
-    } else {
-        None
-    };
-    let (numerator_unit, numerator_factors, denominator_unit, denominator_factors) =
-        if let Some(guards) = &early_guards {
-            let pair = FactorPair {
-                generators: &generators,
-                numerator: &numerator,
-                denominator: &denominator,
-                numerator_content: &numerator_content,
-                denominator_content: &denominator_content,
-                input_guards,
-                guards,
-            };
-            pair.factor(ctx)?
-        } else {
-            let (numerator_unit, numerator_factors) = factor_polynomial(ctx, &numerator)?;
-            let (denominator_unit, denominator_factors) = factor_polynomial(ctx, &denominator)?;
-            (
-                numerator_unit,
-                numerator_factors,
-                denominator_unit,
-                denominator_factors,
-            )
+    let (numerator_unit, numerator_factors, denominator_unit, denominator_factors) = if bounded {
+        let guards = input.conditions_beyond(ctx, &[])?;
+        let pair = FactorPair {
+            generators: &generators,
+            numerator: &numerator,
+            denominator: &denominator,
+            numerator_content: &numerator_content,
+            denominator_content: &denominator_content,
+            guards: &guards,
         };
+        pair.factor(ctx)?
+    } else {
+        let (numerator_unit, numerator_factors) = factor_polynomial(ctx, &numerator)?;
+        let (denominator_unit, denominator_factors) = factor_polynomial(ctx, &denominator)?;
+        (
+            numerator_unit,
+            numerator_factors,
+            denominator_unit,
+            denominator_factors,
+        )
+    };
     let run = ctx.run();
     let scale = numerator_content
         .multiply(&Rational::from_integer(numerator_unit), run)?
@@ -117,7 +105,7 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
         && let [(factor, 1)] = numerator_factors.as_slice()
         && *factor == numerator
     {
-        return Ok((e, Vec::new()));
+        return Ok(e);
     }
     let mut parts = Vec::with_capacity(numerator_factors.len() + denominator_factors.len() + 1);
     if scale != Rational::ONE {
@@ -139,11 +127,7 @@ fn factor(ctx: &Ctx<'_>, e: Expr, input_guards: &[Expr]) -> Result<(Expr, Vec<Ex
             -i64::from(*multiplicity),
         )?);
     }
-    let guards = match early_guards {
-        Some(guards) => guards,
-        None => fraction_guards(ctx, &generators, &nonzero, &denominator)?,
-    };
-    Ok((product(ctx, &parts)?, guards))
+    product(ctx, &parts)
 }
 
 /// The irreducible factors of a product are the union of those of its
@@ -218,7 +202,7 @@ struct FactorPair<'a> {
     denominator: &'a IntegerPolynomial,
     numerator_content: &'a Rational,
     denominator_content: &'a Rational,
-    input_guards: &'a [Expr],
+    /// Every condition of the input.
     guards: &'a [Expr],
 }
 
@@ -303,8 +287,7 @@ impl FactorPair<'_> {
                     }
                 }
             }
-            let guards = [self.input_guards, self.guards].concat();
-            let value = super::with_guards(ctx, product(ctx, &parts)?, &guards)?;
+            let value = super::with_guards(ctx, product(ctx, &parts)?, self.guards)?;
             Ok((value, markers))
         })
     }

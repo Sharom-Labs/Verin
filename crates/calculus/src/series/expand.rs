@@ -16,7 +16,7 @@ use super::branches::OnCut;
 use super::coefficient::{Arithmetic, Coefficient};
 use super::point::{Place, Point, Side};
 use super::recurrences;
-use super::truncated::{Bound, Series};
+use super::truncated::{Bound, MAX_GRID, Series, grid_too_large, leading_exponent};
 use crate::derivative::dependence::Dependence;
 
 /// How far past a bound a product or power probes for a leading term
@@ -364,12 +364,7 @@ impl<'c, 'w> Expander<'c, 'w> {
     /// `base^exponent`.
     fn power(&mut self, base: Expr, exponent: Expr, bound: Bound) -> Result<Series, Error> {
         if self.mentions(exponent)? {
-            // b^w = exp(w·log b).
-            self.cite("Verin.Rules.seriesPowerAsExponential");
-            let logarithm = self.logarithm_of(base, bound)?;
-            let w = self.expand(exponent, bound)?;
-            let product = Series::multiply(&self.arithmetic, &w, &logarithm)?;
-            return self.exponential(product, bound);
+            return self.variable_power(base, exponent, bound);
         }
         let p = self.arithmetic.read(exponent)?;
         match &p {
@@ -426,7 +421,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         for _ in 0..3 {
             let v = b.start;
             let q = b.denominator;
-            let start = v * n;
+            let start = leading_exponent(v, n)?;
             let needed_relative = bound.units(q) - start;
             if b.is_exact() || b.order - v >= needed_relative {
                 break;
@@ -443,7 +438,7 @@ impl<'c, 'w> Expander<'c, 'w> {
         }
         let c0 = b.coefficients[0].clone();
         let leading = self.arithmetic.power(&c0, &Coefficient::integer(n))?;
-        let start = b.start * n;
+        let start = leading_exponent(b.start, n)?;
         recurrences::power(
             &self.arithmetic,
             &b,
@@ -519,15 +514,38 @@ impl<'c, 'w> Expander<'c, 'w> {
         }
         let v = b.start;
         let q = b.denominator;
-        let numerator = v * r;
-        let denominator = q * s;
+        let numerator = leading_exponent(v, r)?;
+        let denominator = q.checked_mul(s).ok_or_else(grid_too_large)?;
         let g = super::truncated::gcd(numerator, denominator).max(1);
         let (numerator, denominator) = (numerator / g, denominator / g);
-        let fine = lcm(q, denominator);
+        let fine = (q / super::truncated::gcd(q, denominator))
+            .checked_mul(denominator)
+            .filter(|&fine| fine <= MAX_GRID)
+            .ok_or_else(grid_too_large)?;
         let b = b.ramified(fine);
         let start = numerator * (fine / denominator);
         let leading = self.branch_power(&b, p, cut)?;
-        recurrences::power(&self.arithmetic, &b, p, leading, start, bound)
+        let result = recurrences::power(&self.arithmetic, &b, p, leading, start, bound)?;
+        if r < 0 || b.coefficient_logs == 0 {
+            return Ok(result);
+        }
+        let c0 = self.arithmetic.to_expr(&b.coefficients[0])?;
+        if !self.mentions(c0)? {
+            return Ok(result);
+        }
+        // The coefficient of relative degree n has the factor `c₀^(r/s)`
+        // besides n factors from the coefficients of b. The remainder of b
+        // only counts where the result reaches it.
+        let n = result.order - start;
+        let factors = n.saturating_add((r - 1) / s + 1);
+        let factors = u32::try_from(factors).unwrap_or(u32::MAX);
+        let coefficient_logs = b.coefficient_logs.saturating_mul(factors);
+        let reached = if n < b.order - b.start { 0 } else { b.logs };
+        Ok(Series {
+            logs: coefficient_logs.saturating_add(reached),
+            coefficient_logs,
+            ..result
+        })
     }
 
     /// `b^p` for a symbolic constant `p`: only where `b` tends to a nonzero
@@ -567,8 +585,4 @@ impl<'c, 'w> Expander<'c, 'w> {
             ),
         )
     }
-}
-
-fn lcm(a: i64, b: i64) -> i64 {
-    a / super::truncated::gcd(a, b) * b
 }

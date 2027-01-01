@@ -4,7 +4,7 @@
 //! against the *original* input; a child rule cannot certify this move.
 
 use super::{Agenda, Rubi};
-use verin_kernel::{BuiltinFunction as B, Error, Expr, IdSet, Integer, NodeView, Truth};
+use verin_kernel::{BuiltinFunction as B, Error, Expr, IdSet, Integer, NodeView};
 use verin_rewriting::{decide_condition, is_complete, substitute_exact};
 
 impl Rubi<'_, '_, '_> {
@@ -76,9 +76,9 @@ impl Rubi<'_, '_, '_> {
                 let value = if needs_sign {
                     let zero = ctx.integer(Integer::ZERO)?;
                     let test = |head| ctx.construct_builtin(head, &[u, zero]);
-                    if decide_condition(ctx, test(B::GreaterOrEqual)?)? == Truth::True {
+                    if decide_condition(ctx, test(B::GreaterOrEqual)?)?.proved() {
                         u
-                    } else if decide_condition(ctx, test(B::LessOrEqual)?)? == Truth::True {
+                    } else if decide_condition(ctx, test(B::LessOrEqual)?)?.proved() {
                         ctx.multiply(ctx.integer(Integer::from_i64(-1))?, u)?
                     } else {
                         continue;

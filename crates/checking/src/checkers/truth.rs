@@ -10,6 +10,8 @@ use super::boxes::ComplexBox;
 use super::compare::{Agreement, agreement, order, sign};
 use super::evaluate::{Evaluation, Evaluator};
 use super::gaussian::Gaussian;
+use super::piecewise::Reading;
+use crate::core::closed::Exact;
 
 fn decided(holds: bool) -> Truth {
     if holds { Truth::True } else { Truth::False }
@@ -29,8 +31,8 @@ impl Evaluator<'_, '_> {
         Ok(result)
     }
 
-    /// Decides a condition at this point. A comparison with an undefined
-    /// side is false: it is not a statement about any value.
+    /// Decides a condition at this point. A condition that is undefined
+    /// here is false: it is not a statement about any value.
     pub(crate) fn truth(&mut self, condition: Expr) -> Result<Truth, Error> {
         let Some(known) = self.closed_guards else {
             return self.truth_uncached(condition);
@@ -51,7 +53,8 @@ impl Evaluator<'_, '_> {
     fn truth_uncached(&mut self, condition: Expr) -> Result<Truth, Error> {
         if self.closed_exact {
             return Ok(match super::closed::guard(self.ctx, condition)? {
-                crate::core::closed::Exact::Boolean(b) => decided(b),
+                Exact::Boolean(b) => decided(b),
+                Exact::Undefined => Truth::False,
                 _ => {
                     self.note_needed_boxes();
                     Truth::Unknown
@@ -81,32 +84,13 @@ impl Evaluator<'_, '_> {
         if is(BuiltinFunction::And) {
             return self.all(arguments);
         }
-        if is(BuiltinFunction::Or) {
-            let mut result = Truth::False;
-            for &argument in arguments {
-                match self.truth(argument)? {
-                    Truth::True => return Ok(Truth::True),
-                    Truth::Unknown | Truth::UnknownWith(_) => result = Truth::Unknown,
-                    Truth::False => {}
-                }
-            }
-            return Ok(result);
-        }
-        if is(BuiltinFunction::Not) && arguments.len() == 1 {
-            return Ok(match self.truth(arguments[0])? {
-                Truth::True => Truth::False,
-                Truth::False => Truth::True,
-                Truth::Unknown | Truth::UnknownWith(_) => Truth::Unknown,
-            });
-        }
-        if is(BuiltinFunction::Implies) && arguments.len() == 2 {
-            return Ok(match self.truth(arguments[0])? {
-                Truth::False => Truth::True,
-                Truth::True => self.truth(arguments[1])?,
-                Truth::Unknown | Truth::UnknownWith(_) => match self.truth(arguments[1])? {
-                    Truth::True => Truth::True,
-                    _ => Truth::Unknown,
-                },
+        if is(BuiltinFunction::Or) || is(BuiltinFunction::Not) || is(BuiltinFunction::Implies) {
+            // A part that is undefined must not count as a false one here:
+            // its negation would hold.
+            return Ok(match self.read_condition(condition)? {
+                Reading::Defined(truth) => truth,
+                Reading::Undefined => Truth::False,
+                Reading::Undecided => Truth::Unknown,
             });
         }
         if arguments.len() != 2 {
@@ -166,16 +150,10 @@ impl Evaluator<'_, '_> {
             return Ok(Truth::Unknown);
         };
         if Some(function) == self.ctx.registry().function("Interval")
-            && let [lo, hi, left_open, right_open] = *arguments
+            && let Ok(interval) = <[Expr; 4]>::try_from(arguments)
         {
             let member = self.value(member)?;
-            let lower = self.interval_end(&member, lo, left_open, Ordering::Less)?;
-            let upper = self.interval_end(&member, hi, right_open, Ordering::Greater)?;
-            return Ok(match (lower, upper) {
-                (Truth::False, _) | (_, Truth::False) => Truth::False,
-                (Truth::True, Truth::True) => Truth::True,
-                _ => Truth::Unknown,
-            });
+            return self.within(&member, interval);
         }
         let Some(descriptor) = self.ctx.registry().function_descriptor(function) else {
             return Ok(Truth::Unknown);
@@ -217,6 +195,22 @@ impl Evaluator<'_, '_> {
         })
     }
 
+    /// Whether a value lies in `Interval(lo, hi, left_open, right_open)`,
+    /// given by its arguments.
+    pub(crate) fn within(
+        &mut self,
+        member: &Evaluation,
+        [lo, hi, left_open, right_open]: [Expr; 4],
+    ) -> Result<Truth, Error> {
+        let lower = self.interval_end(member, lo, left_open, Ordering::Less)?;
+        let upper = self.interval_end(member, hi, right_open, Ordering::Greater)?;
+        Ok(match (lower, upper) {
+            (Truth::False, _) | (_, Truth::False) => Truth::False,
+            (Truth::True, Truth::True) => Truth::True,
+            _ => Truth::Unknown,
+        })
+    }
+
     fn interval_end(
         &mut self,
         member: &Evaluation,
@@ -224,6 +218,23 @@ impl Evaluator<'_, '_> {
         open: Expr,
         outside: Ordering,
     ) -> Result<Truth, Error> {
+        // Values are finite, so an infinite end excludes no real one.
+        let real = match member {
+            Evaluation::Value(value) => value.is_real(),
+            Evaluation::Approximate(value) => value.is_real(),
+            _ => false,
+        };
+        let infinite = if outside == Ordering::Less {
+            BuiltinFunction::NegativeInfinity
+        } else {
+            BuiltinFunction::Infinity
+        };
+        if real
+            && matches!(self.ctx.view(endpoint)?, NodeView::Call { function, arguments: [] }
+                if function == infinite.id())
+        {
+            return Ok(Truth::True);
+        }
         let endpoint = self.value(endpoint)?;
         if matches!(member, Evaluation::Undefined) || endpoint == Evaluation::Undefined {
             return Ok(Truth::False);
@@ -256,6 +267,9 @@ pub(crate) fn satisfies(value: &Gaussian, domain: StandardDomain, bits: FactBits
         real
     } else if domain.contains(StandardDomain::COMPLEXES) {
         true
+    } else if domain.contains(StandardDomain::EXTENDED_REALS) {
+        // A finite member of the extended reals.
+        real
     } else {
         return None;
     };

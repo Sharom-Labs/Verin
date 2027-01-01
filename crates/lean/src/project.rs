@@ -75,7 +75,19 @@ impl LeanProject {
             ),
             None => source_hash(root),
         };
-        let stamp = (root.to_path_buf(), sources.clone(), build_stamp(root));
+        // The replay project's own target imports only part of Verin's
+        // library, while its claims may import any module of it.
+        let targets: &[&str] = match &osr {
+            Some(_) => &["@verin_osr_replay", "@verin"],
+            None => &[],
+        };
+        let mut built = build_stamp(root);
+        if let Some((rules, _)) = &osr {
+            for library in [&root.join("../lean"), rules] {
+                built.push_str(&build_stamp(library));
+            }
+        }
+        let stamp = (root.to_path_buf(), sources.clone(), built);
         // The freshness check (about 3 s on Verin's project, mostly Lake
         // reading Mathlib's traces) runs beside `lake env` (about 1.5 s),
         // once per process for the same sources and build outputs.
@@ -85,6 +97,7 @@ impl LeanProject {
             Some(
                 Command::new("lake")
                     .args(["build", "--no-build", "-q"])
+                    .args(targets)
                     .current_dir(root)
                     .stdin(Stdio::null())
                     .stdout(Stdio::piped())
@@ -104,8 +117,14 @@ impl LeanProject {
                 return Err(LeanError(format!(
                     "the Lean project {} is not built up to date with its sources (`lake build \
                      --no-build` failed), so Lean would check claims against a stale build; \
-                     run `lake build` in it first:\n{}{}",
+                     run `{}` in it first:\n{}{}",
                     root.display(),
+                    ["lake build"]
+                        .iter()
+                        .chain(targets)
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(" "),
                     String::from_utf8_lossy(&checked.stdout),
                     String::from_utf8_lossy(&checked.stderr)
                 )));
@@ -223,7 +242,8 @@ fn replay_dependency(root: &Path) -> Result<Option<(PathBuf, String)>, LeanError
     Ok(Some((path, revision.trim().to_string())))
 }
 
-/// Projects (root, [`source_hash`], [`build_stamp`]) whose build was found
+/// Projects (root, [`source_hash`], [`build_stamp`]; the hashes and stamps
+/// of the libraries in other folders included) whose build was found
 /// current in this process.
 static CURRENT: Mutex<Vec<(PathBuf, String, String)>> = Mutex::new(Vec::new());
 

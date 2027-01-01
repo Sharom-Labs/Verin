@@ -120,6 +120,22 @@ def test_operator_identity_and_named_declarations():
         Operator.from_formula("Identity", lambda f: derivative_of(f, 1))
 
 
+def test_an_operator_declared_inside_a_formula_keeps_the_outer_input():
+    from verin import Operator
+
+    first = Operator.from_formula(lambda f: Operator.from_formula(lambda g: f))
+    second = Operator.from_formula(lambda f: Operator.from_formula(lambda g: g))
+    assert first(u1)(q1) == u1
+    assert second(u1)(q1) == q1
+
+    def fails(f):
+        raise RuntimeError("no formula")
+
+    with pytest.raises(RuntimeError, match="no formula"):
+        Operator.from_formula(fails)
+    assert Operator.from_formula(lambda f: f) == second(u1)
+
+
 def test_operator_composition_is_application_in_order():
     from verin import Operator
 

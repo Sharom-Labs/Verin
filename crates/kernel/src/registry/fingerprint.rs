@@ -1,13 +1,14 @@
-//! A content hash of what a registry declares, for cache keys.
+//! A digest of what a registry declares: part of a build's identity.
 
-use crate::hash::{ContentHasher, function_hash, tag};
+use crate::Decorations;
+use crate::hash::{ContentDigest, Words, tag};
 
 use super::Registry;
 
 impl Registry {
-    /// A stable 128-bit hash of the registry's declared surface: operation
-    /// names and which are cacheable, functions (name and decorations),
-    /// certificate kinds with their payload versions, fact slots, property
+    /// A stable 128-bit digest (of SHA-256) of the registry's declared
+    /// surface: operation names and which are cacheable, functions (name and
+    /// decorations), certificate kinds with their payload versions, fact slots, property
     /// names and which functions carry them, and whether the domain-facts
     /// and application-facts hooks are registered. Independent of registration order.
     ///
@@ -15,7 +16,7 @@ impl Registry {
     /// may still behave differently (an implementation can change without
     /// its name changing), so a cache also keys on the engine's source.
     pub fn fingerprint(&self) -> u128 {
-        let mut hasher = ContentHasher::new(tag::REGISTRY);
+        let mut hasher = ContentDigest::new(tag::REGISTRY);
         let mut static_operations: Vec<_> = self.static_notations.operation_names().collect();
         static_operations.sort_unstable();
         hasher.length(self.operations.len() + static_operations.len());
@@ -33,17 +34,19 @@ impl Registry {
             hasher.text(name);
             hasher.byte(0);
         }
-        let static_hash = |name| function_hash(name, &crate::Decorations::default());
-        let mut functions: Vec<u128> = self
+        // Names in full, not their hashes: nothing compares them later.
+        let plain = &Decorations::default();
+        let mut functions: Vec<(&str, &Decorations)> = self
             .functions
             .entries()
-            .map(|entry| entry.hash)
-            .chain(self.static_notations.head_names().map(static_hash))
+            .map(|entry| (&*entry.descriptor.name, &entry.descriptor.decorations))
+            .chain(self.static_notations.head_names().map(|name| (name, plain)))
             .collect();
         functions.sort_unstable();
         hasher.length(functions.len());
-        for function in functions {
-            hasher.u128(function);
+        for (name, decorations) in functions {
+            hasher.text(name);
+            hasher.decorations(decorations);
         }
         let mut kinds: Vec<(&str, u32)> = self
             .certificate_kinds
@@ -70,17 +73,18 @@ impl Registry {
         }
         let mut key_names: Vec<&str> = self.property_keys.iter().collect();
         key_names.sort_unstable();
-        let mut properties: Vec<(u128, &str)> = self
+        let mut properties: Vec<((&str, &Decorations), &str)> = self
             .properties
             .keys()
             .filter_map(|(function, key)| {
-                let function = self.function_entry(function)?.hash;
+                let descriptor = &self.function_entry(function)?.descriptor;
+                let function = (&*descriptor.name, &descriptor.decorations);
                 Some((function, self.property_keys.get(key.0)))
             })
             .chain(self.static_notations.rows().flat_map(|row| {
                 row.properties()
                     .iter()
-                    .map(move |(name, _)| (static_hash(row.name), *name))
+                    .map(move |(name, _)| ((row.name, plain), *name))
             }))
             .collect();
         properties.sort_unstable();
@@ -90,7 +94,8 @@ impl Registry {
         }
         hasher.length(properties.len());
         for (function, name) in properties {
-            hasher.u128(function);
+            hasher.text(function.0);
+            hasher.decorations(function.1);
             hasher.text(name);
         }
         hasher.byte(u8::from(self.domain_facts.is_some()));

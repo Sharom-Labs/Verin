@@ -142,7 +142,8 @@ impl<'a> Agenda<'a> {
                 },
                 s,
             ) => {
-                if *kind != CallKind::SequenceOrdered {
+                // With nothing to leave out the call must be there itself.
+                if *kind != CallKind::SequenceOrdered && arguments.len() > 1 {
                     let mut required = arguments
                         .iter()
                         .enumerate()
@@ -179,7 +180,7 @@ impl<'a> Agenda<'a> {
                     }
                 }
             }
-            Verify(p, s) => return Ok(m.instantiate(p)? == s),
+            Verify(p, s) => return m.rebuilds(p, s),
             Default(slot) => {
                 let Some(value) = m.variables[slot as usize].default else {
                     return Ok(false);

@@ -15,6 +15,7 @@ use verin_arithmetic::{Integer, Rational};
 use verin_kernel::{Ctx, Error, Expr, FactBits, Facts, NodeView, StandardDomain};
 
 use super::gaussian::Gaussian;
+use super::points::interval;
 use super::truth::satisfies;
 
 /// The registered name of the derivative head (calculus).
@@ -32,6 +33,9 @@ pub(crate) struct Sampled {
     /// Values must be real: arguments off the real line are not evaluable.
     pub(crate) real: bool,
     pub(crate) codomain: Facts,
+    /// The arguments of the codomain if it is an `Interval`, whose members
+    /// its facts do not describe completely.
+    pub(crate) interval: Option<[Expr; 4]>,
 }
 
 impl Sampled {
@@ -88,14 +92,22 @@ pub(crate) fn sample(
     let Some(codomain) = codomain_facts(ctx, base)? else {
         return Ok(None);
     };
-    let Some(head_codomain) = codomain_facts(ctx, head)? else {
+    let Some(head_set) = codomain_of(ctx, head)? else {
         return Ok(None);
     };
+    let Some(head_codomain) = ctx.domain_facts(head_set)? else {
+        return Ok(None);
+    };
+    // A polynomial with numbers as values is no sample of a function with
+    // vectors or matrices as values.
+    if codomain.domain.shape.is_some() || head_codomain.domain.shape.is_some() {
+        return Ok(None);
+    }
     let standard = codomain.domain.standard;
     let integral =
         standard.contains(StandardDomain::INTEGERS) || standard.contains(StandardDomain::NATURALS);
     let real = standard.contains(StandardDomain::EXTENDED_REALS);
-    let mut random = Random::new(seed ^ ctx.content_hash(base) ^ arity as u128);
+    let mut random = Random::new(seed ^ ctx.content_digest(base)? ^ arity as u128);
     let mut terms = if integral {
         // Differentiable integer-valued functions are locally constant.
         vec![(vec![0; arity], Gaussian::from_i64(random.between(-3, 3)))]
@@ -109,6 +121,7 @@ pub(crate) fn sample(
         terms,
         real,
         codomain: head_codomain,
+        interval: interval(ctx, head_set)?,
     }))
 }
 
@@ -117,8 +130,16 @@ pub(crate) fn is_function(ctx: &Ctx<'_>, e: Expr) -> Result<bool, Error> {
     Ok(codomain_facts(ctx, e)?.is_some())
 }
 
-/// The codomain facts of a function value's declared space.
+/// The facts of every value of a declared function.
 fn codomain_facts(ctx: &Ctx<'_>, function: Expr) -> Result<Option<Facts>, Error> {
+    match codomain_of(ctx, function)? {
+        Some(codomain) => ctx.domain_facts(codomain),
+        None => Ok(None),
+    }
+}
+
+/// The codomain of a function value's declared space.
+fn codomain_of(ctx: &Ctx<'_>, function: Expr) -> Result<Option<Expr>, Error> {
     let Some(set) = ctx.facts(function)?.domain.custom else {
         return Ok(None);
     };
@@ -132,7 +153,7 @@ fn codomain_facts(ctx: &Ctx<'_>, function: Expr) -> Result<Option<Facts>, Error>
     if ctx.registry().function(FUNCTIONS) != Some(space) {
         return Ok(None);
     }
-    ctx.domain_facts(codomain)
+    Ok(Some(codomain))
 }
 
 /// Every monomial of total degree at most 3 (2 for three or four

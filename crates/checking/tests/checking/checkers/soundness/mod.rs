@@ -2,7 +2,17 @@
 //! `docs/design/checker-extraction.md` (B1-B14): each false claim must not
 //! be `VerinProved` or `LeanCertified`. Refusing or refuting it is fine.
 
+mod atoms;
+mod certificate_kinds;
+mod closed_claims;
 mod generator_domains;
+mod hostile;
+mod interval_domains;
+mod matrix_powers;
+mod repeated_roots;
+mod sampled_domains;
+mod series_parameters;
+mod subspaces;
 mod third_review;
 
 use verin_checking::{check_certificate, check_claim};
