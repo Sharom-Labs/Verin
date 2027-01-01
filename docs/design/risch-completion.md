@@ -31,7 +31,7 @@ the top monomial, `K` the field below it, and `D` the derivation.
 | Cancellation, tangent, and the coupled system | none | all | none: not needed after the complex change | `∫ exp(x) sin x`: modulo `t² + 1`, `q′ + (1 − ⅈ)q = 2ⅈ` has `q = ⅈ − 1` | written, as one equation over `K(ⅈ)` |
 | Parametric Risch equation | inside the descent only | as a problem of its own | general (`param_rde`) | `∫ (log(cos x) − x tan x)` = `x log(cos x)` | written |
 | Limited integration | rates from logarithms | rates from arctangents and tangents | `extendedint` | `∫ arctan(x)/(1+x²)` = `arctan(x)²/2` | written: the parametric equation with coefficient 0 |
-| Parametric logarithmic derivative | exact rates and shifted ones, as separate cases | towers with a tangent | `logextint` | `exp(x) tan(x)` needs `1 + 2ⅈn/2 ≠ −Dz/z` over `ℚ(ⅈ)(x)` | written: necessary conditions, place by place |
+| Parametric logarithmic derivative | exact rates and shifted ones, as separate cases | towers with a tangent | `logextint` | `exp(x) tan(x)` needs `1 + 2ⅈn ≠ −Dz/z` over `ℚ(ⅈ)(x)` | written: necessary conditions, place by place |
 | Structure theorem | exponentials and logarithms, in several partial normal forms | tangents, arctangents | linear relations over ℚ; the source notes that it "may miss some relations" without Schanuel's conjecture, and stops on a "Hidden constant" | `exp(x) tan(x)`, not elementary, needs `x` and `ⅈx` independent | written for admission; rewriting of dependent generators stays partial |
 | What a refusal says | an exact obstruction, or nothing | | an unevaluated integral in both cases, so a user can't tell a proof from a limit | `∫ exp(sin x)` is not elementary | written |
 | Parameters in the constants | single affine or monomial modes, with case splits | any other tower over `ℚ(a, …)` | treated as transcendental constants, without conditions | `∫ x exp(a x)/(1 + a x)²` = `exp(a x)/(a²(1 + a x))` if `a ≠ 0`, `x²/2` if `a = 0` | **open** |
@@ -52,6 +52,11 @@ only where the existing one gives no answer.
 - `equation.rs`: all solutions of the parametric Risch equation.
 - `reduce.rs`: the integration algorithm and its obstructions.
 - `read.rs`, `write.rs`: expressions to towers and back.
+
+Limits that end in no claim: 8 generators, a squarefree denominator above degree
+24 in one generator, multiples of an angle above 64, and resonances above 128.
+An integral that no method solves now costs one more attempt; that cost is not
+measured.
 
 ### One equation
 

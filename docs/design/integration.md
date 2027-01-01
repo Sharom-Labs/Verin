@@ -1054,5 +1054,6 @@ certify the negative implication. Formalizing it would
 require Liouville's theorem for elementary extensions with algebraically closed constants,
 trace/norm descent, the monomial structure tests, and the pole and degree arguments above.
 The existing Lean citations are for the **positive derivative claim only**. Unrecognized
-shapes, unsupported extensions, and resource cutoffs can leave a held integral without negative evidence. For example,
-`exp(sin(x))` receives no such claim. There is no general decision of non-elementarity.
+shapes, unsupported extensions, and resource cutoffs can leave a held integral without negative evidence. A second, uniform algorithm for towers with
+tangents and arctangents decides more, such as `exp(sin(x))`; see
+[completing the Risch algorithm](risch-completion.md) (proposed).
