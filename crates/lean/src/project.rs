@@ -75,6 +75,12 @@ impl LeanProject {
             ),
             None => source_hash(root),
         };
+        // The replay project's own target imports only part of Verin's
+        // library, while its claims may import any module of it.
+        let targets: &[&str] = match &osr {
+            Some(_) => &["@verin_osr_replay", "@verin"],
+            None => &[],
+        };
         let stamp = (root.to_path_buf(), sources.clone(), build_stamp(root));
         // The freshness check (about 3 s on Verin's project, mostly Lake
         // reading Mathlib's traces) runs beside `lake env` (about 1.5 s),
@@ -85,6 +91,7 @@ impl LeanProject {
             Some(
                 Command::new("lake")
                     .args(["build", "--no-build", "-q"])
+                    .args(targets)
                     .current_dir(root)
                     .stdin(Stdio::null())
                     .stdout(Stdio::piped())
@@ -104,8 +111,14 @@ impl LeanProject {
                 return Err(LeanError(format!(
                     "the Lean project {} is not built up to date with its sources (`lake build \
                      --no-build` failed), so Lean would check claims against a stale build; \
-                     run `lake build` in it first:\n{}{}",
+                     run `{}` in it first:\n{}{}",
                     root.display(),
+                    ["lake build"]
+                        .iter()
+                        .chain(targets)
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(" "),
                     String::from_utf8_lossy(&checked.stdout),
                     String::from_utf8_lossy(&checked.stderr)
                 )));
