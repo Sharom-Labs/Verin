@@ -305,10 +305,14 @@ fn region(
             if size == 0 {
                 // |x + m u + j| ≤ y + m l + j, up to finitely many factors
                 // that stay bounded, so the limit itself is the bound, and
-                // has to converge absolutely.
-                if u.signum() < 0 {
-                    found.push(Condition::PositiveRealPart(k.add(x, y)?));
-                }
+                // has to converge absolutely. That needs x ≤ y for u = l,
+                // and x + y ≥ 0 for u = -l.
+                let gap = if u.signum() < 0 {
+                    k.add(x, y)?
+                } else {
+                    k.subtract(y, x)?
+                };
+                found.push(Condition::PositiveRealPart(gap));
                 let growth = leading(f, &ratio_of(f, &series)?)?;
                 let scale = k.rational_value(&growth.scale);
                 let border = scale.map(|scale| scale.abs().subtract(&Rational::ONE, run));

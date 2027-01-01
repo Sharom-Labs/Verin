@@ -55,6 +55,20 @@ fn the_region_of_a_proof_is_stated() {
     });
 }
 
+/// The quotient `(a+2m)ₙ/(1+a-b+2m)ₙ` is bounded by one only for `b < 1`.
+#[test]
+fn the_bound_of_all_series_is_a_condition() {
+    with_functions(&["a", "b"], |f, read| {
+        let parameters = ["a", "b"].map(|text| constant(read, text));
+        let proof = prove(f, Theorem::Kummer, &parameters)?.unwrap();
+        for text in ["1 - b", "-b"] {
+            let condition = Condition::PositiveRealPart(constant(read, text));
+            assert!(proof.links[0].region.contains(&condition), "{text}");
+        }
+        Ok(())
+    });
+}
+
 /// A number does not move, so there is no proof for one value alone.
 #[test]
 fn the_moving_parameter_is_a_symbol() {
