@@ -1,7 +1,11 @@
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use super::hashing::internal;
 use crate::node::Node;
+use crate::store::PendingCall;
 use crate::{
-    Ctx, Error, ErrorKind, Expr, FactBits, IdMap, NodeView, OperationId, PendingSpec, Value,
+    Ctx, Error, ErrorKind, Expr, FactBits, Facts, IdMap, NodeView, OperationId, PendingSpec, Value,
 };
 
 impl<'w> Ctx<'w> {
@@ -12,7 +16,7 @@ impl<'w> Ctx<'w> {
         operation: OperationId,
         arguments: Vec<Value>,
     ) -> Result<Expr, Error> {
-        self.defer_arguments(operation, std::borrow::Cow::Owned(arguments))
+        self.defer_arguments(operation, Cow::Owned(arguments))
     }
 
     /// Like [`Self::defer_operation`], borrowing the arguments until a new
@@ -23,13 +27,13 @@ impl<'w> Ctx<'w> {
         operation: OperationId,
         arguments: &[Value],
     ) -> Result<Expr, Error> {
-        self.defer_arguments(operation, std::borrow::Cow::Borrowed(arguments))
+        self.defer_arguments(operation, Cow::Borrowed(arguments))
     }
 
     fn defer_arguments(
         &self,
         operation: OperationId,
-        arguments: std::borrow::Cow<'_, [Value]>,
+        arguments: Cow<'_, [Value]>,
     ) -> Result<Expr, Error> {
         self.check()?;
         let entry = self
@@ -46,13 +50,13 @@ impl<'w> Ctx<'w> {
             })?,
             None => Default::default(),
         };
-        let key = self.pending_key(operation, arguments.as_ref(), &self.settings, None)?;
-        self.intern_pending(key, None, || PendingSpec {
+        let call = PendingCall {
             operation,
-            arguments: arguments.into_owned(),
-            settings: self.settings.clone(),
-            facts,
-        })
+            arguments,
+            settings: &self.settings,
+            stop: None,
+        };
+        self.intern_pending(call, facts)
     }
 
     /// The origin operation of a pending node, without evaluating it.
@@ -122,20 +126,21 @@ impl<'w> Ctx<'w> {
     }
 
     fn make_pending(&self, spec: PendingSpec, stop: Option<&'static str>) -> Result<Expr, Error> {
-        let key = self.pending_key(spec.operation, &spec.arguments, &spec.settings, stop)?;
-        self.intern_pending(key, stop, || spec)
+        let call = PendingCall {
+            operation: spec.operation,
+            arguments: Cow::Owned(spec.arguments),
+            settings: &spec.settings,
+            stop,
+        };
+        self.intern_pending(call, spec.facts)
     }
 
-    fn intern_pending(
-        &self,
-        key: u128,
-        stop: Option<&'static str>,
-        spec: impl FnOnce() -> PendingSpec,
-    ) -> Result<Expr, Error> {
+    fn intern_pending(&self, call: PendingCall<'_>, facts: Facts) -> Result<Expr, Error> {
+        let key = self.pending_key(call.operation, &call.arguments, call.settings, call.stop)?;
         // Interning a pending node runs no user code, so it may happen under
-        // the pending-table lock. Own the argument list only on a miss.
+        // the pending-table lock.
         self.store()
-            .pending_value(key, spec, stop, |id, mut facts| {
+            .pending_value(key, call, facts, |id, mut facts| {
                 facts.bits.0 |= FactBits::HAS_PENDING;
                 self.intern(Node::Pending(id), false, |_, _| Ok(facts))
             })
@@ -148,11 +153,17 @@ impl<'w> Ctx<'w> {
         &self,
         operation: OperationId,
         arguments: &[Value],
-        settings: &crate::Settings,
+        settings: &Arc<crate::Settings>,
         stop: &'static str,
     ) -> Result<Option<&T>, Error> {
         let key = self.pending_key(operation, arguments, settings, Some(stop))?;
-        let Some(expression) = self.store().existing_pending(key) else {
+        let call = PendingCall {
+            operation,
+            arguments: Cow::Borrowed(arguments),
+            settings,
+            stop: Some(stop),
+        };
+        let Some(expression) = self.store().existing_pending(key, &call) else {
             return Ok(None);
         };
         let NodeView::Pending(id) = self.view(expression)? else {
@@ -318,6 +329,10 @@ impl<'w> Ctx<'w> {
                 ));
             };
             self.check_handle(result)?;
+            // Kept as its own result, it would be looked up forever.
+            if result == current {
+                return Err(internal("a deferred operation returned itself"));
+            }
             // A smaller form is valid but not final. Do not memoize it as
             // the answer to a later observation with a larger scope budget.
             if let Some(best) = self.incomplete_best_info(result)? {

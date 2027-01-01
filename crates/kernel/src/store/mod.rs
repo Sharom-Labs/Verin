@@ -7,14 +7,18 @@ mod depth;
 mod intern;
 mod symbol_index;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use verin_execution::EngineMemory;
 
 use crate::node::Node;
-use crate::{Decorations, Error, ErrorKind, Expr, Facts, PendingId, PendingSpec, SymbolId};
+use crate::{
+    Decorations, Error, ErrorKind, Expr, Facts, OperationId, PendingId, PendingSpec, Settings,
+    SymbolId, Value,
+};
 
 use arena::{Arena, ArenaFull};
 use intern::{Entry, InternTable};
@@ -76,11 +80,30 @@ pub(crate) struct SymbolRecord {
 
 pub(crate) struct PendingEntry {
     pub(crate) spec: PendingSpec,
-    /// Content key of the specification; also its node's identity.
+    /// Content key of the specification (the next free one, if another
+    /// specification had that key first); also its node's identity.
     pub(crate) key: u128,
     /// Set once, when first forced.
     pub(crate) result: OnceLock<Expr>,
     pub(crate) unbounded: Option<Box<UnboundedPending>>,
+}
+
+/// The call a pending value stands for: what its content key is a hash of.
+pub(crate) struct PendingCall<'a> {
+    pub(crate) operation: OperationId,
+    /// Owned only once a new pending value needs them.
+    pub(crate) arguments: Cow<'a, [Value]>,
+    pub(crate) settings: &'a Arc<Settings>,
+    pub(crate) stop: Option<&'static str>,
+}
+
+impl PendingCall<'_> {
+    fn is(&self, entry: &PendingEntry) -> bool {
+        entry.spec.operation == self.operation
+            && entry.spec.settings.result_key() == self.settings.result_key()
+            && entry.unbounded.as_ref().map(|pending| pending.stop) == self.stop
+            && *entry.spec.arguments == *self.arguments
+    }
 }
 
 pub(crate) struct UnboundedPending {
@@ -369,26 +392,54 @@ impl Store {
         self.pendings.get(id.0)
     }
 
-    pub(crate) fn existing_pending(&self, key: u128) -> Option<Expr> {
-        lock(&self.pending_index).get(&key).copied()
+    pub(crate) fn existing_pending(&self, key: u128, call: &PendingCall<'_>) -> Option<Expr> {
+        self.find_pending(&lock(&self.pending_index), key, call)
+            .ok()
     }
 
-    /// Returns the pending value for `key`, creating it with `create` (which
-    /// receives the new entry's identifier) if it is new. `create` must not
-    /// run user code: it runs under the pending-table lock.
+    /// The pending value of `call`, whose content key is `key`, or the key
+    /// to store it under. Two calls can have one content key, as with any
+    /// hash: the calls themselves decide.
+    fn find_pending(
+        &self,
+        index: &HashMap<u128, Expr>,
+        mut key: u128,
+        call: &PendingCall<'_>,
+    ) -> Result<Expr, u128> {
+        while let Some(&existing) = index.get(&key) {
+            if let Some(Node::Pending(id)) = self.node(existing.index()).map(|record| &record.node)
+                && self.pending(*id).is_some_and(|entry| call.is(entry))
+            {
+                return Ok(existing);
+            }
+            key = key.wrapping_add(1);
+        }
+        Err(key)
+    }
+
+    /// Returns the pending value of `call`, whose content key is `key`,
+    /// creating it with `create` (which receives the new entry's identifier)
+    /// if it is new. `create` must not run user code: it runs under the
+    /// pending-table lock.
     pub(crate) fn pending_value(
         &self,
         key: u128,
-        spec: impl FnOnce() -> PendingSpec,
-        stop: Option<&'static str>,
+        call: PendingCall<'_>,
+        facts: Facts,
         create: impl FnOnce(PendingId, Facts) -> Result<Expr, Error>,
     ) -> Result<Expr, Error> {
         let mut index = lock(&self.pending_index);
-        if let Some(existing) = index.get(&key) {
-            return Ok(*existing);
-        }
-        let spec = spec();
-        let facts = spec.facts.clone();
+        let key = match self.find_pending(&index, key, &call) {
+            Ok(existing) => return Ok(existing),
+            Err(free) => free,
+        };
+        let stop = call.stop;
+        let spec = PendingSpec {
+            operation: call.operation,
+            arguments: call.arguments.into_owned(),
+            settings: call.settings.clone(),
+            facts: facts.clone(),
+        };
         let bytes = facts_heap_bytes(&spec.facts)
             + spec.arguments.len() as u64 * std::mem::size_of::<crate::Value>() as u64
             + TABLE_ENTRY_BYTES
