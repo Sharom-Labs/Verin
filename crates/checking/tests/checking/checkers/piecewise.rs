@@ -195,3 +195,23 @@ fn interval_membership_checks_the_bounds_and_open_endpoints() {
         Ok(())
     });
 }
+
+#[test]
+fn a_test_that_may_be_undefined_is_not_passed_over() {
+    use BuiltinFunction as F;
+    with_ctx(|ctx| {
+        let (x, y) = (member(ctx, "x", "Reals"), member(ctx, "y", "Reals"));
+        let (zero, two) = (int(ctx, 0), int(ctx, 2));
+        let finite = ctx.registry().function("FiniteSet").unwrap();
+        let set = ctx.construct(finite, &[zero, ctx.power(x, int(ctx, -1))?])?;
+        let inside = ctx.claim_call(F::Element, &[zero, set])?;
+        let negative = relation(ctx, F::Less, y, zero);
+        let test = ctx.claim_call(F::And, &[inside, negative])?;
+        // At `x = 0` there is no set, so the first test has no value and the
+        // fallback is not reached, whatever `y` is.
+        let value = piecewise(ctx, &[two, test, two, truth(ctx)])?;
+        let claim = ctx.claim_call(F::Equal, &[two, value])?;
+        assert!(check_claim(ctx, claim)? > EvidenceLevel::NumericallyChecked);
+        Ok(())
+    });
+}

@@ -10,6 +10,8 @@ result that you already have is affected.
 
 - A piecewise value whose later test is undefined took the next branch in the
   exact check, and the negation of an undefined condition counted as true.
+- A test that may be undefined, such as `0 ∈ {0, 1/x}`, was passed over by the numerical
+  check when a later operand is false, and the next branch was compared instead.
 - `discriminant(x + log(y), x)` was 1 without the condition `y ≠ 0`, and was
   accepted as proved.
 - The algebra checker read infinities and matrices as commuting numbers, so

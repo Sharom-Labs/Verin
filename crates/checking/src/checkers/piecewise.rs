@@ -150,10 +150,45 @@ impl<'w> Evaluator<'_, 'w> {
         }
         // Asked in any case: it notes what more precision could decide.
         let truth = self.truth(condition)?;
+        // Without an answer, nothing says that the parts not read as values
+        // (the members of a finite set, an unknown predicate) are defined.
+        may_be_undefined |= matches!(truth, Truth::Unknown | Truth::UnknownWith(_))
+            && self.has_unread_part(function, arguments, ends)?;
         Ok(match may_be_undefined {
             true => Reading::Undecided,
             false => Reading::Defined(truth),
         })
+    }
+
+    /// Whether a condition has parts that `read_relation` can't read and that
+    /// may be undefined: the parts of a set other than an interval, and
+    /// anything in a condition that is neither a membership nor a comparison.
+    fn has_unread_part(
+        &self,
+        function: FunctionId,
+        arguments: &[Expr],
+        ends: &[Expr],
+    ) -> Result<bool, Error> {
+        use BuiltinFunction as F;
+        if let [_, set] = *arguments
+            && function == F::Element.id()
+        {
+            let bits = self.ctx.stored_facts(set)?.bits;
+            return Ok(
+                ends.is_empty() && bits.contains(FactBits::HAS_PARTIAL | FactBits::HAS_PENDING)
+            );
+        }
+        let compares = [
+            F::Equal,
+            F::NotEqual,
+            F::Less,
+            F::LessOrEqual,
+            F::Greater,
+            F::GreaterOrEqual,
+        ]
+        .iter()
+        .any(|builtin| function == builtin.id());
+        Ok(!compares)
     }
 
     /// The two ends of an interval; none for another set.
