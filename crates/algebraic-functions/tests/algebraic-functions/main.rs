@@ -14,6 +14,8 @@ mod curves;
 mod divisors;
 mod hermite;
 mod integrals;
+mod legendre;
+mod parametric;
 mod real;
 mod residues;
 mod several_roots;
