@@ -4,6 +4,12 @@ Part of the first stage ("polynomials: rings, factoring, gcd, Gröbner bases",
 [scope](scope.md)). Names below are **proposed**; see
 [open questions](open-questions.md).
 
+**State of the additions of 2026-12-31:** number fields, parameters,
+cofactors from F4, the sparse change of order, signatures, the Hilbert
+function, and the new turns between the two algorithms are written and
+reviewed by reading only. They are **not compiled yet**, no test of them has
+run, and nothing was measured.
+
 ## Operations
 
 | Python | Result |
@@ -84,7 +90,8 @@ what follows describes Buchberger's algorithm.
   does not answer.
 - **Cofactors** (`groebner_basis_with_cofactors`, used while recording) run
   over the rationals and carry, for every element, its expression in the
-  inputs through each S-polynomial, reduction, and normalization. They can be
+  inputs through each S-polynomial, reduction, and normalization; large systems
+  use [F4](#cofactors-from-f4) instead. They can be
   much larger than the basis; they cost nothing when recording is off.
 - **Representation.** A working polynomial is flat: exponent rows `[d, e_1,
   ..., e_n]` (`d` the total degree, so graded lexicographic order is slice
@@ -139,15 +146,17 @@ unique, so no result depends on the algorithm.
   coefficients it can take hundreds of times as long as Buchberger's
   algorithm (measured with an earlier implementation, on three quadrics with
   coefficients of 1,300 bits); with short ones it is often far faster. The
-  length is not known in
-  advance, and a fixed budget for one algorithm is wrong for some systems. So
-  Buchberger's algorithm starts alone with a small head start, and then the
-  two alternate, each pausing when it has done as much work as the other,
-  until one has the basis. The cost is about twice that of the faster one at
-  most, plus the head start. Buchberger's algorithm pauses inside a reduction
-  and goes on from there, so nothing is computed twice. Work is counted, not
-  timed: the turns are the same on every machine and every run, and the
-  result does not depend on them at all.
+  length of the results is not known in advance. So Buchberger's algorithm
+  starts alone with a head start: small for short coefficients in the input,
+  some tenths of a second from 17 bits on, and then growing with the cube of
+  their length up to 400 bits. After that F4 works, and now and then the other
+  one goes on for a share of its work: a half, and a quarter of what goes
+  beyond about a second. The price of a step of Buchberger's algorithm grows
+  with the length of its coefficients; an earlier version that counted terms
+  only gave it too little time. It pauses inside a reduction and goes on from
+  there, so nothing is computed twice. Work is counted, not timed: the turns
+  are the same on every machine and every run, and the result does not
+  depend on them at all.
 - **Order of the attempts** over the rationals. The special methods come
   first, as before: modular matrix batches with an exact certificate (graded
   reverse lexicographic order, 6 to 11 variables), elimination for graphs,
@@ -158,40 +167,133 @@ unique, so no result depends on the algorithm.
   which checks the run about every 65,000 units (near 0.1 ms). Limits and
   cancellation reach both algorithms.
 
+### Number fields
+
+`MultivariateRationalPolynomial::groebner_basis_over_number_field(polynomials,
+defining, run)` takes the generator `z` of `Q[z]/(m)` as the last variable. `m`
+has to be irreducible, which is checked by factoring it. Nothing says which
+root of `m` is meant: the basis holds for each of them.
+
+- `x^2 - z y` and `x y - 1` with `z^2 = 2` have the lexicographic basis
+  `x - z y^2`, `y^3 - z/2`.
+- Small systems are solved by Buchberger's algorithm with exact arithmetic.
+  After a fixed amount of work F4 takes over, in the ring `GF(p)[z]/(m)`. That
+  need not be a field: only the pivots have to be invertible, and otherwise
+  the next prime is taken. The steps are repeated for further primes, and each
+  coefficient is lifted as `deg m` rational numbers.
+- F4 takes fields of degree up to 16. Beyond that Buchberger's algorithm goes
+  on alone.
+
+### Parameters
+
+`MultivariateIntegerPolynomial::groebner_basis_with_parameters(polynomials,
+count, run)` takes the last `count` variables as parameters and works over the
+field of rational functions in them. The result is a `ParametricGroebnerBasis`:
+the basis without fractions, and its leading coefficients.
+
+- `x^2 - a` and `x y - b` have the basis `b x - a y`, `a y^2 - b^2`, with the
+  leading coefficients `b` and `a`.
+- **Special values.** Where no leading coefficient is 0, the basis is still a
+  Gröbner basis, with the same leading monomials, of an ideal that *contains*
+  the given polynomials. The ideals need not be equal: `a x - a` has the basis
+  `x - 1` with the leading coefficient 1, and for `a = 0` the given ideal is 0.
+  `holds_at(polynomials, values)` decides equality at one point, by two bases
+  over the rationals. No claim "these are all solutions" may be made from the
+  leading coefficients alone.
+- F4 works at points modulo primes. The parameters run over the curve `a_i =
+  c_i + z^(E^(i-1))`, so the coefficients become functions of `z`. They are
+  found by interpolation and the Euclidean algorithm (Monagan, "Maximal quotient
+  rational reconstruction", 2004), and the powers of `z` are read in base `E`.
+  Another point shows whether `E` is large enough.
+- F4 gives up beyond 2,048 points for one prime, which three parameters with
+  high degrees reach soon. Buchberger's algorithm goes on then.
+
+### Why bad primes and points do no harm
+
+Both use one exact proof (`certify.rs`). Let `R` be a local domain with the
+field of fractions `K` and the residue field `k`, `F` homogeneous polynomials
+over `R`, and `G` homogeneous polynomials over `K`. If `F` reduces to zero by
+`G`, if `G` passes Buchberger's criterion, and if the leading monomials of `G`
+are those of a Gröbner basis of `F` over `k`, then `G` is a Gröbner basis of
+`(F)` over `K`. The first condition gives `(F) ⊆ (G)`. The rank of the
+multiples of `F` of one degree can only fall in `k`, so the last two give
+equal dimensions. This is Arnold's argument (2003, theorem 7.1) for other rings:
+`Z_(p)[z]/(m)` and `Z[a]`, localized. It uses that the computation in `k` has
+the right leading monomials; the candidate itself is checked exactly.
+
+The comparison of homogeneous monomials needs the lexicographic or the graded
+reverse lexicographic order. For the graded lexicographic one a basis in the
+graded reverse one is converted by Buchberger's algorithm.
+
 ### Cofactors from F4
 
-`groebner_basis_with_cofactors` is unchanged: Buchberger's algorithm over the
-rationals. F4 computes what cofactors need, and there are three ways to keep
-it.
+Small systems carry cofactors through Buchberger's algorithm over the
+rationals. After a fixed amount of work F4 computes and proves the basis, and a
+second replay of its steps finds the cofactors modulo primes: the rows of a
+step are a linear system for its new polynomials, and the expressions of the
+rows are known. They are lifted like the basis. Then `Σ c_k f_k` is multiplied
+out over the rationals and compared with the element, so the identity does
+not rest on the lift. If the cofactors have more than about 30 million terms,
+Buchberger's algorithm goes on.
 
-1. **Expand the equations of the proof.** For the rows that gave the `h_j`,
-   the equations are a square linear system. Inverting the matrix of the `y_j`
-   writes each `h_j` as a rational combination of multiples of generators and
-   of elements of lower degree. Substituting degree by degree and setting
-   `t = 1` gives the cofactors in the generators. All numbers are exact and
-   already bounded. The new work is the inverse of one matrix per degree and
-   the expansion, whose result can be much larger than the basis, as it is
-   now.
-2. **Keep the equations as they are.** A certificate lists the intermediate
-   elements with one identity each, over earlier elements, instead of
-   expanded cofactors. Its size is near that of the computation. A checker and
-   Lean then verify a chain of short identities, and the inclusion
-   `⟨G⟩ ⊆ ⟨F⟩` follows by induction. This needs a new certificate payload
-   and a small Lean theorem.
-3. **Lift the cofactors themselves.** Each modular row carries its expression
-   in the generators, and the Chinese remainder theorem reconstructs these as
-   well. This needs no inverse, but every prime pays for the long rows, and
-   cofactors often have longer coefficients than the basis.
+The other two ways were to expand the exact equations of the proof, which
+needs an inverse matrix of integers for each degree, and to keep a chain of
+short identities as a new certificate. The second one would give much smaller
+certificates, and remains a choice below.
 
-In each case the check is the one that exists: multiply back. Cofactors are
-not unique, so recorded payloads would change although the basis does not.
+### Change of order in shape position
+
+Modulo a prime the lexicographic basis follows from the values of one linear
+form on the powers of the last variable (Faugère and Mou 2017): `2 D` products
+of a vector with the sparse matrix of the multiplication, a recurrence by
+Massey's algorithm, and one division of polynomials per variable, for the
+dimension `D`. That replaces the elimination in a dense `D × D` matrix, which
+took `D^3` operations. If the recurrence has the degree `D`, the result is
+right modulo the prime without luck. The exact check over the rationals is
+the one from before.
+
+### Optional algorithms
+
+These are reached through the hidden `groebner_basis_by` only, until they are
+measured.
+
+- **Signatures** (`GroebnerAlgorithm::Signature`; Faugère 2002, Roune and
+  Stillman 2012, Gao, Volny, and Wang 2016, Eder and Faugère 2017): Buchberger's
+  algorithm with regular reductions, modulo a prime or over the rationals. The
+  order of the signatures is Schreyer's. Few reductions give zero, but not none
+  for every regular sequence: `x^2 + y z`, `y^2 + x z`, `z^2 + 2 x y` have one
+  in the lexicographic order and none in the graded reverse one.
+- **Hilbert function** (`GroebnerAlgorithm::Hilbert`; Traverso 1996): F4 first
+  proves a basis for the graded reverse lexicographic order. Its Hilbert
+  function says in each degree how many leading monomials are missing in the
+  order that is wanted. Steps stop when there are enough, and no row that
+  would give nothing needs a proof.
+
+### Proposed in Python
+
+Nothing of this is approved or bound.
+
+```python
+groebner_basis([x**2 - sqrt(2)*y, x*y - 1], [x, y])
+# [x - sqrt(2)*y**2, y**3 - sqrt(2)/2]
+
+groebner_basis([x**2 - a, x*y - b], [x, y], parameters=[a, b])
+# [b*x - a*y, a*y**2 - b**2], conditions: a != 0, b != 0
+```
+
+The first needs a common field for all algebraic numbers of the input. The
+second has to state the leading coefficients as conditions, and that other
+special values can have more solutions. Without `parameters`, symbols that are
+no variables stay an error.
 
 ### Open choices
 
 Nothing here is decided.
 
-1. **Cofactors from F4:** which of the three ways above, if any, and whether
-   the recorded cofactors may change when the algorithm does.
+1. **Recorded cofactors.** Cofactors of large systems now come from F4, so
+   recorded payloads change although the basis does not. Recommended: accept
+   it, since the checker multiplies back. A chain of short identities would
+   be a smaller certificate, with a new payload.
 2. **Modular cofactors:** certificates modulo `p` have none today. F4 could
    give them cheaply; is a certificate for modular bases wanted?
 3. **The two matrix methods.** Modular matrix batches (6 to 11 variables,
@@ -207,6 +309,12 @@ Nothing here is decided.
 6. **The comparison hook.** `groebner_basis_by`, with `GroebnerAlgorithm`,
    runs one algorithm alone for tests and measurements. It is hidden from the
    documentation of the internal crate. Keep it there?
+7. **Special values of parameters.** A finite list of cases that covers all
+   values (a comprehensive Gröbner system) would replace `holds_at`.
+   Recommended as the next step, before the operation becomes public.
+8. **The Hilbert function by default** for lexicographic bases of ideals with
+   infinitely many zeros, where the change of order does not apply.
+   Recommended only after a measurement.
 
 ## Certification
 

@@ -198,7 +198,7 @@ fn leading_coefficients_that_are_polynomials_in_the_parameters() {
 #[test]
 fn the_basis_can_be_larger_than_the_ideal_at_a_special_point() {
     let _guard = start();
-    // z x = z says x = 1, but nothing for z = 0. The leading coefficient 1
+    // y x = y says x = 1, but nothing for y = 0. The leading coefficient 1
     // does not tell.
     let inputs = parse_all(LEX, 2, &["y*x - y"]);
     let result = assert_parameters_agree(&inputs, 1);
@@ -217,11 +217,11 @@ fn parameters_in_all_orders() {
         for (texts, count, parameters) in [
             (&["x^2 + z*y + 1", "y^2 + w*x + z"][..], 4, 2),
             // All are parameters: the ideal is everything or nothing.
-            (&["x*y - 1"], 2, 2),
+            (&["x*y - 1"][..], 2, 2),
             // No parameter at all.
-            (&["x^2 + y", "x*y - 3"], 2, 0),
-            // Three parameters, and a high power of one.
-            (&["y*x - z", "z*x - w^5"], 4, 3),
+            (&["x^2 + y", "x*y - 3"][..], 2, 0),
+            // Three parameters, and a multiple of the first polynomial.
+            (&["y*x^2 - z*x + w^2", "y*x^3 + w^2*x - z*x^2"][..], 4, 3),
         ] {
             assert_parameters_agree(&parse_all(order, count, texts), parameters);
         }
@@ -376,8 +376,7 @@ fn an_interrupt_stops_each_of_them() {
 #[test]
 #[ignore = "slow: larger systems over fields of degree 4 and with two parameters"]
 fn larger_systems_by_f4_keep_their_values() {
-    // z is the fifth root of unity; the coefficients of katsura-3 are
-    // multiplied by it.
+    // w is a fifth root of unity.
     let run = run();
     let fifth = defining(&[1, 1, 1, 1, 1]);
     let inputs = parse_all(
