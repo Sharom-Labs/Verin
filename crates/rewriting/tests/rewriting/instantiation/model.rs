@@ -162,8 +162,18 @@ fn called(
                 _ => panic!("no tuple"),
             };
             let unknowns = parts(unknowns);
+            // A condition on an unknown stays with the equations.
+            let (equations, conditions) = match ctx.view(equations).unwrap() {
+                NodeView::Guarded { value, conditions } => (value, conditions),
+                _ => (equations, &[][..]),
+            };
             total(&tuples(unknowns.len()), |point| {
                 let at = at.with(unknowns, point);
+                for &condition in conditions {
+                    if number(ctx, condition, &at)? == 0 {
+                        return None;
+                    }
+                }
                 total(parts(equations), |&equation| number(ctx, equation, &at))
             })
         }
