@@ -67,6 +67,28 @@ fn extreme_coefficients_keep_their_signs() {
     }
 }
 
+/// Lengths on both sides of three quarters of a power of two, where the
+/// transform changes its modulus, with a factor longer than half of it.
+#[test]
+fn products_around_three_quarters_of_a_power_of_two() {
+    let _test = verin_test_support::start();
+    let run = run();
+    let mut generator = Generator::new(7311);
+    for (left, right) in [(96, 97), (97, 97), (64, 129), (129, 64), (64, 130)] {
+        let a = residues(&mut generator, TRANSFORM_PRIME, left);
+        let b = residues(&mut generator, TRANSFORM_PRIME, right);
+        assert_eq!(
+            a.multiply(&b, &run).unwrap(),
+            a.multiply_schoolbook(&b, &run).unwrap()
+        );
+    }
+    let a = residues(&mut generator, TRANSFORM_PRIME, 90);
+    assert_eq!(
+        a.multiply(&a, &run).unwrap(),
+        a.multiply_schoolbook(&a, &run).unwrap()
+    );
+}
+
 /// Prime, composite, and even moduli up to the top of the word.
 #[test]
 fn long_modular_products_match_schoolbook() {

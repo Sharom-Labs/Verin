@@ -60,7 +60,8 @@ fn reduce(
         subtract_scaled(&mut dividend[power..], row, coefficient, field.value());
         emit(power, coefficient);
     }
-    dividend.truncate(normalized_length(dividend));
+    let length = normalized_length(dividend);
+    dividend.truncate(length);
     Ok(())
 }
 
@@ -86,7 +87,8 @@ pub(super) fn divide(
             quotient[power] = value;
         },
     )?;
-    quotient.truncate(normalized_length(&quotient));
+    let length = normalized_length(&quotient);
+    quotient.truncate(length);
     Ok((
         ModularPolynomial::from_normalized(field, quotient),
         ModularPolynomial::from_normalized(field, remainder),

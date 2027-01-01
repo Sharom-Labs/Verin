@@ -243,8 +243,12 @@ fn is_faster(short: usize, long: usize, count: usize, slot: usize, run: &Run) ->
 /// Word products of `count` convolutions: three transforms each, three
 /// products per butterfly, and the pointwise work.
 fn transform_cost(length: usize, count: u64) -> u64 {
-    let size = length.next_power_of_two() as u64;
-    let butterflies = 3 * (size / 2) * u64::from(size.ilog2());
+    let mut size = length.next_power_of_two() as u64;
+    let depth = u64::from(size.ilog2());
+    if convolution::saves_a_quarter(length) {
+        size = size / 4 * 3;
+    }
+    let butterflies = 3 * (size / 2) * depth;
     count * (3 * butterflies + 8 * size)
 }
 

@@ -69,8 +69,9 @@ impl ModularPolynomial {
         self.multiply_schoolbook(other, run)
     }
 
-    /// The product by the schoolbook method, always. Each output coefficient accumulates exact
-    /// 128-bit products and reduces only when the sum would overflow.
+    /// The product by the schoolbook method, always. Each output
+    /// coefficient accumulates exact 128-bit products and reduces only when
+    /// the sum would overflow.
     pub fn multiply_schoolbook(
         &self,
         other: &ModularPolynomial,
