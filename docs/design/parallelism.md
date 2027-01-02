@@ -450,3 +450,20 @@ floating-point reduction would lower the crossover). At size 64 with
 64-bit entries it takes a third of Bareiss's instructions (976 million
 against 2,949 million). The parallel path adds 0.03% to 2.5% instructions.
 Wall-time speedup on 2 and 4 threads: **not yet measured without contention**.
+
+## Idea, not decided: larger than memory, and several computers
+
+Noted 2027-01-01. Nothing here is planned or promised, and no interface depends on it.
+
+- **Sums larger than memory.** FORM treats a sum as a stream of terms:
+  rewrite each term, sort on disk, merge equal terms. That could suit
+  polynomials and other long sums on one computer.
+- **Several computers.** This could pay for many independent problems, modular
+  images, and searches split into cases. It wouldn't pay for everyday calls or
+  for rewriting one expression step by step.
+- **Checking instead of trusting.** An answer that comes with a certificate can
+  be checked by the computer that asked for it, whoever computed it.
+
+If it's ever taken up, the order would be: several cores, then larger than
+memory, then modular methods, then several computers. What would keep it
+possible: a piece of work that can be saved, sent, and repeated with the same result.
