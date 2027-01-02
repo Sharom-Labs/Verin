@@ -458,12 +458,22 @@ Noted 2027-01-01. Nothing here is planned or promised, and no interface depends 
 - **Sums larger than memory.** FORM treats a sum as a stream of terms:
   rewrite each term, sort on disk, merge equal terms. That could suit
   polynomials and other long sums on one computer.
+- **Other shapes than a long sum.** FORM keeps each term in memory, so it
+  doesn't help with one huge nested expression. Very deep expressions need
+  walks with a work list of their own instead of recursion, not a disk. Parts
+  that occur many times need sharing that every operation keeps, and no
+  expansion that nobody asked for. Huge matrices can be split into blocks. A
+  huge tree with little repetition can be written to disk with each part
+  before its users, and read once from front to back: enough for evaluation,
+  substitution, and derivatives, but not for simplification, factoring, or
+  equality, which jump around in the expression.
 - **Several computers.** This could pay for many independent problems, modular
   images, and searches split into cases. It wouldn't pay for everyday calls or
   for rewriting one expression step by step.
 - **Checking instead of trusting.** An answer that comes with a certificate can
   be checked by the computer that asked for it, whoever computed it.
 
-If it's ever taken up, the order would be: several cores, then larger than
-memory, then modular methods, then several computers. What would keep it
+If it's ever taken up, the order would be: several cores, then no limit on depth,
+then sharing kept everywhere, then sums on disk, then modular methods, then trees on
+disk for operations that read them once, then several computers. What would keep it
 possible: a piece of work that can be saved, sent, and repeated with the same result.
