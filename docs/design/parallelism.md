@@ -467,6 +467,17 @@ Noted 2027-01-01. Nothing here is planned or promised, and no interface depends 
   before its users, and read once from front to back: enough for evaluation,
   substitution, and derivatives, but not for simplification, factoring, or
   equality, which jump around in the expression.
+- **Products.** Storage for products larger than memory isn't worth building.
+  A product is rarely long; what it expands into is. Products should stay
+  factored unless someone asks for the expansion.
+- **Sums and integrals of a product, by groups of variables.** Maybe. Factors
+  that share no variable separate: the sum over `x` and `y` of `f(x)*g(y)` is a
+  product of two sums. With factors that overlap, sum over one variable at a
+  time and multiply only the factors that contain it; the order decides the
+  size of what comes between. This is known from probability models as variable
+  elimination. It needs limits that don't depend on the other variables, or a
+  region that is split first, and for infinite sums and integrals a reason why
+  the order may be changed.
 - **Several computers.** This could pay for many independent problems, modular
   images, and searches split into cases. It wouldn't pay for everyday calls or
   for rewriting one expression step by step.
