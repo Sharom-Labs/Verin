@@ -71,3 +71,23 @@ until the bones exist:
 - the special-function catalog beyond the elementary functions;
 - units beyond the core: other unit systems, quantity kinds, offset and
   logarithmic units, the full catalog.
+
+## Planned, not designed
+
+Agreed 2027-01-02, after the bones. No interface is decided.
+
+- **Partial differential equations.** There is no general method, so the aim is
+  to recognize as many solvable problems as possible, in three layers:
+  1. standard forms: classify the equation and simplify it by a change of
+     variables, so that one rule covers its many disguises;
+  2. methods: characteristics, separation of variables, transforms,
+     fundamental solutions, and symmetries;
+  3. a table of rules in the manner of Rubi for what is left, mostly named
+     nonlinear equations.
+
+  A rule matches the equation, the region, and the boundary and initial
+  conditions together. It says what it gives: every solution, a family, or the
+  solution of the stated problem. Every solution is put back into the equation
+  and its conditions; that it is the only one is a separate claim with its own
+  proof. Published tables can show which equations matter, but the solutions are
+  derived here, not copied.
